@@ -4,6 +4,7 @@ import {S,load,save,bus} from './state.js';
 import {MONTH_S} from './data.js';
 import {SP,BLD,ITEM,WALK,BIG} from './art.js';
 import {PEOPLE,PROPS} from './chars.js';
+import './song.js';
 import {waterTex} from './ground.js';
 import {update as econ} from './town.js';
 import * as town from './town.js';

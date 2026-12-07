@@ -53,9 +53,9 @@ export default class TownScene extends Phaser.Scene{
  syncAll(){for(const id in this.vis)if(!S.town.bl[id])this.killVis(id);for(const b of blds()){let v=this.vis[b.id];const big=BIG[b.k]&&!b.site;
   if(v&&v.big!==!!big){this.killVis(b.id);v=null}
   if(!v){v=this.vis[b.id]={big:!!big};const bottom=(b.y+b.h)*T;
-   if(big){v.inner=this.add.image(b.x*T,b.y*T,'big_'+b.k+'_in').setOrigin(0).setDepth(1);v.roof=this.add.image(b.x*T-4,bottom,'big_'+b.k+'_roof').setOrigin(0,1).setDepth(bottom+.5)}
+   if(big){v.inner=this.add.image(b.x*T,b.y*T,'big_'+b.k+'_in').setOrigin(0).setDepth(1);v.roof=this.add.image(b.x*T-4,bottom+2,'big_'+b.k+'_roof').setOrigin(0,1).setDepth(bottom+.5)}
    else if(b.k=='yard'){v.img=this.add.image(b.x*T,bottom,'b_yard').setOrigin(0,1).setDepth(b.y*T+20)}
-   else v.img=this.add.image(b.x*T+(b.w*T-32)/2,bottom,this.texFor(b)).setOrigin(0,1).setDepth(bottom);
+   else v.img=this.add.image(b.x*T+b.w*T/2,bottom+(BLD[this.texFor(b).slice(2)]&&BLD[this.texFor(b).slice(2)].height>56?4:0),this.texFor(b)).setOrigin(.5,1).setDepth(bottom);
    v.pile=this.add.container(0,0).setDepth(bottom+.2);v.sig=''}
   if(v.img&&b.k!='yard'){const t=this.texFor(b);if(v.img.texture.key!=t)v.img.setTexture(t)}}
   if(this.season!=seasonOf(S.m))this.redrawAll();this.syncTrees()}
