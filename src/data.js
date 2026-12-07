@@ -1,0 +1,115 @@
+import {S} from './state.js';
+import {pop,count,addGood,takeGood} from './town.js';
+// data.js: goods, buildings, paths, towns, encounters
+export const GOODS=['logs','stone','clay','water','rice','leaves','mulb','cocoon','planks','tea','silk','porcelain','salt','wine','arom'];
+export const GN={logs:'Logs',stone:'Stone',clay:'Clay',water:'Water',rice:'Rice',leaves:'Tea leaves',mulb:'Mulberry leaves',cocoon:'Cocoons',planks:'Planks',tea:'Tea bricks',silk:'Silk',porcelain:'Porcelain',salt:'Salt',wine:'Rice wine',arom:'Aromatics'};
+export const BASE={logs:3,stone:4,clay:3,water:1,rice:6,leaves:5,mulb:3,cocoon:10,planks:7,tea:22,silk:45,porcelain:55,salt:16,wine:26,arom:60};
+export const EXPORTS=['rice','tea','silk','porcelain','salt','wine','planks'];
+export const MARKETG=['rice','tea','salt','silk','wine'];
+// kind: road, house, gather (walks out), farm (works on site), make (refines), store, service
+export const B={
+ road:{n:'Road',c:3,d:'Porters and people walk on roads. Across a river or canal it becomes a stone bridge (25).'},
+ canal:{n:'Canal',c:12,d:'Dig a waterway. Paddies, clay pits and wharves need water beside them.'},
+ house:{n:'House',c:15,mat:{logs:1,planks:1},kind:'house',d:'Home for 8, 16 or 28 people. Needs rice from a market or store within 8 tiles. Grows with tea or salt, then silk, wine and a temple.'},
+ woodcut:{n:'Woodcutter',c:25,mat:{logs:2},w:2,kind:'gather',out:'logs',rate:5,d:'Walks out to trees within 5 tiles and fells them. Stumps regrow in half a year.'},
+ quarry:{n:'Quarry',c:30,mat:{logs:2},w:3,kind:'farm',out:'stone',rate:4,d:'Cuts stone. Must touch a hill or rocky ground.'},
+ clay:{n:'Clay pit',c:20,mat:{logs:1},w:2,kind:'farm',out:'clay',rate:4,d:'Digs clay. Must touch a river or canal.'},
+ well:{n:'Well',c:20,mat:{stone:2},w:1,kind:'farm',out:'water',rate:6,d:'Draws water for the brewery.'},
+ paddy:{n:'Rice paddy',c:20,w:2,kind:'farm',out:'rice',rate:3,seas:'rice',d:'Grows rice, ripest in autumn. Must touch a river or canal.'},
+ tea:{n:'Tea terrace',c:25,w:2,kind:'farm',out:'leaves',rate:3,seas:'tea',d:'Tea leaves are picked in spring. Only on hills.'},
+ mulberry:{n:'Mulberry grove',c:25,w:1,kind:'farm',out:'mulb',rate:4,d:'Leaves to feed silkworms.'},
+ saw:{n:'Sawmill',c:50,mat:{logs:3,stone:2},w:2,kind:'make',in:{logs:1},out:'planks',n_out:2,rate:4,d:'Saws 1 log into 2 planks.'},
+ worm:{n:'Silkworm house',c:50,mat:{planks:3},w:2,kind:'make',in:{mulb:2},out:'cocoon',rate:3,d:'Silkworms eat 2 mulberry baskets and spin a cocoon.'},
+ silk:{n:'Silk workshop',c:70,mat:{planks:3,stone:1},w:3,kind:'make',in:{cocoon:2},out:'silk',rate:2,d:'Reels and weaves 2 cocoons into a bolt of silk.'},
+ teawk:{n:'Tea workshop',c:60,mat:{planks:2,stone:2},w:2,kind:'make',in:{leaves:2,logs:1},out:'tea',rate:3,d:'Roasts and presses 2 baskets of leaves into a tea brick, burning a log.'},
+ kiln:{n:'Dragon kiln',c:90,mat:{stone:5,clay:2},w:3,kind:'make',in:{clay:2,logs:2},out:'porcelain',rate:2,d:'Fires 2 clay with 2 logs into celadon porcelain.'},
+ saltw:{n:'Salt works',c:50,mat:{stone:2,logs:2},w:2,kind:'make',in:{logs:1},out:'salt',rate:3,d:'Boils sea brine over a log fire. Must touch the sea. Salt is a state monopoly.'},
+ brew:{n:'Brewery',c:60,mat:{planks:3,stone:2},w:2,kind:'make',in:{rice:2,water:2},out:'wine',rate:3,d:'Brews 2 rice and 2 water into a jar of rice wine.'},
+ market:{n:'Market',c:80,mat:{planks:4},w:2,kind:'service',r:8,d:'Porters stock it with rice, tea, salt, silk and wine. Houses within 8 tiles buy here and pay commerce tax.'},
+ yard:{n:'Storage yard',c:30,mat:{logs:2},sz:[2,2],kind:'store',cap:40,d:'An open yard. Watch goods pile up here as porters bring them in.'},
+ warehouse:{n:'Warehouse',c:60,mat:{planks:4,stone:4},sz:[3,3],kind:'store',cap:80,enter:1,d:'Stores 80 goods. Walk inside to see the stock.'},
+ temple:{n:'Temple',c:120,mat:{planks:4,stone:6},w:2,kind:'service',r:9,d:'Lifts the mood nearby. Houses need one to reach the third level.'},
+ garrison:{n:'Garrison',c:90,mat:{stone:6,planks:2},w:3,kind:'service',d:'Barracks for yamen soldiers (+15 cap) and later an army.'},
+ escort:{n:'Escort agency',c:120,mat:{planks:6,stone:4},sz:[3,3],kind:'service',enter:1,d:'A biaoju agency. Hire escorts here for journeys.'},
+ teahouse:{n:'Teahouse',c:100,mat:{planks:6,stone:2},sz:[3,3],kind:'service',enter:1,d:'Gossip, travellers, offers and trouble. Visit each month.'},
+ wharf:{n:'Canal wharf',c:100,mat:{planks:6},w:3,kind:'service',d:'Porters bring export goods here. A boat calls each month and buys them. Must touch a river or canal.'},
+ port:{n:'Trade office',c:300,mat:{planks:8,stone:6},w:4,kind:'service',need:150,d:'Maritime trade office. Ships tea, silk and porcelain overseas at high prices. Must touch the sea.'},
+ exchange:{n:'Exchange',c:200,mat:{planks:4,stone:4},w:2,kind:'service',need:250,d:'Lets you issue jiaozi paper money.'},
+ academy:{n:'Academy',c:200,mat:{planks:6,stone:6},w:2,kind:'service',r:10,need:300,d:'Scholars bring influence at court and count as a temple.'},
+ yamen:{n:'Yamen',sz:[4,3],kind:'store',cap:60,enter:1,d:'Your office and the first storehouse. Walk inside to hear petitions and hire yamen soldiers.'},
+ bull:{n:'Clear',c:2,d:'Remove a building, road, dug canal, or fell a forest by hand.'}
+};
+export const TOOLS=['road','canal','house','woodcut','quarry','clay','well','paddy','tea','mulberry','saw','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','temple','garrison','escort','teahouse','wharf','port','exchange','academy','bull'];
+export const RATE=[0,.15,.3,.5],CAP=[0,8,16,28];
+export const SEAS={rice:[0,0,.3,.6,.9,1.1,1.3,1.6,2.2,2,.6,0],tea:[0,.4,1.6,2,1.6,1,.8,.6,.4,.2,0,0]};
+export const SEASON=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'];
+export const MONTH_S=20; // seconds per month at 1x
+
+export const PATHS={
+ wen:{n:'Scholar',p:'Wen guan, the civil official path',bonus:'House tax +20%, mood +5, double influence, academy at 150 people.',ranks:[
+  ['Jinshi graduate',()=>true,''],['County magistrate',()=>pop()>=80&&S.happy>=50,'80 people and mood 50'],['Prefect',()=>pop()>=200&&count('temple')>0&&S.rep.court>=55,'200 people, a temple, court favour 55'],
+  ['Vice minister',()=>pop()>=400&&count('academy')>0&&S.rep.court>=65,'400 people, an academy, court favour 65'],['Grand councillor',()=>pop()>=700&&S.happy>=65&&S.rep.court>=80,'700 people, mood 65, court favour 80']]},
+ wu:{n:'Soldier',p:'Wu guan, the military official path',bonus:'Hero fights like 25 men, garrisons cost half, the army unlocks a rank earlier.',ranks:[
+  ['Militia captain',()=>true,''],['Commandant',()=>count('garrison')>=1&&S.wins>=1,'a garrison and 1 battle won'],['Garrison commander',()=>S.wins>=4&&S.cleared>=1,'4 battles won and a lair cleared'],
+  ['Military governor',()=>S.wins>=8&&S.cleared>=3&&pop()>=300,'8 wins, 3 lairs cleared, 300 people'],['Grand marshal',()=>S.wins>=14&&S.jinBeaten>=1,'14 wins and a Jin army beaten']]},
+ fu:{n:'Merchant',p:'Fu shang, the rich merchant path',bonus:'Start with more cash, carry more cargo, trade income +15%.',ranks:[
+  ['Peddler',()=>true,''],['Shopkeeper',()=>S.traded>=800,'800 cash earned in trade'],['Guild head',()=>S.traded>=4000&&S.rep.merch>=55,'4,000 in trade, merchant favour 55'],
+  ['Merchant prince',()=>S.traded>=12000&&count('port')>0,'12,000 in trade and a trade office'],['Lord of the sea roads',()=>S.traded>=30000,'30,000 in trade']]}};
+
+// the realm: 56 x 44 tiles
+export const RW=56,RH=44;
+export const TOWNS=[
+ {id:'yangzhou',n:'Yangzhou',x:31,y:15,own:1,c:3000,inc:50,def:40,spr:'c_town',pro:['salt'],dem:['silk','tea'],act:['escort','merc'],d:'Salt city where the Grand Canal meets the Yangzi. On the front line against the Jin.'},
+ {id:'jiankang',n:'Jiankang',x:22,y:22,own:1,c:4000,inc:60,def:60,spr:'c_town',pro:['rice'],dem:['porcelain','salt'],act:['merc','lecture'],d:'Walled old capital guarding the Yangzi crossings.'},
+ {id:'suzhou',n:'Suzhou',x:37,y:21,own:1,c:5000,inc:90,def:20,spr:'c_town',pro:['silk'],dem:['rice','salt','wine'],act:['escort','lecture'],d:'Silk city of canals and gardens.'},
+ {id:'mingzhou',n:'Mingzhou',x:42,y:28,own:1,c:6500,inc:110,def:20,spr:'c_port',pro:['arom','salt'],dem:['silk','porcelain'],act:['merc'],d:'Seaport for ships to Korea and Japan.'},
+ {id:'quanzhou',n:'Quanzhou',x:35,y:40,own:1,c:9000,inc:160,def:20,spr:'c_port',pro:['arom'],dem:['silk','porcelain','tea'],act:['escort','merc'],d:'Great southern port full of foreign merchants. Over the mountains, or the long coast road.'},
+ {id:'linan',n:"Lin'an",x:32,y:28,cap:1,spr:'c_linan',pro:['porcelain'],dem:['rice','tea','salt','silk','wine','arom'],act:['court','lecture','escort','throne'],d:'The temporary capital, beside West Lake. The court sits here.'},
+ {id:'kaifeng',n:'Kaifeng',x:11,y:3,jin:1,spr:'c_kaifeng',act:['recapture'],d:'The old Northern Song capital, held by the Jin.'},
+ {id:'home',n:'Qingshui',x:40,y:33,home:1,spr:'c_home',act:['enter'],d:'Your town.'}];
+export const LAIRS=[
+ {id:'tiger1',n:'Tiger den of the Tianmu hills',x:26,y:31,k:'tiger',str:40,loot:150,reg:1},
+ {id:'band1',n:'Bandit fort at Black Pine Pass',x:30,y:36,k:'bandit',str:70,loot:400,reg:2},
+ {id:'wolf1',n:'Wolf valley',x:17,y:33,k:'wolf',str:30,loot:100,reg:3},
+ {id:'band2',n:'Red Turban stronghold',x:12,y:38,k:'bandit',str:120,loot:700,reg:4}];
+
+// teahouse encounters and yamen petitions: choices change reputation
+export const TALES=[
+ {t:'A salt smuggler',q:'A lean man slides onto your bench. "Salt, cheap, no stamp from the monopoly office. Twenty sacks for 120."',o:[
+  ['Buy it',s=>{if(S.coin<120)return'You do not have 120.';S.coin-=120;addGood('salt',20);S.rep.court-=8;S.rep.outlaw+=10;return'Twenty sacks arrive by night. The outlaws hear you can be dealt with.'}],
+  ['Report him',s=>{S.rep.court+=6;S.rep.outlaw-=12;S.coin+=40;return'The salt intendant pays a 40 reward. The outlaw bands will remember your name.'}],
+  ['Ignore him',s=>'He shrugs and finds another bench.']]},
+ {t:'Refugees from the north',q:'A family that fled the Jin asks for shelter. Behind them, a hundred more wait at the gate.',o:[
+  ['Take them in',s=>{S.refugees=(S.refugees||0)+40;S.rep.people+=10;S.rep.court+=3;addGood('rice',-15);return'They settle into empty homes. 40 newcomers will fill your houses. They eat some of your rice.'}],
+  ['Send them on to Lin\'an',s=>{S.rep.people-=6;return'They trudge south. Some in town call you hard-hearted.'}]]},
+ {t:'A wandering swordsman',q:'A scarred swordsman finishes your wine. "I have no master. Feed me and I will fight for you."',o:[
+  ['Hire him (60)',s=>{if(S.coin<60)return'You do not have 60.';S.coin-=60;S.hero.bonus=(S.hero.bonus||0)+12;return'He walks behind you now. Your party is stronger (+12).'}],
+  ['Decline',s=>'He bows and leaves without paying.']]},
+ {t:'Merchant guild',q:'The cloth and tea merchants ask you to cut market fees for a year. "Trade will flow like the canal."',o:[
+  ['Agree',s=>{S.rep.merch+=12;S.feeCut=12;return'The guild toasts you. Commerce tax is halved for a year, but goods move faster and prices are better for you.'}],
+  ['Refuse',s=>{S.rep.merch-=6;return'The guild masters leave muttering.'}]]},
+ {t:'Rumour of a Jin spy',q:'The storyteller whispers that a northerner has been sketching the city walls.',o:[
+  ['Send soldiers',s=>{if(S.party.yamen<5)return'You need at least 5 yamen soldiers.';S.jin=Math.max(0,S.jin-12);S.rep.court+=5;return'Your men catch him with maps of the river forts. The Jin plans are set back.'}],
+  ['Let it be',s=>{S.jin+=6;return'Weeks later the Jin seem to know your defences well.'}]]},
+ {t:'Bandit messenger',q:'A boy hands you a note: "The Black Pine brothers will spare your caravans for 150 a season."',o:[
+  ['Pay them',s=>{if(S.coin<150)return'You do not have 150.';S.coin-=150;S.rep.outlaw+=15;S.truce=4;return'For four months the bandits leave you alone. The court would not approve.'}],
+  ['Refuse and prepare',s=>{S.rep.outlaw-=8;S.rep.people+=4;return'The people like your courage. Expect the bandits to test it.'}]]},
+ {t:'Monks of the hill temple',q:'Two monks ask for alms to repair their bell tower.',o:[
+  ['Give 80',s=>{if(S.coin<80)return'You do not have 80.';S.coin-=80;S.rep.people+=6;S.happy+=4;return'The bell rings again at dawn. People feel blessed.'}],
+  ['Decline politely',s=>'They bow and move on.']]}];
+export const PETITIONS=[
+ {t:'A dispute over a water wheel',q:'Two farming clans quarrel over who may use the canal water first.',o:[
+  ['Favour the elder clan',s=>{S.rep.people+=2;S.rep.court+=3;return'Order is kept. The younger clan grumbles.'}],
+  ['Split the hours fairly',s=>{S.rep.people+=6;return'Both clans grudgingly accept. Your name for fairness spreads.'}],
+  ['Take a gift to decide',s=>{S.coin+=60;S.rep.people-=8;return'You pocket 60. Word gets around.'}]]},
+ {t:'The tax collectors',q:'Your clerks propose an extra levy for the city walls.',o:[
+  ['Levy it',s=>{S.coin+=Math.round(pop()*1.5);S.rep.people-=8;S.wallBonus=(S.wallBonus||0)+30;return'The walls rise higher (defence +30). The people pay grudgingly.'}],
+  ['Use the treasury',s=>{if(S.coin<200)return'The treasury has less than 200.';S.coin-=200;S.wallBonus=(S.wallBonus||0)+30;S.rep.people+=3;return'The walls rise higher (defence +30).'}],
+  ['Not now',s=>'The clerks roll up their plans.']]},
+ {t:'A letter from the court',q:'A minister asks for a gift of silk for the Empress Dowager\'s birthday.',o:[
+  ['Send 5 silk',s=>{if(!takeGood('silk',5))return'Your stores hold fewer than 5 silk.';S.rep.court+=10;S.inf+=10;return'The court is pleased. Influence +10.'}],
+  ['Send 300 cash instead',s=>{if(S.coin<300)return'You do not have 300.';S.coin-=300;S.rep.court+=6;return'Accepted, though silk was hoped for.'}],
+  ['Plead poverty',s=>{S.rep.court-=8;return'The minister is not amused.'}]]},
+ {t:'Porters\' complaint',q:'The porters say their loads are too heavy and ask for a raise.',o:[
+  ['Raise pay',s=>{S.porterPay=1;S.rep.people+=5;return'Upkeep rises a little, porters move faster.'}],
+  ['Refuse',s=>{S.rep.people-=4;return'They return to work, slower and sullen.'}]]}];

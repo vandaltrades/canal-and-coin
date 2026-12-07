@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Canal and Coin</title>
+<meta name="claude:search" content="Canal and Coin is an open-world pixel-art RPG with city building set in the Song dynasty. You walk your hero through your river town and across the Southern Song realm, enter halls, watch porters carry logs, stone and silk between workshops and warehouses, hire escorts, clear bandit lairs, face Jin invasions and climb toward the throne. It mixes a cozy life-sim look with a settlement builder.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<header id="top">
+ <h1>Canal and Coin</h1>
+ <div class="chips" id="chips"></div>
+ <span id="rank" class="chip"></span><span id="date" class="chip"></span>
+ <button id="planBtn" class="tb" title="Plan and build (B)">Plan</button>
+ <button id="modeBtn" class="tb">Travel the realm</button>
+ <div class="spd" id="spd"><button data-s="0" title="Pause (space)">II</button><button data-s="1">1x</button><button data-s="2">2x</button><button data-s="4">4x</button></div>
+</header>
+<main>
+ <div id="view"><div id="tip"></div><div id="toast"></div><div class="zm"><button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">-</button></div></div>
+ <aside><div class="tabs"><button data-t="here" class="on">Here</button><button data-t="stores">Stores</button><button data-t="realm">Realm</button><button data-t="ledger">Ledger</button></div><div id="pane"></div></aside>
+</main>
+<nav id="tools"></nav>
+<div id="modal"><div class="card"><p>Loading the realm...</p></div></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

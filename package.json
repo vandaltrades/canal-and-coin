@@ -1,0 +1,20 @@
+{
+  "name": "canal-and-coin",
+  "version": "1.0.0",
+  "description": "Canal and Coin: a Song dynasty open-world RPG with city building, built with Phaser 3",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "phaser": "^3.88.2"
+  },
+  "devDependencies": {
+    "vite": "^5.4.21"
+  },
+  "private": true
+}

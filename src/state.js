@@ -1,0 +1,9 @@
+// state.js: the one saved game object, plus save and load
+export const S={};
+export const KEY='canalcoin-v2';
+export function reset(obj){for(const k of Object.keys(S))delete S[k];Object.assign(S,obj)}
+export function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+export function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.town&&s.v==2){reset(s);return true}}catch(e){}return false}
+export function log(s){const M=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'];S.log.unshift(M[S.m]+' '+S.y+': '+s);S.log.length=Math.min(S.log.length,60)}
+export const bus={};// simple events: bus.on(name,fn), bus.emit(name,...)
+const H={};bus.on=(n,f)=>(H[n]=H[n]||[]).push(f);bus.emit=(n,...a)=>(H[n]||[]).forEach(f=>f(...a));

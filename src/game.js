@@ -1,0 +1,55 @@
+// game.js: a new game, the monthly turn of the wider world, battles, ranks and the throne
+import {S,reset,log,save,bus} from './state.js';
+import {BASE,PATHS,TOWNS,TALES,PETITIONS,MONTH_S} from './data.js';
+import {newTown,monthly,pop,count,totals,takeGood,addGood,blds} from './town.js';
+import {ZONES} from './town.js';
+
+export function newGame(path){reset({v:2,path,rank:0,coin:path=='fu'?1200:800,happy:60,tax:.1,infl:0,inf:0,jin:10,inv:0,towns:[],m:2,y:1142,price:{...BASE},
+ exp:{tea:true,silk:true,porcelain:true,salt:true,wine:true},keep:10,imp:false,notes:0,log:[],goals:{},made:{},rep:{people:50,court:50,merch:50,outlaw:30},
+ party:{yamen:5,biaoju:0,bjT:0,merc:0,army:0},hero:{mode:'town',x:24,y:14,rx:41,ry:35,bonus:0},cargo:{},cd:{},wins:0,cleared:0,jinBeaten:0,zones:{},lairs:{},traded:0,tribs:0,mt:0});
+ newTown();log('You arrive in Qingshui as a '+PATHS[path].n.toLowerCase()+' and its new prefect. The Jin hold the north.');save()}
+
+export const tnow=()=>S.y*12+S.m;
+export function strength(){const P=S.party;return Math.round((S.path=='wu'?25:10)+(S.hero.bonus||0)+P.yamen+P.biaoju*2+P.merc*3+P.army*2)}
+export function partyCap(){return{yamen:10+15*count('garrison'),army:count('garrison')*50}}
+export function armyOpen(){return S.rank>=(S.path=='wu'?2:3)}
+export function defense(){return Math.round(strength()+count('garrison')*40+(S.wallBonus||0)+S.towns.reduce((a,i)=>a+TOWNS[i].def,0))}
+export function jinPower(){return 220+S.inv*140+(S.y-1142)*20}
+export function cargoCap(){return 20+10*S.rank+(S.path=='fu'?20:0)}
+export function cargoUsed(){return Object.values(S.cargo).reduce((a,v)=>a+v,0)}
+
+// battles: auto-resolved for now, losses spread across the party
+export function fight(en){const you=strength();const p=Math.max(.05,Math.min(.95,.5+(you-en.str)/(2*Math.max(you,en.str))));const win=Math.random()<p;const P=S.party;
+ const lossFrac=win?Math.min(.5,en.str/(you*3)):.45;let lost=0;for(const k of['biaoju','merc','army','yamen']){const l=Math.round(P[k]*lossFrac*(.6+Math.random()*.6));P[k]-=l;lost+=l}
+ let text;if(win){S.wins++;const loot=en.loot||Math.round(30+en.str);S.coin+=loot;text=`Victory. Your ${you} against their ${en.str}. You lost ${lost} men and took ${loot} cash in spoils.`;if(en.k=='jin'){S.jinBeaten++;S.jin=Math.max(0,S.jin-8)}if(en.k=='bandit')S.rep.outlaw-=4}
+ else{const c=Math.round(Math.max(0,S.coin)*.1);S.coin-=c;for(const g in S.cargo)S.cargo[g]=Math.floor(S.cargo[g]/2);text=`Defeat. Your ${you} against their ${en.str}. You lost ${lost} men, ${c} cash and half your cargo, and fled.`}
+ ranks();return{win,text}}
+
+export function ranks(){const pa=PATHS[S.path];while(S.rank<pa.ranks.length-1&&pa.ranks[S.rank+1][1]()){S.rank++;const rw=200*S.rank;S.coin+=rw;S.rep.court+=5;const t=pa.ranks[S.rank][0];log('Promoted to '+t+'. The court grants '+rw+' cash.');bus.emit('modal',`<h2>Promoted: ${t}</h2><p>${S.rank==pa.ranks.length-1?'You stand at the top of your path. Few in the realm can match you now.':'The court has taken notice of you.'} It grants ${rw} strings of cash.</p><button class="btn red" data-close>Continue</button>`)}}
+
+// the wider world's turn, once a month
+export function monthTick(){monthly();const rep=S.rep_last;
+ rep.towns=S.towns.reduce((a,i)=>a+TOWNS[i].inc,0);S.coin+=rep.towns;
+ S.inf+=(pop()/250+count('temple')*.5+count('academy')*2)*(S.path=='wen'?2:1)*(S.rep.court/50);
+ if(S.party.biaoju>0){S.party.bjT--;if(S.party.bjT<=0){log('Your biaoju escorts finished their contract and went home.');S.party.biaoju=0}}
+ S.jin=Math.min(100,S.jin+1.6+(S.y-1142)*.3+pop()/700-S.towns.filter(i=>TOWNS[i].def>30).length*.3);
+ if(S.m==0&&S.y>1142){const hf=S.path=='wu'?.5:1,amt=Math.round((80+Math.max(0,S.coin)*.04)*hf),silk=S.path=='wu'?2:4;const t=totals();const sp=Math.min(t.silk,silk);takeGood('silk',sp);const tot=amt+(silk-sp)*45;
+  if(S.coin>=tot){S.coin-=tot;rep.trib=tot;S.tribs++;S.jin=Math.max(0,S.jin-15);log(`Tribute sent north: ${amt} cash and ${silk} bolts of silk${sp<silk?' (missing silk paid in coin)':''}.`)}else{S.unrest=6;S.jin+=20;S.rep.court-=10;log('The treasury could not meet the tribute. The court is displeased and the Jin grow bold.')}}
+ if(S.jin>=100)invasion();
+ // the outlaws react to how you have treated them
+ if(pop()>=60&&!(S.truce>0)&&Math.random()<(S.rep.outlaw<25?.12:S.rep.outlaw<45?.06:.02)){const str=25+Math.round(Math.random()*30)+S.y-1142;bus.emit('raid',{k:'bandit',str,n:'Bandits raid the town outskirts',loot:40+str})}
+ if(S.rep.people<25&&Math.random()<.2){const c=Math.round(Math.max(0,S.coin)*.15);S.coin-=c;S.rep.people+=8;log('Angry crowds rioted at the yamen gate and looted '+c+' cash.');bus.emit('toast','Riot! The people are angry.')}
+ if(S.rep.court>=75&&!S.summoned){S.summoned=1;log('A summons arrives: the court wishes to see you in Lin\'an.');bus.emit('toast','The court summons you to Lin\'an')}
+ S.m++;if(S.m>11){S.m=0;S.y++;log('A new year begins.')}
+ ranks();goals();bus.emit('month');save()}
+export function invasion(){S.inv++;const d=defense(),j=jinPower();
+ if(d>=j){S.jinBeaten++;S.wins++;S.jin=30;S.happy=Math.min(100,S.happy+10);S.party.army=Math.round(S.party.army*.6);S.party.yamen=Math.round(S.party.yamen*.7);log(`A Jin army of ${j} struck south and broke on your defence of ${d}.`);bus.emit('modal',`<h2>The Jin are thrown back</h2><p>A Jin army of ${j} crossed the Huai. Your defence of ${d} held. The people celebrate, but the Jin will return stronger.</p><button class="btn red" data-close>Continue</button>`)}
+ else{S.coin=Math.round(S.coin*.6);for(const b of blds()){if(b.k=='house')b.p=Math.floor(b.p*.75);for(const g in b.st)b.st[g]=Math.floor(b.st[g]*.6)}S.party.yamen=Math.round(S.party.yamen*.4);S.party.army=0;S.party.merc=0;S.jin=40;const lost=S.towns.pop();S.unrest=8;
+  log(`The Jin sacked Qingshui (${d} against ${j}).`);bus.emit('modal',`<h2>The Jin sack Qingshui</h2><p>A Jin army of ${j} broke your defence of ${d}. Treasure, goods and a quarter of the people are gone${lost!=null?', and '+TOWNS[lost].n+' falls':''}. Garrisons, an army, allied towns, walls and tribute all help next time.</p><button class="btn red" data-close>Rebuild</button>`)}}
+
+export const GOALS=[['House 50 people',()=>pop()>=50,100],['Bring in your first planks',()=>S.made.planks,100],['Clear the tiger hills',()=>S.zones[1],150],['Fire your first porcelain',()=>S.made.porcelain,200],['Raise a house to the third level',()=>blds().some(b=>b.k=='house'&&b.l==3),250],['Win a town to your side',()=>S.towns.length>0,300],['Reach 600 people',()=>pop()>=600,0]];
+export function goals(){GOALS.forEach(([t,f,rw],i)=>{if(!S.goals[i]&&f()){S.goals[i]=1;S.coin+=rw;log('Goal met: '+t+(rw?'. The court sends '+rw+' cash.':''));bus.emit('toast','Goal met: '+t)}})}
+
+export function pickTale(){const i=(tnow()*7+S.y)%TALES.length;return TALES[i]}
+export function resolve(list,i,o){const msg=list[i].o[o][1](S);ranks();save();return msg}
+export {TALES,PETITIONS};
