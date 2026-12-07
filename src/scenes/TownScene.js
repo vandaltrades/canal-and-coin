@@ -5,33 +5,44 @@ import {B,GOODS} from '../data.js';
 import {SP,BLD,BIG,ITEM,WALK,seasonOf,T} from '../art.js';
 import {W,H,at,isW,bld,blds,done,porters,gatherers,place,why,ZONES,door} from '../town.js';
 import {ui} from '../ui.js';
+import {paint,sprinkle,K,vn} from '../ground.js';
+import {face} from '../chars.js';
 
 const DRAG={road:1,canal:1,house:1,paddy:1,tea:1,mulberry:1,bull:1};
 export default class TownScene extends Phaser.Scene{
  constructor(){super('town')}
  create(){this.ground=this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};
   this.cameras.main.setBounds(-64,-64,W*T+128,H*T+128);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
-  this.add.image(0,0,'tground').setOrigin(0).setDepth(0);
+  this.waterL=this.add.tileSprite(0,0,W*T,H*T,'water').setOrigin(0).setDepth(-2);this.add.image(0,0,'tground').setOrigin(0).setDepth(0);this.props={};this.lastMv=[0,1];
   this.hl=this.add.rectangle(0,0,T,T,0xfff0b4,.35).setOrigin(0).setDepth(9e5).setVisible(false);
   this.ring=this.add.circle(0,0,10,0,0).setStrokeStyle(1,0xfff0b4,.8).setDepth(9e5).setVisible(false);
-  this.heroC=this.add.container(0,0).setDepth(10);this.heroS=this.add.image(0,0,'sp_pc_'+S.path).setOrigin(.5,1);this.heroC.add(this.heroS);this.follow=[];for(let i=0;i<4;i++){const f=this.add.image(0,0,'w_sold0').setOrigin(.5,1).setVisible(false);this.follow.push(f)}
+  this.heroC=this.add.container(0,0).setDepth(10);this.heroS=this.add.image(0,0,'c_hero_'+S.path+'_down0').setOrigin(.5,1);this.heroC.add(this.heroS);this.follow=[];for(let i=0;i<4;i++){const f=this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1).setVisible(false);this.follow.push(f)}
   this.trail=[];this.hp={x:S.hero.x*T+16,y:S.hero.y*T+28};this.hpath=[];
   this.redrawAll();this.syncAll();
   this.cameras.main.startFollow(this.heroC,true,.15,.15);
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
   this.input.on('pointerdown',p=>this.down(p));this.input.on('pointermove',p=>this.move(p));this.input.on('pointerup',p=>this.up(p));
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
-  this.offs=[bus.on('ground',()=>this.dirty=1),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];
+  this.offs=[bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e)}else this.dirty=1}),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];
   bus.emit('scene','town')}
  // ---------- ground ----------
- tileImg(c,s){if(c.t=='G'||c.t=='F')return SP['g'+s+c.v];if(c.t=='S')return SP['s'+this.wf];if(isW(c))return SP['w'+this.wf];if(c.t=='B')return SP.sand;if(c.t=='H')return SP['hill'+s];if(c.t=='K')return SP.rock;return SP['g'+s+c.v]}
- drawTile(x,y){const c=at(x,y),g=this.gctx,s=seasonOf(S.m),px=x*T,py=y*T;g.drawImage(this.tileImg(c,s),px,py);
-  if(isW(c)||c.t=='S')for(let k=0;k<4;k++){const[dx,dy]=[[0,-1],[1,0],[0,1],[-1,0]][k];const n=at(x+dx,y+dy);if(!n||isW(n)||n.t=='S')continue;if(c.t=='S')g.drawImage(SP['foam'+this.wf+k],px,py);else g.drawImage(SP[(c.t=='C'?'stone':'bank')+s+k],px,py)}
-  if(c.road){if(isW(c)){const h=(at(x-1,y)||{}).road||(at(x+1,y)||{}).road;g.drawImage(h?SP.bridgeH:SP.bridgeV,px,py)}else{g.drawImage(SP.road,px,py);g.fillStyle='#8a7c62';for(const[dx,dy,rx,ry,rw,rh]of[[0,-1,0,0,32,2],[0,1,0,30,32,2],[-1,0,0,0,2,32],[1,0,30,0,2,32]]){const n=at(x+dx,y+dy);if(!n||!n.road)g.fillRect(px+rx,py+ry,rw,rh)}}}
-  if(c.wild){g.fillStyle='rgba(18,22,30,.42)';g.fillRect(px,py,T,T);if((x*7+y*3)%11==0){g.fillStyle='#f0c040';g.fillRect(px+12,py+14,2,1);g.fillRect(px+17,py+14,2,1)}}}
- redrawAll(){this.season=seasonOf(S.m);for(let y=0;y<H;y++)for(let x=0;x<W;x++)this.drawTile(x,y);this.ground.refresh();this.water=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(isW(c)||c.t=='S')this.water.push([x,y])}this.syncTrees()}
- syncTrees(){const s=seasonOf(S.m);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,c=at(x,y);const key=c.t=='F'?'sp_forest'+s+((x+y)%2):c.stump?'sp_stump'+s:null;let im=this.trees[i];
-  if(!key){if(im){im.destroy();delete this.trees[i]}continue}if(!im){im=this.trees[i]=this.add.image(x*T,(y+1)*T,key).setOrigin(0,1).setDepth((y+1)*T)}else if(im.texture.key!=key)im.setTexture(key);im.setTint(c.wild?0x8890a0:0xffffff)}
+ classOf(x,y){const c=at(x,y);if(!c)return K.grass;if(c.road&&!isW(c)&&c.t!='S')return K.dirt;switch(c.t){case'R':return K.water;case'C':return K.canal;case'S':return K.sea;case'B':return K.sand;case'H':case'K':{const d=this.hd?this.hd[y*W+x]:1;return d>=5?K.mtn:d>=3||c.t=='K'?K.rock:K.hill}}return K.grass}
+ heights(){const hd=this.hd=new Int8Array(W*H);const q=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(c.t=='H'||c.t=='K')hd[y*W+x]=99;else q.push([x,y])}
+  while(q.length){const[x,y]=q.shift();const d=hd[y*W+x];for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;const i=ny*W+nx;if(hd[i]>d+1){hd[i]=d+1;q.push([nx,ny])}}}for(let i=0;i<hd.length;i++)if(hd[i]==99)hd[i]=3}
+ heightAt(px,py){const hd=this.hd,fx=px/T-.5,fy=py/T-.5,x=Math.floor(fx),y=Math.floor(fy),tx=fx-x,ty=fy-y;const v=(i,j)=>{i=Math.max(0,Math.min(W-1,i));j=Math.max(0,Math.min(H-1,j));const c=at(i,j);return c.t=='H'||c.t=='K'?hd[j*W+i]:0};
+  const a=v(x,y),b=v(x+1,y),c=v(x,y+1),d=v(x+1,y+1);return a+(b-a)*tx+(c-a)*ty+(a-b-c+d)*tx*ty+(vn(px,py,22,31)-.5)*1.1+(vn(px,py,7,33)-.5)*.3}
+ paintRegion(x0,y0,x1,y1){if(!this.hd)this.heights();x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(W,x1);y1=Math.min(H,y1);const s=seasonOf(S.m),cf=(x,y)=>this.classOf(x,y),g=this.gctx;
+  paint(g,W,H,T,cf,s,x0,y0,x1,y1,(x,y)=>{const c=at(x,y);return c&&c.wild},(px,py)=>this.heightAt(px,py));sprinkle(g,W,H,T,cf,s,x0,y0,x1,y1);
+  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const c=at(x,y);if(c.road&&isW(c)){const h=(at(x-1,y)||{}).road||(at(x+1,y)||{}).road;g.drawImage(h?SP.bridgeH:SP.bridgeV,x*T,y*T)}}
+  this.ground.refresh()}
+ redrawAll(){this.season=seasonOf(S.m);this.paintRegion(0,0,W,H);this.syncTrees()}
+ syncTrees(){const s=seasonOf(S.m);const hsh=(x,y,k)=>{let h=(x*374761393+y*668265263+k*982451653)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296};
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,c=at(x,y);let key=null,ox=16,oy=T;const r=hsh(x,y,1);
+   if(c.t=='F'){key=c.t=='F'&&(r<.35||c.wild==1)?'pr_pine'+s+(r<.17?0:1):'pr_tree'+s+Math.floor(r*3);ox=8+Math.floor(hsh(x,y,2)*16);oy=T-2+Math.floor(hsh(x,y,3)*6)}
+   else if(c.stump)key='pr_stump';
+   else if(c.bi<0&&!c.road&&!isW(c)&&c.t!='S'){if((c.t=='G')&&r<.045)key='pr_bush'+s+Math.floor(hsh(x,y,4)*3);else if((c.t=='H'||c.t=='K')&&r<.04)key='pr_rock'+(r<.02?0:1);else if(c.t=='B'&&r<.05)key='pr_rock1'}
+   let im=this.props[i];if(!key){if(im){im.destroy();delete this.props[i]}continue}
+   if(!im){im=this.props[i]=this.add.image(x*T+ox,y*T+oy,key).setOrigin(.5,1).setDepth(y*T+oy)}else if(im.texture.key!=key)im.setTexture(key);im.setTint(c.wild?0x8890a0:0xffffff)}
   for(const z of ZONES){if(S.zones[z.id]){if(this.lairs[z.id]){this.lairs[z.id].destroy();delete this.lairs[z.id]}continue}if(!this.lairs[z.id])this.lairs[z.id]=this.add.image(z.lx*T,(z.ly+1)*T,z.k=='tiger'?'sp_lair_t':'sp_lair_b').setOrigin(0,1).setDepth((z.ly+1)*T)}}
  // ---------- buildings ----------
  texFor(b){const s=seasonOf(S.m),f=Math.floor(this.time.now/300)%3;
@@ -65,12 +76,12 @@ export default class TownScene extends Phaser.Scene{
   if(!prev.has(key(tx,ty)))return null;const p=[];let cur=[tx,ty];while(cur){p.push(cur);cur=prev.get(key(cur[0],cur[1]))}return p.reverse().slice(1)}
  heroUpdate(dt){const k=this.keys;let mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(ui.modalOpen)mx=my=0;const spd=110*dt;let moving=false;
   if(mx||my){this.hpath=[];const nx=this.hp.x+mx*spd,ny=this.hp.y+my*spd;const cx=Math.floor(this.hp.x/T),cy=Math.floor((this.hp.y-4)/T);
-   const tx=Math.floor((nx+mx*6)/T),ty=Math.floor((ny-4+my*4)/T);if(tx==cx&&ty==cy||this.walkable(tx,cy,cx,cy)&&this.walkable(cx,ty,cx,cy)&&this.walkable(tx,ty,cx,cy)){this.hp.x=nx;this.hp.y=ny}else if(this.walkable(tx,cy,cx,cy)&&mx)this.hp.x=nx;else if(this.walkable(cx,ty,cx,cy)&&my)this.hp.y=ny;moving=true;if(mx)this.heroS.setFlipX(mx<0);this.cameras.main.startFollow(this.heroC,true,.15,.15)}
-  else if(this.hpath.length){const[tx,ty]=this.hpath[0];const gx=tx*T+16,gy=ty*T+28,dx=gx-this.hp.x,dy=gy-this.hp.y,d=Math.hypot(dx,dy);if(d<=spd){this.hp.x=gx;this.hp.y=gy;this.hpath.shift();if(!this.hpath.length&&this.onArrive){this.onArrive();this.onArrive=null}}else{this.hp.x+=dx/d*spd;this.hp.y+=dy/d*spd;if(dx)this.heroS.setFlipX(dx<0)}moving=true}
-  this.heroC.setPosition(Math.round(this.hp.x),Math.round(this.hp.y)).setDepth(this.hp.y+1);this.heroS.y=moving?-(Math.floor(this.time.now/120)%2):0;
+   const tx=Math.floor((nx+mx*6)/T),ty=Math.floor((ny-4+my*4)/T);if(tx==cx&&ty==cy||this.walkable(tx,cy,cx,cy)&&this.walkable(cx,ty,cx,cy)&&this.walkable(tx,ty,cx,cy)){this.hp.x=nx;this.hp.y=ny}else if(this.walkable(tx,cy,cx,cy)&&mx)this.hp.x=nx;else if(this.walkable(cx,ty,cx,cy)&&my)this.hp.y=ny;moving=true;this.lastMv=[mx,my];this.cameras.main.startFollow(this.heroC,true,.15,.15)}
+  else if(this.hpath.length){const[tx,ty]=this.hpath[0];const gx=tx*T+16,gy=ty*T+28,dx=gx-this.hp.x,dy=gy-this.hp.y,d=Math.hypot(dx,dy);if(d<=spd){this.hp.x=gx;this.hp.y=gy;this.hpath.shift();if(!this.hpath.length&&this.onArrive){this.onArrive();this.onArrive=null}}else{this.hp.x+=dx/d*spd;this.hp.y+=dy/d*spd;this.lastMv=[dx,dy]}moving=true}
+  this.heroC.setPosition(Math.round(this.hp.x),Math.round(this.hp.y)).setDepth(this.hp.y+1);{const fr=face('hero_'+S.path,this.lastMv[0],this.lastMv[1],moving,this.time.now);this.heroS.setTexture(fr.k).setFlipX(fr.flip)}
   const tx=Math.floor(this.hp.x/T),ty=Math.floor((this.hp.y-4)/T);S.hero.x=tx;S.hero.y=ty;
   if(moving){const l=this.trail[this.trail.length-1];if(!l||Math.hypot(l[0]-this.hp.x,l[1]-this.hp.y)>10){this.trail.push([this.hp.x,this.hp.y]);if(this.trail.length>20)this.trail.shift()}}
-  const nf=Math.min(4,Math.ceil((S.party.yamen+S.party.biaoju+S.party.merc+S.party.army)/10));this.follow.forEach((f,i)=>{const p=this.trail[this.trail.length-3-i*3];f.setVisible(i<nf&&!!p);if(p){f.setPosition(Math.round(p[0]),Math.round(p[1])).setDepth(p[1]);f.setTexture('w_sold'+(Math.floor(this.time.now/200+i)%2))}});
+  const nf=Math.min(4,Math.ceil((S.party.yamen+S.party.biaoju+S.party.merc+S.party.army)/10));this.follow.forEach((f,i)=>{const p=this.trail[this.trail.length-3-i*3];f.setVisible(i<nf&&!!p);if(p){f.setPosition(Math.round(p[0]),Math.round(p[1])).setDepth(p[1]);{const q=this.trail[this.trail.length-2-i*3]||p;const fr=face('soldier',q[0]-p[0],q[1]-p[1],moving,this.time.now+i*70);f.setTexture(fr.k).setFlipX(fr.flip)}}});
   // inside a hall?
   const c=at(tx,ty);const inside=c&&c.bi>=0&&BIG[bld(c.bi).k]?bld(c.bi):null;if((inside&&inside.id)!=(this.inside&&this.inside.id)){this.inside=inside;bus.emit('inside',inside)}
   for(const id in this.vis){const v=this.vis[id];if(v.roof){const want=this.inside&&this.inside.id==id?.12:1;v.roof.alpha+=(want-v.roof.alpha)*Math.min(1,dt*8);v.inner.alpha=Math.min(1,(1-v.roof.alpha)/.8);v.pile.alpha=v.inner.alpha}}
@@ -90,23 +101,24 @@ export default class TownScene extends Phaser.Scene{
   const path=this.pathTo(t.x,t.y);if(path){this.hpath=path;this.cameras.main.startFollow(this.heroC,true,.15,.15)}ui.show({type:'tile',x:t.x,y:t.y})}
  // ---------- frame ----------
  update(time,delta){const dt=Math.min(.1,delta/1000);if(this.dirty){this.dirty=0;this.redrawAll()}
-  const wf=Math.floor(time/500)%3;if(wf!=this.wf){this.wf=wf;for(const[x,y]of this.water)this.drawTile(x,y);this.ground.refresh()}
+  if(this.dirtyR){for(const e of this.dirtyR)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3);this.dirtyR=null;this.syncTrees()}if(this.treesDirty){this.treesDirty=0;this.syncTrees()}
+  this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
   this.heroUpdate(dt);
   this.pileT=(this.pileT||0)-dt;const doP=this.pileT<=0;if(doP)this.pileT=.4;
   for(const b of blds()){const v=this.vis[b.id];if(!v)continue;if(v.img&&b.k!='yard'){const t=this.texFor(b);if(v.img.texture.key!=t)v.img.setTexture(t)}if(doP)this.piles(b,v)}
   // porters
-  while(this.pSpr.length<porters.length){const c=this.add.container(0,0);const w=this.add.image(0,0,'w_p00').setOrigin(.5,1);const it=this.add.image(0,-15,'i_logs').setOrigin(.5,1);c.add([w,it]);this.pSpr.push({c,w,it})}
+  while(this.pSpr.length<porters.length){const c=this.add.container(0,0);const w=this.add.image(0,0,'c_porter0_down0').setOrigin(.5,1);const it=this.add.image(-10,-11,'i_logs').setOrigin(.5,1);const it2=this.add.image(10,-11,'i_logs').setOrigin(.5,1);c.add([w,it,it2]);this.pSpr.push({c,w,it,it2})}
   while(this.pSpr.length>porters.length)this.pSpr.pop().c.destroy();
-  porters.forEach((p,i)=>{const s=this.pSpr[i];const x=p.x*T+16,y=p.y*T+24;s.c.setPosition(Math.round(x),Math.round(y)).setDepth(y);const moving=p.path.length>0;s.w.setTexture('w_p'+p.robe+(moving?Math.floor(time/180+i)%2:0)).setFlipX(p.dir<0);s.it.setVisible(!!p.carry);if(p.carry)s.it.setTexture('i_'+p.carry)});
+  porters.forEach((p,i)=>{const s=this.pSpr[i];const x=p.x*T+16,y=p.y*T+24;s.c.setPosition(Math.round(x),Math.round(y)).setDepth(y);const moving=p.path.length>0;const nx=p.path[0];const fr=face('porter'+(p.robe%7),nx?nx[0]-p.x:p.dir||0,nx?nx[1]-p.y:0,moving,time+i*90);s.w.setTexture(fr.k).setFlipX(fr.flip);for(const q of[s.it,s.it2]){q.setVisible(!!p.carry);if(p.carry)q.setTexture('i_'+p.carry)}});
   // woodcutters
   for(const id in this.gSpr)if(!gatherers[id]||!S.town.bl[id]){this.gSpr[id].c.destroy();delete this.gSpr[id]}
-  for(const id in gatherers){const a=gatherers[id];let s=this.gSpr[id];if(!s){const c=this.add.container(0,0);const w=this.add.image(0,0,'w_w50').setOrigin(.5,1);const it=this.add.image(4,-8,'i_logs').setOrigin(.5,1);c.add([w,it]);s=this.gSpr[id]={c,w,it}}
-   const x=a.x*T+16,y=a.y*T+26;s.c.setPosition(Math.round(x),Math.round(y)).setDepth(y+2);s.it.setVisible(!!a.carry);s.c.setVisible(a.st!='idle');s.w.setFlipX(a.dir<0);s.w.setTexture('w_w5'+(a.st=='work'?0:Math.floor(time/180)%2));s.w.y=a.st=='work'?-(Math.floor(time/250)%2)*2:0}
+  for(const id in gatherers){const a=gatherers[id];let s=this.gSpr[id];if(!s){const c=this.add.container(0,0);const w=this.add.image(0,0,'c_woodcutter_down0').setOrigin(.5,1);const it=this.add.image(8,-10,'i_logs').setOrigin(.5,1);c.add([w,it]);s=this.gSpr[id]={c,w,it}}
+   const x=a.x*T+16,y=a.y*T+26;s.c.setPosition(Math.round(x),Math.round(y)).setDepth(y+2);s.it.setVisible(!!a.carry);s.c.setVisible(a.st!='idle');{const fr=face('woodcutter',a.dir||1,0,a.st!='work',time);s.w.setTexture(fr.k).setFlipX(fr.flip)}s.w.y=a.st=='work'?-(Math.floor(time/250)%2)*2:0}
   this.folkUpdate(dt,time)}
  folkUpdate(dt,time){const want=Math.min(30,Math.floor(blds().reduce((a,b)=>a+(b.k=='house'?b.p:0),0)/12));const roads=[];if(this.folk.length<want){for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(at(x,y).road)roads.push([x,y])}
-  while(this.folk.length<want&&roads.length){const[x,y]=roads[Math.floor(Math.random()*roads.length)];this.folk.push({x,y,tx:x,ty:y,k:1,r:Math.floor(Math.random()*7),img:this.add.image(0,0,'w_w00').setOrigin(.5,1)})}
+  while(this.folk.length<want&&roads.length){const[x,y]=roads[Math.floor(Math.random()*roads.length)];this.folk.push({x,y,tx:x,ty:y,k:1,r:Math.floor(Math.random()*7),img:this.add.image(0,0,'c_folk0_down0').setOrigin(.5,1)})}
   while(this.folk.length>want)this.folk.pop().img.destroy();
   for(const f of this.folk){f.k+=dt*.9;if(f.k>=1){f.x=f.tx;f.y=f.ty;f.k=0;const o=[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy])=>{const c=at(f.x+dx,f.y+dy);return c&&c.road&&!(dx==-f.dx&&dy==-f.dy)});if(o.length){const[dx,dy]=o[Math.floor(Math.random()*o.length)];f.dx=dx;f.dy=dy;f.tx=f.x+dx;f.ty=f.y+dy}else{f.dx=-f.dx;f.dy=-f.dy}}
-   const x=(f.x+(f.tx-f.x)*f.k)*T+16+(f.r%3-1)*5,y=(f.y+(f.ty-f.y)*f.k)*T+22+(f.r%2)*6;f.img.setPosition(Math.round(x),Math.round(y)).setDepth(y).setTexture('w_w'+f.r+(Math.floor(time/200+f.r)%2)).setFlipX(f.tx<f.x)}}
+   const x=(f.x+(f.tx-f.x)*f.k)*T+16+(f.r%3-1)*5,y=(f.y+(f.ty-f.y)*f.k)*T+22+(f.r%2)*6;f.img.setPosition(Math.round(x),Math.round(y)).setDepth(y);{const fr=face('folk'+f.r,f.tx-f.x,f.ty-f.y,true,time*.8+f.r*100);f.img.setTexture(fr.k).setFlipX(fr.flip)}}}
  shutdown(){}
 }

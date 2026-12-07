@@ -68,9 +68,9 @@ export function why(k,x,y){const[w,h]=sz(k);
  if(k=='quarry'&&!adjT(fake,c=>(c.t=='H'||c.t=='K')&&!c.wild))return'Must touch a hill or rocky ground';
  const price=k=='road'&&isW(at(x,y))?Math.round(25*(1+S.infl)):cost(k);if(S.coin<price)return'Not enough cash ('+price+')';return''}
 export function place(k,x,y){const e=why(k,x,y);if(e)return e;const c=at(x,y);
- if(k=='bull'){S.coin-=cost(k);if(c.bi>=0)remove(bld(c.bi));else if(c.road){c.road=0;bus.emit('ground')}else if(c.t=='F'){c.t='G';addGood('logs',2);bus.emit('ground')}else if(c.t=='C'){c.t='G';bus.emit('ground')}return''}
- if(k=='canal'){c.t='C';S.coin-=cost(k);bus.emit('ground');return''}
- if(k=='road'){S.coin-=isW(c)?Math.round(25*(1+S.infl)):cost(k);c.road=1;bus.emit('ground');return''}
+ if(k=='bull'){S.coin-=cost(k);if(c.bi>=0)remove(bld(c.bi));else if(c.road){c.road=0;bus.emit('ground',{x,y})}else if(c.t=='F'){c.t='G';addGood('logs',2);bus.emit('ground',{x,y})}else if(c.t=='C'){c.t='G';bus.emit('ground',{x,y})}return''}
+ if(k=='canal'){c.t='C';S.coin-=cost(k);bus.emit('ground',{x,y});return''}
+ if(k=='road'){S.coin-=isW(c)?Math.round(25*(1+S.infl)):cost(k);c.road=1;bus.emit('ground',{x,y});return''}
  S.coin-=cost(k);add(k,x,y);return''}
 
 // ---------- roads and paths ----------
@@ -116,7 +116,7 @@ function gatherUpdate(b,dt,staff){let a=gatherers[b.id];if(!a)a=gatherers[b.id]=
  if(a.st=='idle'){if(b.out>=4)return;let best=null,bd=99;for(let j=-5;j<=5;j++)for(let i=-5;i<=5;i++){const c=at(b.x+i,b.y+j);if(!c||c.t!='F'||c.wild||c.bi>=0||c.res)continue;const d=Math.abs(i)+Math.abs(j);if(d<bd){bd=d;best=[b.x+i,b.y+j]}}
   if(!best){a.none=1;return}a.none=0;at(best[0],best[1]).res=1;a.tx=best[0];a.ty=best[1];a.st='out'}
  else if(a.st=='out'||a.st=='back'){const tx=a.st=='out'?a.tx:b.x,ty=a.st=='out'?a.ty:b.y;const dx=tx-a.x,dy=ty-a.y,d=Math.hypot(dx,dy);if(d<spd*dt){a.x=tx;a.y=ty;if(a.st=='out'){a.st='work';a.t=Math.max(2,MONTH_S/B[b.k].rate-2*bd(a,b)/spd)}else{a.st='idle';a.carry=0;b.out++}}else{a.x+=dx/d*spd*dt;a.y+=dy/d*spd*dt;a.dir=dx<0?-1:1}}
- else if(a.st=='work'){a.t-=dt*Math.max(.25,staff);if(a.t<=0){const c=at(a.tx,a.ty);c.res=0;c.wood=(c.wood??4)-1;if(c.wood<=0){c.t='G';c.stump=6;c.wood=4;bus.emit('ground')}a.st='back';a.carry=1}}}
+ else if(a.st=='work'){a.t-=dt*Math.max(.25,staff);if(a.t<=0){const c=at(a.tx,a.ty);c.res=0;c.wood=(c.wood??4)-1;if(c.wood<=0){c.t='G';c.stump=6;c.wood=4;bus.emit('ground',{trees:1})}a.st='back';a.carry=1}}}
 const bd=(a,b)=>Math.hypot(a.tx-b.x,a.ty-b.y);
 
 // ---------- the moment-to-moment economy ----------
@@ -153,7 +153,7 @@ export function monthly(){const rep={tax:0,com:0,trade:0,up:0,trib:0,imp:0,towns
  for(const g of GOODS)S.price[g]=Math.max(BASE[g]*.5,Math.min(BASE[g]*1.8,S.price[g]+(BASE[g]-S.price[g])*.1+BASE[g]*(Math.random()-.5)*.1));
  for(const b of blds())if(done(b)&&B[b.k].w)rep.up+=(B[b.k].kind=='service'?3:1)*(1+S.infl);
  rep.up+=porters.length*(S.porterPay?.3:.15)+S.party.yamen*.3+S.party.merc*1.2+S.party.army*.6;
- for(const c of S.town.t)if(c.stump){c.stump--;if(c.stump<=0){c.t='F';c.stump=0;bus.emit('ground')}}
+ for(const c of S.town.t)if(c.stump){c.stump--;if(c.stump<=0){c.t='F';c.stump=0;bus.emit('ground',{trees:1})}}
  S.traded+=rep.trade;S.coin+=rep.tax+rep.com+rep.trade-rep.up-rep.imp;S.rep_last=rep;
  if(S.feeCut>0)S.feeCut--;if(S.truce>0)S.truce--;
  const R=totals();let cov=0,hs=0;for(const h of blds())if(h.k=='house'&&h.p>0){hs++;if(cover(h.x,h.y,['temple','academy']))cov++}
