@@ -218,10 +218,12 @@ function hall(k,w,h,o){const W=w*32,H=h*32,HT=H+28,doorX=Math.floor(w/2)*32+16;
 const BIG={};
 BIG.yamen=hall('yamen',4,3,{roof:ROOF.dark,fur:(d,W,H,dx)=>{const{r,p,ci}=d;r(dx-6,40,12,H-45,'#b8342a');r(dx-30,24,60,14,'#8a2420');r(dx-30,24,60,2,'#a83a30');r(dx-18,26,36,9,'#5a3a22');r(dx-18,30,36,5,'#b8342a');r(dx-14,27,4,2,'#e0a63a');r(dx+8,26,2,3,'#1d1d1d');r(dx-20,4,40,10,'#1d1d1d');for(let x=dx-16;x<dx+16;x+=6)r(x,7,3,4,'#e0a63a');
   ci(18,40,7,'#6b4430');ci(18,40,6,'#b8342a');ci(18,40,4,'#d8564a');r(12,47,2,8,'#5a3d22');r(23,47,2,8,'#5a3d22');for(let x=W-26;x<W-8;x+=4){r(x,26,1,22,'#6b4430');p(x,25,'#c8ccd0')}r(W-28,46,22,2,'#5a3d22');
-  d.X.drawImage(WALK.sold0,dx-26,44);d.X.drawImage(WALK.sold1,dx+14,44);r(10,H-26,16,10,'#8a5a32');r(10,H-26,16,2,'#a5703f')}});
+  r(10,H-26,16,10,'#8a5a32');r(10,H-26,16,2,'#a5703f')}});
+// people inside halls are full-size townsfolk placed by the town scene: [kind, x, feet y] relative to the hall
+export const INFOLK={yamen:[['soldier',60,64],['soldier',100,64]],teahouse:[['vendor',18,32],['folk0',14,50],['folk4',44,78],['folk6',54,48],['folk3',86,78]]};
 BIG.teahouse=hall('teahouse',3,3,{roof:ROOF.grey,floor:'#9a7048',fur:(d,W,H,dx)=>{const{r,p}=d;for(const[x,y]of[[12,32],[54,32],[12,62],[58,64]]){r(x-2,y+3,4,4,'#6b4430');r(x+20,y+3,4,4,'#6b4430');r(x,y,22,10,'#8a5a32');r(x,y,22,2,'#a5703f');r(x+8,y+2,5,4,'#e8e0cc');p(x+13,y+3,'#e8e0cc');p(x+3,y+3,'#8fc0a6');p(x+17,y+4,'#8fc0a6')}
-  r(W-30,24,26,8,'#6b4430');r(W-30,24,26,2,'#8a5a32');for(let x=W-28;x<W-8;x+=6){r(x,20,4,4,'#8a5a32');p(x+1,19,'#c2412d')}r(6,24,22,6,'#8a2420');d.X.drawImage(WALK.w20,10,14);r(22,18,4,3,'#e0a63a');
-  d.X.drawImage(WALK.w01,6,30);d.X.drawImage(WALK.w41,36,58);d.X.drawImage(WALK.w60,46,26);d.X.drawImage(WALK.w30,80,58)}});
+  r(W-30,24,26,8,'#6b4430');r(W-30,24,26,2,'#8a5a32');for(let x=W-28;x<W-8;x+=6){r(x,20,4,4,'#8a5a32');p(x+1,19,'#c2412d')}r(6,24,22,6,'#8a2420');r(22,18,4,3,'#e0a63a');
+  }});
 BIG.den=hall('den',3,3,{roof:ROOF.dark,floor:'#7a5038',fur:(d,W,H,dx)=>{const{r,p,ci}=d;for(const[x,y]of[[10,34],[56,34]]){r(x,y,26,14,'#5a2a1a');r(x,y,26,2,'#7a3a24');r(x+2,y+2,22,10,'#2f6a3a');for(let i=0;i<3;i++){r(x+5+i*6,y+5,4,4,'#f0e8d8');p(x+6+i*6,y+6,'#c2412d')}}
  for(const[x,y]of[[20,64],[44,66],[66,62]]){ci(x,y,6,'#8a5a32');ci(x,y,5,'#a5703f');ci(x,y,3,'#3a2a1a');p(x-1,y,'#6a4a20');p(x+1,y-1,'#3a3a20')}r(4,24,10,8,'#c2412d');r(W-14,24,10,8,'#c2412d')}});
 BIG.warehouse=hall('warehouse',3,3,{roof:ROOF.grey,floor:'#8a7a5a',fur:(d,W,H,dx)=>{const{r}=d;for(const y of[26,50,74]){r(6,y,W-12,3,'#6b4430');r(6,y,W-12,1,'#8a5a32')}}});
