@@ -52,6 +52,7 @@ export default class Life{
    const have=new Set(this.folk.map(f=>f.person.id));for(const p of cast)if(!have.has(p.id)){const f=this.spawn(p);if(f)this.folk.push(f)}}
   for(const f of this.folk){if(f.bub){f.bt-=dt;f.bub.setPosition(Math.round(f.x),Math.round(f.y-30));if(f.bt<=0){f.bub.destroy();f.bub=null}}
    if(f.talking){f.img.setTexture(face(f.key,f.lx||0,f.ly||1,false,0).k).setFlipX(face(f.key,f.lx||0,f.ly||1,false,0).flip);continue}
+   if(f.flee){const dx=f.fx-f.x,dy=f.fy-f.y,d=Math.hypot(dx,dy);if(d<4){f.flee=0;f.hid=1;f.inside=1e9;f.img.setVisible(false);if(f.bub){f.bub.destroy();f.bub=null}continue}const v=Math.min(d,98*dt);f.x+=dx/d*v;f.y+=dy/d*v;const fr=face(f.key,dx,dy,true,time*1.6);f.img.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(f.x),Math.round(f.y)).setDepth(f.y);continue}
    if(f.inside>0){f.inside-=dt;if(f.inside<=0){f.img.setVisible(true);f.wait=.5}continue}
    let tvx=0,tvy=0;
    if(f.wait>0){f.wait-=dt;if(f.wait<=0&&!f.path.length)this.pick(f)}
@@ -98,5 +99,9 @@ export default class Life{
    for(let i=0;i<5;i++){const b=sc.add.image(x0-dir*i*10,y0+Math.abs(i-2)*7,'l_bird0').setDepth(9e5-2).setFlipX(dir<0);const sh=sc.add.image(b.x,b.y+60,'l_bird0').setTint(0).setAlpha(.18).setDepth(5);
     this.birds.push({b,sh,dir,ph:i})}}
   for(let i=this.birds.length-1;i>=0;i--){const o=this.birds[i];o.b.x+=o.dir*60*dt;o.sh.x=o.b.x+10;o.b.setTexture('l_bird'+(Math.floor(time/180+o.ph)%2));o.sh.setTexture(o.b.texture.key);const v=sc.cameras.main.worldView;if(o.b.x<v.x-200||o.b.x>v.right+200){o.b.destroy();o.sh.destroy();this.birds.splice(i,1)}}}
+ // a raid: everyone runs for the nearest house and bars the door
+ panic(){const hs=blds().filter(b=>b.k=='house'&&done(b));for(const f of this.folk){if(!f.img.visible||f.talking)continue;let best=null,bd=1e9;for(const h of hs){const d=door(h);if(!d)continue;const dd=Math.hypot(d[0]*T+16-f.x,d[1]*T+16-f.y);if(dd<bd){bd=dd;best=d}}
+  if(best){f.flee=1;f.fx=best[0]*T+16;f.fy=best[1]*T+18;f.path=[];this.say(f,'bang',1.2)}}for(const e of this.extra)if(e.k=='kid'||e.k=='hen'){e.img.setVisible(false);e.hidden=1}}
+ allClear(){for(const f of this.folk){if(f.flee||f.hid){f.flee=0;f.hid=0;f.inside=.5+Math.random()*3}}for(const e of this.extra)if(e.hidden){e.img.setVisible(true);e.hidden=0}}
  destroy(){for(const f of this.folk){f.img.destroy();if(f.bub)f.bub.destroy()}for(const e of this.extra)e.img.destroy();for(const b of this.boats)b.img.destroy();for(const o of this.birds){o.b.destroy();o.sh.destroy()}this.folk=[];this.extra=[];this.boats=[];this.birds=[]}
 }

@@ -1,0 +1,61 @@
+// raid.js: bandits come in person. They march in from the edge of the map, go for your stores and houses,
+// cut down anyone they catch, and run off with what they carry. Villagers flee indoors; yamen soldiers and
+// escorts pour out of the yamen; the hero fights anyone who comes within reach.
+import {S,log,bus} from './state.js';
+import {T} from './art.js';
+import {face} from './chars.js';
+import {W,H,at,blds,done,takeGood,totals,bld} from './town.js';
+import {lv,grow} from './quests.js';
+
+const SLASH=(()=>{const c=document.createElement('canvas');c.width=22;c.height=22;const x=c.getContext('2d');x.strokeStyle='#ffffff';x.lineWidth=2;x.beginPath();x.arc(11,11,8,-2.4,.2);x.stroke();x.strokeStyle='rgba(255,230,160,.8)';x.lineWidth=1;x.beginPath();x.arc(11,11,6,-2.2,0);x.stroke();return c})();
+export function raidTextures(add){add('fx_slash',SLASH)}
+
+export class Raid{
+ constructor(sc,en){this.sc=sc;this.en=en;this.t=0;this.units=[];this.kills=0;this.lost=0;this.stolen={};this.dead=[];this.over=false;this.heroCD=0;this.heroHP=100;
+  // where they come from: the end of a road at the map edge
+  const ends=[];for(let x=1;x<W-1;x++){if(at(x,1)&&at(x,1).road)ends.push([x,0]);if(at(x,H-2)&&at(x,H-2).road)ends.push([x,H-1])}for(let y=1;y<H-1;y++){if(at(1,y)&&at(1,y).road)ends.push([0,y]);if(at(W-2,y)&&at(W-2,y).road)ends.push([W-1,y])}
+  const e=ends.length?ends[Math.floor(Math.random()*ends.length)]:[0,14];this.edge=[e[0]*T+16,e[1]*T+24];
+  const dir=e[0]==0?'west':e[0]==W-1?'east':e[1]==0?'north':'south';
+  const n=Math.max(4,Math.min(12,Math.round(en.str/7)));for(let i=0;i<n;i++)this.spawn('bandit',this.edge[0]+(Math.random()-.5)*50,this.edge[1]+(Math.random()-.5)*50,{hp:30+en.str/4,dmg:6+en.str/12,spd:44+Math.random()*10});
+  // defenders: yamen soldiers and escorts muster at the yamen gate
+  const ym=blds().find(b=>b.k=='yamen');const gx=ym?(ym.x+ym.w/2)*T:24*T,gy=ym?(ym.y+ym.h)*T+24:15*T;const P=S.party;
+  const ns=Math.min(10,Math.ceil((P.yamen||0)/5)),ne=Math.min(6,Math.ceil((P.biaoju||0)/5)),na=Math.min(8,Math.ceil((P.army||0)/10));
+  for(let i=0;i<ns;i++)this.spawn('soldier',gx+(i%5-2)*14,gy+Math.floor(i/5)*12,{hp:40,dmg:7,spd:52,side:1,per:5,pool:'yamen'});
+  for(let i=0;i<ne;i++)this.spawn('escort',gx+(i%3-1)*14,gy+20+Math.floor(i/3)*12,{hp:55,dmg:10,spd:56,side:1,per:5,pool:'biaoju'});
+  for(let i=0;i<na;i++)this.spawn('soldier',gx+(i%4-1.5)*14,gy+40+Math.floor(i/4)*12,{hp:50,dmg:9,spd:50,side:1,per:10,pool:'army'});
+  sc.life&&sc.life.panic();log(`Bandits! ${n} of them come down the ${dir} road. The people flee indoors.`);bus.emit('toast',`Bandits raid from the ${dir}! Fight them off.`)}
+ spawn(k,x,y,o){const img=this.sc.add.image(x,y,'c_'+k+'_downi').setOrigin(.5,1);const bar=this.sc.add.rectangle(x,y-36,18,3,o.side?0x4f9a52:0xc2412d).setOrigin(.5).setDepth(9e5);
+  this.units.push({k,x,y,img,bar,hp:o.hp,max:o.hp,dmg:o.dmg,spd:o.spd,side:o.side||0,cd:Math.random()*.6,carry:0,state:'in',per:o.per,pool:o.pool,tx:x,ty:y})}
+ foes(u){return this.units.filter(v=>v.hp>0&&v.side!=u.side)}
+ nearest(u,list){let b=null,bd=1e9;for(const v of list){const d=Math.hypot(v.x-u.x,v.y-u.y);if(d<bd){bd=d;b=v}}return[b,bd]}
+ hit(v,dmg,from){v.hp-=dmg;v.img.setTintFill(0xffffff);this.sc.time.delayedCall(80,()=>v.img&&v.img.active&&v.img.clearTint());const s=this.sc.add.image((v.x+from.x)/2,v.y-18,'fx_slash').setDepth(9e5).setFlipX(from.x>v.x);this.sc.tweens.add({targets:s,alpha:0,duration:220,onComplete:()=>s.destroy()});
+  if(v.hp<=0){v.bar.destroy();this.sc.tweens.add({targets:v.img,angle:v.x<from.x?-90:90,alpha:.0,y:v.y+4,duration:900,delay:300,onComplete:()=>v.img.destroy()});
+   if(v.side==0){this.kills++;if(v.carry)for(const g in v.loot||{})this.stolen[g]=(this.stolen[g]||0)-v.loot[g]}else{this.lost++;if(v.pool)S.party[v.pool]=Math.max(0,S.party[v.pool]-v.per)}}}
+ target(u){// bandits go for the richest building: stores first, then houses
+  const st=blds().filter(b=>done(b)&&(b.k=='yard'||b.k=='warehouse'||b.k=='yamen'||b.k=='market'||b.k=='house'));if(!st.length)return null;let best=null,bd=1e9;for(const b of st){const cx=(b.x+b.w/2)*T,cy=(b.y+b.h)*T+6;const w=b.k=='house'?1.6:1;const d=Math.hypot(cx-u.x,cy-u.y)*w;if(d<bd){bd=d;best={b,x:cx,y:cy}}}return best}
+ update(dt,time,hero){if(this.over)return;this.t+=dt;const live=this.units.filter(u=>u.hp>0);
+  for(const u of live){u.cd-=dt;let mx=0,my=0;const foes=this.foes(u);let[f,fd]=this.nearest(u,foes);
+   // the hero counts as a defender
+   if(u.side==0&&this.heroHP>0){const hd=Math.hypot(hero.x-u.x,hero.y-u.y);if(hd<fd){f={x:hero.x,y:hero.y,hero:1};fd=hd}}
+   if(u.side==0&&u.state=='flee'){mx=this.edge[0]-u.x;my=this.edge[1]-u.y;if(Math.hypot(mx,my)<20){u.hp=0;u.img.destroy();u.bar.destroy();u.gone=1;continue}}
+   else if(f&&fd<22){if(u.cd<=0){u.cd=.8+Math.random()*.3;if(f.hero){this.heroHP-=u.dmg*.6;this.sc.heroS.setTintFill(0xff6060);this.sc.time.delayedCall(90,()=>this.sc.heroS.clearTint());if(this.heroHP<=0){log('You are struck down and carried to the yamen.');bus.emit('toast','You are wounded! The fight goes on without you.')}}else this.hit(f,u.dmg,u)}}
+   else if(f&&(u.side==1||fd<70)){mx=f.x-u.x;my=f.y-u.y}
+   else if(u.side==0){// go loot
+    if(!u.goal||u.goal.b&&!bld(u.goal.b.id))u.goal=this.target(u);if(u.goal){mx=u.goal.x-u.x;my=u.goal.y-u.y;if(Math.hypot(mx,my)<16){mx=my=0;u.lt=(u.lt||0)+dt;
+     if(u.lt>1.2){u.lt=0;const t=totals();const gs=Object.keys(t).filter(g=>t[g]>0);if(gs.length&&u.carry<6){const g=gs[Math.floor(Math.random()*gs.length)];if(takeGood(g,1)){u.carry++;u.loot=u.loot||{};u.loot[g]=(u.loot[g]||0)+1;this.stolen[g]=(this.stolen[g]||0)+1}}else u.carry=6;
+      if(u.goal.b.k=='house'&&u.goal.b.p>0&&Math.random()<.25){u.goal.b.p=Math.max(0,u.goal.b.p-1);this.dead.push(1)}if(u.carry>=6)u.state='flee'}}}}
+   const d=Math.hypot(mx,my);if(d>1){const v=Math.min(d,u.spd*dt*(u.carry?.8:1));u.x+=mx/d*v;u.y+=my/d*v}
+   const fr=face(u.k,mx,my,d>1,time+u.x);u.img.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(u.x),Math.round(u.y)).setDepth(u.y);u.bar.setPosition(Math.round(u.x),Math.round(u.y-38)).setScale(Math.max(0,u.hp/u.max),1)}
+  // the hero strikes anyone in reach
+  this.heroCD-=dt;if(this.heroHP>0&&this.heroCD<=0){const bs=this.units.filter(u=>u.hp>0&&u.side==0);const[b,bd]=this.nearest(hero,bs);if(b&&bd<34){this.heroCD=S.path=='wu'?.45:.7;const dmg=(S.path=='wu'?22:12)*(1+lv('valor')*.15);this.hit(b,dmg,hero);this.heroHits=(this.heroHits||0)+1}}
+  // bandits whose comrades have fallen lose heart
+  const bl=this.units.filter(u=>u.hp>0&&u.side==0),start=this.units.filter(u=>u.side==0).length;if(bl.length&&bl.length<=start*.35)for(const u of bl)u.state='flee';
+  if(!bl.length||this.t>150)this.end()}
+ end(){if(this.over)return;this.over=true;for(const u of this.units){if(u.img&&u.img.active&&u.hp>0){this.sc.tweens.add({targets:u.img,alpha:0,duration:600,onComplete:()=>u.img.destroy()})}if(u.bar&&u.bar.active)u.bar.destroy()}
+  const lostG=Object.entries(this.stolen).filter(([,n])=>n>0);let restored=0;for(const[g,n]of Object.entries(this.stolen))if(n<0)restored-=n;
+  const won=this.kills>=this.units.filter(u=>u.side==0).length*.5;const bounty=this.kills*Math.round(4+this.en.str/10);S.coin+=bounty;
+  if(won){S.wins++;S.rep.outlaw=Math.max(0,S.rep.outlaw-4);S.rep.people=Math.min(100,S.rep.people+3);S.happy=Math.min(100,S.happy+3)}else{S.happy=Math.max(0,S.happy-6);S.rep.outlaw=Math.min(100,S.rep.outlaw+3)}
+  if(this.heroHits)grow('valor',Math.min(20,4+this.heroHits));
+  const msg=`${won?'The bandits are driven off':'The bandits got away with plunder'}. ${this.kills} bandits fell, ${this.lost} of your men lost${this.dead.length?', '+this.dead.length+' villagers killed':''}. `+(lostG.length?'Stolen: '+lostG.map(([g,n])=>n+' '+g).join(', ')+'.':'Nothing was stolen.')+(bounty?' Bounty on the dead: '+bounty+' cash.':'');
+  log(msg);bus.emit('toast',won?'Raid repelled!':'The raiders escaped.');this.sc.life&&this.sc.life.allClear();this.heroHP=100;this.done=1;bus.emit('raidOver',{won,msg})}
+ destroy(){for(const u of this.units){if(u.img&&u.img.active)u.img.destroy();if(u.bar&&u.bar.active)u.bar.destroy()}}}
