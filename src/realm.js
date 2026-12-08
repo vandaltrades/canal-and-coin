@@ -48,7 +48,7 @@ export function genRealm(){RT.length=0;const g=rnd(20240);for(let i=0;i<RW*RH;i+
  // the hero sets out from a road tile beside each town
  for(const tw of TOWNS)tw.gate=gateOf(tw)}
 export function gateOf(tw){let best=null;for(let y=tw.y-1;y<=tw.y+2;y++)for(let x=tw.x-1;x<=tw.x+2;x++){const c=rat(x,y);if(!c||c.t=='T'||!passable(x,y))continue;const s=(c.road?0:5)+(y==tw.y+2?0:1);if(!best||s<best[2])best=[x,y,s]}return best?[best[0],best[1]]:[tw.x,tw.y+2]}
-function cheapest(a,b,costf){const N=RW*RH,dist=new Float64Array(N).fill(1e18),prev=new Int32Array(N).fill(-1),k0=a[1]*RW+a[0],goal=b[1]*RW+b[0];dist[k0]=0;
+export function cheapest(a,b,costf){const N=RW*RH,dist=new Float64Array(N).fill(1e18),prev=new Int32Array(N).fill(-1),k0=a[1]*RW+a[0],goal=b[1]*RW+b[0];dist[k0]=0;
  const h=[[0,k0]];const push=e=>{h.push(e);let i=h.length-1;while(i>0){const p=(i-1)>>1;if(h[p][0]<=h[i][0])break;[h[p],h[i]]=[h[i],h[p]];i=p}};
  const pop=()=>{const top=h[0],last=h.pop();if(h.length){h[0]=last;let i=0;for(;;){const l=2*i+1,r=l+1;let m=i;if(l<h.length&&h[l][0]<h[m][0])m=l;if(r<h.length&&h[r][0]<h[m][0])m=r;if(m==i)break;[h[m],h[i]]=[h[i],h[m]];i=m}}return top};
  while(h.length){const[dk,k]=pop();if(dk>dist[k])continue;if(k==goal)break;const x=k%RW,y=(k/RW)|0;

@@ -2,6 +2,7 @@
 import {S,bus,save,log} from './state.js';
 import * as R from './rumours.js';
 import * as RV from './rival.js';
+import * as CV from './convoy.js';
 import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP,MONTH_S} from './data.js';
 import {BLD,SP,BIG} from './art.js';
 import {landName} from './land.js';
@@ -135,7 +136,7 @@ function storesP(){const t=totals();let h='<h2>Stores and treasury</h2><table><t
 function realmP(){let h='<h2>The realm, '+S.y+'</h2>'+row('Jin threat',Math.round(S.jin)+'%',S.jin>75?'bad':'')+row('Next Jin army',jinPower())+row('Your defence',defense(),defense()<jinPower()?'bad':'ok');
  const P=S.party;h+='<h3>Your party</h3>'+row('Hero',S.path=='wu'?25:10)+(S.hero.bonus?row('Companions',S.hero.bonus):'')+row('Yamen soldiers (x1)',P.yamen)+row('Biaoju escorts (x2)',P.biaoju)+row('Mercenaries (x3)',P.merc)+row('Army (x2)',P.army)+row('<b>Strength</b>','<b>'+strength()+'</b>');
  h+='<h3>Towns</h3>'+TOWNS.filter(t=>!t.home).map(t=>{const own=S.towns.includes(TOWNS.indexOf(t));return`<div class="row"><span>${esc(t.n)} ${own?'<small class="ok">yours</small>':t.jin?'<small class="bad">Jin</small>':''}</span><span><button class="mini" data-act="goto" data-x="${t.x}" data-y="${t.y+1}">Travel</button></span></div>`}).join('');
- h+='<h3>Rumours you follow</h3>'+leadsList();h+='<h3>Lairs</h3>'+LAIRS.map(L=>row(esc(L.n),S.lairs[L.id]?'<span class="ok">cleared</span>':'strength '+L.str)).join('');return h}
+ h+='<h3>Your caravans</h3>'+CV.convoys().map(c=>row(esc(TOWNS.find(t=>t.id==c.to).n),(c.st=='out'?'going, ':'coming home, ')+CV.daysLeft(c)+' days')).join('')+`<p><button class="btn" data-act="cvform" ${S.visiting?'disabled':''}>Send a caravan from Qingshui</button></p>`;h+='<h3>Rumours you follow</h3>'+leadsList();h+='<h3>Lairs</h3>'+LAIRS.map(L=>row(esc(L.n),S.lairs[L.id]?'<span class="ok">cleared</span>':'strength '+L.str)).join('');return h}
 function ledger(){const pa=PATHS[S.path];let h=`<h2>Ledger</h2><h3>${pa.n}: ${pa.p}</h3><p>${pa.bonus}</p>`+pa.ranks.map(([t,,c],i)=>`<div class="goal ${i<=S.rank?'done':''}">${i<=S.rank?'&#10003;':'&#9675;'} ${t}${c&&i>S.rank?' <small>('+c+')</small>':''}</div>`).join('');
  h+='<h3>How the world sees you</h3>'+[['The people','people','#4f9a52'],['The court','court','#3b5590'],['Merchants','merch','#e0a63a'],['Outlaws','outlaw','#5a3a3a']].map(([n,k,c])=>row(n,bar(S.rep[k],c)+' '+Math.round(S.rep[k]))).join('');
  h+='<h3>Goals</h3>'+GOALS.map(([t,,rw],i)=>`<div class="goal ${S.goals[i]?'done':''}">${S.goals[i]?'&#10003;':'&#9675;'} ${t}${rw?' (+'+rw+')':''}</div>`).join('');
@@ -178,6 +179,7 @@ export function initUI(start){
   else if(a=='throne')msg=throne(b.dataset.m);
   else if(a=='enter')bus.emit('enterTown');
   else if(a=='city')bus.emit('enterCity',tw.id);
+  else if(a=='cvform'){ui.cv=ui.cv||{route:'road',escort:'guards',cargo:{}};ui.modal(CV.formHTML(ui.cv));return}
   else if(a=='rival')msg=RV.move(b.dataset.m);
   else if(a=='follow')msg=R.follow(TOWNS.find(t=>t.id==b.dataset.t));
   else if(a=='qboard'){const q=boardFor(tw);if(q){takeBoard(tw,q);msg='Task taken: '+q.ask}}
@@ -188,6 +190,8 @@ export function initUI(start){
   else if(a=='print'){S.coin+=300;S.notes+=300;S.infl+=.01}else if(a=='redeem'){S.coin-=315;S.notes-=300;S.infl=Math.max(0,S.infl-.01)}
   else if(a=='reset'){ui.modal('<h2>Start over?</h2><p>Your current game will be lost.</p><div class="btns"><button class="btn red" data-new>Start a new game</button><button class="btn" data-close>Cancel</button></div>');return}
   save();ui.toast(msg);ui.refresh()});
+ $('#modal').addEventListener('change',e=>{const t=e.target;if(!ui.cv)return;if(t.dataset.cv=='to'){ui.cv.to=t.value;ui.cv.route='road';ui.modal(CV.formHTML(ui.cv))}else if(t.name=='route')ui.cv.route=t.value;else if(t.name=='esc')ui.cv.escort=t.value;else if(t.dataset.g)ui.cv.cargo[t.dataset.g]=Math.max(0,Math.floor(+t.value||0))});
+ $('#modal').addEventListener('click',e=>{const fx=e.target.closest('[data-fx]');if(fx&&fx.dataset.fx=='cvsend'&&ui.cv){document.querySelectorAll('#modal input[data-g]').forEach(i=>ui.cv.cargo[i.dataset.g]=Math.max(0,Math.floor(+i.value||0)));const m=CV.send(ui.cv);ui.toast(m);if(m.startsWith('The caravan')){ui.cv.cargo={};ui.close()}return}});
  $('#modal').addEventListener('click',e=>{const tk=e.target.closest('[data-talk]');if(tk&&ui.onTalk){ui.onTalk(tk.dataset.talk);return}if(e.target.closest('[data-close]'))ui.close();const bb=e.target.closest('[data-b]');if(bb&&ui.onBattle)ui.onBattle(bb.dataset.b);if(e.target.closest('[data-new]'))ui.title(null);const pc=e.target.closest('.pc');if(pc){newGame(pc.dataset.path);ui.close();start(true)}if(e.target.closest('[data-continue]')){ui.close();start(false)}});
  setInterval(()=>{if(!ui.modalOpen){top();if(ui.tab!='stores')pane()}},700)}
 export function chooseHTML(){return`<h2>Who are you?</h2><p>It is 1120. Emperor Huizong rules from Kaifeng, and beyond the Liao frontier the Jurchen Jin are rising. You are the new prefect of Qingshui, a river town by the sea. Pick the life you begin with. Each leads up its own ladder of ranks, and any of them can end on the Dragon Throne.</p><div class="pick">${Object.entries(PATHS).map(([k,v])=>`<button class="pc" data-path="${k}"><img src="${SP['pc_'+k].toDataURL()}" alt=""><b>${v.n}</b><span>${v.p}</span><small>${v.bonus}</small></button>`).join('')}</div>`}
