@@ -38,7 +38,7 @@ export class Raid{
    // the hero counts as a defender
    if(u.side==0&&this.heroHP>0){const hd=Math.hypot(hero.x-u.x,hero.y-u.y);if(hd<fd){f={x:hero.x,y:hero.y,hero:1};fd=hd}}
    if(u.side==0&&u.state=='flee'){mx=this.edge[0]-u.x;my=this.edge[1]-u.y;if(Math.hypot(mx,my)<20){u.hp=0;u.img.destroy();u.bar.destroy();u.gone=1;continue}}
-   else if(f&&fd<22){if(u.cd<=0){u.cd=.8+Math.random()*.3;if(f.hero){this.heroHP-=u.dmg*.6;this.sc.heroS.setTintFill(0xff6060);this.sc.time.delayedCall(90,()=>this.sc.heroS.clearTint());if(this.heroHP<=0){log('You are struck down and carried to the yamen.');bus.emit('toast','You are wounded! The fight goes on without you.')}}else this.hit(f,u.dmg,u)}}
+   else if(f&&fd<22){if(u.cd<=0){u.cd=.8+Math.random()*.3;if(f.hero){this.heroHP-=u.dmg*.6;this.sc.heroS.setTintFill(0xff6060);this.sc.time.delayedCall(90,()=>this.sc.heroS.clearTint());if(this.heroHP<=0){const ym=blds().find(b=>b.k=='yamen');if(ym){hero.x=(ym.x+ym.w/2)*T;hero.y=(ym.y+ym.h)*T+20}log('You are struck down and carried to the yamen.');bus.emit('toast','You are wounded! The fight goes on without you.')}}else this.hit(f,u.dmg,u)}}
    else if(f&&(u.side==1||fd<70)){mx=f.x-u.x;my=f.y-u.y}
    else if(u.side==0){// go loot
     if(!u.goal||u.goal.b&&!bld(u.goal.b.id))u.goal=this.target(u);if(u.goal){mx=u.goal.x-u.x;my=u.goal.y-u.y;if(Math.hypot(mx,my)<16){mx=my=0;u.lt=(u.lt||0)+dt;
@@ -46,6 +46,8 @@ export class Raid{
       if(u.goal.b.k=='house'&&u.goal.b.p>0&&Math.random()<.25){u.goal.b.p=Math.max(0,u.goal.b.p-1);this.dead.push(1)}if(u.carry>=6)u.state='flee'}}}}
    const d=Math.hypot(mx,my);if(d>1){const v=Math.min(d,u.spd*dt*(u.carry?.8:1));u.x+=mx/d*v;u.y+=my/d*v}
    const fr=face(u.k,mx,my,d>1,time+u.x);u.img.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(u.x),Math.round(u.y)).setDepth(u.y);u.bar.setPosition(Math.round(u.x),Math.round(u.y-38)).setScale(Math.max(0,u.hp/u.max),1)}
+  if(!this.hbar){this.hbg=this.sc.add.rectangle(0,0,26,4,0x000000,.5).setDepth(9e5);this.hbar=this.sc.add.rectangle(0,0,24,2,0x4fc0ff).setOrigin(0,.5).setDepth(9e5+1)}
+  this.hbg.setPosition(Math.round(hero.x),Math.round(hero.y-44));this.hbar.setPosition(Math.round(hero.x-12),Math.round(hero.y-44)).setScale(Math.max(0,this.heroHP/100),1);
   // the hero strikes anyone in reach
   this.heroCD-=dt;if(this.heroHP>0&&this.heroCD<=0){const bs=this.units.filter(u=>u.hp>0&&u.side==0);const[b,bd]=this.nearest(hero,bs);if(b&&bd<34){this.heroCD=S.path=='wu'?.45:.7;const dmg=(S.path=='wu'?22:12)*(1+lv('valor')*.15);this.hit(b,dmg,hero);this.heroHits=(this.heroHits||0)+1}}
   // bandits whose comrades have fallen lose heart
@@ -57,5 +59,5 @@ export class Raid{
   if(won){S.wins++;S.rep.outlaw=Math.max(0,S.rep.outlaw-4);S.rep.people=Math.min(100,S.rep.people+3);S.happy=Math.min(100,S.happy+3)}else{S.happy=Math.max(0,S.happy-6);S.rep.outlaw=Math.min(100,S.rep.outlaw+3)}
   if(this.heroHits)grow('valor',Math.min(20,4+this.heroHits));
   const msg=`${won?'The bandits are driven off':'The bandits got away with plunder'}. ${this.kills} bandits fell, ${this.lost} of your men lost${this.dead.length?', '+this.dead.length+' villagers killed':''}. `+(lostG.length?'Stolen: '+lostG.map(([g,n])=>n+' '+g).join(', ')+'.':'Nothing was stolen.')+(bounty?' Bounty on the dead: '+bounty+' cash.':'');
-  log(msg);bus.emit('toast',won?'Raid repelled!':'The raiders escaped.');this.sc.life&&this.sc.life.allClear();this.heroHP=100;this.done=1;bus.emit('raidOver',{won,msg})}
- destroy(){for(const u of this.units){if(u.img&&u.img.active)u.img.destroy();if(u.bar&&u.bar.active)u.bar.destroy()}}}
+  log(msg);bus.emit('toast',won?'Raid repelled!':'The raiders escaped.');this.sc.life&&this.sc.life.allClear();this.heroHP=100;if(this.hbar){this.hbar.destroy();this.hbg.destroy()}this.done=1;bus.emit('raidOver',{won,msg})}
+ destroy(){if(this.hbar&&this.hbar.active){this.hbar.destroy();this.hbg.destroy()}for(const u of this.units){if(u.img&&u.img.active)u.img.destroy();if(u.bar&&u.bar.active)u.bar.destroy()}}}
