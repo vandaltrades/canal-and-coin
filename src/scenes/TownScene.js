@@ -7,11 +7,14 @@ import {W,H,at,isW,bld,blds,done,porters,gatherers,place,why,ZONES,door} from '.
 import {ui} from '../ui.js';
 import {paint,sprinkle,K,vn} from '../ground.js';
 import {face} from '../chars.js';
+import {realmStart,realmStep,realmReady} from '../painter.js';
 
+// painted town canvas survives trips to the realm; edits made while away are queued
+const TC={ref:null,key:-1,regions:[]};bus.on('ground',e=>{if(e&&e.x!=null)TC.regions.push(e)});
 const DRAG={road:1,canal:1,house:1,paddy:1,tea:1,mulberry:1,bull:1};
 export default class TownScene extends Phaser.Scene{
  constructor(){super('town')}
- create(){this.ground=this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};
+ create(){this.dead=0;this.events.once('shutdown',()=>{this.dead=1});this.leaving=0;this.ground=this.textures.exists('tground')?this.textures.get('tground'):this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};
   this.cameras.main.setBounds(-64,-64,W*T+128,H*T+128);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
   this.waterL=this.add.tileSprite(0,0,W*T,H*T,'water').setOrigin(0).setDepth(-2);this.add.image(0,0,'tground').setOrigin(0).setDepth(0);this.props={};this.lastMv=[0,1];
   this.hl=this.add.rectangle(0,0,T,T,0xfff0b4,.35).setOrigin(0).setDepth(9e5).setVisible(false);
@@ -23,7 +26,7 @@ export default class TownScene extends Phaser.Scene{
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
   this.input.on('pointerdown',p=>this.down(p));this.input.on('pointermove',p=>this.move(p));this.input.on('pointerup',p=>this.up(p));
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
-  this.offs=[bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e)}else this.dirty=1}),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];
+  this.offs=[bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e);TC.regions=[]}else this.dirty=1}),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];this.events.once('shutdown',()=>{this.offs.forEach(f=>f());for(const f of this.folk)f.img.destroy();this.folk=[];this.pSpr=[];this.gSpr={};this.props={};this.lairs={};this.vis={}});
   bus.emit('scene','town')}
  // ---------- ground ----------
  classOf(x,y){const c=at(x,y);if(!c)return K.grass;if(c.road&&!isW(c)&&c.t!='S')return K.dirt;switch(c.t){case'R':return K.water;case'C':return K.canal;case'S':return K.sea;case'B':return K.sand;case'H':case'K':{const d=this.hd?this.hd[y*W+x]:1;return d>=5?K.mtn:d>=3||c.t=='K'?K.rock:K.hill}}return K.grass}
@@ -35,7 +38,7 @@ export default class TownScene extends Phaser.Scene{
   paint(g,W,H,T,cf,s,x0,y0,x1,y1,(x,y)=>{const c=at(x,y);return c&&c.wild},(px,py)=>this.heightAt(px,py));sprinkle(g,W,H,T,cf,s,x0,y0,x1,y1);
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const c=at(x,y);if(c.road&&isW(c)){const h=(at(x-1,y)||{}).road||(at(x+1,y)||{}).road;g.drawImage(h?SP.bridgeH:SP.bridgeV,x*T,y*T)}}
   this.ground.refresh()}
- redrawAll(){this.season=seasonOf(S.m);this.paintRegion(0,0,W,H);this.syncTrees()}
+ redrawAll(){this.season=seasonOf(S.m);const key=this.season;if(TC.ref!==S.town.t||TC.key!==key){this.hd=null;this.paintRegion(0,0,W,H);TC.ref=S.town.t;TC.key=key}else if(TC.regions.length){for(const e of TC.regions)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3)}TC.regions=[];this.syncTrees()}
  syncTrees(){const s=seasonOf(S.m);const hsh=(x,y,k)=>{let h=(x*374761393+y*668265263+k*982451653)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296};
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,c=at(x,y);let key=null,ox=16,oy=T;const r=hsh(x,y,1);
    if(c.t=='F'){key=c.t=='F'&&(r<.35||c.wild==1)?'pr_pine'+s+(r<.17?0:1):'pr_tree'+s+Math.floor(r*3);ox=8+Math.floor(hsh(x,y,2)*16);oy=T-2+Math.floor(hsh(x,y,3)*6)}
@@ -85,7 +88,7 @@ export default class TownScene extends Phaser.Scene{
   // inside a hall?
   const c=at(tx,ty);const inside=c&&c.bi>=0&&BIG[bld(c.bi).k]?bld(c.bi):null;if((inside&&inside.id)!=(this.inside&&this.inside.id)){this.inside=inside;bus.emit('inside',inside)}
   for(const id in this.vis){const v=this.vis[id];if(v.roof){const want=this.inside&&this.inside.id==id?.12:1;v.roof.alpha+=(want-v.roof.alpha)*Math.min(1,dt*8);v.inner.alpha=Math.min(1,(1-v.roof.alpha)/.8);v.pile.alpha=v.inner.alpha}}
-  if(tx<=0||ty<=0||tx>=W-1||ty>=H-1){bus.emit('leaveTown')}}
+  if(!this.leaving&&(tx<=0||ty<=0||tx>=W-1||ty>=H-1)){this.leaving=1;this.time.delayedCall(1,()=>bus.emit('leaveTown'))}}
  // ---------- input ----------
  tile(p){const w=this.cameras.main.getWorldPoint(p.x,p.y);return{x:Math.floor(w.x/T),y:Math.floor(w.y/T)}}
  down(p){if(ui.modalOpen)return;this.dragStart={x:p.x,y:p.y,sx:this.cameras.main.scrollX,sy:this.cameras.main.scrollY,moved:0};const t=this.tile(p);
@@ -100,7 +103,8 @@ export default class TownScene extends Phaser.Scene{
   if(c.bi>=0){const b=bld(c.bi);ui.show({type:'building',id:b.id});if(BIG[b.k]&&!b.site){const dx=b.x+Math.floor(b.w/2),dy=b.y+b.h;const path=this.pathTo(dx,dy);if(path){this.hpath=path.concat([[dx,dy-1],[dx,dy-2]].filter(([x,y])=>at(x,y)&&at(x,y).bi==b.id))}}return}
   const path=this.pathTo(t.x,t.y);if(path){this.hpath=path;this.cameras.main.startFollow(this.heroC,true,.15,.15)}ui.show({type:'tile',x:t.x,y:t.y})}
  // ---------- frame ----------
- update(time,delta){const dt=Math.min(.1,delta/1000);if(this.dirty){this.dirty=0;this.redrawAll()}
+ update(time,delta){if(this.dead)return;const dt=Math.min(.1,delta/1000);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
+  if(time>4000&&!realmReady()){realmStart(this.textures);realmStep(7)}
   if(this.dirtyR){for(const e of this.dirtyR)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3);this.dirtyR=null;this.syncTrees()}if(this.treesDirty){this.treesDirty=0;this.syncTrees()}
   this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
   this.heroUpdate(dt);

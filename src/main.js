@@ -22,7 +22,7 @@ class Boot extends Phaser.Scene{constructor(){super('boot')}
 class Clock extends Phaser.Scene{constructor(){super('clock')}
  update(t,delta){if(!S.town||ui.modalOpen||!ui.speed)return;const dt=Math.min(.1,delta/1000)*ui.speed;econ(dt);S.mt=(S.mt||0)+dt;if(S.mt>=MONTH_S){S.mt=0;monthTick()}
   if(ui.mode=='realm'){walk(Math.min(.1,delta/1000));bandsUpdate(dt)}}}
-window.S=S;window.dbg=town;window.ui=ui;window.game=new Phaser.Game({type:Phaser.AUTO,parent:'view',pixelArt:true,roundPixels:true,backgroundColor:'#2f75a8',scale:{mode:Phaser.Scale.RESIZE,width:'100%',height:'100%'},scene:[Boot,Clock,TownScene,RealmScene],disableContextMenu:true});
+window.S=S;window.bus=bus;window.dbg=town;window.ui=ui;window.game=new Phaser.Game({type:Phaser.AUTO,parent:'view',pixelArt:true,roundPixels:true,backgroundColor:'#2f75a8',scale:{mode:Phaser.Scale.RESIZE,width:'100%',height:'100%'},scene:[Boot,Clock,TownScene,RealmScene],disableContextMenu:true});
 function go(scene){const g=window.game;for(const k of['town','realm'])if(g.scene.isActive(k)||g.scene.isSleeping(k))g.scene.stop(k);g.scene.start(scene)}
 function start(fresh){S.hero.mode=S.hero.mode||'town';go(S.hero.mode=='realm'?'realm':'town');ui.refresh()}
 bus.on('booted',()=>{initUI(start);if(load())ui.modal(`<h2>Canal and Coin</h2><p>Welcome back, ${S.path=='wen'?'scholar':S.path=='wu'?'commander':'merchant'}. It is ${S.y}.</p><div class="btns"><button class="btn red" data-continue>Continue</button><button class="btn" data-new>New game</button></div>`);else ui.modal(chooseHTML())});
