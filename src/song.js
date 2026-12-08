@@ -120,6 +120,7 @@ function songHall(k,w,h,o){const big=BIG[k];if(!big)return;const W=w*32,H=h*32,H
 songHall('yamen',4,3,{double:1,P:{b:'#4b545e',d:'#2a3036',l:'#6c7884',h:'#8a96a3'},extra:(d,W,HT,dx,fy)=>{const{r,p}=d;// the yamen drum and a pair of stone lions
  for(const sx of[dx-30,dx+24]){r(sx,HT-10,8,8,C.stone);r(sx+1,HT-14,6,6,C.stoneL);p(sx+2,HT-12,'#2a1a10');r(sx,HT-3,8,2,C.stoneD)}d.ci(fx2(W)-14,HT-16,6,C.redD);d.ci(fx2(W)-14,HT-16,5,C.red);r(fx2(W)-20,HT-9,12,2,C.woodD)}});
 songHall('teahouse',3,3,{double:1,extra:(d,W,HT,dx,fy)=>{huanmen(d,dx,fy+2,30,18);wineFlag(d,W-2,8,HT-20)}});
+songHall('den',3,3,{P:{b:'#47515b',d:'#2a3036',l:'#66737f',h:'#7a8692'},extra:(d,W,HT,dx,fy)=>{const{r,p,ci}=d;for(const x of[14,W-12]){r(x,fy-2,1,4,C.woodD);ci(x,fy+5,4,'#c2412d');r(x-3,fy+4,7,2,'#e0563a');p(x,fy+9,C.gold)}r(dx-12,fy-12,24,8,'#2a1a10');r(dx-11,fy-11,22,6,'#c2412d');r(dx-6,fy-10,3,3,'#f0e8d8');r(dx+3,fy-10,3,3,'#f0e8d8')}});
 songHall('warehouse',3,3,{type:'gable',P:{b:'#5d6873',d:'#3a424b',l:'#8592a0',h:'#9aa6b4'}});
 songHall('escort',3,3,{extra:(d,W,HT,dx,fy)=>{const{r}=d;r(W,6,2,HT-24,C.woodD);r(W-10,8,10,13,C.gold);r(W-8,11,6,1,C.red);r(W-8,14,6,1,C.red);r(W-8,17,6,1,C.red)}});
 function fx2(W){return W}

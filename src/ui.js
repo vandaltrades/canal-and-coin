@@ -8,6 +8,7 @@ import * as GU from './guests.js';
 import * as TR from './ruins.js';
 import * as SE from './secrets.js';
 import * as JK from './jingkang.js';
+import * as DN from './den.js';
 import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP,MONTH_S} from './data.js';
 import {BLD,SP,BIG} from './art.js';
 import {landName} from './land.js';
@@ -106,7 +107,7 @@ function overview(){const P=pop();if(ui.mode=='realm'){const tw=heroTown();retur
  if(S.visiting){const tw=TOWNS.find(t=>t.id==S.visiting);return townP(tw).replace('</p>','</p>'+row('People',fmt(P))+'<p class="hint">Walk its streets, talk to its people and take their errands. The market and notice board are below. Walk off the edge of the map to return to the road.</p>')}
  return`<h2>Qingshui</h2>`+(GU.visiting()&&!S.visiting?`<div class="card2"><b>&#9733; ${esc(GU.visiting().n)}</b>, ${esc(GU.visiting().role.toLowerCase())}, is staying in town.${S.guest.met?'':` <button class="mini" data-act="guest">Meet</button>`}</div>`:'')+row('People',fmt(P))+row('Porters',porters.length+' (want '+porterTarget()+')')+row('Builders',crewSize()+(crewSize()<3?' (talk to villagers to hire more)':''))+row('Workers filled',Math.round((S.staff??1)*100)+'%',(S.staff??1)<1?'bad':'ok')+row('Mood',Math.round(S.happy))+row('Storage',Object.values(totals()).reduce((a,v)=>a+v,0)+' / '+storeCap())+(S.petition!=null?'<p class="ok">A petition waits at the yamen.</p>':'')+(S.tale!==tnow()?'<p class="ok">Something is stirring at the teahouse.</p>':'')+(S.town&&S.town.land?row('Land',landName(S.town.land)):'')+row('Walls',WALLS[wallTier()]+(wallTier()<3?' <small>(grows at '+[60,250,600][wallTier()]+' people)</small>':''))+'<p class="hint">Walk with WASD or click the map. Press Plan to build. Walk through a hall\'s door to go inside.</p>'}
 function stockList(st){const e=Object.entries(st||{}).filter(([,n])=>n>0);return e.length?'<h3>Stock</h3>'+e.map(([g,n])=>row(GN[g],n)).join(''):'<p>Empty.</p>'}
-function inside(b){if(!b)return overview();const cap=partyCap();
+function inside(b){if(!b)return overview();if(b.k=='den')return DN.denHTML(esc,row);const cap=partyCap();
  if(S.visiting&&(b.k=='yamen'||b.k=='warehouse'||b.k=='escort')){const tw=TOWNS.find(t=>t.id==S.visiting);return`<h2>${esc(B[b.k].n)} of ${esc(tw.n)}</h2><p>${b.k=='yamen'?'Clerks of the prefecture hurry past with petitions. The prefect here is not you, not yet.':b.k=='escort'?'The escort masters of '+esc(tw.n)+' size you up. Hire escorts at the notice board in the realm panel.':'Bales and jars stacked to the rafters. This city is rich.'}</p>`}
  if(b.k=='yamen'){let h='<h2>The yamen hall</h2><p>Clerks bow as you enter. Ledgers are stacked high on your desk.</p>';
   if(S.petition!=null){const pt=PETITIONS[S.petition];h+=`<div class="card2"><h3>${esc(pt.t)}</h3><p>${esc(pt.q)}</p>${pt.o.map((o,i)=>`<button class="btn" data-act="pet" data-o="${i}">${esc(o[0])}</button>`).join(' ')}</div>`}else h+='<p>No petitions today.</p>';
@@ -195,6 +196,8 @@ export function initUI(start){
   else if(a=='cvform'){ui.cv=ui.cv||{route:'road',escort:'guards',cargo:{}};ui.modal(CV.formHTML(ui.cv));return}
   else if(a=='guest'){ui.modal(GU.meetHTML());return}
   else if(a=='sec'||a=='seco'||a=='debt'||a=='mediate'){const p=S.people[b.dataset.p];if(p)msg=a=='sec'?SE.reveal(p):a=='seco'?SE.act(p,+b.dataset.o):a=='debt'?SE.payDebt(p):SE.mediate(p)}
+  else if(a=='cbuy')msg=DN.buy(+b.dataset.i);else if(a=='ccatch')msg=DN.catchOne();else if(a=='crel')msg=DN.release(+b.dataset.i);
+  else if(a=='cfight')msg=DN.fightC(+b.dataset.i,+b.dataset.b);else if(a=='dice')msg=DN.dice(b.dataset.big=='1',+b.dataset.b);
   else if(a=='rival')msg=RV.move(b.dataset.m);
   else if(a=='follow')msg=R.follow(TOWNS.find(t=>t.id==b.dataset.t));
   else if(a=='qboard'){const q=boardFor(tw);if(q){takeBoard(tw,q);msg='Task taken: '+q.ask}}
