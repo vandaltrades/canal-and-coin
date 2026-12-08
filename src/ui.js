@@ -1,5 +1,6 @@
 // ui.js: the HTML layer around the map: top bar, side panel, tool tray, dialogs
 import {S,bus,save,log} from './state.js';
+import * as R from './rumours.js';
 import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP,MONTH_S} from './data.js';
 import {BLD,SP,BIG} from './art.js';
 import {landName} from './land.js';
@@ -98,15 +99,20 @@ function inside(b){if(!b)return overview();const cap=partyCap();
   h+='<h3>Yamen soldiers</h3>'+row('Soldiers',S.party.yamen+' / '+cap.yamen)+`<p><button class="btn" data-act="hire" data-k="yamen" ${S.party.yamen<cap.yamen&&S.coin>=50?'':'disabled'}>Hire up to 10 (50 cash)</button></p><p class="hint">Each garrison raises the cap by 15. Upkeep 0.3 a month each.</p>`;
   h+='<h3>Army</h3>'+(armyOpen()?row('Soldiers',S.party.army+' / '+cap.army)+`<p><button class="btn" data-act="hire" data-k="army" ${S.party.army<cap.army&&S.coin>=300?'':'disabled'}>Levy up to 25 (300 cash)</button></p>`:`<p>The court lets you raise an army at rank ${S.path=='wu'?3:4}.</p>`);return h+stockList(b.st)}
  if(b.k=='teahouse'){let h='<h2>The teahouse</h2><p>Steam, chatter and the clack of a storyteller\'s blocks.</p>';if(S.tale!==tnow()){const t=pickTale();const i=TALES.indexOf(t);h+=`<div class="card2"><h3>${esc(t.t)}</h3><p>${esc(t.q)}</p>${t.o.map((o,j)=>`<button class="btn" data-act="tale" data-i="${i}" data-o="${j}">${esc(o[0])}</button>`).join(' ')}</div>`}else h+='<p>Nothing new this month. Come back next month.</p>';
-  h+='<h3>Overheard</h3><p>'+rumor()+'</p>';return h}
+  h+='<h3>Overheard</h3><p>'+rumor()+'</p>'+rumourBox(TOWNS.find(t=>S.visiting?t.id==S.visiting:t.home));return h}
  if(b.k=='escort')return`<h2>Escort agency</h2><p>Banners of the agency hang over racks of spears. The master bows.</p>`+row('Biaoju with you',S.party.biaoju+(S.party.biaoju?' ('+S.party.bjT+' months left)':''))+`<p><button class="btn" data-act="deed" data-a="escort">Hire 10 escorts for 3 months (120)</button></p><p class="hint">Escorts fight at twice the strength of yamen soldiers.</p>`;
  return`<h2>${esc(B[b.k].n)}</h2>`+stockList(b.st)}
+// a rumour you can follow, in a teahouse or a town square
+function rumourBox(tw){const r=R.rumourFor(tw);if(!r)return'';return`<div class="card2"><h3>A rumour</h3><p>${esc(r.text)}</p><button class="btn" data-act="follow" data-t="${tw.id}">Follow this rumour</button></div>`}
+function leadsList(){const L=R.leads();if(!L.length)return'<p class="hint">Listen in teahouses and town squares for rumours worth following.</p>';const n=R.mi();
+ return L.map(l=>{const left=l.exp-n;if(l.kind=='market')return row(esc(l.title),'tip, '+left+' mo');const d=R.daysTo(l);return`<div class="row"><span>${esc(l.title)} <small>${left} mo left</small></span><span><button class="mini" data-act="goto" data-x="${l.x}" data-y="${l.y}">${d==null?'No way':'Go ('+d+' days)'}</button></span></div>`}).join('')}
 function rumor(){const r=[];if(S.jin>60)r.push('They say Jin riders have been seen crossing the Liao frontier.');for(const L of LAIRS)if(!S.lairs[L.id]){r.push('Travellers whisper about the '+L.n.toLowerCase()+'.');break}if(S.rep.outlaw<25)r.push('The bandit brothers curse your name over their wine.');if(S.rep.court>65)r.push('Word is the ministers speak well of you.');if(S.rep.people<35)r.push('People grumble about the prefect.');if(!S.zones[1])r.push('A tiger was seen in the hills north-west of town.');return esc(r[Math.floor(Math.random()*r.length)]||'Talk is of the price of rice.')}
 function townP(tw){const idx=TOWNS.indexOf(tw);let h=`<h2>${esc(tw.n)}</h2><p>${esc(tw.d)}</p>`;
  if(tw.home)return h+`<p><button class="btn red" data-act="enter">Enter Qingshui</button></p>`;
  if(CITIES[tw.id]&&!S.visiting)h+=`<p><button class="btn red" data-act="city">Walk into ${esc(tw.n)}</button></p>`;
  if(tw.jin){return h+'<p class="bad">Jin banners fly over the walls.</p>'+(tw.act.includes('recapture')?`<p><button class="btn red" data-act="deed" data-a="recapture">Storm the walls (strength ${S.path=='wu'?700:1000})</button></p>`:'')}
- h+='<h3>Market</h3><table><tr><th>Good</th><th>Price</th><th>Carried</th><th></th></tr>'+GOODS.filter(g=>!['water','clay','mulb','leaves','cocoon'].includes(g)).map(g=>`<tr><td>${GN[g]}${tw.pro&&tw.pro.includes(g)?' <small class="ok">cheap</small>':tw.dem&&tw.dem.includes(g)?' <small class="bad">wanted</small>':''}</td><td>${priceAt(tw,g)}</td><td>${S.cargo[g]||0}</td><td><button class="mini" data-act="buy" data-g="${g}">Buy 5</button><button class="mini" data-act="sell" data-g="${g}" ${(S.cargo[g]||0)>=5?'':'disabled'}>Sell 5</button></td></tr>`).join('')+'</table>'+row('Cargo',cargoUsed()+' / '+cargoCap());
+ h+='<h3>Market</h3><table><tr><th>Good</th><th>Price</th><th>Carried</th><th></th></tr>'+GOODS.filter(g=>!['water','clay','mulb','leaves','cocoon'].includes(g)).map(g=>`<tr><td>${GN[g]}${tw.pro&&tw.pro.includes(g)?' <small class="ok">cheap</small>':tw.dem&&tw.dem.includes(g)?' <small class="bad">wanted</small>':''}${R.tipAt(tw.id,g)?' <small class="bad">dear this season</small>':''}</td><td>${priceAt(tw,g)}</td><td>${S.cargo[g]||0}</td><td><button class="mini" data-act="buy" data-g="${g}">Buy 5</button><button class="mini" data-act="sell" data-g="${g}" ${(S.cargo[g]||0)>=5?'':'disabled'}>Sell 5</button></td></tr>`).join('')+'</table>'+row('Cargo',cargoUsed()+' / '+cargoCap());
+ h+=rumourBox(tw);
  {const hq=qHere(tw),bq=boardFor(tw);if(hq.length||bq){h+='<h3>Notice board</h3>';for(const q of hq)h+=`<p>${esc(q.ask)}<br><button class="btn red" data-act="qfin" data-q="${q.id}">${q.kind=='letter'||q.kind=='parcel'?'Deliver it':'Report and hand over'}</button></p>`;
   if(bq)h+=`<p>${esc(bq.text)}<br><small>${esc(bq.ask)} Reward: ${bq.rw.coin} cash, ${STATS[bq.rw.stat].n} +${bq.rw.xp}.</small><br><button class="btn" data-act="qboard">Take the task</button></p>`}}
  const acts={court:'Present gifts at court (100)',lecture:'Lecture at the academy',escort:'Hire 10 biaoju escorts (120)',merc:'Hire 10 mercenaries (250, 12 a month)'};h+='<h3>Here you can</h3>'+tw.act.filter(a=>acts[a]).map(a=>`<button class="btn" data-act="deed" data-a="${a}">${acts[a]}</button>`).join(' ');
@@ -121,7 +127,7 @@ function storesP(){const t=totals();let h='<h2>Stores and treasury</h2><table><t
 function realmP(){let h='<h2>The realm, '+S.y+'</h2>'+row('Jin threat',Math.round(S.jin)+'%',S.jin>75?'bad':'')+row('Next Jin army',jinPower())+row('Your defence',defense(),defense()<jinPower()?'bad':'ok');
  const P=S.party;h+='<h3>Your party</h3>'+row('Hero',S.path=='wu'?25:10)+(S.hero.bonus?row('Companions',S.hero.bonus):'')+row('Yamen soldiers (x1)',P.yamen)+row('Biaoju escorts (x2)',P.biaoju)+row('Mercenaries (x3)',P.merc)+row('Army (x2)',P.army)+row('<b>Strength</b>','<b>'+strength()+'</b>');
  h+='<h3>Towns</h3>'+TOWNS.filter(t=>!t.home).map(t=>{const own=S.towns.includes(TOWNS.indexOf(t));return`<div class="row"><span>${esc(t.n)} ${own?'<small class="ok">yours</small>':t.jin?'<small class="bad">Jin</small>':''}</span><span><button class="mini" data-act="goto" data-x="${t.x}" data-y="${t.y+1}">Travel</button></span></div>`}).join('');
- h+='<h3>Lairs</h3>'+LAIRS.map(L=>row(esc(L.n),S.lairs[L.id]?'<span class="ok">cleared</span>':'strength '+L.str)).join('');return h}
+ h+='<h3>Rumours you follow</h3>'+leadsList();h+='<h3>Lairs</h3>'+LAIRS.map(L=>row(esc(L.n),S.lairs[L.id]?'<span class="ok">cleared</span>':'strength '+L.str)).join('');return h}
 function ledger(){const pa=PATHS[S.path];let h=`<h2>Ledger</h2><h3>${pa.n}: ${pa.p}</h3><p>${pa.bonus}</p>`+pa.ranks.map(([t,,c],i)=>`<div class="goal ${i<=S.rank?'done':''}">${i<=S.rank?'&#10003;':'&#9675;'} ${t}${c&&i>S.rank?' <small>('+c+')</small>':''}</div>`).join('');
  h+='<h3>How the world sees you</h3>'+[['The people','people','#4f9a52'],['The court','court','#3b5590'],['Merchants','merch','#e0a63a'],['Outlaws','outlaw','#5a3a3a']].map(([n,k,c])=>row(n,bar(S.rep[k],c)+' '+Math.round(S.rep[k]))).join('');
  h+='<h3>Goals</h3>'+GOALS.map(([t,,rw],i)=>`<div class="goal ${S.goals[i]?'done':''}">${S.goals[i]?'&#10003;':'&#9675;'} ${t}${rw?' (+'+rw+')':''}</div>`).join('');
@@ -132,6 +138,7 @@ function ledger(){const pa=PATHS[S.path];let h=`<h2>Ledger</h2><h3>${pa.n}: ${pa
 function battleModal(title,en,onWin,extra=''){ui.modal(`<h2>${esc(title)}</h2>`+row('Their strength',en.str)+row('Your strength',strength(),strength()<en.str?'bad':'ok')+`<p>${extra}</p><div class="btns"><button class="btn red" data-b="fight">Fight</button>${en.k=='bandit'?`<button class="btn" data-b="pay">Pay them off (${60+en.str})</button>`:''}<button class="btn" data-b="flee">${en.k=='jin'?'Flee (drop half your cargo)':'Back away'}</button></div>`);
  ui.onBattle=(c)=>{if(c=='fight'){const r=fight(en);if(r.win&&onWin)onWin();ui.modal(`<h2>${r.win?'Victory':'Defeat'}</h2><p>${esc(r.text)}</p><button class="btn red" data-close>Continue</button>`);if(!r.win&&ui.mode=='realm')bus.emit('sendHome')}
   else if(c=='pay'){const p=60+en.str;if(S.coin<p){ui.toast('Not enough cash');return}S.coin-=p;S.rep.outlaw+=4;onWin&&en.band&&removeBand(en.band);ui.close()}else{if(en.k=='jin')for(const g in S.cargo)S.cargo[g]=Math.floor(S.cargo[g]/2);ui.close()}}}
+bus.on('battle',o=>battleModal(o.title,o.en,o.onWin,o.extra||''));bus.on('lead',l=>R.resolve(l));bus.on('leads',()=>ui.refresh&&ui.refresh());
 bus.on('modal',h=>ui.modal(h));bus.on('toast',s=>ui.toast(s));
 bus.on('encounter',b=>battleModal(ENEMY[b.k]+' block your way',{k:b.k,str:b.str,band:b},()=>removeBand(b)));
 bus.on('raid',en=>{if(ui.mode=='town'&&!S.visiting&&!ui.modalOpen){bus.emit('raidTown',en);return}battleModal(en.n,en,()=>{},'If you do not fight, they will loot your stores.')});
@@ -163,6 +170,7 @@ export function initUI(start){
   else if(a=='throne')msg=throne(b.dataset.m);
   else if(a=='enter')bus.emit('enterTown');
   else if(a=='city')bus.emit('enterCity',tw.id);
+  else if(a=='follow')msg=R.follow(TOWNS.find(t=>t.id==b.dataset.t));
   else if(a=='qboard'){const q=boardFor(tw);if(q){takeBoard(tw,q);msg='Task taken: '+q.ask}}
   else if(a=='qfin'){const q=active().find(x=>x.id==+b.dataset.q);if(q)msg=finishHere(q,tw)}
   else if(a=='goto'){const p=realmPath([S.hero.rx,S.hero.ry],[+b.dataset.x,+b.dataset.y]);if(ui.mode!='realm')bus.emit('leaveTown');if(p){hero.path=p;hero.k=0;msg='About '+pathDays(p)+' days on the road.'}else msg='No road there from here yet.'}

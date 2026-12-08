@@ -68,7 +68,7 @@ export function heroTown(){const c=rat(Math.round(S.hero.rx),Math.round(S.hero.r
 export const dayCost=(x,y)=>{const c=rat(x,y);if(!c)return 1;if(c.road||c.t=='T')return .5;if(c.t=='F'||c.t=='H'||c.t=='m')return 2;return 1};
 export const pathDays=p=>Math.ceil(p.reduce((a,[x,y])=>a+dayCost(x,y),0));
 export function walk(dt){if(!hero.path.length)return 0;const c=rat(S.hero.rx,S.hero.ry);const spd=(c&&c.road?5:3)*dt;const[tx,ty]=hero.path[0];const days=spd*dayCost(tx,ty);hero.k+=spd;hero.dir=tx<S.hero.rx?-1:tx>S.hero.rx?1:hero.dir;
- if(hero.k>=1){hero.k=0;S.hero.rx=tx;S.hero.ry=ty;hero.path.shift();const n=rat(tx,ty);if(n.lair){hero.path=[];bus.emit('lair',LAIRS.find(l=>l.id==n.lair))}else if(n.town&&!hero.path.length){bus.emit('arrive',TOWNS.find(t=>t.id==n.town))}}return days}
+ if(hero.k>=1){hero.k=0;S.hero.rx=tx;S.hero.ry=ty;hero.path.shift();const n=rat(tx,ty);const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==tx&&l.y==ty);if(ld){hero.path=[];bus.emit('lead',ld)}else if(n.lair){hero.path=[];bus.emit('lair',LAIRS.find(l=>l.id==n.lair))}else if(n.town&&!hero.path.length){bus.emit('arrive',TOWNS.find(t=>t.id==n.town))}}return days}
 export function heroPos(){if(!hero.path.length)return[S.hero.rx,S.hero.ry];const[tx,ty]=hero.path[0];return[S.hero.rx+(tx-S.hero.rx)*hero.k,S.hero.ry+(ty-S.hero.ry)*hero.k]}
 
 // roaming dangers: Jin riders in the north, bandits on the roads, beasts near the wilds
@@ -89,7 +89,7 @@ export function removeBand(b){const i=bands.indexOf(b);if(i>=0)bands.splice(i,1)
 export const ENEMY={jin:'Jin riders',bandit:'Bandits',wolf:'A wolf pack',tiger:'A man-eating tiger'};
 
 // trade and deeds in towns
-export function priceAt(tw,g){let m=1;if(tw.pro&&tw.pro.includes(g))m=.6;else if(tw.dem&&tw.dem.includes(g))m=1.6;else if(tw.cap)m=1.25;return Math.max(1,Math.round(BASE[g]*m*(1+.12*Math.sin(tnow()/2+tw.x))*(1+(50-S.rep.merch)/300)))}
+export function priceAt(tw,g){let m=1;if(tw.pro&&tw.pro.includes(g))m=.6;else if(tw.dem&&tw.dem.includes(g))m=1.6;else if(tw.cap)m=1.25;if(S.tips&&S.tips[tw.id+':'+g]>=S.y*12+S.m)m*=1.7;return Math.max(1,Math.round(BASE[g]*m*(1+.12*Math.sin(tnow()/2+tw.x))*(1+(50-S.rep.merch)/300)))}
 export function trade(tw,g,buy,n=5){if(buy){const pr=priceAt(tw,g)*n;if(S.coin<pr)return'Not enough cash';if(cargoUsed()+n>cargoCap())return'Your carts are full';S.coin-=pr;S.cargo[g]=(S.cargo[g]||0)+n}
  else{if((S.cargo[g]||0)<n)return'You are not carrying that much';const pr=Math.round(priceAt(tw,g)*.9*n*(1+lv('acumen')*.03));S.coin+=pr;S.cargo[g]-=n;S.traded+=pr;ranks()}return''}
 export function load(g,toCart,n=5){if(toCart){if(cargoUsed()+n>cargoCap())return'Your carts are full';if(!takeGood(g,n))return'Not enough in your stores';S.cargo[g]=(S.cargo[g]||0)+n}else{if((S.cargo[g]||0)<n)return'Not carrying that much';if(!addGood(g,n))return'Your stores are full';S.cargo[g]-=n}return''}
