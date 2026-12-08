@@ -8,7 +8,7 @@ import {W,H,at,blds,done,takeGood,totals,bld} from './town.js';
 import {lv,grow} from './quests.js';
 
 const SLASH=(()=>{const c=document.createElement('canvas');c.width=22;c.height=22;const x=c.getContext('2d');x.strokeStyle='#ffffff';x.lineWidth=2;x.beginPath();x.arc(11,11,8,-2.4,.2);x.stroke();x.strokeStyle='rgba(255,230,160,.8)';x.lineWidth=1;x.beginPath();x.arc(11,11,6,-2.2,0);x.stroke();return c})();
-export function raidTextures(add){add('fx_slash',SLASH)}
+export function raidTextures(add){add('fx_slash',SLASH);const g=document.createElement('canvas');g.width=g.height=48;const x=g.getContext('2d');const gr=x.createRadialGradient(24,24,1,24,24,24);gr.addColorStop(0,'rgba(255,200,110,.9)');gr.addColorStop(.35,'rgba(255,140,60,.35)');gr.addColorStop(1,'rgba(255,120,40,0)');x.fillStyle=gr;x.fillRect(0,0,48,48);add('fx_glow',g)}
 
 export class Raid{
  constructor(sc,en){this.sc=sc;this.en=en;this.t=0;this.units=[];this.kills=0;this.lost=0;this.stolen={};this.dead=[];this.over=false;this.heroCD=0;this.heroHP=100;

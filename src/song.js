@@ -306,3 +306,12 @@ BLD.gate3=mk(124,108,d=>{const{r,p}=d;shadow(d,62,105,58,3);r(2,58,120,48,BRK);f
  wall(d,22,40,80,14,{});for(const x of[22,42,62,82,100])col(d,x,40,14);zwin(d,28,43,10,7);zwin(d,86,43,10,7);dougong(d,22,39,80);roof(d,12,28,100,13,{type:'gable',lift:3,chiwen:false});
  wall(d,34,20,56,10,{});for(const x of[34,52,72,88])col(d,x,20,10);roof(d,24,3,76,19,{type:'xieshan',lift:5});
  for(const x of[8,114]){r(x,30,1,24,C.woodD);r(x+1,31,7,10,C.red);r(x+1,31,7,1,C.redL);p(x+4,35,C.gold)}lant(d,46,60);lant(d,78,60)},1);
+
+// ---------- night market: a lane of stalls under strings of red lanterns ----------
+BLD.nightmkt=mk(72,70,d=>{const{r,p}=d;shadow(d,36,67,33,3);r(2,46,68,20,'#b8a07a');for(let x=4;x<70;x+=6)p(x,52+(x%3)*4,'#a08860');
+ for(const[x,y,c]of[[4,40,'#a8352a'],[38,40,'#3f6e5c']]){r(x,y+4,30,12,'#8a5a32');r(x,y+4,30,1,'#a5703f');for(let i=x+2;i<x+28;i+=5)r(i,y+1,4,4,['#efe3c0','#e0a63a','#a5503a','#8fc0a6','#c9973f'][(i>>2)%5]);
+  for(let k=0;k<5;k++)r(x-2-k,y-6+k,34+2*k,1,k%2?c:mix(c,'#ffffff',.25));r(x-1,y-6,1,22,C.woodD);r(x+31,y-6,1,22,C.woodD)}
+ // lantern strings across the lane
+ for(const y of[14,24]){for(let x=2;x<70;x++){const yy=y+Math.round(Math.sin((x-2)/68*3.14)*5);p(x,yy,'#3a2a1c')}for(let x=6;x<68;x+=8){const yy=y+Math.round(Math.sin((x-2)/68*3.14)*5);r(x,yy+1,3,4,'#e0402a');p(x+1,yy+1,'#ffd070');p(x+1,yy+5,'#e0a63a')}}
+ r(1,8,2,58,C.woodD);r(69,8,2,58,C.woodD);r(28,60,16,6,'#3a2a1c');for(let x=29;x<44;x+=3)p(x,61,'#e0a63a');// a brazier of roasting chestnuts
+ r(30,4,12,8,'#1d1d1d');r(31,5,10,6,'#a8352a');p(34,7,C.gold);p(37,7,C.gold)},1);

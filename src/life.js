@@ -40,6 +40,7 @@ export default class Life{
   const key='v'+person.id;ensureTex(this.sc,key,lookOf(person));const[x,y]=start;const img=this.sc.add.image(x*T+16,y*T+22,'c_'+key+'_downi').setOrigin(.5,1);
   return{person,key,x:x*T+16,y:y*T+22,tile:[x,y],path:[],wait:Math.random()*2,img,spd:32+Math.random()*18,lane:(Math.random()-.5)*14,bub:null,bt:0,vx:0,vy:0,walkT:Math.random()*999,inside:0}}
  pick(f){const rd=this.roads();const h=f.person.home&&bld(f.person.home);let goal;
+  if(S.night&&Math.random()<.55){const nm=blds().find(b=>b.k=='nightmkt'&&done(b));const d=nm&&door(nm);if(d){const p=roadPath(f.tile||[Math.round(f.x/T-.5),Math.round(f.y/T-.7)],d);if(p&&p.length){f.path=p;f.goal={b:nm};return}}}
   if(h&&Math.random()<.3){const d=door(h);if(d)goal={d,home:1}}if(!goal){if(this.poi.length&&Math.random()<.7)goal=rnd(this.poi);else goal={d:rnd(rd)}}
   const p=roadPath(f.tile,goal.d);if(p&&p.length>1){f.path=p.slice(1);f.goal=goal}else if(goal.home&&p){f.goal=goal;f.inside=4+Math.random()*8;f.img.setVisible(false)}else f.wait=1+Math.random()*2}
  // who is under the pointer?

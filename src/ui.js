@@ -3,6 +3,7 @@ import {S,bus,save,log} from './state.js';
 import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP} from './data.js';
 import {BLD,SP,BIG} from './art.js';
 import {landName} from './land.js';
+import {reserve,horseCargo,horseStrength} from './trade.js';
 import {WALLS,wallTier} from './town.js';
 import {CITIES} from './city.js';
 import {STATS,hstat,lvl,lv,ACH,fame,title,active,questOf,offerFor,accept,ready,handIn,drop,boardFor,takeBoard,here as qHere,finishHere} from './quests.js';
@@ -116,7 +117,7 @@ function storesP(){const t=totals();let h='<h2>Stores and treasury</h2><table><t
  h+=row('Keep in reserve',`<select id="keep">${[0,5,10,20,40].map(v=>`<option ${v==S.keep?'selected':''}>${v}</option>`).join('')}</select>`)+'<p class="hint">Porters carry ticked goods above the reserve to your wharf or trade office. A boat buys them each month.</p>';
  h+=`<h3>Tax rate: <span id="taxv">${Math.round(S.tax*100)}</span>%</h3><input type="range" id="tax" min="0" max="30" value="${Math.round(S.tax*100)}">`;
  h+=row('Import aromatics',`<input type="checkbox" id="imp" ${S.imp?'checked':''} ${count('port')?'':'disabled'}>`);
- h+='<h3>Jiaozi paper money</h3>'+row('Notes issued',fmt(S.notes))+row('Inflation',Math.round(S.infl*100)+'%')+(count('exchange')?`<button class="btn red" data-act="print">Issue 300</button> <button class="btn" data-act="redeem" ${S.notes>=300&&S.coin>=315?'':'disabled'}>Redeem 300 (315)</button>`:'<p>Build an exchange to issue notes.</p>');return h}
+ h+='<h3>Jiaozi paper money 交子</h3>'+row('Notes issued',fmt(S.notes))+(S.notes?row('Cash reserve behind them',Math.round(reserve()*100)+'%',reserve()<.33?'bad':'ok'):'')+row('Inflation',Math.round(S.infl*100)+'%')+'<p class="hint">Notes give you cash now and make merchants pay 8% more. Keep at least a third of the notes in cash, or prices climb every month.</p>'+(count('exchange')?`<button class="btn red" data-act="print">Issue 300</button> <button class="btn" data-act="redeem" ${S.notes>=300&&S.coin>=315?'':'disabled'}>Redeem 300 (315)</button>`:'<p>Build an exchange to issue notes.</p>');return h}
 function realmP(){let h='<h2>The realm, '+S.y+'</h2>'+row('Jin threat',Math.round(S.jin)+'%',S.jin>75?'bad':'')+row('Next Jin army',jinPower())+row('Your defence',defense(),defense()<jinPower()?'bad':'ok');
  const P=S.party;h+='<h3>Your party</h3>'+row('Hero',S.path=='wu'?25:10)+(S.hero.bonus?row('Companions',S.hero.bonus):'')+row('Yamen soldiers (x1)',P.yamen)+row('Biaoju escorts (x2)',P.biaoju)+row('Mercenaries (x3)',P.merc)+row('Army (x2)',P.army)+row('<b>Strength</b>','<b>'+strength()+'</b>');
  h+='<h3>Towns</h3>'+TOWNS.filter(t=>!t.home).map(t=>{const own=S.towns.includes(TOWNS.indexOf(t));return`<div class="row"><span>${esc(t.n)} ${own?'<small class="ok">yours</small>':t.jin?'<small class="bad">Jin</small>':''}</span><span><button class="mini" data-act="goto" data-x="${t.x}" data-y="${t.y+1}">Travel</button></span></div>`}).join('');
@@ -167,7 +168,7 @@ export function initUI(start){
   else if(a=='goto'){const p=realmPath([S.hero.rx,S.hero.ry],[+b.dataset.x,+b.dataset.y]);if(ui.mode!='realm')bus.emit('leaveTown');if(p){hero.path=p;hero.k=0}else msg='No road there from here yet.'}
   else if(a=='zone'){const z=ZONES.find(z=>z.id==+b.dataset.z);battleModal(z.n,{k:z.k,str:z.str,loot:z.loot},()=>{S.zones[z.id]=1;S.cleared++;for(const c of S.town.t)if(c.wild==z.id)c.wild=0;log('You cleared the '+z.n.toLowerCase()+'. Its stone and timber are yours.');ranks();bus.emit('ground')});return}
   else if(a=='lair'){const L=LAIRS.find(l=>l.id==b.dataset.l);bus.emit('lair',L);return}
-  else if(a=='print'){S.coin+=300;S.notes+=300;S.infl+=.05}else if(a=='redeem'){S.coin-=315;S.notes-=300;S.infl=Math.max(0,S.infl-.05)}
+  else if(a=='print'){S.coin+=300;S.notes+=300;S.infl+=.01}else if(a=='redeem'){S.coin-=315;S.notes-=300;S.infl=Math.max(0,S.infl-.01)}
   else if(a=='reset'){ui.modal('<h2>Start over?</h2><p>Your current game will be lost.</p><div class="btns"><button class="btn red" data-new>Start a new game</button><button class="btn" data-close>Cancel</button></div>');return}
   save();ui.toast(msg);ui.refresh()});
  $('#modal').addEventListener('click',e=>{const tk=e.target.closest('[data-talk]');if(tk&&ui.onTalk){ui.onTalk(tk.dataset.talk);return}if(e.target.closest('[data-close]'))ui.close();const bb=e.target.closest('[data-b]');if(bb&&ui.onBattle)ui.onBattle(bb.dataset.b);if(e.target.closest('[data-new]'))ui.title(null);const pc=e.target.closest('.pc');if(pc){newGame(pc.dataset.path);ui.close();start(true)}if(e.target.closest('[data-continue]')){ui.close();start(false)}});

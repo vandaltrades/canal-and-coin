@@ -1,5 +1,6 @@
 import {landName,LANDS} from './land.js';
 import {lv,checkAch} from './quests.js';
+import {caravanMonthly,notesMonthly,horseStrength,horseCargo} from './trade.js';
 // game.js: a new game, the monthly turn of the wider world, battles, ranks and the throne
 import {S,reset,log,save,bus} from './state.js';
 import {BASE,PATHS,TOWNS,TALES,PETITIONS,MONTH_S} from './data.js';
@@ -12,12 +13,12 @@ export function newGame(path,land){reset({v:4,crew:2,path,rank:0,coin:path=='fu'
  newTown(land);log('You arrive in Qingshui as a '+PATHS[path].n.toLowerCase()+' and its new prefect. The Jurchen Jin are rising beyond the Liao.');log('The land here: '+landName(S.town.land)+'. '+LANDS[S.town.land.a].d);save()}
 
 export const tnow=()=>S.y*12+S.m;
-export function strength(){const P=S.party;return Math.round((1+lv('valor')*.1)*((S.path=='wu'?25:10)+(S.hero.bonus||0)+P.yamen+P.biaoju*2+P.merc*3+P.army*2))}
+export function strength(){const P=S.party;return Math.round((1+lv('valor')*.1)*((S.path=='wu'?25:10)+(S.hero.bonus||0)+P.yamen+P.biaoju*2+P.merc*3+P.army*2+horseStrength()))}
 export function partyCap(){return{yamen:10+15*count('garrison'),army:count('garrison')*50}}
 export function armyOpen(){return S.rank>=(S.path=='wu'?2:3)}
 export function defense(){return Math.round(strength()+count('garrison')*40+(S.wallBonus||0)+S.towns.reduce((a,i)=>a+TOWNS[i].def,0))}
 export function jinPower(){return 220+S.inv*140+(S.y-1120)*20}
-export function cargoCap(){return 20+10*S.rank+(S.path=='fu'?20:0)}
+export function cargoCap(){return 20+10*S.rank+(S.path=='fu'?20:0)+horseCargo()}
 export function cargoUsed(){return Object.values(S.cargo).reduce((a,v)=>a+v,0)}
 
 // battles: auto-resolved for now, losses spread across the party
@@ -30,7 +31,7 @@ export function fight(en){const you=strength();const p=Math.max(.05,Math.min(.95
 export function ranks(){const pa=PATHS[S.path];while(S.rank<pa.ranks.length-1&&pa.ranks[S.rank+1][1]()){S.rank++;const rw=200*S.rank;S.coin+=rw;S.rep.court+=5;const t=pa.ranks[S.rank][0];log('Promoted to '+t+'. The court grants '+rw+' cash.');bus.emit('modal',`<h2>Promoted: ${t}</h2><p>${S.rank==pa.ranks.length-1?'You stand at the top of your path. Few in the realm can match you now.':'The court has taken notice of you.'} It grants ${rw} strings of cash.</p><button class="btn red" data-close>Continue</button>`)}}
 
 // the wider world's turn, once a month
-export function monthTick(){let away=null;if(S.visiting){away={town:S.town,people:S.people};S.town=S.home.town;S.people=S.home.people}try{monthly()}finally{if(away){S.town=away.town;S.people=away.people}}S.happy=Math.min(100,S.happy+lv('learning')*.3);checkAch();const rep=S.rep_last;
+export function monthTick(){let away=null;if(S.visiting){away={town:S.town,people:S.people};S.town=S.home.town;S.people=S.home.people}try{monthly();const d=caravanMonthly(null);if(d){S.coin+=d.cash;if(S.rep_last)S.rep_last.trade+=d.cash}notesMonthly();if(count('nightmkt')){const nb=Math.round(pop()*.15*(S.tax/.1));S.coin+=nb;S.happy=Math.min(100,S.happy+1);if(S.rep_last)S.rep_last.com+=nb}}finally{if(away){S.town=away.town;S.people=away.people}}S.happy=Math.min(100,S.happy+lv('learning')*.3);checkAch();const rep=S.rep_last;
  rep.towns=S.towns.reduce((a,i)=>a+TOWNS[i].inc,0);S.coin+=rep.towns;
  S.inf+=(pop()/250+count('temple')*.5+count('academy')*2)*(S.path=='wen'?2:1)*(S.rep.court/50);
  if(S.party.biaoju>0){S.party.bjT--;if(S.party.bjT<=0){log('Your biaoju escorts finished their contract and went home.');S.party.biaoju=0}}

@@ -1,4 +1,5 @@
 // TownScene: draws your town and lets you walk it, enter halls, and plan buildings
+import {Caravan,tickDay,nightF} from '../trade.js';
 import {Raid} from '../raid.js';
 import {wallPlan,WALLS} from '../town.js';
 import {active,questTick,offerFor} from '../quests.js';
@@ -31,7 +32,7 @@ export default class TownScene extends Phaser.Scene{
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
   this.input.on('pointerdown',p=>this.down(p));this.input.on('pointermove',p=>this.move(p));this.input.on('pointerup',p=>this.up(p));
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
-  this.events.once('shutdown',()=>{if(this.raid){this.raid.end();this.raid.destroy();this.raid=null}});this.offs=[bus.on('raidTown',en=>{if(!this.raid&&!S.visiting)this.raid=new Raid(this,en)}),bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e);TC.regions=[]}else this.dirty=1}),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];this.events.once('shutdown',()=>{this.offs.forEach(f=>f());this.bSpr=null;this.life&&this.life.destroy();this.pSpr=[];this.gSpr={};this.props={};this.lairs={};this.vis={}});
+  this.events.once('shutdown',()=>{if(this.raid){this.raid.end();this.raid.destroy();this.raid=null}});this.events.once('shutdown',()=>{if(this.caravan)this.caravan.destroy()});this.offs=[bus.on('caravan',()=>{if(!this.caravan&&!S.visiting)this.caravan=new Caravan(this)}),bus.on('raidTown',en=>{if(!this.raid&&!S.visiting)this.raid=new Raid(this,en)}),bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e);TC.regions=[]}else this.dirty=1}),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];this.events.once('shutdown',()=>{this.offs.forEach(f=>f());this.bSpr=null;this.life&&this.life.destroy();this.pSpr=[];this.gSpr={};this.props={};this.lairs={};this.vis={}});
   bus.emit('scene','town')}
  // ---------- ground ----------
  classOf(x,y){const c=at(x,y);if(!c)return K.grass;if(c.road&&!isW(c)&&c.t!='S')return K.dirt;switch(c.t){case'R':return K.water;case'C':return K.canal;case'S':return K.sea;case'B':return K.sand;case'H':case'K':{const d=this.hd?this.hd[y*W+x]:1;return d>=5?K.mtn:d>=3||c.t=='K'?K.rock:K.hill}}return c.poor?K.north:K.grass}
@@ -64,6 +65,12 @@ export default class TownScene extends Phaser.Scene{
  syncWalls(){const plan=wallPlan();const key=plan.key||'none';if(this.wallKey==key)return;this.wallKey=key;(this.wallImgs||[]).forEach(i=>i.destroy());this.wallImgs=[];const t=plan.t;
   if(!S.visiting&&t>(S.town.wt||0)){log('Qingshui raises a '+WALLS[t].toLowerCase()+'.');bus.emit('toast',WALLS[t]+' raised')}S.town.wt=t;
   for(const it of plan.items){const k=it.k=='gate'?'b_gate'+t:it.k=='tower'?'b_tower'+t:'b_wall'+t+it.k;const bottom=(it.y+1)*T+(it.k=='gate'||it.k=='tower'?2:0);const im=this.add.image(it.x*T+16,bottom,k).setOrigin(.5,1).setDepth(bottom-(it.k=='v'?16:0));this.wallImgs.push(im)}}
+ // dusk falls: the town darkens, lanterns glow over doors, markets and the night market
+ nightUpdate(dt,time){tickDay(dt*(ui.speed||1));const n=nightF();if(!this.nightR){this.nightR=this.add.rectangle(0,0,6000,4000,0x0a1238,0).setOrigin(0).setScrollFactor(0).setDepth(8e5);this.glowT=0;this.glows=[]}
+  this.nightR.setFillStyle(0x0a1238,n*.55);this.glowT-=dt;if(this.glowT<=0){this.glowT=3;this.glows.forEach(g=>g.destroy());this.glows=[];if(n>0){for(const b of blds()){if(b.site)continue;const pts=[];const cx=(b.x+b.w/2)*T,by=(b.y+b.h)*T;
+   if(b.k=='house'&&b.l>=2)pts.push([cx,by-18,.7]);else if(b.k=='nightmkt')for(let i=0;i<6;i++)pts.push([b.x*T+8+i*10,by-46+(i%2)*10,1]);else if(['market','teahouse','yamen','temple','exchange','escort'].includes(b.k))pts.push([cx-12,by-20,.9],[cx+12,by-20,.9]);
+   for(const[x,y,s]of pts)this.glows.push(this.add.image(x,y,'fx_glow').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(s))}}}
+  for(const g of this.glows)g.setAlpha(n*(.75+.15*Math.sin(time/300+g.x)));S.night=n>.6}
  syncAll(){for(const id in this.vis)if(!S.town.bl[id])this.killVis(id);for(const b of blds()){let v=this.vis[b.id];const big=BIG[b.k]&&!b.site;
   if(v&&v.big!==!!big){this.killVis(b.id);v=null}
   if(!v){v=this.vis[b.id]={big:!!big};const bottom=(b.y+b.h)*T;
@@ -133,7 +140,7 @@ export default class TownScene extends Phaser.Scene{
  questDraw(time){this.qimg=this.qimg||{};const want={};for(const q of active())if(q.kind=='find'&&!q.found&&(q.city||null)==(S.visiting||null)){want[q.id]=1;let im=this.qimg[q.id];if(!im)im=this.qimg[q.id]=this.add.image(q.x*T+16,q.y*T+20,'q_spark0').setDepth(q.y*T+30);im.setTexture('q_spark'+(Math.floor(time/300)%2)).setAlpha(.6+.4*Math.sin(time/200))}
   for(const id in this.qimg)if(!want[id]){this.qimg[id].destroy();delete this.qimg[id]}
   questTick(Math.floor(this.hp.x/T),Math.floor((this.hp.y-4)/T))}
- update(time,delta){if(this.dead)return;const dt=Math.min(.1,delta/1000);if(this.raid){this.raid.update(dt,time,this.hp);if(this.raid.done)this.raid=null}this.wallT=(this.wallT||0)-dt;if(this.wallT<=0){this.wallT=1.5;this.syncWalls()}this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
+ update(time,delta){if(this.dead)return;const dt=Math.min(.1,delta/1000);if(this.raid){this.raid.update(dt,time,this.hp);if(this.raid.done)this.raid=null}this.nightUpdate(dt,time);if(this.caravan){this.caravan.update(dt,time);if(this.caravan.done)this.caravan=null}this.wallT=(this.wallT||0)-dt;if(this.wallT<=0){this.wallT=1.5;this.syncWalls()}this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
   if(time>4000&&!realmReady()){realmStart(this.textures);realmStep(7)}
   if(this.dirtyR){for(const e of this.dirtyR)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3);this.dirtyR=null;this.syncTrees()}if(this.treesDirty){this.treesDirty=0;this.syncTrees()}
   this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;

@@ -2,9 +2,9 @@ import {S} from './state.js';
 import {pop,count,addGood,takeGood} from './town.js';
 // data.js: goods, buildings, paths, towns, encounters
 export const UPG={2:{planks:2,tiles:4},3:{planks:3,tiles:6,stone:2}};
-export const GOODS=['logs','stone','clay','water','rice','leaves','mulb','cocoon','planks','tiles','tea','silk','porcelain','salt','wine','arom','fish','game','stock','copper','iron','gold'];
-export const GN={logs:'Logs',stone:'Stone',clay:'Clay',water:'Water',rice:'Rice',leaves:'Tea leaves',mulb:'Mulberry leaves',cocoon:'Cocoons',planks:'Planks',tiles:'Roof tiles',tea:'Tea bricks',silk:'Silk',porcelain:'Porcelain',salt:'Salt',wine:'Rice wine',arom:'Aromatics',fish:'Fish',game:'Venison',stock:'Livestock',copper:'Copper ore',iron:'Iron ore',gold:'Gold'};
-export const BASE={logs:3,stone:4,clay:3,water:1,rice:6,leaves:5,mulb:3,cocoon:10,planks:7,tiles:6,tea:22,silk:45,porcelain:55,salt:16,wine:26,arom:60,fish:4,game:7,stock:20,copper:14,iron:10,gold:90};
+export const GOODS=['logs','stone','clay','water','rice','leaves','mulb','cocoon','planks','tiles','tea','silk','porcelain','salt','wine','arom','fish','game','stock','copper','iron','gold','horse'];
+export const GN={logs:'Logs',stone:'Stone',clay:'Clay',water:'Water',rice:'Rice',leaves:'Tea leaves',mulb:'Mulberry leaves',cocoon:'Cocoons',planks:'Planks',tiles:'Roof tiles',tea:'Tea bricks',silk:'Silk',porcelain:'Porcelain',salt:'Salt',wine:'Rice wine',arom:'Aromatics',fish:'Fish',game:'Venison',stock:'Livestock',copper:'Copper ore',iron:'Iron ore',gold:'Gold',horse:'Horses'};
+export const BASE={logs:3,stone:4,clay:3,water:1,rice:6,leaves:5,mulb:3,cocoon:10,planks:7,tiles:6,tea:22,silk:45,porcelain:55,salt:16,wine:26,arom:60,fish:4,game:7,stock:20,copper:14,iron:10,gold:90,horse:40};
 export const EXPORTS=['fish','game','stock','copper','iron','gold','rice','tea','silk','porcelain','salt','wine','planks'];
 export const MARKETG=['fish','game','rice','tea','salt','silk','wine'];
 // kind: road, house, gather (walks out), farm (works on site), make (refines), store, service
@@ -23,6 +23,7 @@ export const B={
  hunter:{n:"Hunter's lodge",c:25,mat:{logs:2},w:1,kind:'farm',out:'game',rate:3,d:'Hunts deer and boar in the forest within 4 tiles. More forest, more game. Venison feeds houses too.'},
  ranch:{n:'Pasture',c:30,mat:{logs:3},sz:[2,2],w:2,kind:'farm',out:'stock',rate:2,d:'Oxen and sheep. Best on open meadow (flowered grass). Livestock sells well to horse traders.'},
  mine:{n:'Mine',c:60,mat:{logs:3,stone:2},w:3,kind:'farm',out:'copper',rate:2,d:'Digs the ore vein it touches: copper, iron, or rarely gold. Can sit on a hillside. Look for glinting rock.'},
+ nightmkt:{n:'Night market',c:90,mat:{planks:4,tiles:2},sz:[2,2],w:2,kind:'service',need:120,d:'Lantern-lit stalls that open at dusk, as in Kaifeng. Adds commerce every month and lifts the mood. Horse merchants trade here.'},
  saw:{n:'Sawmill',c:50,mat:{logs:3,stone:2},w:2,kind:'make',in:{logs:1},out:'planks',n_out:2,rate:4,d:'Saws 1 log into 2 planks.'},
  tilekiln:{n:'Tile kiln',c:40,mat:{logs:2,stone:2},w:2,kind:'make',in:{clay:1,logs:1},out:'tiles',rate:4,n_out:2,d:'Fires clay into grey roof tiles. Tile roofs let houses grow past thatch.'},
  worm:{n:'Silkworm house',c:50,mat:{planks:3,tiles:2},w:2,kind:'make',in:{mulb:2},out:'cocoon',rate:3,d:'Silkworms eat 2 mulberry baskets and spin a cocoon.'},
@@ -45,7 +46,7 @@ export const B={
  yamen:{n:'Yamen',sz:[4,3],kind:'store',cap:60,enter:1,d:'Your office and the first storehouse. Walk inside to hear petitions and hire yamen soldiers.'},
  bull:{n:'Clear',c:2,d:'Remove a building, road, dug canal, or fell a forest by hand.'}
 };
-export const TOOLS=['road','canal','house','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','tea','mulberry','saw','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','temple','garrison','escort','teahouse','wharf','port','exchange','academy','bull'];
+export const TOOLS=['road','canal','house','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','tea','mulberry','saw','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','garrison','escort','teahouse','wharf','port','exchange','academy','bull'];
 export const RATE=[0,.15,.3,.5],CAP=[0,8,16,28];
 export const SEAS={rice:[0,0,.3,.6,.9,1.1,1.3,1.6,2.2,2,.6,0],tea:[0,.4,1.6,2,1.6,1,.8,.6,.4,.2,0,0]};
 export const SEASON=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'];
