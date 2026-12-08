@@ -6,6 +6,7 @@ import {rat,passable,realmPath,dayCost,pathDays,priceAt,cheapest} from './realm.
 import {total,takeGood} from './town.js';
 import {LAIRS} from './data.js';
 import * as MK from './market.js';
+import * as HH from './household.js';
 
 export const convoys=()=>(S.convoys=S.convoys||[]);
 export const CAP=30;
@@ -21,7 +22,7 @@ export function send(o){if(S.visiting)return'Go home first.';const tw=TOWNS.find
  const es=ESCORT[o.escort];if(S.coin<es.cost)return'Not enough cash for the escort.';let n=0;for(const g in o.cargo)n+=o.cargo[g];if(!n)return'Load some cargo.';if(n>CAP)return'A caravan carries '+CAP+' loads at most.';
  for(const g in o.cargo)if(total(g)<o.cargo[g])return'Not enough '+GN[g].toLowerCase()+' in your stores.';
  for(const g in o.cargo)takeGood(g,o.cargo[g]);S.coin-=es.cost;
- const c={id:(S.cvid=(S.cvid||0)+1),to:tw.id,path:[home().gate,...p],i:0,cargo:{...o.cargo},escort:o.escort,str:es.str,st:'out',take:0};convoys().push(c);
+ const c={id:(S.cvid=(S.cvid||0)+1),to:tw.id,path:[home().gate,...p],i:0,cargo:{...o.cargo},escort:o.escort,str:es.str+HH.captainEscort(),st:'out',take:0};convoys().push(c);
  log(`A caravan left Qingshui for ${tw.n} with ${n} loads, ${es.n.toLowerCase()}.`);bus.emit('convoys');return`The caravan sets out. About ${pathDays(p)} days to ${tw.n}.`}
 
 // called with the days that passed

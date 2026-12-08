@@ -6,6 +6,7 @@ import {TOWNS,GN,EXPORTS} from './data.js';
 import {fame} from './quests.js';
 import {pop} from './town.js';
 import {ranks} from './game.js';
+import * as HH from './household.js';
 
 const mi=()=>S.y*12+S.m;
 export const rival=()=>{if(!S.rival)S.rival={n:'Shen',head:'Shen Wanzhi',heir:'Shen Yulan',town:'mingzhou',wealth:4000,inf:12,hate:20,log:[],t0:S.traded||0};return S.rival};
@@ -36,7 +37,7 @@ export const MOVES={
  expose:{n:'Expose them at court',d:'Needs 30 influence. Their salt smuggling is an open secret.',ok:()=>S.inf>=30,do:r=>{S.inf-=30;const hit=Math.round(r.wealth*.35);r.wealth-=hit;r.inf=Math.max(0,r.inf-5);r.hate+=25;S.rep.court+=5;return`The salt intendant raids the Shen warehouses. Fines and seizures cost them ${hit} cash.`}},
  outlaws:{n:'Set the outlaws on their caravans',d:'Needs outlaw standing 40 and 300 cash. Dishonourable.',ok:()=>S.rep.outlaw>=40&&S.coin>=300,do:r=>{S.coin-=300;const hit=Math.round(r.wealth*.25+200);r.wealth-=hit;r.hate+=20;S.rep.people-=3;S.rep.outlaw+=4;return`Bandits strip three Shen caravans on the Mingzhou road. They lose ${hit} cash, and suspect you.`}},
  gift:{n:'Send gifts and make peace',d:'300 cash. Lowers their hostility.',ok:()=>S.coin>=300,do:r=>{S.coin-=300;r.hate=Math.max(0,r.hate-18);return`${r.head} accepts your gifts with a thin smile. Hostility eases.`}},
- marry:{n:'Propose a marriage alliance',d:'Only once you meet every requirement below.',ok:()=>canMarry(),do:r=>{S.coin-=5000;r.allied=1;r.hate=0;S.inf+=20;S.rep.merch=Math.min(100,(S.rep.merch||50)+15);S.qfame=(S.qfame||0)+20;
+ marry:{n:'Propose a marriage alliance',d:'Only once you meet every requirement below.',ok:()=>canMarry(),do:r=>{S.coin-=5000;r.allied=1;r.hate=0;HH.spouse(r.heir);S.inf+=20;S.rep.merch=Math.min(100,(S.rep.merch||50)+15);S.qfame=(S.qfame||0)+20;
   bus.emit('modal',`<h2>A marriage alliance</h2><p>Red lanterns hang from every Shen gate. ${r.heir} is betrothed into your household, and the two houses now share their ledgers. The Shen trade network pays you a share each month.</p><button class="btn red" data-close>Drink to the union</button>`);return'The Shen clan is now your ally.'}}};
 export function move(k){const r=rival();if(r.ruined||r.allied)return'';const m=MOVES[k];if(!m.ok())return'You cannot do that yet.';const t=m.do(r);r.hate=Math.max(0,Math.min(100,r.hate));note(r,t);
  if(!r.allied&&r.wealth<400){r.ruined=1;const spoil=Math.max(0,r.wealth)+1500;S.coin+=spoil;S.qfame=(S.qfame||0)+15;note(r,`The Shen house is ruined. You buy their wharves and shops for a song, worth ${spoil} cash to you.`)}

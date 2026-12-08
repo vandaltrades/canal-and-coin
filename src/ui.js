@@ -9,6 +9,7 @@ import * as TR from './ruins.js';
 import * as SE from './secrets.js';
 import * as JK from './jingkang.js';
 import * as DN from './den.js';
+import * as HH from './household.js';
 import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP,MONTH_S} from './data.js';
 import {BLD,SP,BIG} from './art.js';
 import {landName} from './land.js';
@@ -78,13 +79,13 @@ function rivalP(){const r=RV.rival();let o=`<h3>Rival house: the ${r.n} clan of 
 function heroP(){const h=hstat(),f=fame(),pa=PATHS[S.path];let o=`<h2>${esc(pa.ranks[S.rank][0])}</h2><p class="tk-meta">${esc(title())}. Renown ${f}.</p>`;
  o+='<h3>Virtues</h3>'+Object.entries(STATS).map(([k,st])=>{const x=h[k]||0,L=lvl(x),nx=10*(L+1)*(L+1),pv=10*L*L;return`<div class="virt"><b>${st.cn}</b> ${st.n} <span class="lvl">Lv ${L}</span>${bar(Math.round((x-pv)/(nx-pv)*100),'#c2412d')}<small>${st.d}</small></div>`}).join('');
  const q=active();o+='<h3>Errands and tasks</h3>'+(q.length?q.map(x=>`<div class="goal ${ready(x)?'done':''}">${ready(x)?'&#10003;':'&#9675;'} ${esc(x.ask)} <small>for ${esc(x.gname)}${ready(x)&&x.kind!='supply'&&x.kind!='bandit'&&x.kind!='parcel'?', go back to them':''}</small></div>`).join(''):'<p class="hint">Villagers with a red ! above their heads need help. Notice boards in other towns post tasks too.</p>');
- o+=rivalP();if((S.relics||[]).length)o+='<h3>Relics</h3>'+S.relics.map(k=>`<p><b>${esc(TR.RELICS[k].n)}</b><br><small>${esc(TR.RELICS[k].d)}</small></p>`).join('');
+ o+=HH.houseHTML(esc,bar);o+=rivalP();if((S.relics||[]).length)o+='<h3>Relics</h3>'+S.relics.map(k=>`<p><b>${esc(TR.RELICS[k].n)}</b><br><small>${esc(TR.RELICS[k].d)}</small></p>`).join('');
  const n=ACH.filter(a=>S.ach&&S.ach[a[0]]).length;o+=`<h3>Deeds (${n} of ${ACH.length})</h3><div class="deeds">`+ACH.map(([id,t,d,,pts])=>{const on=S.ach&&S.ach[id];return`<div class="deed ${on?'on':''}" title="${esc(d)}"><b>${on?'&#9733;':'&#9734;'} ${esc(t)}</b><small>${esc(d)} (+${pts})</small></div>`}).join('')+'</div>';
  return o}
 function peopleP(){const ps=Object.values(S.people||{});let o=`<h2>Residents</h2><p class="hint">${ps.length} people you know of. Click a villager in town to talk.</p>`;
  if(!ps.length)return o+'<p>No one has moved in yet. Houses fill as rice and work arrive.</p>';
  ps.sort((a,b)=>(b.met?1:0)-(a.met?1:0)||(b.mood||0)-(a.mood||0));
- return o+'<div class="folk">'+ps.map(p=>{const q=questOf(p),off=!q&&offerFor(p),hm=p.home&&bld(p.home);return`<div class="fk"><img src="${por(p)}" alt=""><div><b>${esc(p.name)}</b>${off?' <span class="bad">!</span>':''}<br><small>${esc(p.job)}, ${esc(p.temper)}${hm?', '+(hm.y<14?'north':'south')+' side':', moved away'}${p.hired?', <b>your '+p.hired+'</b>':''}${p.met?'':', not yet met'}</small>${bar(p.mood||0,p.mood>60?'#4f9a52':p.mood>35?'#e0a63a':'#c2412d')}${q?'<small>Errand: '+esc(q.ask)+'</small><br>':''}${S.visiting?'':SE.tags(p,esc)}</div></div>`}).join('')+'</div>'}
+ return o+'<div class="folk">'+ps.map(p=>{const q=questOf(p),off=!q&&offerFor(p),hm=p.home&&bld(p.home);return`<div class="fk"><img src="${por(p)}" alt=""><div><b>${esc(p.name)}</b>${off?' <span class="bad">!</span>':''}<br><small>${esc(p.job)}, ${esc(p.temper)}${hm?', '+(hm.y<14?'north':'south')+' side':', moved away'}${p.hired?', <b>your '+p.hired+'</b>':''}${p.met?'':', not yet met'}</small>${bar(p.mood||0,p.mood>60?'#4f9a52':p.mood>35?'#e0a63a':'#c2412d')}${q?'<small>Errand: '+esc(q.ask)+'</small><br>':''}${S.visiting?'':SE.tags(p,esc)+HH.takeButtons(p,esc)}${p.ward?'<small><b>In your household</b></small>':''}</div></div>`}).join('')+'</div>'}
 function matLine(b,j=b.site){return Object.entries(j.need).map(([g,n])=>`${GN[g]} ${j.have[g]||0}/${n}`).join(', ')}
 function crewLine(b){const n=builders.filter(w=>w.job==b.id&&w.st=='work').length,c=builders.filter(w=>w.job==b.id).length;return n?n+' at work':c?c+' on the way':builders.length?'Waiting for a free builder':'No builders. Hire some from among your people.'}
 function here(){if(ui.tool){const d=B[ui.tool];return`<h2>${esc(d.n)}</h2><p>${esc(d.d)}</p>`+row('Cost',fmt(cost(ui.tool))+' cash')+(d.mat?row('Materials',Object.entries(d.mat).map(([g,n])=>n+' '+GN[g]).join(', ')):'')+(d.w?row('Workers',d.w):'')+(d.in?row('Uses',Object.entries(d.in).map(([g,n])=>n+' '+GN[g]).join(' + ')):'')+(d.out?row('Makes',GN[d.out]):'')+(d.need?row('Unlocks at',needOf(ui.tool)+' people',pop()<needOf(ui.tool)?'bad':'ok'):'')+'<p class="hint">Porters will carry the materials to the site. Right-click or Esc to stop.</p>'}
@@ -198,6 +199,7 @@ export function initUI(start){
   else if(a=='sec'||a=='seco'||a=='debt'||a=='mediate'){const p=S.people[b.dataset.p];if(p)msg=a=='sec'?SE.reveal(p):a=='seco'?SE.act(p,+b.dataset.o):a=='debt'?SE.payDebt(p):SE.mediate(p)}
   else if(a=='cbuy')msg=DN.buy(+b.dataset.i);else if(a=='ccatch')msg=DN.catchOne();else if(a=='crel')msg=DN.release(+b.dataset.i);
   else if(a=='cfight')msg=DN.fightC(+b.dataset.i,+b.dataset.b);else if(a=='dice')msg=DN.dice(b.dataset.big=='1',+b.dataset.b);
+  else if(a=='htake'){const p=S.people[b.dataset.p];msg=HH.take(p,b.dataset.r)}else if(a=='hdis')msg=HH.dismiss(+b.dataset.i);
   else if(a=='rival')msg=RV.move(b.dataset.m);
   else if(a=='follow')msg=R.follow(TOWNS.find(t=>t.id==b.dataset.t));
   else if(a=='qboard'){const q=boardFor(tw);if(q){takeBoard(tw,q);msg='Task taken: '+q.ask}}

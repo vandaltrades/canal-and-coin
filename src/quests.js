@@ -43,6 +43,7 @@ export const ACH=[
  ['patron','Patron of the arts','Meet 3 famous guests',()=>(S.guestsMet||0)>=3,15],
  ['confidant','Confidant','Learn 3 residents\' secrets',()=>(S.secrets||0)>=3,10],['peace','Peacemaker','End 2 feuds',()=>(S.feudsEnded||0)>=2,10],
  ['cricket','Cricket master','Win 10 cricket fights',()=>(S.cricketWins||0)>=10,10],
+ ['jinshi','A jinshi in the family','Train a household official through the palace exam',()=>(S.house||[]).some(m=>m.role=='official'&&Math.floor(Math.sqrt(m.xp/12))>=3),20],['household','Full house','Have 4 members in your household',()=>(S.house||[]).length>=4,10],
  ['virtue','A rounded man','Reach level 3 in every virtue',()=>Object.keys(STATS).every(k=>lv(k)>=3),20]];
 export const fame=()=>ACH.reduce((a,x)=>a+(S.ach&&S.ach[x[0]]?x[4]:0),0)+(S.qfame||0);
 export const TITLES=[[0,'Unknown newcomer'],[20,'Known in the county'],[60,'Talked of in the prefecture'],[120,'Famous in the circuit'],[220,'Renowned across the realm']];
