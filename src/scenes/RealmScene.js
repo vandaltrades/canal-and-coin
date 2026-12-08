@@ -26,7 +26,7 @@ export default class RealmScene extends Phaser.Scene{
   this.input.on('pointerup',p=>{const ds=this.ds;this.ds=null;if(!ds||ds.m||ui.modalOpen)return;const w=this.cameras.main.getWorldPoint(p.x,p.y);let x=Math.floor(w.x/T),y=Math.floor(w.y/T);const c=rat(x,y);if(!c)return;
    if(c.town){const tw=TOWNS.find(t=>t.id==c.town);x=tw.x;y=tw.y+1}const path=realmPath([S.hero.rx,S.hero.ry],[x,y]);if(path){hero.path=path;hero.k=0;if(path.length>3)ui.toast('About '+pathDays(path)+' days on the road');this.dest.setPosition(x*T,y*T).setVisible(true);this.cameras.main.startFollow(this.heroC,true,.12,.12)}else ui.toast(blockedWhy(x,y)||'No way there from here')});
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
-  const offs=[bus.on('month',()=>{if(this.season!=seasonOf(S.m))this.redraw()}),bus.on('lairCleared',()=>this.redraw()),bus.on('leads',()=>{for(const r of TR.RUINS)if(this.over['r'+r.id])this.over['r'+r.id].setAlpha(TR.explored(r.id)?.55:1)})];this.events.once('shutdown',()=>offs.forEach(f=>f&&f()));
+  const offs=[bus.on('month',()=>{if(this.season!=seasonOf(S.m))this.redraw()}),bus.on('lairCleared',()=>this.redraw()),bus.on('realmChanged',()=>this.redraw()),bus.on('leads',()=>{for(const r of TR.RUINS)if(this.over['r'+r.id])this.over['r'+r.id].setAlpha(TR.explored(r.id)?.55:1)})];this.events.once('shutdown',()=>offs.forEach(f=>f&&f()));
   bus.emit('scene','realm')}
  isWater(c){return c&&(c.t=='R'||c.t=='C'||c.t=='L')}
  redraw(){this.season=seasonOf(S.m);const s=this.season;realmStart(this.textures);

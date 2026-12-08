@@ -30,7 +30,7 @@ class Clock extends Phaser.Scene{constructor(){super('clock')}
   CV.tick(dt*30/MONTH_S);if(!S.visiting)econ(dt);S.mt=(S.mt||0)+dt;if(S.mt>=MONTH_S){S.mt=0;monthTick()}}}
 window.S=S;window.bus=bus;window.dbg=town;window.ui=ui;window.game=new Phaser.Game({type:Phaser.AUTO,parent:'view',pixelArt:true,roundPixels:true,backgroundColor:'#2f75a8',scale:{mode:Phaser.Scale.RESIZE,width:'100%',height:'100%'},scene:[Boot,Clock,TownScene,RealmScene],disableContextMenu:true});
 function go(scene){const g=window.game;for(const k of['town','realm'])if(g.scene.isActive(k)||g.scene.isSleeping(k))g.scene.stop(k);g.scene.start(scene)}
-function start(fresh){S.hero.mode=S.hero.mode||'town';if(S.geo!=1120){S.geo=1120;[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}go(S.hero.mode=='realm'?'realm':'town');ui.refresh()}
+function start(fresh){S.hero.mode=S.hero.mode||'town';JK.applyFallen();if(S.geo!=1120){S.geo=1120;[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}go(S.hero.mode=='realm'?'realm':'town');ui.refresh()}
 bus.on('booted',()=>{initUI(start);ui.title(load()?{path:S.path,y:S.y}:null)});
 bus.on('leaveTown',()=>{if(ui.mode!='town')return;S.hero.mode='realm';if(S.visiting){const tw=TW.find(t=>t.id==S.visiting);goHome();[S.hero.rx,S.hero.ry]=tw.gate}else{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}save();grace();go('realm')});
 // visiting a great city: swap its map and people in, keep your own town safe in S.home
@@ -42,4 +42,4 @@ setInterval(()=>{if(S.town)checkAch()},3000);
 import * as Q from './quests.js';window.Q=Q;window.TOWNS=TW;window.offerTest=offerFor;
 import * as RM from './realm.js';window.RM=RM;
 import {leadTex,monthly as leadsMonthly} from './rumours.js';bus.on('month',leadsMonthly);import * as RU from './rumours.js';window.RU=RU;
-import * as CV from './convoy.js';window.CV=CV;import * as MK from './market.js';bus.on('month',MK.monthly);window.MK=MK;import * as GU from './guests.js';bus.on('monthHome',GU.monthly);window.GU=GU;import * as TR from './ruins.js';bus.on('month',TR.monthly);window.TR=TR;import * as SE from './secrets.js';bus.on('monthHome',SE.monthly);window.SE=SE;import * as RV from './rival.js';window.RV=RV;bus.on('month',RV.monthly);
+import * as CV from './convoy.js';window.CV=CV;import * as MK from './market.js';bus.on('month',MK.monthly);window.MK=MK;import * as GU from './guests.js';bus.on('monthHome',GU.monthly);window.GU=GU;import * as TR from './ruins.js';bus.on('month',TR.monthly);window.TR=TR;import * as SE from './secrets.js';bus.on('monthHome',SE.monthly);window.SE=SE;import * as JK from './jingkang.js';bus.on('monthHome',JK.monthly);window.JK=JK;import * as RV from './rival.js';window.RV=RV;bus.on('month',RV.monthly);
