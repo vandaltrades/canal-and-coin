@@ -1,5 +1,7 @@
 import {S} from './state.js';
 import {pop,count,addGood,takeGood} from './town.js';
+import {RW,RH,P as GP} from './geo.js';
+const at=(lon,lat)=>{const[x,y]=GP(lon,lat);return{x:Math.round(x-1),y:Math.round(y-1)}};
 // data.js: goods, buildings, paths, towns, encounters
 export const UPG={2:{planks:2,tiles:4},3:{planks:3,tiles:6,stone:2}};
 export const GOODS=['logs','stone','clay','water','rice','leaves','mulb','cocoon','planks','tiles','tea','silk','porcelain','salt','wine','arom','fish','game','stock','copper','iron','gold','horse'];
@@ -63,22 +65,34 @@ export const PATHS={
   ['Peddler (shang ren)',()=>true,''],['Shopkeeper',()=>S.traded>=800,'800 cash earned in trade'],['Guild head',()=>S.traded>=4000&&S.rep.merch>=55,'4,000 in trade, merchant favour 55'],
   ['Fu shang, the great merchant',()=>S.traded>=12000&&count('port')>0,'12,000 in trade and a trade office'],['Lord of the sea roads',()=>S.traded>=30000,'30,000 in trade']]}};
 
-// the realm: 56 x 44 tiles
-export const RW=56,RH=44;
+// the realm in 1120: towns sit at their real longitudes and latitudes (see geo.js)
+export {RW,RH};
 export const TOWNS=[
- {id:'yangzhou',n:'Yangzhou',x:31,y:15,own:1,c:3000,inc:50,def:40,spr:'c_town',pro:['salt'],dem:['silk','tea'],act:['escort','merc'],d:'Salt city where the Grand Canal meets the Yangzi. On the front line against the Jin.'},
- {id:'jiankang',n:'Jiankang',x:22,y:22,own:1,c:4000,inc:60,def:60,spr:'c_town',pro:['rice'],dem:['porcelain','salt'],act:['merc','lecture'],d:'Walled old capital guarding the Yangzi crossings.'},
- {id:'suzhou',n:'Suzhou',x:37,y:21,own:1,c:5000,inc:90,def:20,spr:'c_town',pro:['silk'],dem:['rice','salt','wine'],act:['escort','lecture'],d:'Silk city of canals and gardens.'},
- {id:'mingzhou',n:'Mingzhou',x:42,y:28,own:1,c:6500,inc:110,def:20,spr:'c_port',pro:['arom','salt'],dem:['silk','porcelain'],act:['merc'],d:'Seaport for ships to Korea and Japan.'},
- {id:'quanzhou',n:'Quanzhou',x:35,y:40,own:1,c:9000,inc:160,def:20,spr:'c_port',pro:['arom'],dem:['silk','porcelain','tea'],act:['escort','merc'],d:'Great southern port full of foreign merchants. Over the mountains, or the long coast road.'},
- {id:'linan',n:"Hangzhou",x:32,y:28,spr:'c_linan',pro:['porcelain','silk'],dem:['rice','tea','salt','wine','arom'],act:['lecture','escort'],d:'The great city of the south, beside West Lake. Fang La\'s rebels are rising in the hills nearby.'},
- {id:'kaifeng',n:'Kaifeng',x:11,y:3,cap:1,spr:'c_kaifeng',pro:['arom'],dem:['rice','tea','salt','silk','wine','porcelain'],act:['court','lecture','escort','throne'],d:'Bianjing, the Eastern Capital, a million people behind its walls. Emperor Huizong paints and builds gardens while the Jin rise in the north.'},
- {id:'home',n:'Qingshui',x:40,y:33,home:1,spr:'c_home',act:['enter'],d:'Your town.'}];
+ {id:'yangzhou',n:'Yangzhou',...at(119.42,32.39),own:1,c:3000,inc:50,def:40,spr:'c_town',pro:['salt'],dem:['silk','tea'],act:['escort','merc'],d:'Salt city where the Grand Canal meets the Yangzi. On the front line against the Jin.'},
+ {id:'jiankang',n:'Jiankang',...at(118.78,32.05),own:1,c:4000,inc:60,def:60,spr:'c_town',pro:['rice'],dem:['porcelain','salt'],act:['merc','lecture'],d:'Walled old capital guarding the Yangzi crossings.'},
+ {id:'suzhou',n:'Suzhou',...at(120.62,31.3),own:1,c:5000,inc:90,def:20,spr:'c_town',pro:['silk'],dem:['rice','salt','wine'],act:['escort','lecture'],d:'Silk city of canals and gardens.'},
+ {id:'mingzhou',n:'Mingzhou',...at(121.55,29.87),own:1,c:6500,inc:110,def:20,spr:'c_port',pro:['arom','salt'],dem:['silk','porcelain'],act:['merc'],d:'Seaport for ships to Korea and Japan.'},
+ {id:'quanzhou',n:'Quanzhou',...at(118.59,24.9),own:1,c:9000,inc:160,def:20,spr:'c_port',pro:['arom'],dem:['silk','porcelain','tea'],act:['escort','merc'],d:'Great southern port full of foreign merchants. Over the mountains, or the long coast road.'},
+ {id:'linan',n:"Hangzhou",...at(120.16,30.27),spr:'c_linan',pro:['porcelain','silk'],dem:['rice','tea','salt','wine','arom'],act:['lecture','escort'],d:'The great city of the south, beside West Lake. Fang La\'s rebels are rising in the hills nearby.'},
+ {id:'kaifeng',n:'Kaifeng',...at(114.35,34.8),cap:1,spr:'c_kaifeng',pro:['arom'],dem:['rice','tea','salt','silk','wine','porcelain'],act:['court','lecture','escort','throne'],d:'Bianjing, the Eastern Capital, a million people behind its walls. Emperor Huizong paints and builds gardens while the Jin rise in the north.'},
+ {id:'home',n:'Qingshui',...at(121.2,28.6),home:1,spr:'c_home',act:['enter'],d:'Your town.'},
+ {id:'changan',n:"Chang'an",...at(108.94,34.27),own:1,c:5500,inc:80,def:70,spr:'c_town',pro:['stock','iron'],dem:['tea','silk','salt'],act:['merc','lecture'],d:'The old Tang capital, now a frontier city facing the Western Xia. Horses and soldiers pass through.'},
+ {id:'luoyang',n:'Luoyang',...at(112.45,34.62),own:1,c:5000,inc:70,def:40,spr:'c_town',pro:['wine','porcelain'],dem:['rice','silk'],act:['lecture','escort'],d:'The Western Capital, city of peonies, gardens and retired ministers.'},
+ {id:'daming',n:'Daming',...at(115.48,36.28),own:1,c:4500,inc:60,def:80,spr:'c_town',pro:['stock','salt'],dem:['rice','tea','iron'],act:['merc','escort'],d:'The Northern Capital across the Yellow River, first wall against any rider from the north.'},
+ {id:'jiangling',n:'Jiangling',...at(112.2,30.35),own:1,c:4000,inc:55,def:40,spr:'c_town',pro:['rice','fish'],dem:['salt','silk'],act:['escort','merc'],d:'River city of Jingzhou where the Yangzi leaves the gorges.'},
+ {id:'tanzhou',n:'Tanzhou',...at(112.98,28.2),own:1,c:3500,inc:45,def:30,spr:'c_town',pro:['tea','rice'],dem:['salt','porcelain'],act:['lecture'],d:'Tea and rice on the Xiang river, home of the Yuelu academy.'},
+ {id:'hongzhou',n:'Hongzhou',...at(115.9,28.68),own:1,c:3500,inc:50,def:30,spr:'c_town',pro:['porcelain','tea'],dem:['salt','silk'],act:['lecture','escort'],d:'Gateway to the Gan valley, with the Jingdezhen kilns upriver.'},
+ {id:'fuzhou',n:'Fuzhou',...at(119.3,26.08),own:1,c:5000,inc:85,def:20,spr:'c_port',pro:['tea','arom'],dem:['silk','rice'],act:['merc'],d:'City of banyan trees at the mouth of the Min, rich in tea and sea trade.'},
+ {id:'chengdu',n:'Chengdu',...at(104.07,30.67),own:1,c:7000,inc:120,def:40,spr:'c_town',pro:['silk','tea','salt'],dem:['porcelain','horse'],act:['lecture','merc'],d:'Brocade city of Shu, where the first paper money was printed. Far, rich and hard to reach.'},];
 export const LAIRS=[
- {id:'tiger1',n:'Tiger den of the Tianmu hills',x:26,y:31,k:'tiger',str:40,loot:150,reg:1},
- {id:'band1',n:'Bandit fort at Black Pine Pass',x:30,y:36,k:'bandit',str:70,loot:400,reg:2},
- {id:'wolf1',n:'Wolf valley',x:17,y:33,k:'wolf',str:30,loot:100,reg:3},
- {id:'band2',n:'Red Turban stronghold',x:12,y:38,k:'bandit',str:120,loot:700,reg:4}];
+ {id:'tiger1',n:'Tiger den of the Tianmu hills',...at(119.0,30.55),k:'tiger',str:40,loot:150,reg:1},
+ {id:'band1',n:'Bandit fort at Black Pine Pass',...at(118.2,27.7),k:'bandit',str:70,loot:400,reg:2},
+ {id:'wolf1',n:'Wolf valley of the Qinling',...at(108.6,33.75),k:'wolf',str:30,loot:100,reg:3},
+ {id:'band2',n:'Red Turban stronghold in the Dabie hills',...at(115.5,31.15),k:'bandit',str:120,loot:700,reg:4},
+ {id:'liangshan',n:'Outlaws of the Liangshan marsh',...at(116.0,35.55),k:'bandit',str:160,loot:1000,reg:5},
+ {id:'fangla',n:"Fang La's rebel camp at Qingxi",...at(118.6,29.75),k:'bandit',str:220,loot:1400,reg:6},
+ {id:'tiger2',n:'Tiger ridge of the Wuyi',...at(117.3,27.2),k:'tiger',str:55,loot:220,reg:7},
+ {id:'wolf2',n:'Wolf passes of the Taihang',...at(113.75,36.6),k:'wolf',str:45,loot:180,reg:8}];
 
 // teahouse encounters and yamen petitions: choices change reputation
 export const TALES=[

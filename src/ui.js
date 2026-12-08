@@ -1,6 +1,6 @@
 // ui.js: the HTML layer around the map: top bar, side panel, tool tray, dialogs
 import {S,bus,save,log} from './state.js';
-import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP} from './data.js';
+import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP,MONTH_S} from './data.js';
 import {BLD,SP,BIG} from './art.js';
 import {landName} from './land.js';
 import {reserve,horseCargo,horseStrength} from './trade.js';
@@ -11,7 +11,7 @@ import {titleHTML,startTitle,CHIP,GROUPS} from './menu.js';
 import {genPerson,portrait,talkLine,newsLine} from './villagers.js';
 import {pop,count,totals,storeCap,cost,needOf,bld,blds,porters,door,ZONES,at,porterTarget,builders,crewSize} from './town.js';
 import {strength,partyCap,armyOpen,defense,jinPower,cargoCap,cargoUsed,fight,ranks,GOALS,tnow,pickTale,resolve,TALES,PETITIONS,newGame} from './game.js';
-import {heroTown,priceAt,trade,load,MODE,priceOf,have,winTown,deed,throne,THRONE,hero,removeBand,ENEMY,realmPath} from './realm.js';
+import {heroTown,priceAt,trade,load,MODE,priceOf,have,winTown,deed,throne,THRONE,hero,removeBand,ENEMY,realmPath,pathDays} from './realm.js';
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -43,7 +43,7 @@ export const ui={zoom:2,tool:null,plan:false,modalOpen:false,ctx:null,tab:'here'
 // ---------- top bar ----------
 function top(){if(!S.town)return;const t=totals(),P=pop();
  $('#chips').innerHTML=[['#e0a63a',fmt(S.coin),'cash','Strings of cash'],['#f0c8a0',fmt(P),'people','Population'],[S.happy>60?'#4f9a52':S.happy>40?'#e0a63a':'#c2412d',Math.round(S.happy),'mood','Mood'],['#3b5590',fmt(S.inf),'influence','Influence at court'],['#9aa0a6',strength(),'strength','Your party\'s fighting strength'],['#1d1d1d',Math.round(S.jin)+'%','Jin','Jin threat: at 100% they invade']].map(([c,v,l,ti])=>`<span class="chip" title="${ti}"><img src="${CHIP[l]}" alt=""><b>${v}</b> ${l}</span>`).join('');
- $('#rank').textContent=PATHS[S.path].ranks[S.rank][0];$('#date').textContent=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'][S.m]+', '+S.y;
+ $('#rank').textContent=PATHS[S.path].ranks[S.rank][0];$('#date').textContent=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'][S.m]+', '+S.y+(ui.mode=='realm'?' · day '+(Math.floor((S.mt||0)/MONTH_S*30)+1):'');
  $('#planBtn').style.display=ui.mode=='town'&&!S.visiting?'':'none';$('#planBtn').classList.toggle('on',ui.plan);$('#modeBtn').textContent=ui.mode=='town'?'Travel the realm':(heroTown()&&heroTown().home?'Enter Qingshui':'Realm map');
  document.querySelectorAll('#spd button').forEach(b=>b.classList.toggle('on',+b.dataset.s==ui.speed))}
 function tabs(){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==ui.tab))}
@@ -165,7 +165,7 @@ export function initUI(start){
   else if(a=='city')bus.emit('enterCity',tw.id);
   else if(a=='qboard'){const q=boardFor(tw);if(q){takeBoard(tw,q);msg='Task taken: '+q.ask}}
   else if(a=='qfin'){const q=active().find(x=>x.id==+b.dataset.q);if(q)msg=finishHere(q,tw)}
-  else if(a=='goto'){const p=realmPath([S.hero.rx,S.hero.ry],[+b.dataset.x,+b.dataset.y]);if(ui.mode!='realm')bus.emit('leaveTown');if(p){hero.path=p;hero.k=0}else msg='No road there from here yet.'}
+  else if(a=='goto'){const p=realmPath([S.hero.rx,S.hero.ry],[+b.dataset.x,+b.dataset.y]);if(ui.mode!='realm')bus.emit('leaveTown');if(p){hero.path=p;hero.k=0;msg='About '+pathDays(p)+' days on the road.'}else msg='No road there from here yet.'}
   else if(a=='zone'){const z=ZONES.find(z=>z.id==+b.dataset.z);battleModal(z.n,{k:z.k,str:z.str,loot:z.loot},()=>{S.zones[z.id]=1;S.cleared++;for(const c of S.town.t)if(c.wild==z.id)c.wild=0;log('You cleared the '+z.n.toLowerCase()+'. Its stone and timber are yours.');ranks();bus.emit('ground')});return}
   else if(a=='lair'){const L=LAIRS.find(l=>l.id==b.dataset.l);bus.emit('lair',L);return}
   else if(a=='print'){S.coin+=300;S.notes+=300;S.infl+=.01}else if(a=='redeem'){S.coin-=315;S.notes-=300;S.infl=Math.max(0,S.infl-.01)}

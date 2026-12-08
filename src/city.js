@@ -13,7 +13,15 @@ export const CITIES={
  yangzhou:{land:{a:'river',b:'fertile'},size:2,spec:['saltw','warehouse','garrison','escort','wharf']},
  jiankang:{land:{a:'mountain',b:'river'},size:2,spec:['garrison','academy','temple','quarry','mine']},
  mingzhou:{land:{a:'river',b:'pasture'},size:2,spec:['port','wharf','fishery','saltw','exchange']},
- quanzhou:{land:{a:'mountain',b:'river'},size:3,spec:['port','wharf','kiln','exchange','teawk','temple']}};
+ quanzhou:{land:{a:'mountain',b:'river'},size:3,spec:['port','wharf','kiln','exchange','teawk','temple']},
+ changan:{land:{a:'pasture',b:'mountain',inland:1},size:2,spec:['garrison','ranch','temple','academy','mine','escort']},
+ luoyang:{land:{a:'fertile',b:'mountain',inland:1},size:2,spec:['academy','temple','brew','kiln','teahouse']},
+ daming:{land:{a:'pasture',b:'river',inland:1},size:2,spec:['garrison','ranch','escort','saltw','market']},
+ jiangling:{land:{a:'river',b:'fertile',inland:1},size:1,spec:['fishery','wharf','garrison','warehouse']},
+ tanzhou:{land:{a:'river',b:'forest',inland:1},size:1,spec:['academy','teawk','fishery','hunter']},
+ hongzhou:{land:{a:'river',b:'mountain',inland:1},size:1,spec:['kiln','teawk','temple','wharf']},
+ fuzhou:{land:{a:'forest',b:'river'},size:2,spec:['port','teawk','wharf','fishery','temple']},
+ chengdu:{land:{a:'fertile',b:'river',inland:1},size:3,spec:['silk','worm','exchange','teahouse','academy','saltw','brew']}};
 const BOX={1:[17,9,35,20],2:[14,6,38,22],3:[13,4,39,24]};
 
 export function genCity(id){const P=CITIES[id];const keep={town:S.town,people:S.people,coin:S.coin,crew:S.crew,got:S.got,made:S.made,zones:S.zones};

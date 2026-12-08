@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import {S,bus} from '../state.js';
 import {RW,RH,TOWNS,LAIRS} from '../data.js';
 import {SP,seasonOf,T} from '../art.js';
-import {RT,rat,passable,realmPath,hero,heroPos,bands,cleared,blockedWhy} from '../realm.js';
+import {RT,rat,passable,realmPath,pathDays,hero,heroPos,bands,cleared,blockedWhy} from '../realm.js';
 import {ui} from '../ui.js';
 import {realmStart,realmStep,realmFlush,realmReady} from '../painter.js';
 import {face} from '../chars.js';
@@ -22,7 +22,7 @@ export default class RealmScene extends Phaser.Scene{
    let name='';if(c){if(c.town)name=TOWNS.find(t=>t.id==c.town).n;else if(c.lair&&!S.lairs[c.lair])name=LAIRS.find(l=>l.id==c.lair).n;else name=blockedWhy(x,y)}this.label.setVisible(!!name).setText(name).setPosition(x*T,y*T-16);
    if(p.isDown&&this.ds){const dx=p.x-this.ds.x,dy=p.y-this.ds.y;if(Math.abs(dx)+Math.abs(dy)>6){this.ds.m=1;this.cameras.main.stopFollow();this.cameras.main.setScroll(this.ds.sx-dx/this.cameras.main.zoom,this.ds.sy-dy/this.cameras.main.zoom)}}});
   this.input.on('pointerup',p=>{const ds=this.ds;this.ds=null;if(!ds||ds.m||ui.modalOpen)return;const w=this.cameras.main.getWorldPoint(p.x,p.y);let x=Math.floor(w.x/T),y=Math.floor(w.y/T);const c=rat(x,y);if(!c)return;
-   if(c.town){const tw=TOWNS.find(t=>t.id==c.town);x=tw.x;y=tw.y+1}const path=realmPath([S.hero.rx,S.hero.ry],[x,y]);if(path){hero.path=path;hero.k=0;this.dest.setPosition(x*T,y*T).setVisible(true);this.cameras.main.startFollow(this.heroC,true,.12,.12)}else ui.toast(blockedWhy(x,y)||'No way there from here')});
+   if(c.town){const tw=TOWNS.find(t=>t.id==c.town);x=tw.x;y=tw.y+1}const path=realmPath([S.hero.rx,S.hero.ry],[x,y]);if(path){hero.path=path;hero.k=0;if(path.length>3)ui.toast('About '+pathDays(path)+' days on the road');this.dest.setPosition(x*T,y*T).setVisible(true);this.cameras.main.startFollow(this.heroC,true,.12,.12)}else ui.toast(blockedWhy(x,y)||'No way there from here')});
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
   const offs=[bus.on('month',()=>{if(this.season!=seasonOf(S.m))this.redraw()}),bus.on('lairCleared',()=>this.redraw())];this.events.once('shutdown',()=>offs.forEach(f=>f&&f()));
   bus.emit('scene','realm')}
