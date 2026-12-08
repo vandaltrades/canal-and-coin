@@ -6,6 +6,7 @@ import * as CV from './convoy.js';
 import * as MK from './market.js';
 import * as GU from './guests.js';
 import * as TR from './ruins.js';
+import * as SE from './secrets.js';
 import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP,MONTH_S} from './data.js';
 import {BLD,SP,BIG} from './art.js';
 import {landName} from './land.js';
@@ -81,7 +82,7 @@ function heroP(){const h=hstat(),f=fame(),pa=PATHS[S.path];let o=`<h2>${esc(pa.r
 function peopleP(){const ps=Object.values(S.people||{});let o=`<h2>Residents</h2><p class="hint">${ps.length} people you know of. Click a villager in town to talk.</p>`;
  if(!ps.length)return o+'<p>No one has moved in yet. Houses fill as rice and work arrive.</p>';
  ps.sort((a,b)=>(b.met?1:0)-(a.met?1:0)||(b.mood||0)-(a.mood||0));
- return o+'<div class="folk">'+ps.map(p=>{const q=questOf(p),off=!q&&offerFor(p),hm=p.home&&bld(p.home);return`<div class="fk"><img src="${por(p)}" alt=""><div><b>${esc(p.name)}</b>${off?' <span class="bad">!</span>':''}<br><small>${esc(p.job)}, ${esc(p.temper)}${hm?', '+(hm.y<14?'north':'south')+' side':', moved away'}${p.hired?', <b>your '+p.hired+'</b>':''}${p.met?'':', not yet met'}</small>${bar(p.mood||0,p.mood>60?'#4f9a52':p.mood>35?'#e0a63a':'#c2412d')}${q?'<small>Errand: '+esc(q.ask)+'</small>':''}</div></div>`}).join('')+'</div>'}
+ return o+'<div class="folk">'+ps.map(p=>{const q=questOf(p),off=!q&&offerFor(p),hm=p.home&&bld(p.home);return`<div class="fk"><img src="${por(p)}" alt=""><div><b>${esc(p.name)}</b>${off?' <span class="bad">!</span>':''}<br><small>${esc(p.job)}, ${esc(p.temper)}${hm?', '+(hm.y<14?'north':'south')+' side':', moved away'}${p.hired?', <b>your '+p.hired+'</b>':''}${p.met?'':', not yet met'}</small>${bar(p.mood||0,p.mood>60?'#4f9a52':p.mood>35?'#e0a63a':'#c2412d')}${q?'<small>Errand: '+esc(q.ask)+'</small><br>':''}${S.visiting?'':SE.tags(p,esc)}</div></div>`}).join('')+'</div>'}
 function matLine(b,j=b.site){return Object.entries(j.need).map(([g,n])=>`${GN[g]} ${j.have[g]||0}/${n}`).join(', ')}
 function crewLine(b){const n=builders.filter(w=>w.job==b.id&&w.st=='work').length,c=builders.filter(w=>w.job==b.id).length;return n?n+' at work':c?c+' on the way':builders.length?'Waiting for a free builder':'No builders. Hire some from among your people.'}
 function here(){if(ui.tool){const d=B[ui.tool];return`<h2>${esc(d.n)}</h2><p>${esc(d.d)}</p>`+row('Cost',fmt(cost(ui.tool))+' cash')+(d.mat?row('Materials',Object.entries(d.mat).map(([g,n])=>n+' '+GN[g]).join(', ')):'')+(d.w?row('Workers',d.w):'')+(d.in?row('Uses',Object.entries(d.in).map(([g,n])=>n+' '+GN[g]).join(' + ')):'')+(d.out?row('Makes',GN[d.out]):'')+(d.need?row('Unlocks at',needOf(ui.tool)+' people',pop()<needOf(ui.tool)?'bad':'ok'):'')+'<p class="hint">Porters will carry the materials to the site. Right-click or Esc to stop.</p>'}
@@ -188,6 +189,7 @@ export function initUI(start){
   else if(a=='city')bus.emit('enterCity',tw.id);
   else if(a=='cvform'){ui.cv=ui.cv||{route:'road',escort:'guards',cargo:{}};ui.modal(CV.formHTML(ui.cv));return}
   else if(a=='guest'){ui.modal(GU.meetHTML());return}
+  else if(a=='sec'||a=='seco'||a=='debt'||a=='mediate'){const p=S.people[b.dataset.p];if(p)msg=a=='sec'?SE.reveal(p):a=='seco'?SE.act(p,+b.dataset.o):a=='debt'?SE.payDebt(p):SE.mediate(p)}
   else if(a=='rival')msg=RV.move(b.dataset.m);
   else if(a=='follow')msg=R.follow(TOWNS.find(t=>t.id==b.dataset.t));
   else if(a=='qboard'){const q=boardFor(tw);if(q){takeBoard(tw,q);msg='Task taken: '+q.ask}}
