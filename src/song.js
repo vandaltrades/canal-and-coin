@@ -106,7 +106,7 @@ function songHall(k,w,h,o){const big=BIG[k];if(!big)return;const W=w*32,H=h*32,H
  big.roof=mk(W+8,HT,d=>{const{r,p}=d;const rh=HT-58;shadow(d,(W+8)/2,HT-1,W/2,2);
   const fy=rh+10,fx=6,fw=W-4;
   // platform, columns, lattice and doors
-  wall(d,fx,fy,fw,HT-fy,{frame:false});dougong(d,fx,fy,fw);for(let x=fx;x<fx+fw;x+=24)col(d,x,fy+4,HT-fy-4);col(d,fx+fw-2,fy+4,HT-fy-4);
+  wall(d,fx,fy,fw,HT-fy,{frame:false,c:o.wall,s:o.wallS});dougong(d,fx,fy,fw);for(let x=fx;x<fx+fw;x+=24)col(d,x,fy+4,HT-fy-4);col(d,fx+fw-2,fy+4,HT-fy-4);
   const dx=doorX+4;r(dx-9,HT-24,18,24,C.woodD);r(dx-8,HT-23,16,23,'#2a1a10');r(dx-8,HT-23,3,23,C.red);r(dx+5,HT-23,3,23,C.red);
   for(let x=fx+6;x<fx+fw-12;x+=24)if(Math.abs(x+6-dx)>20)zwin(d,x+2,fy+10,12,12);
   r(dx-11,fy+5,22,7,'#1d1d1d');r(dx-10,fy+6,20,5,'#2a2a2a');for(let x=dx-7;x<dx+7;x+=4)r(x,fy+7,2,3,C.gold);lant(d,dx-16,fy+12);lant(d,dx+13,fy+12);
@@ -117,12 +117,12 @@ function songHall(k,w,h,o){const big=BIG[k];if(!big)return;const W=w*32,H=h*32,H
   // stone platform and steps up to the door
   r(dx-12,HT-3,24,3,C.stone);r(dx-12,HT-3,24,1,C.stoneL);r(dx-10,HT-6,20,1,C.stoneL);
   if(o.extra)o.extra(d,W,HT,dx,fy)},1)}
-songHall('yamen',4,3,{double:1,P:{b:'#4b545e',d:'#2a3036',l:'#6c7884',h:'#8a96a3'},extra:(d,W,HT,dx,fy)=>{const{r,p}=d;// the yamen drum and a pair of stone lions
+songHall('yamen',4,3,{double:1,wall:'#b8463a',wallS:'#8a2f26',P:{b:'#3f4852',d:'#22282e',l:'#5f6b77',h:'#7d8995'},extra:(d,W,HT,dx,fy)=>{const{r,p}=d;// the yamen drum and a pair of stone lions
  for(const sx of[dx-30,dx+24]){r(sx,HT-10,8,8,C.stone);r(sx+1,HT-14,6,6,C.stoneL);p(sx+2,HT-12,'#2a1a10');r(sx,HT-3,8,2,C.stoneD)}d.ci(fx2(W)-14,HT-16,6,C.redD);d.ci(fx2(W)-14,HT-16,5,C.red);r(fx2(W)-20,HT-9,12,2,C.woodD)}});
-songHall('teahouse',3,3,{double:1,extra:(d,W,HT,dx,fy)=>{huanmen(d,dx,fy+2,30,18);wineFlag(d,W-2,8,HT-20)}});
-songHall('den',3,3,{P:{b:'#47515b',d:'#2a3036',l:'#66737f',h:'#7a8692'},extra:(d,W,HT,dx,fy)=>{const{r,p,ci}=d;for(const x of[14,W-12]){r(x,fy-2,1,4,C.woodD);ci(x,fy+5,4,'#c2412d');r(x-3,fy+4,7,2,'#e0563a');p(x,fy+9,C.gold)}r(dx-12,fy-12,24,8,'#2a1a10');r(dx-11,fy-11,22,6,'#c2412d');r(dx-6,fy-10,3,3,'#f0e8d8');r(dx+3,fy-10,3,3,'#f0e8d8')}});
-songHall('warehouse',3,3,{type:'gable',P:{b:'#5d6873',d:'#3a424b',l:'#8592a0',h:'#9aa6b4'}});
-songHall('escort',3,3,{extra:(d,W,HT,dx,fy)=>{const{r}=d;r(W,6,2,HT-24,C.woodD);r(W-10,8,10,13,C.gold);r(W-8,11,6,1,C.red);r(W-8,14,6,1,C.red);r(W-8,17,6,1,C.red)}});
+songHall('teahouse',3,3,{double:1,wall:'#f2e2c0',wallS:'#d8c49c',P:{b:'#7a5a3e',d:'#4e3826',l:'#9a7652',h:'#b8926a'},extra:(d,W,HT,dx,fy)=>{huanmen(d,dx,fy+2,30,18);wineFlag(d,W-2,8,HT-20)}});
+songHall('den',3,3,{wall:'#6a2a22',wallS:'#4a1c16',P:{b:'#2c2a2e',d:'#161418',l:'#46424a',h:'#5a5560'},extra:(d,W,HT,dx,fy)=>{const{r,p,ci}=d;for(const x of[14,W-12]){r(x,fy-2,1,4,C.woodD);ci(x,fy+5,4,'#c2412d');r(x-3,fy+4,7,2,'#e0563a');p(x,fy+9,C.gold)}r(dx-12,fy-12,24,8,'#2a1a10');r(dx-11,fy-11,22,6,'#c2412d');r(dx-6,fy-10,3,3,'#f0e8d8');r(dx+3,fy-10,3,3,'#f0e8d8')}});
+songHall('warehouse',3,3,{type:'gable',wall:'#9a7650',wallS:'#7a5a3a',P:{b:'#5d6873',d:'#3a424b',l:'#8592a0',h:'#9aa6b4'}});
+songHall('escort',3,3,{wall:'#e8dcc0',P:{b:'#5a6a5a',d:'#364036',l:'#7a8a76',h:'#98a892'},extra:(d,W,HT,dx,fy)=>{const{r}=d;r(W,6,2,HT-24,C.woodD);r(W-10,8,10,13,C.gold);r(W-8,11,6,1,C.red);r(W-8,14,6,1,C.red);r(W-8,17,6,1,C.red)}});
 function fx2(W){return W}
 
 BLD.yard=mk(64,72,d=>{const{r,p}=d;r(1,10,62,61,'#b9a47a');for(let y=12;y<70;y+=6)for(let x=2+(y%12?3:0);x<62;x+=7){r(x,y,6,5,'#c9b48a');r(x,y,6,1,'#d8c49c');p(x+5,y+4,'#a8936a')}
