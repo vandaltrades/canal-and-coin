@@ -197,3 +197,19 @@ export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:
  const target=55+(hs?15*cov/hs:0)+(R.arom>0?8:0)-(S.tax-.1)*200-S.infl*60-(S.famine?25:0)-(S.unrest?15:0)+(S.path=='wen'?5:0)+(S.rep.people-50)/4;
  S.happy=Math.max(0,Math.min(100,S.happy+(target-S.happy)*.3));if(S.unrest>0)S.unrest--;
  if(Math.random()<.35&&!S.petition)S.petition=Math.floor(Math.random()*PETITIONS.length)}
+
+// ---------- walls: the town fortifies itself as it grows ----------
+export const WALLS=['No wall','Wooden palisade','Rammed-earth wall','Grey brick city wall'];
+export function wallTier(){const P=pop();return P>=600?3:P>=250?2:P>=60?1:0}
+const CORE=new Set(['house','market','temple','teahouse','yamen','academy','exchange','warehouse','garrison','escort','yard','saw','tilekiln','worm','silk','teawk','brew']);
+export function wallBox(){let x0=99,y0=99,x1=-1,y1=-1;for(const b of blds()){if(!CORE.has(b.k))continue;x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.w-1);y1=Math.max(y1,b.y+b.h-1)}
+ if(x1<0)return null;return[Math.max(1,x0-2),Math.max(1,y0-2),Math.min(W-2,x1+2),Math.min(H-2,y1+2)]}
+// the ring of tiles the wall runs along, with gates where roads cross it
+export function wallPlan(){const t=wallTier(),bx=wallBox();if(!t||!bx)return{t,items:[]};const[x0,y0,x1,y1]=bx,items=[],gate=new Set();
+ const ok=(x,y)=>{const c=at(x,y);return c&&c.bi<0&&!isW(c)&&c.t!='S'&&c.t!='F'};
+ for(const y of[y0,y1])for(let x=x0+1;x<x1;x++){const c=at(x,y);if(c&&c.road&&!isW(c)){items.push({k:'gate',x,y});for(let i=-1;i<=1;i++)gate.add(x+i+','+y)}}
+ for(const x of[x0,x1])for(let y=y0+1;y<y1;y++){const c=at(x,y);if(c&&c.road&&!isW(c)){gate.add(x+','+y);for(const dy of[-1,1])if(ok(x,y+dy)){items.push({k:'tower',x,y:y+dy});gate.add(x+','+(y+dy))}}}
+ for(const y of[y0,y1])for(let x=x0+1;x<x1;x++)if(!gate.has(x+','+y)&&ok(x,y))items.push({k:'h',x,y});
+ for(const x of[x0,x1])for(let y=y0+1;y<y1;y++)if(!gate.has(x+','+y)&&ok(x,y))items.push({k:'v',x,y});
+ for(const[x,y]of[[x0,y0],[x1,y0],[x0,y1],[x1,y1]])if(ok(x,y))items.push({k:'tower',x,y});
+ return{t,items,key:t+':'+bx.join(',')}}

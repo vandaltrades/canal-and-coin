@@ -277,3 +277,32 @@ BLD.mine=mk(52,58,d=>{const{r,p}=d;shadow(d,26,55,23,3);d.el(26,30,24,20,'#7a746
  for(let x=18;x<34;x+=4)r(x,47,2,1,'#5a3a22');r(16,48,20,1,'#5a5e66');r(16,50,20,1,'#5a5e66');for(let y=50;y<56;y++){r(22,y,1,1,'#5a5e66');r(30,y,1,1,'#5a5e66')}
  r(20,40,12,6,'#6b4430');r(21,39,10,2,'#9aa0aa');p(23,38,'#c8743a');p(27,38,'#9aa0aa');d.ci(22,46,1.5,'#2a2a2a');d.ci(30,46,1.5,'#2a2a2a');
  d.el(44,50,7,4,'#6a645a');d.el(44,48,5,3,'#857e70');r(3,36,1,14,'#6b4430');r(9,36,1,14,'#6b4430');r(3,37,7,2,'#8a5a32');d.ci(6,38,2,'#a5703f')},1);
+
+// ---------- town walls: wooden palisade (1), rammed earth with tile coping (2), grey brick with battlements (3) ----------
+const BRK='#8e8a82',BRKD='#6a665f',BRKL='#b4b0a8',EAR='#c8a878',EARD='#a2845a',EARL='#dcc294';
+const arch=(d,cx,top,w,h,c='#1f1812')=>{const{r}=d;r(cx-(w>>1),top+(w>>1),w,h-(w>>1),c);d.ci(cx,top+(w>>1),w>>1,c)};
+BLD.wall1h=mk(32,30,d=>{const{r,p}=d;for(let x=0;x<32;x+=3){const t=6+(x*7)%3;r(x,t,2,22-t+6,'#8a6038');p(x,t-1,'#6a4428');p(x+1,t,'#b08050')}r(0,13,32,2,'#5a3a22');r(0,23,32,2,'#5a3a22');r(0,28,32,1,'rgba(0,0,0,.25)')},1);
+BLD.wall1v=mk(32,32,d=>{const{r,p}=d;for(let y=0;y<32;y+=3){r(12,y,8,2,'#8a6038');r(12,y,8,1,'#b08050');p(19,y+1,'#5a3a22')}r(15,0,2,32,'#5a3a22')},1);
+BLD.wall2h=mk(32,34,d=>{const{r,p}=d;r(0,10,32,22,EAR);for(let y=14;y<32;y+=4)r(0,y,32,1,EARD);for(let i=0;i<7;i++)p((i*11)%32,15+(i*5)%14,EARL);r(0,31,32,2,EARD);
+ r(0,5,32,6,C.tile);r(0,4,32,1,C.tileL);for(let x=1;x<32;x+=4)r(x,5,1,6,C.tileD);r(0,11,32,1,'rgba(0,0,0,.3)')},1);
+BLD.wall2v=mk(32,32,d=>{const{r}=d;r(9,0,14,32,EAR);r(21,0,2,32,EARD);r(10,0,11,32,C.tile);for(let y=1;y<32;y+=4)r(10,y,11,1,C.tileD);r(15,0,1,32,C.ridge)},1);
+BLD.wall3h=mk(32,42,d=>{const{r}=d;r(0,12,32,28,BRK);for(let y=15;y<40;y+=3){r(0,y,32,1,BRKD);for(let x=(Math.floor(y/3)%2)*4;x<32;x+=8)r(x,y-2,1,2,BRKD)}r(0,38,32,2,BRKD);
+ r(0,8,32,4,BRKL);for(let x=1;x<32;x+=8){r(x,2,5,6,BRK);r(x,2,5,1,BRKL);r(x+4,2,1,6,BRKD)}},1);
+BLD.wall3v=mk(32,32,d=>{const{r}=d;r(8,0,16,32,'#a6a29a');r(8,0,3,32,BRK);r(21,0,3,32,BRKD);for(let y=0;y<32;y+=8){r(6,y,5,5,BRK);r(6,y,5,1,BRKL);r(21,y,5,5,BRKD)}for(let y=2;y<32;y+=4)r(11,y,10,1,'#96928a')},1);
+// towers for corners and side gates
+BLD.tower1=mk(34,54,d=>{const{r,p}=d;shadow(d,17,51,12,2);for(const x of[7,25])r(x,22,2,30,C.woodD);r(7,40,20,1,C.wood);for(let k=0;k<8;k++)p(8+k*2,40-k*2,C.wood);
+ r(4,20,26,4,C.wood);r(4,20,26,1,C.woodL);for(let x=5;x<29;x+=3)r(x,14,1,6,C.wood);r(4,14,26,1,C.woodL);thatchRoof(d,1,2,32,13)},1);
+BLD.tower2=mk(36,58,d=>{const{r,p}=d;shadow(d,18,55,15,2);r(4,30,28,25,EAR);for(let y=34;y<55;y+=4)r(4,y,28,1,EARD);r(30,30,2,25,EARD);r(3,28,30,3,C.tile);
+ wall(d,8,17,20,11,{});zwin(d,14,20,8,5);roof(d,2,4,32,14,{type:'xieshan',lift:3,chiwen:false})},1);
+BLD.tower3=mk(44,72,d=>{const{r,p}=d;shadow(d,22,69,19,2);r(4,36,36,33,BRK);for(let y=39;y<69;y+=3){r(4,y,36,1,BRKD);for(let x=4+(Math.floor(y/3)%2)*4;x<40;x+=8)r(x,y-2,1,2,BRKD)}r(37,36,3,33,BRKD);
+ for(let x=4;x<40;x+=7){r(x,30,4,6,BRK);r(x,30,4,1,BRKL)}r(4,34,36,2,BRKL);wall(d,10,20,24,12,{});col(d,10,20,12);col(d,32,20,12);zwin(d,17,23,10,6);roof(d,3,4,38,17,{type:'xieshan',lift:4})},1);
+// gates where a road crosses the north or south wall
+BLD.gate1=mk(70,58,d=>{const{r,p}=d;shadow(d,35,55,30,2);for(const x of[14,54]){r(x,16,4,40,C.red);r(x+3,16,1,40,C.redD);r(x-2,52,8,4,C.stone)}r(10,20,50,4,C.redD);r(10,20,50,1,C.red);
+ r(26,24,18,7,'#1d1d1d');r(27,25,16,5,'#2a1a10');for(let x=29;x<42;x+=4)r(x,26,2,3,C.gold);roof(d,4,4,62,16,{type:'gable',lift:3,chiwen:false});lant(d,12,30);lant(d,56,30)},1);
+BLD.gate2=mk(96,76,d=>{const{r,p}=d;shadow(d,48,73,44,3);r(2,38,92,36,EAR);for(let y=42;y<74;y+=4)r(2,y,92,1,EARD);r(1,35,94,4,C.tile);r(1,34,94,1,C.tileL);arch(d,48,46,20,28);
+ wall(d,18,22,60,14,{});for(const x of[18,38,56,76])col(d,x,22,14);zwin(d,24,25,10,7);zwin(d,62,25,10,7);dougong(d,18,21,60);roof(d,8,4,80,20,{type:'xieshan',lift:4});lant(d,34,40);lant(d,62,40)},1);
+BLD.gate3=mk(124,108,d=>{const{r,p}=d;shadow(d,62,105,58,3);r(2,58,120,48,BRK);for(let y=61;y<106;y+=3){r(2,y,120,1,BRKD);for(let x=2+(Math.floor(y/3)%2)*4;x<122;x+=8)r(x,y-2,1,2,BRKD)}
+ for(let x=2;x<122;x+=8){r(x,52,5,6,BRK);r(x,52,5,1,BRKL)}r(2,56,120,2,BRKL);arch(d,62,68,24,38);r(50,66,24,2,BRKL);
+ wall(d,22,40,80,14,{});for(const x of[22,42,62,82,100])col(d,x,40,14);zwin(d,28,43,10,7);zwin(d,86,43,10,7);dougong(d,22,39,80);roof(d,12,28,100,13,{type:'gable',lift:3,chiwen:false});
+ wall(d,34,20,56,10,{});for(const x of[34,52,72,88])col(d,x,20,10);roof(d,24,3,76,19,{type:'xieshan',lift:5});
+ for(const x of[8,114]){r(x,30,1,24,C.woodD);r(x+1,31,7,10,C.red);r(x+1,31,7,1,C.redL);p(x+4,35,C.gold)}lant(d,46,60);lant(d,78,60)},1);

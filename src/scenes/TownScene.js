@@ -1,7 +1,8 @@
 // TownScene: draws your town and lets you walk it, enter halls, and plan buildings
+import {wallPlan,WALLS} from '../town.js';
 import {active,questTick,offerFor} from '../quests.js';
 import Phaser from 'phaser';
-import {S,bus} from '../state.js';
+import {S,bus,log} from '../state.js';
 import {B,GOODS} from '../data.js';
 import {SP,BLD,BIG,ITEM,WALK,seasonOf,T} from '../art.js';
 import {W,H,at,isW,bld,blds,done,porters,gatherers,place,why,ZONES,door,builders,jobOf} from '../town.js';
@@ -58,6 +59,10 @@ export default class TownScene extends Phaser.Scene{
   if(b.k=='tea')return'b_tea'+s;if(['kiln','teawk','brew','saltw'].includes(b.k))return'b_'+b.k+(b.working?f:0);return'b_'+b.k}
  finalTex(b){if(BIG[b.k])return'big_'+b.k+'_roof';if(b.k=='house')return'b_h1';const s=b.site;delete b.site;const t=this.texFor(b);b.site=s;return t}
  killVis(id){const v=this.vis[id];if(!v)return;for(const k in v)if(v[k]&&v[k].destroy)v[k].destroy();delete this.vis[id]}
+ // walls and gates, rebuilt when the town's tier or footprint changes
+ syncWalls(){const plan=wallPlan();const key=plan.key||'none';if(this.wallKey==key)return;this.wallKey=key;(this.wallImgs||[]).forEach(i=>i.destroy());this.wallImgs=[];const t=plan.t;
+  if(!S.visiting&&t>(S.town.wt||0)){log('Qingshui raises a '+WALLS[t].toLowerCase()+'.');bus.emit('toast',WALLS[t]+' raised')}S.town.wt=t;
+  for(const it of plan.items){const k=it.k=='gate'?'b_gate'+t:it.k=='tower'?'b_tower'+t:'b_wall'+t+it.k;const bottom=(it.y+1)*T+(it.k=='gate'||it.k=='tower'?2:0);const im=this.add.image(it.x*T+16,bottom,k).setOrigin(.5,1).setDepth(bottom-(it.k=='v'?16:0));this.wallImgs.push(im)}}
  syncAll(){for(const id in this.vis)if(!S.town.bl[id])this.killVis(id);for(const b of blds()){let v=this.vis[b.id];const big=BIG[b.k]&&!b.site;
   if(v&&v.big!==!!big){this.killVis(b.id);v=null}
   if(!v){v=this.vis[b.id]={big:!!big};const bottom=(b.y+b.h)*T;
@@ -127,7 +132,7 @@ export default class TownScene extends Phaser.Scene{
  questDraw(time){this.qimg=this.qimg||{};const want={};for(const q of active())if(q.kind=='find'&&!q.found&&(q.city||null)==(S.visiting||null)){want[q.id]=1;let im=this.qimg[q.id];if(!im)im=this.qimg[q.id]=this.add.image(q.x*T+16,q.y*T+20,'q_spark0').setDepth(q.y*T+30);im.setTexture('q_spark'+(Math.floor(time/300)%2)).setAlpha(.6+.4*Math.sin(time/200))}
   for(const id in this.qimg)if(!want[id]){this.qimg[id].destroy();delete this.qimg[id]}
   questTick(Math.floor(this.hp.x/T),Math.floor((this.hp.y-4)/T))}
- update(time,delta){if(this.dead)return;const dt=Math.min(.1,delta/1000);this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
+ update(time,delta){if(this.dead)return;const dt=Math.min(.1,delta/1000);this.wallT=(this.wallT||0)-dt;if(this.wallT<=0){this.wallT=1.5;this.syncWalls()}this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
   if(time>4000&&!realmReady()){realmStart(this.textures);realmStep(7)}
   if(this.dirtyR){for(const e of this.dirtyR)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3);this.dirtyR=null;this.syncTrees()}if(this.treesDirty){this.treesDirty=0;this.syncTrees()}
   this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
