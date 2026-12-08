@@ -68,7 +68,7 @@ export function cover(x,y,keys,rr){for(const b of blds()){if(!keys.includes(b.k)
 // ---------- placement rules ----------
 export const cost=k=>Math.round(B[k].c*(k=='garrison'&&S.path=='wu'?.5:1)*(1+S.infl));
 export const needOf=k=>{let n=B[k].need||0;if(k=='academy'&&S.path=='wen')n=150;if(k=='port'&&S.path=='fu')n=80;return n};
-export function why(k,x,y){const[w,h]=sz(k);
+export function why(k,x,y){if(S.visiting)return'You can only build in your own town';const[w,h]=sz(k);
  if(k=='bull'){const c=at(x,y);if(!c)return'Off the map';if(c.wild)return'The wilds must be cleared first';const b=c.bi>=0?bld(c.bi):null;if(b&&b.k=='yamen')return'You cannot tear down your own yamen';if(!b&&!c.road&&c.t!='F'&&!(c.t=='C'&&!c.grand))return'Nothing to clear';return S.coin<cost(k)?'Not enough cash':''}
  if(needOf(k)&&pop()<needOf(k))return'Needs '+needOf(k)+' people';
  for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const c=at(i,j);if(!c)return'Off the map';if(c.wild)return'The wilds must be cleared first';if(c.bi>=0)return'Something is built here';

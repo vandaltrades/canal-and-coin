@@ -1,12 +1,12 @@
 import {landName,LANDS} from './land.js';
 import {lv,checkAch} from './quests.js';
 // game.js: a new game, the monthly turn of the wider world, battles, ranks and the throne
-import {S,reset,log,save,bus,SHOW} from './state.js';
+import {S,reset,log,save,bus} from './state.js';
 import {BASE,PATHS,TOWNS,TALES,PETITIONS,MONTH_S} from './data.js';
 import {newTown,monthly,pop,count,totals,takeGood,addGood,blds} from './town.js';
 import {ZONES} from './town.js';
 
-export function newGame(path,land,show){SHOW.on=!!show;reset({v:4,crew:2,path,rank:0,coin:path=='fu'?1200:800,happy:60,tax:.1,infl:0,inf:0,jin:10,inv:0,towns:[],m:2,y:1120,price:{...BASE},
+export function newGame(path,land){reset({v:4,crew:2,path,rank:0,coin:path=='fu'?1200:800,happy:60,tax:.1,infl:0,inf:0,jin:10,inv:0,towns:[],m:2,y:1120,price:{...BASE},
  exp:{tea:true,silk:true,porcelain:true,salt:true,wine:true},keep:10,imp:false,notes:0,log:[],goals:{},made:{},rep:{people:50,court:50,merch:50,outlaw:30},
  party:{yamen:5,biaoju:0,bjT:0,merc:0,army:0},hero:{mode:'town',x:24,y:14,rx:41,ry:35,bonus:0},cargo:{},cd:{},wins:0,cleared:0,jinBeaten:0,zones:{},lairs:{},traded:0,tribs:0,mt:0});S.seed=(Math.random()*1e9)|0;
  newTown(land);log('You arrive in Qingshui as a '+PATHS[path].n.toLowerCase()+' and its new prefect. The Jurchen Jin are rising beyond the Liao.');log('The land here: '+landName(S.town.land)+'. '+LANDS[S.town.land.a].d);save()}
@@ -30,7 +30,7 @@ export function fight(en){const you=strength();const p=Math.max(.05,Math.min(.95
 export function ranks(){const pa=PATHS[S.path];while(S.rank<pa.ranks.length-1&&pa.ranks[S.rank+1][1]()){S.rank++;const rw=200*S.rank;S.coin+=rw;S.rep.court+=5;const t=pa.ranks[S.rank][0];log('Promoted to '+t+'. The court grants '+rw+' cash.');bus.emit('modal',`<h2>Promoted: ${t}</h2><p>${S.rank==pa.ranks.length-1?'You stand at the top of your path. Few in the realm can match you now.':'The court has taken notice of you.'} It grants ${rw} strings of cash.</p><button class="btn red" data-close>Continue</button>`)}}
 
 // the wider world's turn, once a month
-export function monthTick(){monthly();S.happy=Math.min(100,S.happy+lv('learning')*.3);checkAch();const rep=S.rep_last;
+export function monthTick(){let away=null;if(S.visiting){away={town:S.town,people:S.people};S.town=S.home.town;S.people=S.home.people}try{monthly()}finally{if(away){S.town=away.town;S.people=away.people}}S.happy=Math.min(100,S.happy+lv('learning')*.3);checkAch();const rep=S.rep_last;
  rep.towns=S.towns.reduce((a,i)=>a+TOWNS[i].inc,0);S.coin+=rep.towns;
  S.inf+=(pop()/250+count('temple')*.5+count('academy')*2)*(S.path=='wen'?2:1)*(S.rep.court/50);
  if(S.party.biaoju>0){S.party.bjT--;if(S.party.bjT<=0){log('Your biaoju escorts finished their contract and went home.');S.party.biaoju=0}}

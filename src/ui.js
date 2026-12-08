@@ -3,7 +3,7 @@ import {S,bus,save,log} from './state.js';
 import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP} from './data.js';
 import {BLD,SP,BIG} from './art.js';
 import {landName} from './land.js';
-import {showcase} from './showcase.js';
+import {CITIES} from './city.js';
 import {STATS,hstat,lvl,lv,ACH,fame,title,active,questOf,offerFor,accept,ready,handIn,drop,boardFor,takeBoard,here as qHere,finishHere} from './quests.js';
 import {titleHTML,startTitle,CHIP,GROUPS} from './menu.js';
 import {genPerson,portrait,talkLine,newsLine} from './villagers.js';
@@ -42,7 +42,7 @@ export const ui={zoom:2,tool:null,plan:false,modalOpen:false,ctx:null,tab:'here'
 function top(){if(!S.town)return;const t=totals(),P=pop();
  $('#chips').innerHTML=[['#e0a63a',fmt(S.coin),'cash','Strings of cash'],['#f0c8a0',fmt(P),'people','Population'],[S.happy>60?'#4f9a52':S.happy>40?'#e0a63a':'#c2412d',Math.round(S.happy),'mood','Mood'],['#3b5590',fmt(S.inf),'influence','Influence at court'],['#9aa0a6',strength(),'strength','Your party\'s fighting strength'],['#1d1d1d',Math.round(S.jin)+'%','Jin','Jin threat: at 100% they invade']].map(([c,v,l,ti])=>`<span class="chip" title="${ti}"><img src="${CHIP[l]}" alt=""><b>${v}</b> ${l}</span>`).join('');
  $('#rank').textContent=PATHS[S.path].ranks[S.rank][0];$('#date').textContent=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'][S.m]+', '+S.y;
- $('#planBtn').style.display=ui.mode=='town'?'':'none';$('#planBtn').classList.toggle('on',ui.plan);$('#modeBtn').textContent=ui.mode=='town'?'Travel the realm':(heroTown()&&heroTown().home?'Enter Qingshui':'Realm map');
+ $('#planBtn').style.display=ui.mode=='town'&&!S.visiting?'':'none';$('#planBtn').classList.toggle('on',ui.plan);$('#modeBtn').textContent=ui.mode=='town'?'Travel the realm':(heroTown()&&heroTown().home?'Enter Qingshui':'Realm map');
  document.querySelectorAll('#spd button').forEach(b=>b.classList.toggle('on',+b.dataset.s==ui.speed))}
 function tabs(){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==ui.tab))}
 let ICON={};
@@ -86,9 +86,11 @@ function here(){if(ui.tool){const d=B[ui.tool];return`<h2>${esc(d.n)}</h2><p>${e
  if(c&&c.type=='lair'){const L=c.L;return`<h2>${esc(L.n)}</h2>`+row('Enemy strength',L.str)+row('Your strength',strength(),strength()<L.str?'bad':'ok')+row('Spoils','about '+L.loot)+`<p><button class="btn red" data-act="lair" data-l="${L.id}">Attack</button></p><p>Clearing it opens the highlands around it.</p>`}
  return overview()}
 function overview(){const P=pop();if(ui.mode=='realm'){const tw=heroTown();return`<h2>On the road</h2>`+row('Party strength',strength())+row('Cargo',cargoUsed()+' / '+cargoCap())+Object.entries(S.cargo).filter(([,n])=>n>0).map(([g,n])=>row(GN[g],n)).join('')+'<p class="hint">Click a place on the map to travel there, or use WASD. Towns trade, hire and scheme. Lairs hold spoils, and danger.</p>'}
+ if(S.visiting){const tw=TOWNS.find(t=>t.id==S.visiting);return townP(tw).replace('</p>','</p>'+row('People',fmt(P))+'<p class="hint">Walk its streets, talk to its people and take their errands. The market and notice board are below. Walk off the edge of the map to return to the road.</p>')}
  return`<h2>Qingshui</h2>`+row('People',fmt(P))+row('Porters',porters.length+' (want '+porterTarget()+')')+row('Builders',crewSize()+(crewSize()<3?' (talk to villagers to hire more)':''))+row('Workers filled',Math.round((S.staff??1)*100)+'%',(S.staff??1)<1?'bad':'ok')+row('Mood',Math.round(S.happy))+row('Storage',Object.values(totals()).reduce((a,v)=>a+v,0)+' / '+storeCap())+(S.petition!=null?'<p class="ok">A petition waits at the yamen.</p>':'')+(S.tale!==tnow()?'<p class="ok">Something is stirring at the teahouse.</p>':'')+(S.town&&S.town.land?row('Land',landName(S.town.land)):'')+'<p class="hint">Walk with WASD or click the map. Press Plan to build. Walk through a hall\'s door to go inside.</p>'}
 function stockList(st){const e=Object.entries(st||{}).filter(([,n])=>n>0);return e.length?'<h3>Stock</h3>'+e.map(([g,n])=>row(GN[g],n)).join(''):'<p>Empty.</p>'}
 function inside(b){if(!b)return overview();const cap=partyCap();
+ if(S.visiting&&(b.k=='yamen'||b.k=='warehouse'||b.k=='escort')){const tw=TOWNS.find(t=>t.id==S.visiting);return`<h2>${esc(B[b.k].n)} of ${esc(tw.n)}</h2><p>${b.k=='yamen'?'Clerks of the prefecture hurry past with petitions. The prefect here is not you, not yet.':b.k=='escort'?'The escort masters of '+esc(tw.n)+' size you up. Hire escorts at the notice board in the realm panel.':'Bales and jars stacked to the rafters. This city is rich.'}</p>`}
  if(b.k=='yamen'){let h='<h2>The yamen hall</h2><p>Clerks bow as you enter. Ledgers are stacked high on your desk.</p>';
   if(S.petition!=null){const pt=PETITIONS[S.petition];h+=`<div class="card2"><h3>${esc(pt.t)}</h3><p>${esc(pt.q)}</p>${pt.o.map((o,i)=>`<button class="btn" data-act="pet" data-o="${i}">${esc(o[0])}</button>`).join(' ')}</div>`}else h+='<p>No petitions today.</p>';
   h+='<h3>Yamen soldiers</h3>'+row('Soldiers',S.party.yamen+' / '+cap.yamen)+`<p><button class="btn" data-act="hire" data-k="yamen" ${S.party.yamen<cap.yamen&&S.coin>=50?'':'disabled'}>Hire up to 10 (50 cash)</button></p><p class="hint">Each garrison raises the cap by 15. Upkeep 0.3 a month each.</p>`;
@@ -100,6 +102,7 @@ function inside(b){if(!b)return overview();const cap=partyCap();
 function rumor(){const r=[];if(S.jin>60)r.push('They say Jin riders have been seen crossing the Liao frontier.');for(const L of LAIRS)if(!S.lairs[L.id]){r.push('Travellers whisper about the '+L.n.toLowerCase()+'.');break}if(S.rep.outlaw<25)r.push('The bandit brothers curse your name over their wine.');if(S.rep.court>65)r.push('Word is the ministers speak well of you.');if(S.rep.people<35)r.push('People grumble about the prefect.');if(!S.zones[1])r.push('A tiger was seen in the hills north-west of town.');return esc(r[Math.floor(Math.random()*r.length)]||'Talk is of the price of rice.')}
 function townP(tw){const idx=TOWNS.indexOf(tw);let h=`<h2>${esc(tw.n)}</h2><p>${esc(tw.d)}</p>`;
  if(tw.home)return h+`<p><button class="btn red" data-act="enter">Enter Qingshui</button></p>`;
+ if(CITIES[tw.id]&&!S.visiting)h+=`<p><button class="btn red" data-act="city">Walk into ${esc(tw.n)}</button></p>`;
  if(tw.jin){return h+'<p class="bad">Jin banners fly over the walls.</p>'+(tw.act.includes('recapture')?`<p><button class="btn red" data-act="deed" data-a="recapture">Storm the walls (strength ${S.path=='wu'?700:1000})</button></p>`:'')}
  h+='<h3>Market</h3><table><tr><th>Good</th><th>Price</th><th>Carried</th><th></th></tr>'+GOODS.filter(g=>!['water','clay','mulb','leaves','cocoon'].includes(g)).map(g=>`<tr><td>${GN[g]}${tw.pro&&tw.pro.includes(g)?' <small class="ok">cheap</small>':tw.dem&&tw.dem.includes(g)?' <small class="bad">wanted</small>':''}</td><td>${priceAt(tw,g)}</td><td>${S.cargo[g]||0}</td><td><button class="mini" data-act="buy" data-g="${g}">Buy 5</button><button class="mini" data-act="sell" data-g="${g}" ${(S.cargo[g]||0)>=5?'':'disabled'}>Sell 5</button></td></tr>`).join('')+'</table>'+row('Cargo',cargoUsed()+' / '+cargoCap());
  {const hq=qHere(tw),bq=boardFor(tw);if(hq.length||bq){h+='<h3>Notice board</h3>';for(const q of hq)h+=`<p>${esc(q.ask)}<br><button class="btn red" data-act="qfin" data-q="${q.id}">${q.kind=='letter'||q.kind=='parcel'?'Deliver it':'Report and hand over'}</button></p>`;
@@ -157,6 +160,7 @@ export function initUI(start){
   else if(a=='win')msg=winTown(TOWNS.indexOf(tw),b.dataset.m)||'It is done.';
   else if(a=='throne')msg=throne(b.dataset.m);
   else if(a=='enter')bus.emit('enterTown');
+  else if(a=='city')bus.emit('enterCity',tw.id);
   else if(a=='qboard'){const q=boardFor(tw);if(q){takeBoard(tw,q);msg='Task taken: '+q.ask}}
   else if(a=='qfin'){const q=active().find(x=>x.id==+b.dataset.q);if(q)msg=finishHere(q,tw)}
   else if(a=='goto'){const p=realmPath([S.hero.rx,S.hero.ry],[+b.dataset.x,+b.dataset.y]);if(ui.mode!='realm')bus.emit('leaveTown');if(p){hero.path=p;hero.k=0}else msg='No road there from here yet.'}
@@ -165,6 +169,6 @@ export function initUI(start){
   else if(a=='print'){S.coin+=300;S.notes+=300;S.infl+=.05}else if(a=='redeem'){S.coin-=315;S.notes-=300;S.infl=Math.max(0,S.infl-.05)}
   else if(a=='reset'){ui.modal('<h2>Start over?</h2><p>Your current game will be lost.</p><div class="btns"><button class="btn red" data-new>Start a new game</button><button class="btn" data-close>Cancel</button></div>');return}
   save();ui.toast(msg);ui.refresh()});
- $('#modal').addEventListener('click',e=>{const tk=e.target.closest('[data-talk]');if(tk&&ui.onTalk){ui.onTalk(tk.dataset.talk);return}if(e.target.closest('[data-close]'))ui.close();const bb=e.target.closest('[data-b]');if(bb&&ui.onBattle)ui.onBattle(bb.dataset.b);if(e.target.closest('[data-new]'))ui.title(null);const pc=e.target.closest('.pc');if(pc){newGame(pc.dataset.path);ui.close();start(true)}if(e.target.closest('[data-continue]')){ui.close();start(false)}if(e.target.closest('[data-showcase]')){showcase();ui.close();start(false)}});
+ $('#modal').addEventListener('click',e=>{const tk=e.target.closest('[data-talk]');if(tk&&ui.onTalk){ui.onTalk(tk.dataset.talk);return}if(e.target.closest('[data-close]'))ui.close();const bb=e.target.closest('[data-b]');if(bb&&ui.onBattle)ui.onBattle(bb.dataset.b);if(e.target.closest('[data-new]'))ui.title(null);const pc=e.target.closest('.pc');if(pc){newGame(pc.dataset.path);ui.close();start(true)}if(e.target.closest('[data-continue]')){ui.close();start(false)}});
  setInterval(()=>{if(!ui.modalOpen){top();if(ui.tab!='stores')pane()}},700)}
 export function chooseHTML(){return`<h2>Who are you?</h2><p>It is 1120. Emperor Huizong rules from Kaifeng, and beyond the Liao frontier the Jurchen Jin are rising. You are the new prefect of Qingshui, a river town by the sea. Pick the life you begin with. Each leads up its own ladder of ranks, and any of them can end on the Dragon Throne.</p><div class="pick">${Object.entries(PATHS).map(([k,v])=>`<button class="pc" data-path="${k}"><img src="${SP['pc_'+k].toDataURL()}" alt=""><b>${v.n}</b><span>${v.p}</span><small>${v.bonus}</small></button>`).join('')}</div>`}

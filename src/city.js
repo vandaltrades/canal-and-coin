@@ -1,12 +1,14 @@
-// showcase.js: a prosperous Qingshui, some years in, to show what a thriving Song river town can become.
+// city.js: generates a great, prosperous city you can walk into from the realm map (Hangzhou).
+// It is built once, stored in S.xt[id] and swapped in while you visit.
 import {S} from './state.js';
-import {B,CAP,GOODS} from './data.js';
-import {newGame} from './game.js';
+import {B,CAP} from './data.js';
+import {newTown} from './town.js';
 import {at,why,add,blds,isW,W,H} from './town.js';
 import {residents} from './villagers.js';
 
-export function showcase(){newGame('fu',{a:'fertile',b:'river'},true);
- S.coin=1e6;S.y=1123;S.m=7;S.rank=3;S.happy=82;S.rep.people=78;S.rep.merch=70;S.rep.court=62;S.traded=14000;S.party.yamen=40;S.party.biaoju=20;S.party.bjT=12;
+export const CITIES={linan:{land:{a:'fertile',b:'river'}}};
+export function genCity(id){const keep={town:S.town,people:S.people,coin:S.coin,crew:S.crew,got:S.got,made:S.made,zones:S.zones,nid:0};
+ S.zones={1:1,2:1};S.people={};newTown(CITIES[id].land);S.coin=1e6;
  const road=(x0,y0,x1,y1)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const c=at(x,y);if(!c||c.t=='S'||c.bi>=0)continue;if(c.t=='F'||c.t=='H'||c.t=='K'){c.t='G';c.wild=0}c.road=1}};
  // clear the wilds: tigers and bandits long gone
  S.zones[1]=S.zones[2]=1;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);c.wild=0}
@@ -26,7 +28,6 @@ export function showcase(){newGame('fu',{a:'fertile',b:'river'},true);
  for(const b of blds()){if(b.k!='house')continue;const cx=b.x,cy=b.y;const central=Math.abs(cx-26)<9&&Math.abs(cy-14)<7;b.l=central?3:(cx+cy)%3?2:3;b.p=CAP[b.l];b.fed=true}
  // well-stocked stores and markets
  for(const b of blds()){if(B[b.k].kind=='store'){for(const g of['rice','logs','planks','tiles','stone','fish','tea','salt','silk','wine','porcelain'])b.st[g]=Math.min(12,(b.st[g]||0)+10)}if(b.k=='market')b.st={rice:30,fish:20,tea:15,salt:15,silk:12,wine:12}}
- for(const b of blds())if(B[b.k].out&&B[b.k].kind!='store')b.out=2;
- S.got={logs:300,stone:150,clay:120,tiles:90,fish:80,game:20,stock:20,rice:400};S.made={};for(const g of GOODS)S.made[g]=1;
- S.crew=4;S.people={};residents(blds().filter(b=>b.k=='house'));
- S.coin=24000;S.log=['A prosperous Qingshui, three years on. Explore freely; this is a showcase, so feel free to build.'];S.showcase=1;S.hero.x=26;S.hero.y=15;S.hero.mode='town'}
+ S.town.salt=7777+Object.keys(CITIES).indexOf(id)*1013;S.people={};residents(blds().filter(b=>b.k=='house'));
+ const city={town:S.town,people:S.people};
+ S.town=keep.town;S.people=keep.people;S.coin=keep.coin;S.crew=keep.crew;S.got=keep.got;S.made=keep.made;S.zones=keep.zones;return city}

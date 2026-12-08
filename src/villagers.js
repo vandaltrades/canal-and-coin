@@ -37,7 +37,7 @@ export function ensureTex(scene,key,look){if(made.has(key)&&scene.textures.exist
 export function portrait(look){const F=chibi(look);return F.downi.toDataURL()}
 
 // the people of your town: one record per visible resident, kept in the save
-export function residents(houses){S.people=S.people||{};const out=[];for(const h of houses){if(!h.p)continue;const n=Math.min(4,Math.ceil(h.p/7));for(let i=0;i<n;i++){const id=h.id*10+i;if(!S.people[id]){const p=genPerson(id*7919+(S.seed||1));S.people[id]={id,home:h.id,name:p.name,job:p.job,temper:p.temper,mood:55+Math.floor(Math.random()*20),met:0,gift:0,seed:p.seed}}out.push(S.people[id])}}return out}
+export function residents(houses){S.people=S.people||{};const out=[];for(const h of houses){if(!h.p)continue;const n=Math.min(4,Math.ceil(h.p/7));for(let i=0;i<n;i++){const id=(S.town.salt?S.town.salt*1000:0)+h.id*10+i;if(!S.people[id]){const p=genPerson(id*7919+(S.seed||1)+(S.town.salt||0));S.people[id]={id,home:h.id,name:p.name,job:p.job,temper:p.temper,mood:55+Math.floor(Math.random()*20),met:0,gift:0,seed:p.seed}}out.push(S.people[id])}}return out}
 export function lookOf(p){return genPerson(p.seed).look}
 // visitors wander through even an empty town: peddlers, pilgrims, farmhands from nearby hamlets
 export function visitor(i){const seed=900000+i*7717+(S.seed||1);const p=genPerson(seed);return{id:'x'+i,home:null,name:p.name,job:i%3==0?'peddler':i%3==1?'pilgrim':'farmhand',temper:p.temper,mood:60,met:0,seed}}
