@@ -89,7 +89,7 @@ export function removeBand(b){const i=bands.indexOf(b);if(i>=0)bands.splice(i,1)
 export const ENEMY={jin:'Jin riders',bandit:'Bandits',wolf:'A wolf pack',tiger:'A man-eating tiger'};
 
 // trade and deeds in towns
-export function priceAt(tw,g){let m=1;if(tw.pro&&tw.pro.includes(g))m=.6;else if(tw.dem&&tw.dem.includes(g))m=1.6;else if(tw.cap)m=1.25;if(S.tips&&S.tips[tw.id+':'+g]>=S.y*12+S.m)m*=1.7;return Math.max(1,Math.round(BASE[g]*m*(1+.12*Math.sin(tnow()/2+tw.x))*(1+(50-S.rep.merch)/300)))}
+export function priceAt(tw,g){let m=1;if(tw.pro&&tw.pro.includes(g))m=.6;else if(tw.dem&&tw.dem.includes(g))m=1.6;else if(tw.cap)m=1.25;if(S.tips&&S.tips[tw.id+':'+g]>=S.y*12+S.m)m*=1.7;if(S.slump&&S.slump[tw.id+':'+g]>=S.y*12+S.m)m*=.7;return Math.max(1,Math.round(BASE[g]*m*(1+.12*Math.sin(tnow()/2+tw.x))*(1+(50-S.rep.merch)/300)))}
 export function trade(tw,g,buy,n=5){if(buy){const pr=priceAt(tw,g)*n;if(S.coin<pr)return'Not enough cash';if(cargoUsed()+n>cargoCap())return'Your carts are full';S.coin-=pr;S.cargo[g]=(S.cargo[g]||0)+n}
  else{if((S.cargo[g]||0)<n)return'You are not carrying that much';const pr=Math.round(priceAt(tw,g)*.9*n*(1+lv('acumen')*.03));S.coin+=pr;S.cargo[g]-=n;S.traded+=pr;ranks()}return''}
 export function load(g,toCart,n=5){if(toCart){if(cargoUsed()+n>cargoCap())return'Your carts are full';if(!takeGood(g,n))return'Not enough in your stores';S.cargo[g]=(S.cargo[g]||0)+n}else{if((S.cargo[g]||0)<n)return'Not carrying that much';if(!addGood(g,n))return'Your stores are full';S.cargo[g]-=n}return''}

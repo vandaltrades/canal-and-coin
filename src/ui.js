@@ -1,6 +1,7 @@
 // ui.js: the HTML layer around the map: top bar, side panel, tool tray, dialogs
 import {S,bus,save,log} from './state.js';
 import * as R from './rumours.js';
+import * as RV from './rival.js';
 import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP,MONTH_S} from './data.js';
 import {BLD,SP,BIG} from './art.js';
 import {landName} from './land.js';
@@ -61,9 +62,16 @@ function tools(){const tr=$('#tools');tr.style.display=ui.plan&&ui.mode=='town'?
 function pane(){const p=$('#pane');if(!S.town)return;if(p.contains(document.activeElement)&&document.activeElement.tagName=='SELECT')return;
  p.innerHTML=ui.tab=='here'?here():ui.tab=='stores'?storesP():ui.tab=='realm'?realmP():ui.tab=='hero'?heroP():ui.tab=='people'?peopleP():ledger()}
 const PORT={};const por=p=>PORT[p.seed]||(PORT[p.seed]=portrait(genPerson(p.seed).look));
+function rivalP(){const r=RV.rival();let o=`<h3>Rival house: the ${r.n} clan of ${esc(TOWNS.find(t=>t.id==r.town).n)}</h3>`+row('Head of house',r.head)+row('Standing',RV.stance(r),r.hate>45&&!r.allied?'bad':'ok');
+ if(r.ruined)return o+'<p class="hint">Their wharves and shops are yours now.</p>';
+ o+=row('Their wealth',fmt(Math.max(0,r.wealth)))+row('Hostility',r.allied?'-':r.hate);
+ if(!r.allied){o+=Object.entries(RV.MOVES).map(([k,m])=>`<div class="row"><span>${esc(m.n)}<br><small>${esc(m.d)}</small></span><span><button class="mini" data-act="rival" data-m="${k}" ${m.ok()?'':'disabled'}>Do it</button></span></div>`).join('');
+  o+='<p class="hint">For a marriage alliance you need:</p>'+RV.MARRY.map(([n,d,f])=>`<div class="goal ${f()?'done':''}">${f()?'&#10003;':'&#9675;'} ${esc(d)}</div>`).join('')}
+ if(r.log.length)o+='<p class="hint">'+r.log.map(esc).join('<br>')+'</p>';return o}
 function heroP(){const h=hstat(),f=fame(),pa=PATHS[S.path];let o=`<h2>${esc(pa.ranks[S.rank][0])}</h2><p class="tk-meta">${esc(title())}. Renown ${f}.</p>`;
  o+='<h3>Virtues</h3>'+Object.entries(STATS).map(([k,st])=>{const x=h[k]||0,L=lvl(x),nx=10*(L+1)*(L+1),pv=10*L*L;return`<div class="virt"><b>${st.cn}</b> ${st.n} <span class="lvl">Lv ${L}</span>${bar(Math.round((x-pv)/(nx-pv)*100),'#c2412d')}<small>${st.d}</small></div>`}).join('');
  const q=active();o+='<h3>Errands and tasks</h3>'+(q.length?q.map(x=>`<div class="goal ${ready(x)?'done':''}">${ready(x)?'&#10003;':'&#9675;'} ${esc(x.ask)} <small>for ${esc(x.gname)}${ready(x)&&x.kind!='supply'&&x.kind!='bandit'&&x.kind!='parcel'?', go back to them':''}</small></div>`).join(''):'<p class="hint">Villagers with a red ! above their heads need help. Notice boards in other towns post tasks too.</p>');
+ o+=rivalP();
  const n=ACH.filter(a=>S.ach&&S.ach[a[0]]).length;o+=`<h3>Deeds (${n} of ${ACH.length})</h3><div class="deeds">`+ACH.map(([id,t,d,,pts])=>{const on=S.ach&&S.ach[id];return`<div class="deed ${on?'on':''}" title="${esc(d)}"><b>${on?'&#9733;':'&#9734;'} ${esc(t)}</b><small>${esc(d)} (+${pts})</small></div>`}).join('')+'</div>';
  return o}
 function peopleP(){const ps=Object.values(S.people||{});let o=`<h2>Residents</h2><p class="hint">${ps.length} people you know of. Click a villager in town to talk.</p>`;
@@ -111,7 +119,7 @@ function townP(tw){const idx=TOWNS.indexOf(tw);let h=`<h2>${esc(tw.n)}</h2><p>${
  if(tw.home)return h+`<p><button class="btn red" data-act="enter">Enter Qingshui</button></p>`;
  if(CITIES[tw.id]&&!S.visiting)h+=`<p><button class="btn red" data-act="city">Walk into ${esc(tw.n)}</button></p>`;
  if(tw.jin){return h+'<p class="bad">Jin banners fly over the walls.</p>'+(tw.act.includes('recapture')?`<p><button class="btn red" data-act="deed" data-a="recapture">Storm the walls (strength ${S.path=='wu'?700:1000})</button></p>`:'')}
- h+='<h3>Market</h3><table><tr><th>Good</th><th>Price</th><th>Carried</th><th></th></tr>'+GOODS.filter(g=>!['water','clay','mulb','leaves','cocoon'].includes(g)).map(g=>`<tr><td>${GN[g]}${tw.pro&&tw.pro.includes(g)?' <small class="ok">cheap</small>':tw.dem&&tw.dem.includes(g)?' <small class="bad">wanted</small>':''}${R.tipAt(tw.id,g)?' <small class="bad">dear this season</small>':''}</td><td>${priceAt(tw,g)}</td><td>${S.cargo[g]||0}</td><td><button class="mini" data-act="buy" data-g="${g}">Buy 5</button><button class="mini" data-act="sell" data-g="${g}" ${(S.cargo[g]||0)>=5?'':'disabled'}>Sell 5</button></td></tr>`).join('')+'</table>'+row('Cargo',cargoUsed()+' / '+cargoCap());
+ h+='<h3>Market</h3><table><tr><th>Good</th><th>Price</th><th>Carried</th><th></th></tr>'+GOODS.filter(g=>!['water','clay','mulb','leaves','cocoon'].includes(g)).map(g=>`<tr><td>${GN[g]}${tw.pro&&tw.pro.includes(g)?' <small class="ok">cheap</small>':tw.dem&&tw.dem.includes(g)?' <small class="bad">wanted</small>':''}${R.tipAt(tw.id,g)?' <small class="bad">dear this season</small>':''}${RV.slumpAt(tw.id,g)?' <small class="ok">glutted</small>':''}</td><td>${priceAt(tw,g)}</td><td>${S.cargo[g]||0}</td><td><button class="mini" data-act="buy" data-g="${g}">Buy 5</button><button class="mini" data-act="sell" data-g="${g}" ${(S.cargo[g]||0)>=5?'':'disabled'}>Sell 5</button></td></tr>`).join('')+'</table>'+row('Cargo',cargoUsed()+' / '+cargoCap());
  h+=rumourBox(tw);
  {const hq=qHere(tw),bq=boardFor(tw);if(hq.length||bq){h+='<h3>Notice board</h3>';for(const q of hq)h+=`<p>${esc(q.ask)}<br><button class="btn red" data-act="qfin" data-q="${q.id}">${q.kind=='letter'||q.kind=='parcel'?'Deliver it':'Report and hand over'}</button></p>`;
   if(bq)h+=`<p>${esc(bq.text)}<br><small>${esc(bq.ask)} Reward: ${bq.rw.coin} cash, ${STATS[bq.rw.stat].n} +${bq.rw.xp}.</small><br><button class="btn" data-act="qboard">Take the task</button></p>`}}
@@ -170,6 +178,7 @@ export function initUI(start){
   else if(a=='throne')msg=throne(b.dataset.m);
   else if(a=='enter')bus.emit('enterTown');
   else if(a=='city')bus.emit('enterCity',tw.id);
+  else if(a=='rival')msg=RV.move(b.dataset.m);
   else if(a=='follow')msg=R.follow(TOWNS.find(t=>t.id==b.dataset.t));
   else if(a=='qboard'){const q=boardFor(tw);if(q){takeBoard(tw,q);msg='Task taken: '+q.ask}}
   else if(a=='qfin'){const q=active().find(x=>x.id==+b.dataset.q);if(q)msg=finishHere(q,tw)}

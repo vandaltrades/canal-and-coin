@@ -38,6 +38,8 @@ export const ACH=[
  ['bandit','Scourge of bandits','Clear the bandit woods',()=>!!(S.zones&&S.zones[2]),10],
  ['lair','Lair breaker','Clear a lair out in the realm',()=>S.cleared>=1,10],
  ['win5','Veteran','Win 5 battles',()=>S.wins>=5,10],
+ ['rumour','Ear to the ground','Follow 3 rumours to the end',()=>(S.leadsDone||0)>=3,10],
+ ['rivalruin','House breaker','Ruin the Shen clan',()=>!!(S.rival&&S.rival.ruined),25],['married','Two houses joined','Marry into the Shen clan',()=>!!(S.rival&&S.rival.allied),25],
  ['virtue','A rounded man','Reach level 3 in every virtue',()=>Object.keys(STATS).every(k=>lv(k)>=3),20]];
 export const fame=()=>ACH.reduce((a,x)=>a+(S.ach&&S.ach[x[0]]?x[4]:0),0)+(S.qfame||0);
 export const TITLES=[[0,'Unknown newcomer'],[20,'Known in the county'],[60,'Talked of in the prefecture'],[120,'Famous in the circuit'],[220,'Renowned across the realm']];

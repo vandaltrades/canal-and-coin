@@ -42,3 +42,4 @@ setInterval(()=>{if(S.town)checkAch()},3000);
 import * as Q from './quests.js';window.Q=Q;window.TOWNS=TW;window.offerTest=offerFor;
 import * as RM from './realm.js';window.RM=RM;
 import {leadTex,monthly as leadsMonthly} from './rumours.js';bus.on('month',leadsMonthly);import * as RU from './rumours.js';window.RU=RU;
+import * as RV from './rival.js';window.RV=RV;bus.on('month',RV.monthly);
