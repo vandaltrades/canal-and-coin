@@ -10,6 +10,7 @@ import * as SE from './secrets.js';
 import * as JK from './jingkang.js';
 import * as DN from './den.js';
 import * as HH from './household.js';
+import * as DT from './dicetable.js';
 import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP,MONTH_S} from './data.js';
 import {BLD,SP,BIG} from './art.js';
 import {landName} from './land.js';
@@ -197,6 +198,7 @@ export function initUI(start){
   else if(a=='cvform'){ui.cv=ui.cv||{route:'road',escort:'guards',cargo:{}};ui.modal(CV.formHTML(ui.cv));return}
   else if(a=='guest'){ui.modal(GU.meetHTML());return}
   else if(a=='sec'||a=='seco'||a=='debt'||a=='mediate'){const p=S.people[b.dataset.p];if(p)msg=a=='sec'?SE.reveal(p):a=='seco'?SE.act(p,+b.dataset.o):a=='debt'?SE.payDebt(p):SE.mediate(p)}
+  else if(a=='dtable'){DT.table().last=null;ui.modal(DT.html(fmt));return}
   else if(a=='cbuy')msg=DN.buy(+b.dataset.i);else if(a=='ccatch')msg=DN.catchOne();else if(a=='crel')msg=DN.release(+b.dataset.i);
   else if(a=='cfight')msg=DN.fightC(+b.dataset.i,+b.dataset.b);else if(a=='dice')msg=DN.dice(b.dataset.big=='1',+b.dataset.b);
   else if(a=='htake'){const p=S.people[b.dataset.p];msg=HH.take(p,b.dataset.r)}else if(a=='hdis')msg=HH.dismiss(+b.dataset.i);
@@ -210,8 +212,11 @@ export function initUI(start){
   else if(a=='print'){S.coin+=300;S.notes+=300;S.infl+=.01}else if(a=='redeem'){S.coin-=315;S.notes-=300;S.infl=Math.max(0,S.infl-.01)}
   else if(a=='reset'){ui.modal('<h2>Start over?</h2><p>Your current game will be lost.</p><div class="btns"><button class="btn red" data-new>Start a new game</button><button class="btn" data-close>Cancel</button></div>');return}
   save();ui.toast(msg);ui.refresh()});
- $('#modal').addEventListener('change',e=>{const t=e.target;if(!ui.cv)return;if(t.dataset.cv=='to'){ui.cv.to=t.value;ui.cv.route='road';ui.modal(CV.formHTML(ui.cv))}else if(t.name=='route')ui.cv.route=t.value;else if(t.name=='esc')ui.cv.escort=t.value;else if(t.dataset.g)ui.cv.cargo[t.dataset.g]=Math.max(0,Math.floor(+t.value||0))});
- $('#modal').addEventListener('click',e=>{const fx=e.target.closest('[data-fx]');if(fx&&fx.dataset.fx.startsWith('jk_')){JK.choose(fx.dataset.fx.slice(3));return}if(fx&&fx.dataset.fx.startsWith('ruin')){TR.explore(fx.dataset.fx=='ruin1');return}if(fx&&fx.dataset.fx.startsWith('guest')){GU.choose(+fx.dataset.fx.slice(5));return}if(fx&&fx.dataset.fx=='cvsend'&&ui.cv){document.querySelectorAll('#modal input[data-g]').forEach(i=>ui.cv.cargo[i.dataset.g]=Math.max(0,Math.floor(+i.value||0)));const m=CV.send(ui.cv);ui.toast(m);if(m.startsWith('The caravan')){ui.cv.cargo={};ui.close()}return}});
+ $('#modal').addEventListener('change',e=>{const t=e.target;if(t.dataset.dw){DT.chip(+t.value);ui.modal(DT.html(fmt));return}if(!ui.cv)return;if(t.dataset.cv=='to'){ui.cv.to=t.value;ui.cv.route='road';ui.modal(CV.formHTML(ui.cv))}else if(t.name=='route')ui.cv.route=t.value;else if(t.name=='esc')ui.cv.escort=t.value;else if(t.dataset.g)ui.cv.cargo[t.dataset.g]=Math.max(0,Math.floor(+t.value||0))});
+ $('#modal').addEventListener('click',e=>{const fx=e.target.closest('[data-fx]');if(fx&&fx.dataset.fx.startsWith('d')&&['dchip','dbet','droll','dclear','dclose'].includes(fx.dataset.fx.split(':')[0])){const[a,v]=fx.dataset.fx.split(':');
+  if(a=='dclose'){ui.close();return}if(a=='dchip')DT.chip(+v);if(a=='dclear')DT.clear();if(a=='dbet'){const m=DT.place(v);if(m)ui.toast(m)}
+  if(a=='droll'){const cup=$('#dcup');if(cup){cup.className='dcup shake';cup.innerHTML='<span class="cup"></span>'}fx.disabled=true;setTimeout(()=>{DT.roll();ui.modal(DT.html(fmt));ui.refresh()},900);return}
+  ui.modal(DT.html(fmt));return}if(fx&&fx.dataset.fx.startsWith('jk_')){JK.choose(fx.dataset.fx.slice(3));return}if(fx&&fx.dataset.fx.startsWith('ruin')){TR.explore(fx.dataset.fx=='ruin1');return}if(fx&&fx.dataset.fx.startsWith('guest')){GU.choose(+fx.dataset.fx.slice(5));return}if(fx&&fx.dataset.fx=='cvsend'&&ui.cv){document.querySelectorAll('#modal input[data-g]').forEach(i=>ui.cv.cargo[i.dataset.g]=Math.max(0,Math.floor(+i.value||0)));const m=CV.send(ui.cv);ui.toast(m);if(m.startsWith('The caravan')){ui.cv.cargo={};ui.close()}return}});
  $('#modal').addEventListener('click',e=>{const tk=e.target.closest('[data-talk]');if(tk&&ui.onTalk){ui.onTalk(tk.dataset.talk);return}if(e.target.closest('[data-close]'))ui.close();const bb=e.target.closest('[data-b]');if(bb&&ui.onBattle)ui.onBattle(bb.dataset.b);if(e.target.closest('[data-new]'))ui.title(null);const pc=e.target.closest('.pc');if(pc){newGame(pc.dataset.path);ui.close();start(true)}if(e.target.closest('[data-continue]')){ui.close();start(false)}});
  setInterval(()=>{if(!ui.modalOpen){top();if(ui.tab!='stores')pane()}},700)}
 export function chooseHTML(){return`<h2>Who are you?</h2><p>It is 1120. Emperor Huizong rules from Kaifeng, and beyond the Liao frontier the Jurchen Jin are rising. You are the new prefect of Qingshui, a river town by the sea. Pick the life you begin with. Each leads up its own ladder of ranks, and any of them can end on the Dragon Throne.</p><div class="pick">${Object.entries(PATHS).map(([k,v])=>`<button class="pc" data-path="${k}"><img src="${SP['pc_'+k].toDataURL()}" alt=""><b>${v.n}</b><span>${v.p}</span><small>${v.bonus}</small></button>`).join('')}</div>`}

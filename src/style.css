@@ -79,3 +79,13 @@ aside{background:linear-gradient(rgba(244,236,214,.0),rgba(244,236,214,0)),var(-
 .tabs button{padding:6px 4px;font-size:12.5px;flex:1}
 .tt-show{text-align:center;margin:6px 0 10px}
 label.rad{display:block;margin:3px 0;font-size:13px}#modal select{font:inherit;padding:2px 4px}
+.die{display:inline-grid;grid-template-columns:repeat(3,8px);grid-template-rows:repeat(3,8px);gap:2px;padding:5px;margin:0 4px;background:#f6efe0;border:2px solid #2b1b14;border-radius:7px;box-shadow:0 3px 0 #2b1b14}
+.die i{display:block;width:8px;height:8px;border-radius:50%}.die i.b{background:#2b1b14}.die i.r{background:#c2412d}
+.dcup{display:flex;justify-content:center;align-items:center;height:62px;margin:4px 0 6px}.dcup.shake{animation:dshake .12s linear infinite}
+@keyframes dshake{0%{transform:translate(-4px,1px) rotate(-6deg)}50%{transform:translate(4px,-2px) rotate(6deg)}100%{transform:translate(-4px,1px) rotate(-6deg)}}
+.cup{display:inline-block;width:52px;height:56px;background:linear-gradient(#a8352a,#6e1e16);border:3px solid #2b1b14;border-radius:10px 10px 22px 22px;box-shadow:inset 0 6px 0 #c9553f}
+.dres{text-align:center;font-weight:700;margin:2px 0 6px}.drow{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.drow .sel{background:#e0a63a}
+.felt{background:#2f6a3a;border:3px solid #6b4430;border-radius:8px;padding:6px}.felt .fl{color:#f4ecd0 !important;font-weight:700;font-size:11px;margin:5px 0 2px}
+.dgrid{display:grid;gap:3px}.g4{grid-template-columns:repeat(4,1fr)}.g6{grid-template-columns:repeat(6,1fr)}.g7{grid-template-columns:repeat(7,1fr)}.g1{grid-template-columns:1fr;margin-top:3px}
+.dz{position:relative;background:#3d7d48;color:#f4ecd0;border:1px solid #a8d090;border-radius:4px;padding:3px 2px;font:inherit;font-size:12px;cursor:pointer;line-height:1.1}.dz small{display:block;font-size:9px;opacity:.8}
+.dz:hover{background:#4d9458}.dz.on{background:#7a5a20;border-color:#f4d26a}.dz em{position:absolute;top:-6px;right:-4px;background:#e0a63a;color:#2b1b14;border-radius:8px;padding:0 4px;font-size:10px;font-style:normal;font-weight:700}
