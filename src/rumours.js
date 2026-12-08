@@ -5,6 +5,7 @@ import {TOWNS,GN} from './data.js';
 import {rat,passable,realmPath,pathDays} from './realm.js';
 import {grow} from './quests.js';
 import {cargoCap,cargoUsed,ranks} from './game.js';
+import {gainMap} from './ruins.js';
 
 const R=s=>{let x=s|0;return()=>{x=(x*1103515245+12345)&0x7fffffff;return x/0x7fffffff}};
 const pick=(g,a)=>a[Math.floor(g()*a.length)];
@@ -52,7 +53,7 @@ export const daysTo=l=>{const p=realmPath([S.hero.rx,S.hero.ry],[l.x,l.y]);retur
 
 // arriving at a lead's tile
 export function resolve(l){const done=()=>{S.leads=leads().filter(x=>x!==l);S.leadsDone=(S.leadsDone||0)+1;S.qfame=(S.qfame||0)+2;bus.emit('leads');ranks()};const g=R(l.id*131+l.x*7+l.y);
- if(l.kind=='hoard'){const c=120+Math.floor(g()*380);S.coin+=c;grow('acumen',4);done();log(`You dug up ${c} cash of smuggler's silver.`);
+ if(l.kind=='hoard'){const c=120+Math.floor(g()*380);S.coin+=c;grow('acumen',4);done();if(g()<.35)gainMap('in the smuggler\'s jar');log(`You dug up ${c} cash of smuggler's silver.`);
   return bus.emit('modal',`<h2>Buried silver</h2><p>Under the split rock, just as the boatman said: a clay jar of silver ingots, ${c} cash in all.</p><button class="btn red" data-close>Wonderful</button>`)}
  if(l.kind=='hermit'){grow('learning',14);S.inf+=6;done();log('You studied with a hermit in the hills.');
   return bus.emit('modal',`<h2>The hermit</h2><p>An old man in a grass hut pours you tea. "The court is a river," he says. "Those who fight the current drown, those who float with it rot. Learn where it bends." You stay three days and leave wiser.</p><p class="ok">Learning +14, influence +6</p><button class="btn red" data-close>Bow and leave</button>`)}

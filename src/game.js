@@ -1,3 +1,4 @@
+import {relicStr,relicCargo} from './ruins.js';
 import {landName,LANDS} from './land.js';
 import {lv,checkAch} from './quests.js';
 import {caravanMonthly,notesMonthly,horseStrength,horseCargo} from './trade.js';
@@ -13,12 +14,12 @@ export function newGame(path,land){reset({v:4,crew:2,path,rank:0,coin:path=='fu'
  newTown(land);log('You arrive in Qingshui as a '+PATHS[path].n.toLowerCase()+' and its new prefect. The Jurchen Jin are rising beyond the Liao.');log('The land here: '+landName(S.town.land)+'. '+LANDS[S.town.land.a].d);save()}
 
 export const tnow=()=>S.y*12+S.m;
-export function strength(){const P=S.party;return Math.round((1+lv('valor')*.1)*((S.path=='wu'?25:10)+(S.hero.bonus||0)+P.yamen+P.biaoju*2+P.merc*3+P.army*2+horseStrength()))}
+export function strength(){const P=S.party;return Math.round(relicStr()*(1+lv('valor')*.1)*((S.path=='wu'?25:10)+(S.hero.bonus||0)+P.yamen+P.biaoju*2+P.merc*3+P.army*2+horseStrength()))}
 export function partyCap(){return{yamen:10+15*count('garrison'),army:count('garrison')*50}}
 export function armyOpen(){return S.rank>=(S.path=='wu'?2:3)}
 export function defense(){return Math.round(strength()+count('garrison')*40+(S.wallBonus||0)+S.towns.reduce((a,i)=>a+TOWNS[i].def,0))}
 export function jinPower(){return 220+S.inv*140+(S.y-1120)*20}
-export function cargoCap(){return 20+10*S.rank+(S.path=='fu'?20:0)+horseCargo()}
+export function cargoCap(){return 20+10*S.rank+(S.path=='fu'?20:0)+horseCargo()+relicCargo()}
 export function cargoUsed(){return Object.values(S.cargo).reduce((a,v)=>a+v,0)}
 
 // battles: auto-resolved for now, losses spread across the party

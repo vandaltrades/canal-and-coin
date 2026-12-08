@@ -20,7 +20,7 @@ import RealmScene from './scenes/RealmScene.js';
 
 class Boot extends Phaser.Scene{constructor(){super('boot')}
  create(){const add=(k,c)=>{if(!this.textures.exists(k))this.textures.addCanvas(k,c)};
-  sparkle().forEach((c,i)=>add('q_spark'+i,c));leadTex(add);raidTextures(add);for(const k in SP)add('sp_'+k,SP[k]);for(const k in BLD)add('b_'+k,BLD[k]);for(const k in ITEM)add('i_'+k,ITEM[k]);for(const k in WALK)add('w_'+k,WALK[k]);for(const k in BIG){add('big_'+k+'_in',BIG[k].inner);add('big_'+k+'_roof',BIG[k].roof)}
+  sparkle().forEach((c,i)=>add('q_spark'+i,c));leadTex(add);TR.ruinTex(add);raidTextures(add);for(const k in SP)add('sp_'+k,SP[k]);for(const k in BLD)add('b_'+k,BLD[k]);for(const k in ITEM)add('i_'+k,ITEM[k]);for(const k in WALK)add('w_'+k,WALK[k]);for(const k in BIG){add('big_'+k+'_in',BIG[k].inner);add('big_'+k+'_roof',BIG[k].roof)}
   for(const n in PEOPLE)for(const f in PEOPLE[n])add('c_'+n+'_'+f,PEOPLE[n][f]);for(const k in PROPS)add('pr_'+k,PROPS[k]);for(const k in LIFE)add('l_'+k,LIFE[k]);add('water',waterTex(false));
   genRealm();this.scene.launch('clock');bus.emit('booted')}}
 class Clock extends Phaser.Scene{constructor(){super('clock')}
@@ -42,4 +42,4 @@ setInterval(()=>{if(S.town)checkAch()},3000);
 import * as Q from './quests.js';window.Q=Q;window.TOWNS=TW;window.offerTest=offerFor;
 import * as RM from './realm.js';window.RM=RM;
 import {leadTex,monthly as leadsMonthly} from './rumours.js';bus.on('month',leadsMonthly);import * as RU from './rumours.js';window.RU=RU;
-import * as CV from './convoy.js';window.CV=CV;import * as MK from './market.js';bus.on('month',MK.monthly);window.MK=MK;import * as GU from './guests.js';bus.on('monthHome',GU.monthly);window.GU=GU;import * as RV from './rival.js';window.RV=RV;bus.on('month',RV.monthly);
+import * as CV from './convoy.js';window.CV=CV;import * as MK from './market.js';bus.on('month',MK.monthly);window.MK=MK;import * as GU from './guests.js';bus.on('monthHome',GU.monthly);window.GU=GU;import * as TR from './ruins.js';bus.on('month',TR.monthly);window.TR=TR;import * as RV from './rival.js';window.RV=RV;bus.on('month',RV.monthly);
