@@ -9,6 +9,7 @@ import {B,GOODS} from '../data.js';
 import {SP,BLD,BIG,ITEM,WALK,seasonOf,T} from '../art.js';
 import {W,H,at,isW,bld,blds,done,porters,gatherers,place,why,ZONES,door,builders,jobOf} from '../town.js';
 import {ensureTex,lookOf} from '../villagers.js';
+import * as GU from '../guests.js';
 import {ui} from '../ui.js';
 import {paint,sprinkle,K,vn} from '../ground.js';
 import {face} from '../chars.js';
@@ -140,7 +141,14 @@ export default class TownScene extends Phaser.Scene{
  questDraw(time){this.qimg=this.qimg||{};const want={};for(const q of active())if(q.kind=='find'&&!q.found&&(q.city||null)==(S.visiting||null)){want[q.id]=1;let im=this.qimg[q.id];if(!im)im=this.qimg[q.id]=this.add.image(q.x*T+16,q.y*T+20,'q_spark0').setDepth(q.y*T+30);im.setTexture('q_spark'+(Math.floor(time/300)%2)).setAlpha(.6+.4*Math.sin(time/200))}
   for(const id in this.qimg)if(!want[id]){this.qimg[id].destroy();delete this.qimg[id]}
   questTick(Math.floor(this.hp.x/T),Math.floor((this.hp.y-4)/T))}
- update(time,delta){if(this.dead)return;const dt=Math.min(.1,delta/1000);if(this.raid){this.raid.update(dt,time,this.hp);if(this.raid.done)this.raid=null}this.nightUpdate(dt,time);if(this.caravan){this.caravan.update(dt,time);if(this.caravan.done)this.caravan=null}this.wallT=(this.wallT||0)-dt;if(this.wallT<=0){this.wallT=1.5;this.syncWalls()}this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
+ // a famous guest strolls near the teahouse (or the market) with a gold star overhead; click to meet
+ guestUpdate(time){const g=S.visiting?null:GU.visiting();if(!g){if(this.gst){this.gst.s.destroy();this.gst.st.destroy();this.gst=null}return}
+  if(!this.gst||this.gst.id!=g.id){if(this.gst){this.gst.s.destroy();this.gst.st.destroy()}const key='guest_'+g.id;ensureTex(this,key,g.look);
+   const b=blds().find(b=>b.k=='teahouse'&&done(b))||blds().find(b=>b.k=='market'&&done(b))||blds().find(b=>b.k=='yamen');const d=b?(door(b)||[b.x,b.y+b.h]):[26,15];
+   const s=this.add.image(0,0,'c_'+key+'_downi').setOrigin(.5,1).setInteractive({useHandCursor:true});s.on('pointerdown',()=>ui.modal(GU.meetHTML()));
+   this.gst={id:g.id,key,s,st:this.add.image(0,0,'q_spark0').setScale(1.4),x:d[0]*T+16,y:d[1]*T+30,ph:0}}
+  const G=this.gst,t=time/1000,ox=Math.sin(t*.4)*22,mv=Math.abs(Math.cos(t*.4))>.2,fr=face(G.key,Math.cos(t*.4),0,mv,time);G.s.setTexture(fr.k).setFlipX(fr.flip).setPosition(G.x+ox,G.y).setDepth(G.y);G.st.setTexture('q_spark'+(Math.floor(time/300)%2)).setPosition(G.x+ox,G.y-40+Math.sin(t*3)*2).setDepth(9e5)}
+ update(time,delta){if(this.dead)return;const dt=Math.min(.1,delta/1000);this.guestUpdate(time);if(this.raid){this.raid.update(dt,time,this.hp);if(this.raid.done)this.raid=null}this.nightUpdate(dt,time);if(this.caravan){this.caravan.update(dt,time);if(this.caravan.done)this.caravan=null}this.wallT=(this.wallT||0)-dt;if(this.wallT<=0){this.wallT=1.5;this.syncWalls()}this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
   if(time>4000&&!realmReady()){realmStart(this.textures);realmStep(7)}
   if(this.dirtyR){for(const e of this.dirtyR)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3);this.dirtyR=null;this.syncTrees()}if(this.treesDirty){this.treesDirty=0;this.syncTrees()}
   this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
