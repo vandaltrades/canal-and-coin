@@ -16,7 +16,7 @@ const sz=k=>B[k].sz||[1,1];
 // ---------- map ----------
 export function genTown(seed,land=landOf(seed)){const g=rnd(seed),t=[];for(let i=0;i<W*H;i++)t.push({t:'G',v:Math.floor(g()*4),bi:-1,wood:4,wild:0});
  const A=(x,y)=>t[y*W+x],coast=[];
- for(let y=0;y<H;y++){coast[y]=41+Math.round(2*Math.sin(y/5)+g()*1.2);for(let x=coast[y];x<W;x++)A(x,y).t=x<coast[y]+2?'B':'S'}
+ for(let y=0;y<H;y++){coast[y]=land&&land.inland?W+4:41+Math.round(2*Math.sin(y/5)+g()*1.2);for(let x=coast[y];x<W;x++)A(x,y).t=x<coast[y]+2?'B':'S'}
  let ry=25;for(let x=0;x<W;x++){const ny=Math.max(20,Math.min(H-4,Math.round(25+4*Math.sin(x/7)+(g()-.5)*2)));for(let y=Math.min(ry,ny);y<=Math.max(ry,ny);y++)if(A(x,y).t!='S')A(x,y).t='R';ry=ny;if(x>=coast[ry]+2)break}
  for(let y=0;y<H;y++){if(A(12,y).t=='R')break;A(12,y).t='C';A(12,y).grand=1}
  const blob=(cx,cy,rad,ty,f)=>{for(let y=0;y<H;y++)for(let x=0;x<W;x++){const d=Math.hypot(x-cx,(y-cy)*1.2)+g()*1.8;if(d<rad&&A(x,y).t=='G'&&(!f||f(x,y)))A(x,y).t=ty}};
