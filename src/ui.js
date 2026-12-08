@@ -3,6 +3,7 @@ import {S,bus,save,log} from './state.js';
 import * as R from './rumours.js';
 import * as RV from './rival.js';
 import * as CV from './convoy.js';
+import * as MK from './market.js';
 import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP,MONTH_S} from './data.js';
 import {BLD,SP,BIG} from './art.js';
 import {landName} from './land.js';
@@ -113,6 +114,10 @@ function inside(b){if(!b)return overview();const cap=partyCap();
  return`<h2>${esc(B[b.k].n)}</h2>`+stockList(b.st)}
 // a rumour you can follow, in a teahouse or a town square
 function rumourBox(tw){const r=R.rumourFor(tw);if(!r)return'';return`<div class="card2"><h3>A rumour</h3><p>${esc(r.text)}</p><button class="btn" data-act="follow" data-t="${tw.id}">Follow this rumour</button></div>`}
+// news that moves prices, and where each good is cheapest and dearest right now
+const BOARD=['rice','tea','silk','salt','porcelain','wine','arom','horse','iron','planks'];
+function marketNews(){const N=MK.activeNews();let h='<h3>Market news</h3>'+(N.length?N.map(n=>`<p><b>${esc(n.n)}</b> <small>${n.left} mo</small><br><small>${esc(n.d)}</small></p>`).join(''):'<p class="hint">Quiet markets this month.</p>');
+ const T=TOWNS.filter(t=>!t.home&&!t.jin);h+='<h3>Price board</h3><table><tr><th>Good</th><th>Cheapest</th><th>Dearest</th></tr>'+BOARD.map(g=>{const ps=T.map(t=>[t,priceAt(t,g)]).sort((a,b)=>a[1]-b[1]);const lo=ps[0],hi=ps[ps.length-1];return`<tr><td>${GN[g]}</td><td><small>${esc(lo[0].n)}</small> ${lo[1]}</td><td><small>${esc(hi[0].n)}</small> ${hi[1]}</td></tr>`}).join('')+'</table><p class="hint">Selling a lot in one town drives its price down for a few months. Buying drives it up.</p>';return h}
 function leadsList(){const L=R.leads();if(!L.length)return'<p class="hint">Listen in teahouses and town squares for rumours worth following.</p>';const n=R.mi();
  return L.map(l=>{const left=l.exp-n;if(l.kind=='market')return row(esc(l.title),'tip, '+left+' mo');const d=R.daysTo(l);return`<div class="row"><span>${esc(l.title)} <small>${left} mo left</small></span><span><button class="mini" data-act="goto" data-x="${l.x}" data-y="${l.y}">${d==null?'No way':'Go ('+d+' days)'}</button></span></div>`}).join('')}
 function rumor(){const r=[];if(S.jin>60)r.push('They say Jin riders have been seen crossing the Liao frontier.');for(const L of LAIRS)if(!S.lairs[L.id]){r.push('Travellers whisper about the '+L.n.toLowerCase()+'.');break}if(S.rep.outlaw<25)r.push('The bandit brothers curse your name over their wine.');if(S.rep.court>65)r.push('Word is the ministers speak well of you.');if(S.rep.people<35)r.push('People grumble about the prefect.');if(!S.zones[1])r.push('A tiger was seen in the hills north-west of town.');return esc(r[Math.floor(Math.random()*r.length)]||'Talk is of the price of rice.')}
@@ -136,7 +141,7 @@ function storesP(){const t=totals();let h='<h2>Stores and treasury</h2><table><t
 function realmP(){let h='<h2>The realm, '+S.y+'</h2>'+row('Jin threat',Math.round(S.jin)+'%',S.jin>75?'bad':'')+row('Next Jin army',jinPower())+row('Your defence',defense(),defense()<jinPower()?'bad':'ok');
  const P=S.party;h+='<h3>Your party</h3>'+row('Hero',S.path=='wu'?25:10)+(S.hero.bonus?row('Companions',S.hero.bonus):'')+row('Yamen soldiers (x1)',P.yamen)+row('Biaoju escorts (x2)',P.biaoju)+row('Mercenaries (x3)',P.merc)+row('Army (x2)',P.army)+row('<b>Strength</b>','<b>'+strength()+'</b>');
  h+='<h3>Towns</h3>'+TOWNS.filter(t=>!t.home).map(t=>{const own=S.towns.includes(TOWNS.indexOf(t));return`<div class="row"><span>${esc(t.n)} ${own?'<small class="ok">yours</small>':t.jin?'<small class="bad">Jin</small>':''}</span><span><button class="mini" data-act="goto" data-x="${t.x}" data-y="${t.y+1}">Travel</button></span></div>`}).join('');
- h+='<h3>Your caravans</h3>'+CV.convoys().map(c=>row(esc(TOWNS.find(t=>t.id==c.to).n),(c.st=='out'?'going, ':'coming home, ')+CV.daysLeft(c)+' days')).join('')+`<p><button class="btn" data-act="cvform" ${S.visiting?'disabled':''}>Send a caravan from Qingshui</button></p>`;h+='<h3>Rumours you follow</h3>'+leadsList();h+='<h3>Lairs</h3>'+LAIRS.map(L=>row(esc(L.n),S.lairs[L.id]?'<span class="ok">cleared</span>':'strength '+L.str)).join('');return h}
+ h+=marketNews();h+='<h3>Your caravans</h3>'+CV.convoys().map(c=>row(esc(TOWNS.find(t=>t.id==c.to).n),(c.st=='out'?'going, ':'coming home, ')+CV.daysLeft(c)+' days')).join('')+`<p><button class="btn" data-act="cvform" ${S.visiting?'disabled':''}>Send a caravan from Qingshui</button></p>`;h+='<h3>Rumours you follow</h3>'+leadsList();h+='<h3>Lairs</h3>'+LAIRS.map(L=>row(esc(L.n),S.lairs[L.id]?'<span class="ok">cleared</span>':'strength '+L.str)).join('');return h}
 function ledger(){const pa=PATHS[S.path];let h=`<h2>Ledger</h2><h3>${pa.n}: ${pa.p}</h3><p>${pa.bonus}</p>`+pa.ranks.map(([t,,c],i)=>`<div class="goal ${i<=S.rank?'done':''}">${i<=S.rank?'&#10003;':'&#9675;'} ${t}${c&&i>S.rank?' <small>('+c+')</small>':''}</div>`).join('');
  h+='<h3>How the world sees you</h3>'+[['The people','people','#4f9a52'],['The court','court','#3b5590'],['Merchants','merch','#e0a63a'],['Outlaws','outlaw','#5a3a3a']].map(([n,k,c])=>row(n,bar(S.rep[k],c)+' '+Math.round(S.rep[k]))).join('');
  h+='<h3>Goals</h3>'+GOALS.map(([t,,rw],i)=>`<div class="goal ${S.goals[i]?'done':''}">${S.goals[i]?'&#10003;':'&#9675;'} ${t}${rw?' (+'+rw+')':''}</div>`).join('');
