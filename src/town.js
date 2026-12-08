@@ -26,7 +26,7 @@ export function genTown(seed,land=landOf(seed)){const g=rnd(seed),t=[];for(let i
  return t}
 export const ZONES=[{id:1,n:'Tiger hills',k:'tiger',str:30,loot:120,lx:9,ly:9,d:'Rocky hills full of stone and old forest. A tiger hunts here.'},{id:2,n:'Bandit woods',k:'bandit',str:55,loot:250,lx:7,ly:28,d:'Thick woods where a bandit gang has its camp.'}];
 
-export function newTown(){const seed=(Math.random()*1e9)|0,land=landOf(seed);S.town={t:genTown(seed,land),bl:{},nid:1,seed,land};
+export function newTown(forced){const seed=(Math.random()*1e9)|0,land=forced||landOf(seed);S.town={t:genTown(seed,land),bl:{},nid:1,seed,land};
  const clearArea=(x,y,w,h)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const c=at(i,j);if(c&&c.t!='R'&&c.t!='C'){c.t='G';c.wild=0}}};
  clearArea(13,9,24,8);for(let j=9;j<17;j++)for(let i=13;i<37;i++){const c=at(i,j);if(c){delete c.ore;if(c.t=='R'&&i!=26)c.t='G'}}for(let x=10;x<39;x++){const c=at(x,14);c.road=1;if(!isW(c))c.t=c.t=='S'?'S':'G'}for(let y=5;y<34;y++){const c=at(26,y);if(c.t=='S')continue;c.road=1;if(!isW(c)&&c.t!='B')c.t='G'}
  add('yamen',20,11,true);add('teahouse',27,11,true);for(const x of[14,16,18]){const h=add('house',x,15,true);h.l=1;h.p=6}add('yard',22,15,true);

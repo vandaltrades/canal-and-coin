@@ -77,3 +77,4 @@ aside{background:linear-gradient(rgba(244,236,214,.0),rgba(244,236,214,0)),var(-
 .folk{display:flex;flex-direction:column;gap:6px}.fk{display:flex;gap:8px;align-items:center;border-bottom:1px dashed #d8c8a0;padding-bottom:5px}
 .fk img{width:44px;height:44px;image-rendering:pixelated;background:#e8dcc0;border-radius:4px}.fk div{flex:1}.fk .bar{width:100%;display:block;margin-top:2px}
 .tabs button{padding:6px 4px;font-size:12.5px;flex:1}
+.tt-show{text-align:center;margin:6px 0 10px}

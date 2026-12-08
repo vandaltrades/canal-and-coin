@@ -3,6 +3,7 @@ import {S,bus,save,log} from './state.js';
 import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP} from './data.js';
 import {BLD,SP,BIG} from './art.js';
 import {landName} from './land.js';
+import {showcase} from './showcase.js';
 import {STATS,hstat,lvl,lv,ACH,fame,title,active,questOf,offerFor,accept,ready,handIn,drop,boardFor,takeBoard,here as qHere,finishHere} from './quests.js';
 import {titleHTML,startTitle,CHIP,GROUPS} from './menu.js';
 import {genPerson,portrait,talkLine,newsLine} from './villagers.js';
@@ -164,6 +165,6 @@ export function initUI(start){
   else if(a=='print'){S.coin+=300;S.notes+=300;S.infl+=.05}else if(a=='redeem'){S.coin-=315;S.notes-=300;S.infl=Math.max(0,S.infl-.05)}
   else if(a=='reset'){ui.modal('<h2>Start over?</h2><p>Your current game will be lost.</p><div class="btns"><button class="btn red" data-new>Start a new game</button><button class="btn" data-close>Cancel</button></div>');return}
   save();ui.toast(msg);ui.refresh()});
- $('#modal').addEventListener('click',e=>{const tk=e.target.closest('[data-talk]');if(tk&&ui.onTalk){ui.onTalk(tk.dataset.talk);return}if(e.target.closest('[data-close]'))ui.close();const bb=e.target.closest('[data-b]');if(bb&&ui.onBattle)ui.onBattle(bb.dataset.b);if(e.target.closest('[data-new]'))ui.title(null);const pc=e.target.closest('.pc');if(pc){newGame(pc.dataset.path);ui.close();start(true)}if(e.target.closest('[data-continue]')){ui.close();start(false)}});
+ $('#modal').addEventListener('click',e=>{const tk=e.target.closest('[data-talk]');if(tk&&ui.onTalk){ui.onTalk(tk.dataset.talk);return}if(e.target.closest('[data-close]'))ui.close();const bb=e.target.closest('[data-b]');if(bb&&ui.onBattle)ui.onBattle(bb.dataset.b);if(e.target.closest('[data-new]'))ui.title(null);const pc=e.target.closest('.pc');if(pc){newGame(pc.dataset.path);ui.close();start(true)}if(e.target.closest('[data-continue]')){ui.close();start(false)}if(e.target.closest('[data-showcase]')){showcase();ui.close();start(false)}});
  setInterval(()=>{if(!ui.modalOpen){top();if(ui.tab!='stores')pane()}},700)}
 export function chooseHTML(){return`<h2>Who are you?</h2><p>It is 1120. Emperor Huizong rules from Kaifeng, and beyond the Liao frontier the Jurchen Jin are rising. You are the new prefect of Qingshui, a river town by the sea. Pick the life you begin with. Each leads up its own ladder of ranks, and any of them can end on the Dragon Throne.</p><div class="pick">${Object.entries(PATHS).map(([k,v])=>`<button class="pc" data-path="${k}"><img src="${SP['pc_'+k].toDataURL()}" alt=""><b>${v.n}</b><span>${v.p}</span><small>${v.bonus}</small></button>`).join('')}</div>`}

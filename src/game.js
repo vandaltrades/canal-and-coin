@@ -1,15 +1,15 @@
 import {landName,LANDS} from './land.js';
 import {lv,checkAch} from './quests.js';
 // game.js: a new game, the monthly turn of the wider world, battles, ranks and the throne
-import {S,reset,log,save,bus} from './state.js';
+import {S,reset,log,save,bus,SHOW} from './state.js';
 import {BASE,PATHS,TOWNS,TALES,PETITIONS,MONTH_S} from './data.js';
 import {newTown,monthly,pop,count,totals,takeGood,addGood,blds} from './town.js';
 import {ZONES} from './town.js';
 
-export function newGame(path){reset({v:4,crew:2,path,rank:0,coin:path=='fu'?1200:800,happy:60,tax:.1,infl:0,inf:0,jin:10,inv:0,towns:[],m:2,y:1120,price:{...BASE},
+export function newGame(path,land,show){SHOW.on=!!show;reset({v:4,crew:2,path,rank:0,coin:path=='fu'?1200:800,happy:60,tax:.1,infl:0,inf:0,jin:10,inv:0,towns:[],m:2,y:1120,price:{...BASE},
  exp:{tea:true,silk:true,porcelain:true,salt:true,wine:true},keep:10,imp:false,notes:0,log:[],goals:{},made:{},rep:{people:50,court:50,merch:50,outlaw:30},
  party:{yamen:5,biaoju:0,bjT:0,merc:0,army:0},hero:{mode:'town',x:24,y:14,rx:41,ry:35,bonus:0},cargo:{},cd:{},wins:0,cleared:0,jinBeaten:0,zones:{},lairs:{},traded:0,tribs:0,mt:0});S.seed=(Math.random()*1e9)|0;
- newTown();log('You arrive in Qingshui as a '+PATHS[path].n.toLowerCase()+' and its new prefect. The Jurchen Jin are rising beyond the Liao.');log('The land here: '+landName(S.town.land)+'. '+LANDS[S.town.land.a].d);save()}
+ newTown(land);log('You arrive in Qingshui as a '+PATHS[path].n.toLowerCase()+' and its new prefect. The Jurchen Jin are rising beyond the Liao.');log('The land here: '+landName(S.town.land)+'. '+LANDS[S.town.land.a].d);save()}
 
 export const tnow=()=>S.y*12+S.m;
 export function strength(){const P=S.party;return Math.round((1+lv('valor')*.1)*((S.path=='wu'?25:10)+(S.hero.bonus||0)+P.yamen+P.biaoju*2+P.merc*3+P.army*2))}

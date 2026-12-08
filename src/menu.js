@@ -38,7 +38,7 @@ const PERKS={wen:['Round-collar robe and winged futou of the civil service','Cli
 export function titleHTML(save){return`<div class="title"><canvas id="ttl"></canvas><div class="tt-in">
  <h1>Canal and Coin<span>運河與錢</span></h1><p class="tt-sub">1120, the Xuanhe years. Emperor Huizong rules from Kaifeng. Beyond the Liao frontier the Jurchen Jin are rising. You arrive in Qingshui, a river town by the sea. Choose who you are. Every path can end on the Dragon Throne.</p>
  ${save?`<div class="tt-save"><span>Welcome back, ${save.path=='wen'?'scholar':save.path=='wu'?'commander':'merchant'}. It is ${save.y}.</span><button class="btn red" data-continue>Continue</button></div>`:''}
- <div class="pick">${Object.entries(PATHS).map(([k,v])=>`<button class="pc" data-path="${k}"><div class="pc-art"><img data-anim="hero_${k}" alt=""></div><b>${v.n}<em>${CN[k]}</em></b><span>${v.p}</span><ul>${PERKS[k].map(t=>`<li>${t}</li>`).join('')}</ul><small>${v.bonus}</small></button>`).join('')}</div></div></div>`}
+ <div class="tt-show"><button class="btn" data-showcase>See a prosperous Qingshui (showcase)</button></div><div class="pick">${Object.entries(PATHS).map(([k,v])=>`<button class="pc" data-path="${k}"><div class="pc-art"><img data-anim="hero_${k}" alt=""></div><b>${v.n}<em>${CN[k]}</em></b><span>${v.p}</span><ul>${PERKS[k].map(t=>`<li>${t}</li>`).join('')}</ul><small>${v.bonus}</small></button>`).join('')}</div></div></div>`}
 // cycle the walk frames on the hero cards
 let animT=null;const urls={};
 export function startTitle(){const cv=document.getElementById('ttl');if(cv)paintTitle(cv);clearInterval(animT);let f=0;
