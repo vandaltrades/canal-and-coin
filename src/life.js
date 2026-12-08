@@ -1,0 +1,73 @@
+// life.js: the town's everyday bustle. Townsfolk run errands between doors, stop to chat, shop at the market and
+// sip tea; guards stand at the yamen gate; a hawker calls his wares; children play; hens peck; a dog roams;
+// sampans pole along the river and canal; chimney smoke rises and birds cross the sky.
+import {S} from './state.js';
+import {T} from './art.js';
+import {face} from './chars.js';
+import {W,H,at,isW,blds,done,door,roadPath,pop} from './town.js';
+
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const BUBBLES=['dots','dots','note','heart','coin','tea','bang'];
+export default class Life{
+ constructor(sc){this.sc=sc;this.folk=[];this.extra=[];this.boats=[];this.puffs=[];this.birds=[];this.t=0;this.roadsAt=-1;this.scanT=0;this.smokeT=0;this.birdT=6;this.setup()}
+ setup(){const sc=this.sc;
+  // guards at the yamen gate
+  const ym=blds().find(b=>b.k=='yamen');if(ym){const dx=(ym.x+Math.floor(ym.w/2))*T+16,dy=(ym.y+ym.h)*T+30;for(const o of[-26,26]){const g=sc.add.image(dx+o,dy,'c_soldier_downi').setOrigin(.5,1).setDepth(dy);this.extra.push({img:g,k:'guard',t:Math.random()*5,o})}}
+  // hens near houses, a dog, two children
+  const houses=blds().filter(b=>b.k=='house');for(let i=0;i<Math.min(6,2+houses.length);i++){const h=houses[i%Math.max(1,houses.length)];const x=h?h.x*T+Math.random()*40:24*T,y=h?(h.y+1)*T+8+Math.random()*16:15*T;
+   this.extra.push({k:'hen',img:sc.add.image(x,y,'l_hen0').setOrigin(.5,1),x,y,hx:x,hy:y,t:Math.random()*3,dx:0,dy:0})}
+  this.extra.push({k:'dog',img:sc.add.image(25*T,15*T,'l_dog0').setOrigin(.5,1),x:25*T,y:15*T,t:0,tx:25*T,ty:15*T});
+  for(let i=0;i<2;i++)this.extra.push({k:'kid',img:sc.add.image(17*T,16*T,'c_child_downi').setOrigin(.5,1),x:16*T+i*20,y:16*T+20,t:0,tx:17*T,ty:16*T,ph:i});
+  // boats on the river and the Grand Canal
+  this.water=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(c.t=='R'||c.t=='C')this.water.push([x,y])}
+  for(let i=0;i<3;i++)this.spawnBoat(i)}
+ spawnBoat(i){const sc=this.sc;const canal=i==0;const lane=[];if(canal){for(let y=0;y<H;y++){const c=at(12,y);if(c&&c.t=='C')lane.push([12,y])}}else{for(let x=0;x<W;x++){let best=null;for(let y=18;y<H;y++){const c=at(x,y);if(c&&c.t=='R'){best=[x,y];if(Math.abs(y-25)<3)break}}if(best)lane.push(best)}}
+  if(lane.length<4)return;const dir=Math.random()<.5?1:-1;const img=sc.add.image(0,0,'l_sampan0').setOrigin(.5,.7);if(canal)img.setAngle(0);
+  this.boats.push({img,lane,k:dir>0?0:lane.length-1,dir,f:Math.random(),spd:.25+Math.random()*.15,canal})}
+ roads(){if(this.roadsAt>0&&this.t-this.roadsAt<8)return this.rd;this.roadsAt=this.t;this.rd=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(at(x,y).road)this.rd.push([x,y]);
+  this.poi=[];for(const b of blds()){if(!done(b))continue;const d=door(b);if(!d)continue;const w=b.k=='market'||b.k=='teahouse'?4:b.k=='house'?1:2;for(let i=0;i<w;i++)this.poi.push({d,b})}return this.rd}
+ want(){return Math.max(10,Math.min(42,Math.floor(pop()/6)+8))}
+ newFolk(){const rd=this.roads();if(!rd.length)return null;const[x,y]=rnd(rd);const r=Math.floor(Math.random()*7);
+  const img=this.sc.add.image(x*T+16,y*T+24,'c_folk'+r+'_downi').setOrigin(.5,1);return{x:x*T+16,y:y*T+22,tile:[x,y],path:[],wait:Math.random()*3,r,img,spd:34+Math.random()*16,lane:(Math.random()-.5)*14,bub:null,bt:0,vx:0,vy:0,walkT:Math.random()*999}}
+ pick(f){const rd=this.roads();let goal;if(this.poi.length&&Math.random()<.7){goal=rnd(this.poi)}else goal={d:rnd(rd)};const p=roadPath(f.tile,goal.d);if(p&&p.length>1){f.path=p.slice(1);f.goal=goal}else f.wait=1+Math.random()*2}
+ say(f,k,secs=2.2){if(f.bub)f.bub.destroy();f.bub=this.sc.add.image(f.x,f.y-34,'l_b_'+k).setOrigin(.5,1).setDepth(9e5-1);f.bt=secs}
+ update(dt,time){const sc=this.sc;this.t+=dt;
+  // ---- townsfolk ----
+  const want=this.want();while(this.folk.length<want){const f=this.newFolk();if(!f)break;this.folk.push(f)}while(this.folk.length>want){const f=this.folk.pop();f.img.destroy();if(f.bub)f.bub.destroy()}
+  for(const f of this.folk){if(f.bub){f.bt-=dt;f.bub.setPosition(Math.round(f.x),Math.round(f.y-30));if(f.bt<=0){f.bub.destroy();f.bub=null}}
+   let tvx=0,tvy=0;
+   if(f.wait>0){f.wait-=dt;if(f.wait<=0&&!f.path.length)this.pick(f)}
+   else if(f.path.length){const[tx,ty]=f.path[0];const last=f.path.length==1;if(last&&f.jx==null){f.jx=(Math.random()-.5)*22;f.jy=(Math.random()-.5)*10}const gx=tx*T+16+(last?f.jx:f.lane*(ty!=f.tile[1]?1:0)),gy=ty*T+22+(last?f.jy:f.lane*.5*(tx!=f.tile[0]?1:0));const dx=gx-f.x,dy=gy-f.y,d=Math.hypot(dx,dy);
+    if(d<4){f.tile=[tx,ty];f.path.shift();if(!f.path.length)f.jx=f.jy=null;if(!f.path.length){f.wait=2+Math.random()*5;const b=f.goal&&f.goal.b;if(b){if(b.k=='market')this.say(f,Math.random()<.6?'coin':'dots');else if(b.k=='teahouse')this.say(f,'tea');else if(Math.random()<.3)this.say(f,'dots')}}}
+    else{tvx=dx/d*f.spd;tvy=dy/d*f.spd}}
+   else this.pick(f);
+   const a=Math.min(1,dt*8);f.vx+=(tvx-f.vx)*a;f.vy+=(tvy-f.vy)*a;f.x+=f.vx*dt;f.y+=f.vy*dt;const sp=Math.hypot(f.vx,f.vy);f.walkT+=dt*1000*Math.max(.5,sp/45);
+   const fr=face('folk'+f.r,f.vx||f.lx||0,f.vy||f.ly||1,sp>8,f.walkT);if(sp>8){f.lx=f.vx;f.ly=f.vy}f.img.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(f.x),Math.round(f.y)).setDepth(f.y)}
+  // neighbours who stop near each other strike up a chat
+  this.scanT-=dt;if(this.scanT<=0){this.scanT=.8;const idle=this.folk.filter(f=>f.wait>0&&!f.bub);for(let i=0;i<idle.length;i++)for(let j=i+1;j<idle.length;j++){const A=idle[i],B=idle[j];if(Math.hypot(A.x-B.x,A.y-B.y)<40&&Math.random()<.5){this.say(A,rnd(BUBBLES));B.wait=Math.max(B.wait,2);setTimeout(()=>{if(B.img.active)this.say(B,rnd(BUBBLES))},900);A.lx=B.x-A.x;A.ly=B.y-A.y;B.lx=A.x-B.x;B.ly=A.y-B.y}}
+   // the odd passer-by calls out at random
+   const w=this.folk.filter(f=>!f.bub&&f.path.length);if(w.length&&Math.random()<.25)this.say(rnd(w),rnd(['dots','note','bang']),1.6)}
+  // ---- guards, hens, dog, kids ----
+  for(const e of this.extra){e.t-=dt;
+   if(e.k=='guard'){if(e.t<=0){e.t=3+Math.random()*5;const d=Math.random();e.img.setTexture(d<.6?'c_soldier_downi':'c_soldier_sidei').setFlipX(e.o<0?d>.8:d<.8)}}
+   else if(e.k=='hen'){if(e.t<=0){e.t=.6+Math.random()*1.6;if(Math.random()<.5){e.dx=(Math.random()-.5)*30;e.dy=(Math.random()-.5)*16;e.peck=0}else{e.dx=e.dy=0;e.peck=1}}
+    const tx=Math.max(e.hx-30,Math.min(e.hx+30,e.x+e.dx*dt)),ty=Math.max(e.hy-12,Math.min(e.hy+12,e.y+e.dy*dt));e.x=tx;e.y=ty;const moving=e.dx||e.dy;
+    e.img.setTexture(e.peck&&Math.floor(time/260)%2?'l_hen0p':'l_hen'+(moving?Math.floor(time/150)%2:0)).setFlipX(e.dx<0).setPosition(Math.round(e.x),Math.round(e.y)).setDepth(e.y)}
+   else if(e.k=='dog'||e.k=='kid'){const fast=e.k=='kid'?46:38;if(e.t<=0||Math.hypot(e.tx-e.x,e.ty-e.y)<4){e.t=2+Math.random()*4;const rd=this.roads();if(e.k=='kid'&&e.ph==1){const o=this.extra.find(x=>x.k=='kid'&&x.ph==0);e.tx=o.x+(Math.random()-.5)*20;e.ty=o.y+(Math.random()-.5)*10;e.t=.8}else if(rd.length){const[x,y]=rnd(rd);const d=Math.hypot(x*T-e.x,y*T-e.y);if(d<T*10){e.tx=x*T+16;e.ty=y*T+20}}}
+    const dx=e.tx-e.x,dy=e.ty-e.y,d=Math.hypot(dx,dy),mv=d>3&&e.t<(e.k=='kid'?99:3);if(mv){e.x+=dx/d*fast*dt;e.y+=dy/d*fast*dt}
+    if(e.k=='dog')e.img.setTexture('l_dog'+(mv?Math.floor(time/140)%2:0)).setFlipX(dx<0);else{const fr=face('child',dx,dy,mv,time*1.3+e.ph*200);e.img.setTexture(fr.k).setFlipX(fr.flip)}
+    e.img.setPosition(Math.round(e.x),Math.round(e.y)).setDepth(e.y)}}
+  // ---- boats ----
+  for(const b of this.boats){b.f+=dt*b.spd;while(b.f>=1){b.f-=1;b.k+=b.dir;if(b.k<=0||b.k>=b.lane.length-1){b.dir*=-1;b.k=Math.max(0,Math.min(b.lane.length-1,b.k))}}
+   const a=b.lane[b.k],n=b.lane[Math.max(0,Math.min(b.lane.length-1,b.k+b.dir))];const x=(a[0]+(n[0]-a[0])*b.f)*T+16,y=(a[1]+(n[1]-a[1])*b.f)*T+20+Math.sin(time/500+b.k)*1.2;
+   b.img.setPosition(Math.round(x),Math.round(y)).setDepth(y-10).setTexture('l_sampan'+(Math.floor(time/600)%2)).setFlipX(b.canal?false:b.dir<0);if(b.canal)b.img.setAngle(90*b.dir)}
+  // ---- chimney smoke ----
+  this.smokeT-=dt;if(this.smokeT<=0){this.smokeT=.35;const hs=blds().filter(b=>(b.k=='house'&&b.p>0&&b.l<=2)||(b.working&&['kiln','brew','teawk','saltw'].includes(b.k)));if(hs.length){const h=rnd(hs);const x=h.x*T+(h.k=='house'?28:16),y=h.y*T-6;
+   const p=sc.add.image(x,y,'l_smoke').setDepth(9e5-5).setAlpha(.7).setScale(.6);sc.tweens.add({targets:p,y:y-30,x:x+8+Math.random()*6,alpha:0,scale:1.6,duration:2600,onComplete:()=>p.destroy()})}}
+  // ---- birds crossing ----
+  this.birdT-=dt;if(this.birdT<=0){this.birdT=10+Math.random()*14;const cam=sc.cameras.main,v=cam.worldView;const y0=v.y+Math.random()*v.height*.6,dir=Math.random()<.5?1:-1,x0=dir>0?v.x-40:v.right+40;
+   for(let i=0;i<5;i++){const b=sc.add.image(x0-dir*i*10,y0+Math.abs(i-2)*7,'l_bird0').setDepth(9e5-2).setFlipX(dir<0);const sh=sc.add.image(b.x,b.y+60,'l_bird0').setTint(0).setAlpha(.18).setDepth(5);
+    this.birds.push({b,sh,dir,ph:i})}}
+  for(let i=this.birds.length-1;i>=0;i--){const o=this.birds[i];o.b.x+=o.dir*60*dt;o.sh.x=o.b.x+10;o.b.setTexture('l_bird'+(Math.floor(time/180+o.ph)%2));o.sh.setTexture(o.b.texture.key);const v=sc.cameras.main.worldView;if(o.b.x<v.x-200||o.b.x>v.right+200){o.b.destroy();o.sh.destroy();this.birds.splice(i,1)}}}
+ destroy(){for(const f of this.folk){f.img.destroy();if(f.bub)f.bub.destroy()}for(const e of this.extra)e.img.destroy();for(const b of this.boats)b.img.destroy();for(const o of this.birds){o.b.destroy();o.sh.destroy()}this.folk=[];this.extra=[];this.boats=[];this.birds=[]}
+}

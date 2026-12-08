@@ -7,6 +7,7 @@ import {W,H,at,isW,bld,blds,done,porters,gatherers,place,why,ZONES,door} from '.
 import {ui} from '../ui.js';
 import {paint,sprinkle,K,vn} from '../ground.js';
 import {face} from '../chars.js';
+import Life from '../life.js';
 import {realmStart,realmStep,realmReady} from '../painter.js';
 
 // painted town canvas survives trips to the realm; edits made while away are queued
@@ -21,12 +22,12 @@ export default class TownScene extends Phaser.Scene{
   this.ring=this.add.circle(0,0,10,0,0).setStrokeStyle(1,0xfff0b4,.8).setDepth(9e5).setVisible(false);
   this.heroC=this.add.container(0,0).setDepth(10);this.heroS=this.add.image(0,0,'c_hero_'+S.path+'_down0').setOrigin(.5,1);this.heroC.add(this.heroS);this.follow=[];for(let i=0;i<4;i++){const f=this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1).setVisible(false);this.follow.push(f)}
   this.trail=[];this.hp={x:S.hero.x*T+16,y:S.hero.y*T+28};this.hpath=[];
-  this.redrawAll();this.syncAll();
+  this.redrawAll();this.syncAll();this.life=new Life(this);
   this.cameras.main.startFollow(this.heroC,true,.15,.15);
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
   this.input.on('pointerdown',p=>this.down(p));this.input.on('pointermove',p=>this.move(p));this.input.on('pointerup',p=>this.up(p));
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
-  this.offs=[bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e);TC.regions=[]}else this.dirty=1}),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];this.events.once('shutdown',()=>{this.offs.forEach(f=>f());for(const f of this.folk)f.img.destroy();this.folk=[];this.pSpr=[];this.gSpr={};this.props={};this.lairs={};this.vis={}});
+  this.offs=[bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e);TC.regions=[]}else this.dirty=1}),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];this.events.once('shutdown',()=>{this.offs.forEach(f=>f());this.life&&this.life.destroy();this.pSpr=[];this.gSpr={};this.props={};this.lairs={};this.vis={}});
   bus.emit('scene','town')}
  // ---------- ground ----------
  classOf(x,y){const c=at(x,y);if(!c)return K.grass;if(c.road&&!isW(c)&&c.t!='S')return K.dirt;switch(c.t){case'R':return K.water;case'C':return K.canal;case'S':return K.sea;case'B':return K.sand;case'H':case'K':{const d=this.hd?this.hd[y*W+x]:1;return d>=5?K.mtn:d>=3||c.t=='K'?K.rock:K.hill}}return K.grass}
@@ -77,11 +78,23 @@ export default class TownScene extends Phaser.Scene{
  pathTo(tx,ty){const sx=Math.floor(this.hp.x/T),sy=Math.floor((this.hp.y-4)/T);const prev=new Map(),key=(x,y)=>y*W+x;const q=[[sx,sy]];prev.set(key(sx,sy),null);
   while(q.length){const[x,y]=q.shift();if(x==tx&&y==ty)break;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=key(nx,ny);if(prev.has(k)||!this.walkable(nx,ny,x,y))continue;prev.set(k,[x,y]);q.push([nx,ny])}if(q.length>3000)break}
   if(!prev.has(key(tx,ty)))return null;const p=[];let cur=[tx,ty];while(cur){p.push(cur);cur=prev.get(key(cur[0],cur[1]))}return p.reverse().slice(1)}
- heroUpdate(dt){const k=this.keys;let mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(ui.modalOpen)mx=my=0;const spd=110*dt;let moving=false;
-  if(mx||my){this.hpath=[];const nx=this.hp.x+mx*spd,ny=this.hp.y+my*spd;const cx=Math.floor(this.hp.x/T),cy=Math.floor((this.hp.y-4)/T);
-   const tx=Math.floor((nx+mx*6)/T),ty=Math.floor((ny-4+my*4)/T);if(tx==cx&&ty==cy||this.walkable(tx,cy,cx,cy)&&this.walkable(cx,ty,cx,cy)&&this.walkable(tx,ty,cx,cy)){this.hp.x=nx;this.hp.y=ny}else if(this.walkable(tx,cy,cx,cy)&&mx)this.hp.x=nx;else if(this.walkable(cx,ty,cx,cy)&&my)this.hp.y=ny;moving=true;this.lastMv=[mx,my];this.cameras.main.startFollow(this.heroC,true,.15,.15)}
-  else if(this.hpath.length){const[tx,ty]=this.hpath[0];const gx=tx*T+16,gy=ty*T+28,dx=gx-this.hp.x,dy=gy-this.hp.y,d=Math.hypot(dx,dy);if(d<=spd){this.hp.x=gx;this.hp.y=gy;this.hpath.shift();if(!this.hpath.length&&this.onArrive){this.onArrive();this.onArrive=null}}else{this.hp.x+=dx/d*spd;this.hp.y+=dy/d*spd;this.lastMv=[dx,dy]}moving=true}
-  this.heroC.setPosition(Math.round(this.hp.x),Math.round(this.hp.y)).setDepth(this.hp.y+1);{const fr=face('hero_'+S.path,this.lastMv[0],this.lastMv[1],moving,this.time.now);this.heroS.setTexture(fr.k).setFlipX(fr.flip)}
+ heroUpdate(dt){const k=this.keys;let mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(ui.modalOpen)mx=my=0;let moving=false;
+  // eased velocity: speed up and slow down over a few frames, diagonals at the same speed as straight lines
+  const V=this.vel||(this.vel=[0,0]),MAX=118;let tx_=0,ty_=0;
+  if(mx||my){this.hpath=[];const n=Math.hypot(mx,my);tx_=mx/n*MAX;ty_=my/n*MAX;this.cameras.main.startFollow(this.heroC,true,.12,.12)}
+  else if(this.hpath.length){let[wx,wy]=this.hpath[0];let gx=wx*T+16,gy=wy*T+28;let dx=gx-this.hp.x,dy=gy-this.hp.y,d=Math.hypot(dx,dy);
+   if(d<7&&this.hpath.length>1){this.hpath.shift();[wx,wy]=this.hpath[0];gx=wx*T+16;gy=wy*T+28;dx=gx-this.hp.x;dy=gy-this.hp.y;d=Math.hypot(dx,dy)}
+   if(d<2&&this.hpath.length==1){this.hp.x=gx;this.hp.y=gy;this.hpath=[];V[0]=V[1]=0;if(this.onArrive){this.onArrive();this.onArrive=null}}
+   else{const sp=this.hpath.length==1?Math.min(MAX,d*6+20):MAX;tx_=dx/d*sp;ty_=dy/d*sp}}
+  const a=Math.min(1,dt*(tx_||ty_?12:16));V[0]+=(tx_-V[0])*a;V[1]+=(ty_-V[1])*a;if(Math.abs(V[0])<1&&!tx_)V[0]=0;if(Math.abs(V[1])<1&&!ty_)V[1]=0;
+  const sp=Math.hypot(V[0],V[1]);
+  if(sp>0){const nx=this.hp.x+V[0]*dt,ny=this.hp.y+V[1]*dt,sx=Math.sign(V[0]),sy=Math.sign(V[1]);const cx=Math.floor(this.hp.x/T),cy=Math.floor((this.hp.y-4)/T);
+   const tx=Math.floor((nx+sx*6)/T),ty=Math.floor((ny-4+sy*4)/T);
+   if(this.hpath.length||tx==cx&&ty==cy||this.walkable(tx,cy,cx,cy)&&this.walkable(cx,ty,cx,cy)&&this.walkable(tx,ty,cx,cy)){this.hp.x=nx;this.hp.y=ny}
+   else if(this.walkable(tx,cy,cx,cy)&&sx){this.hp.x=nx;V[1]*=.5}else if(this.walkable(cx,ty,cx,cy)&&sy){this.hp.y=ny;V[0]*=.5}else{V[0]=V[1]=0}
+   moving=sp>14;if(sp>20)this.lastMv=[V[0],V[1]]}
+  this.heroC.setPosition(Math.round(this.hp.x),Math.round(this.hp.y)).setDepth(this.hp.y+1);
+  {const fr=face('hero_'+S.path,this.lastMv[0],this.lastMv[1],moving,this.walkT=(this.walkT||0)+dt*1000*Math.max(.6,sp/MAX));this.heroS.setTexture(fr.k).setFlipX(fr.flip)}
   const tx=Math.floor(this.hp.x/T),ty=Math.floor((this.hp.y-4)/T);S.hero.x=tx;S.hero.y=ty;
   if(moving){const l=this.trail[this.trail.length-1];if(!l||Math.hypot(l[0]-this.hp.x,l[1]-this.hp.y)>10){this.trail.push([this.hp.x,this.hp.y]);if(this.trail.length>20)this.trail.shift()}}
   const nf=Math.min(4,Math.ceil((S.party.yamen+S.party.biaoju+S.party.merc+S.party.army)/10));this.follow.forEach((f,i)=>{const p=this.trail[this.trail.length-3-i*3];f.setVisible(i<nf&&!!p);if(p){f.setPosition(Math.round(p[0]),Math.round(p[1])).setDepth(p[1]);{const q=this.trail[this.trail.length-2-i*3]||p;const fr=face('soldier',q[0]-p[0],q[1]-p[1],moving,this.time.now+i*70);f.setTexture(fr.k).setFlipX(fr.flip)}}});
@@ -118,7 +131,7 @@ export default class TownScene extends Phaser.Scene{
   for(const id in this.gSpr)if(!gatherers[id]||!S.town.bl[id]){this.gSpr[id].c.destroy();delete this.gSpr[id]}
   for(const id in gatherers){const a=gatherers[id];let s=this.gSpr[id];if(!s){const c=this.add.container(0,0);const w=this.add.image(0,0,'c_woodcutter_down0').setOrigin(.5,1);const it=this.add.image(8,-10,'i_logs').setOrigin(.5,1);c.add([w,it]);s=this.gSpr[id]={c,w,it}}
    const x=a.x*T+16,y=a.y*T+26;s.c.setPosition(Math.round(x),Math.round(y)).setDepth(y+2);s.it.setVisible(!!a.carry);s.c.setVisible(a.st!='idle');{const fr=face('woodcutter',a.dir||1,0,a.st!='work',time);s.w.setTexture(fr.k).setFlipX(fr.flip)}s.w.y=a.st=='work'?-(Math.floor(time/250)%2)*2:0}
-  this.folkUpdate(dt,time)}
+  this.life.update(dt,time)}
  folkUpdate(dt,time){const want=Math.min(30,Math.floor(blds().reduce((a,b)=>a+(b.k=='house'?b.p:0),0)/12));const roads=[];if(this.folk.length<want){for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(at(x,y).road)roads.push([x,y])}
   while(this.folk.length<want&&roads.length){const[x,y]=roads[Math.floor(Math.random()*roads.length)];this.folk.push({x,y,tx:x,ty:y,k:1,r:Math.floor(Math.random()*7),img:this.add.image(0,0,'c_folk0_down0').setOrigin(.5,1)})}
   while(this.folk.length>want)this.folk.pop().img.destroy();

@@ -1,7 +1,8 @@
 // ui.js: the HTML layer around the map: top bar, side panel, tool tray, dialogs
 import {S,bus,save,log} from './state.js';
 import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP} from './data.js';
-import {BLD,SP} from './art.js';
+import {BLD,SP,BIG} from './art.js';
+import {titleHTML,startTitle,CHIP,GROUPS} from './menu.js';
 import {pop,count,totals,storeCap,cost,needOf,bld,blds,porters,door,ZONES,at,porterTarget} from './town.js';
 import {strength,partyCap,armyOpen,defense,jinPower,cargoCap,cargoUsed,fight,ranks,GOALS,tnow,pickTale,resolve,TALES,PETITIONS,newGame} from './game.js';
 import {heroTown,priceAt,trade,load,MODE,priceOf,have,winTown,deed,throne,THRONE,hero,removeBand,ENEMY,realmPath} from './realm.js';
@@ -19,20 +20,24 @@ export const ui={zoom:2,tool:null,plan:false,modalOpen:false,ctx:null,tab:'here'
  show(ctx){this.ctx=ctx;this.tab='here';this.refresh()},
  refresh(){top();pane();tabs()},
  modal(html){$('#modal .card').innerHTML=html;$('#modal').style.display='flex';this.modalOpen=true},
- close(){$('#modal').style.display='none';this.modalOpen=false;this.refresh()}};
+ close(){$('#modal').style.display='none';$('#modal').classList.remove('full');this.modalOpen=false;this.refresh()},
+ title(save){this.modal(titleHTML(save));$('#modal').classList.add('full');startTitle()}};
 
 // ---------- top bar ----------
 function top(){if(!S.town)return;const t=totals(),P=pop();
- $('#chips').innerHTML=[['#e0a63a',fmt(S.coin),'cash','Strings of cash'],['#f0c8a0',fmt(P),'people','Population'],[S.happy>60?'#4f9a52':S.happy>40?'#e0a63a':'#c2412d',Math.round(S.happy),'mood','Mood'],['#3b5590',fmt(S.inf),'influence','Influence at court'],['#9aa0a6',strength(),'strength','Your party\'s fighting strength'],['#1d1d1d',Math.round(S.jin)+'%','Jin','Jin threat: at 100% they invade']].map(([c,v,l,ti])=>`<span class="chip" title="${ti}"><i style="background:${c}"></i><b>${v}</b> ${l}</span>`).join('');
+ $('#chips').innerHTML=[['#e0a63a',fmt(S.coin),'cash','Strings of cash'],['#f0c8a0',fmt(P),'people','Population'],[S.happy>60?'#4f9a52':S.happy>40?'#e0a63a':'#c2412d',Math.round(S.happy),'mood','Mood'],['#3b5590',fmt(S.inf),'influence','Influence at court'],['#9aa0a6',strength(),'strength','Your party\'s fighting strength'],['#1d1d1d',Math.round(S.jin)+'%','Jin','Jin threat: at 100% they invade']].map(([c,v,l,ti])=>`<span class="chip" title="${ti}"><img src="${CHIP[l]}" alt=""><b>${v}</b> ${l}</span>`).join('');
  $('#rank').textContent=PATHS[S.path].ranks[S.rank][0];$('#date').textContent=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'][S.m]+', '+S.y;
  $('#planBtn').style.display=ui.mode=='town'?'':'none';$('#planBtn').classList.toggle('on',ui.plan);$('#modeBtn').textContent=ui.mode=='town'?'Travel the realm':(heroTown()&&heroTown().home?'Enter Qingshui':'Realm map');
  document.querySelectorAll('#spd button').forEach(b=>b.classList.toggle('on',+b.dataset.s==ui.speed))}
 function tabs(){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==ui.tab))}
 let ICON={};
-function tools(){const tr=$('#tools');tr.style.display=ui.plan&&ui.mode=='town'?'flex':'none';if(!ui.plan)return;
- if(!Object.keys(ICON).length){for(const k of TOOLS){let c=BLD[k]||BLD[k+'0']||BLD[k+'0']||(k=='house'?BLD.h2:k=='paddy'?BLD.pd_grow0:k=='tea'?BLD.tea0:k=='kiln'?BLD.kiln0:null);if(k=='warehouse'||k=='escort'||k=='teahouse')c=BLD.h3;if(k=='yard')c=BLD.yard;
-  const cv=document.createElement('canvas');cv.width=32;cv.height=48;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;if(c)x.drawImage(c,0,0,c.width,c.height,0,0,32,48);else{x.fillStyle=k=='road'?'#c9ad7c':k=='canal'?'#4f98c4':'#9aa0a6';x.fillRect(4,20,24,24)}ICON[k]=cv.toDataURL()}}
- const P=pop();tr.innerHTML=TOOLS.map(k=>`<button class="tool ${k==ui.tool?'on':''} ${needOf(k)&&P<needOf(k)?'lock':''}" data-k="${k}" title="${esc(B[k].n)}"><img alt="" src="${ICON[k]}"><span>${esc(B[k].n)}</span><small>${cost(k)}${B[k].mat?' +'+Object.entries(B[k].mat).map(([g,n])=>n+' '+g).join(', '):''}</small></button>`).join('')}
+function tools(){const tr=$('#tools');tr.style.display=ui.plan&&ui.mode=='town'?'flex':'none';if(!ui.plan)return;ui.group=ui.group||'Homes';
+ if(!Object.keys(ICON).length){for(const k of TOOLS){let c=BLD[k]||BLD[k+'0']||(k=='house'?BLD.h2:k=='paddy'?BLD.pd_grow0:k=='tea'?BLD.tea0:k=='kiln'?BLD.kiln0:null);if(BIG[k])c=BIG[k].roof;if(k=='yard')c=BLD.yard;
+  const cv=document.createElement('canvas');cv.width=48;cv.height=48;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
+  if(c){const sc=Math.min(48/c.width,48/c.height);const w=Math.round(c.width*sc),h=Math.round(c.height*sc);x.drawImage(c,0,0,c.width,c.height,(48-w)>>1,48-h,w,h)}
+  else{x.fillStyle=k=='road'?'#a8845a':k=='canal'?'#4f98c4':'#c2412d';x.fillRect(8,16,32,28);x.fillStyle=k=='road'?'#bf9c70':k=='canal'?'#80c2e2':'#f4e8d0';if(k=='bull'){x.fillRect(14,28,20,4)}else x.fillRect(12,20,24,4)}ICON[k]=cv.toDataURL()}}
+ const P=pop(),list=(GROUPS.find(g=>g[0]==ui.group)||GROUPS[1])[1];
+ tr.innerHTML=`<div class="tgroups">${GROUPS.map(([g])=>`<button class="tg ${g==ui.group?'on':''}" data-g="${g}">${g}</button>`).join('')}</div><div class="titems">`+list.map(k=>`<button class="tool ${k==ui.tool?'on':''} ${needOf(k)&&P<needOf(k)?'lock':''}" data-k="${k}" title="${esc(B[k].n)}${B[k].d?': '+esc(B[k].d):''}"><img alt="" src="${ICON[k]}"><span>${esc(B[k].n)}</span><small>${cost(k)} cash${B[k].mat?' + '+Object.entries(B[k].mat).map(([g,n])=>n+' '+g).join(', '):''}</small>${needOf(k)&&P<needOf(k)?`<em>needs ${needOf(k)} people</em>`:''}</button>`).join('')+'</div>'}
 
 // ---------- side panel ----------
 function pane(){const p=$('#pane');if(!S.town)return;if(p.contains(document.activeElement)&&document.activeElement.tagName=='SELECT')return;
@@ -109,7 +114,7 @@ export function initUI(start){
  $('#planBtn').onclick=()=>{ui.plan=!ui.plan;if(!ui.plan)ui.tool=null;tools();ui.refresh()};
  $('#modeBtn').onclick=()=>{if(ui.mode=='town')bus.emit('leaveTown');else if(heroTown()&&heroTown().home)bus.emit('enterTown');else ui.toast('Walk to Qingshui to enter your town')};
  $('#zin').onclick=()=>ui.setZoom(ui.zoom*1.25);$('#zout').onclick=()=>ui.setZoom(ui.zoom*.8);
- $('#tools').addEventListener('click',e=>{const b=e.target.closest('.tool');if(b)ui.setTool(b.dataset.k==ui.tool?null:b.dataset.k)});
+ $('#tools').addEventListener('click',e=>{const g=e.target.closest('.tg');if(g){ui.group=g.dataset.g;tools();return}const b=e.target.closest('.tool');if(b)ui.setTool(b.dataset.k==ui.tool?null:b.dataset.k)});
  addEventListener('keydown',e=>{if(e.key=='Escape'){if(ui.tool)ui.setTool(null);else if(ui.modalOpen&&$('#modal [data-close]'))ui.close()}if(e.key==' '&&!ui.modalOpen&&e.target.tagName!='INPUT'){e.preventDefault();ui.speed=ui.speed?0:1;ui.refresh()}if(e.key=='b'||e.key=='B'){if(ui.mode=='town'){ui.plan=!ui.plan;if(!ui.plan)ui.tool=null;tools();ui.refresh()}}});
  const P=$('#pane');
  P.addEventListener('change',e=>{const t=e.target;if(t.dataset.exp)S.exp[t.dataset.exp]=t.checked;if(t.id=='keep')S.keep=+t.value;if(t.id=='imp')S.imp=t.checked;if(t.id=='tax')S.tax=t.value/100;ui.refresh()});
@@ -129,6 +134,6 @@ export function initUI(start){
   else if(a=='print'){S.coin+=300;S.notes+=300;S.infl+=.05}else if(a=='redeem'){S.coin-=315;S.notes-=300;S.infl=Math.max(0,S.infl-.05)}
   else if(a=='reset'){ui.modal('<h2>Start over?</h2><p>Your current game will be lost.</p><div class="btns"><button class="btn red" data-new>Start a new game</button><button class="btn" data-close>Cancel</button></div>');return}
   save();ui.toast(msg);ui.refresh()});
- $('#modal').addEventListener('click',e=>{if(e.target.closest('[data-close]'))ui.close();const bb=e.target.closest('[data-b]');if(bb&&ui.onBattle)ui.onBattle(bb.dataset.b);if(e.target.closest('[data-new]'))ui.modal(chooseHTML());const pc=e.target.closest('.pc');if(pc){newGame(pc.dataset.path);ui.close();start(true)}if(e.target.closest('[data-continue]')){ui.close();start(false)}});
+ $('#modal').addEventListener('click',e=>{if(e.target.closest('[data-close]'))ui.close();const bb=e.target.closest('[data-b]');if(bb&&ui.onBattle)ui.onBattle(bb.dataset.b);if(e.target.closest('[data-new]'))ui.title(null);const pc=e.target.closest('.pc');if(pc){newGame(pc.dataset.path);ui.close();start(true)}if(e.target.closest('[data-continue]')){ui.close();start(false)}});
  setInterval(()=>{if(!ui.modalOpen){top();if(ui.tab!='stores')pane()}},700)}
 export function chooseHTML(){return`<h2>Who are you?</h2><p>It is 1142. The Jin hold the north and threaten the Huai. You are the new prefect of Qingshui, a river town by the sea. Pick the life you begin with. Each leads up its own ladder of ranks, and any of them can end on the Dragon Throne.</p><div class="pick">${Object.entries(PATHS).map(([k,v])=>`<button class="pc" data-path="${k}"><img src="${SP['pc_'+k].toDataURL()}" alt=""><b>${v.n}</b><span>${v.p}</span><small>${v.bonus}</small></button>`).join('')}</div>`}

@@ -16,18 +16,19 @@ function roof(d,x,y,w,h,o={}){const{r,p}=d;const P=o.P||{b:C.tile,d:C.tileD,l:C.
  r(x+hip+2,y,w-2*hip-4,3,mix(P.b,P.d,.5));
  for(let i=0;i<w;i++){const top=ry,bot=y+h-lift(i);const edge=i<hip?hip-i:i>=w-hip?i-(w-1-hip):0;const t0=xs?top+Math.round(edge*h/Math.max(1,hip)*.42):top;
   for(let yy=t0;yy<bot;yy++){const t=(yy-ry)/(h-3);let col=mix(P.h,P.b,Math.min(1,t*1.5));if(edge)col=mix(col,P.d,.25);
-   // tile rows: vertical channels every 3px, horizontal courses every 5px
-   if((i+(xs&&edge?1:0))%3==0)col=mix(col,P.d,.45);else if((i%3)==1)col=mix(col,P.h,.2);if((yy-ry)%5==4)col=mix(col,P.d,.25);p(x+i,yy,col)}
-  // tile ends along the eave, then the dark lip
-  p(x+i,bot-1,i%3==0?P.d:P.l);p(x+i,bot,P.d);p(x+i,bot+1,'rgba(0,0,0,.35)')}
+   // tube tiles (tongwa) over pan tiles (banwa): a dark channel, a lit crown, a shaded flank; courses overlap every 6px
+   const m=i%4;if(edge){if((yy-ry+i)%4==0)col=mix(col,P.d,.35)}else{col=m==0?mix(col,P.d,.6):m==1?mix(col,P.h,.45):m==2?col:mix(col,P.d,.22);const cy=(yy-ry)%6;if(cy==5&&m)col=mix(col,P.d,.35);else if(cy==0&&m==1)col=mix(col,'#ffffff',.18)}
+   p(x+i,yy,col)}
+  // round tile-end caps (wadang) and drip tiles (dishui) along the eave, then the dark lip
+  const m=i%4;if(m==0){p(x+i,bot-1,P.d);p(x+i,bot,P.d);p(x+i,bot+1,mix(P.d,'#000000',.3))}else{p(x+i,bot-1,m==2?P.h:P.l);p(x+i,bot,m==2?P.l:P.b);p(x+i,bot+1,m==2?P.d:'rgba(0,0,0,.35)')}p(x+i,bot+2,'rgba(0,0,0,.25)')}
  if(xs){// little gable faces at the ends of the upper roof, with bargeboards and a hanging-fish ornament
   const gh=Math.round(h*.42);for(const side of[0,1]){for(let k=0;k<gh;k++){const span=Math.round(hip*.85*k/gh);for(let j=0;j<=span;j++){const xx=side?x+w-hip-1+j:x+hip-j;p(xx,ry+1+k,j==span?P.d:mix(C.wallS,'#000000',side?.25:.05))}}
    const gx=side?x+w-hip-1:x+hip;for(let k=0;k<gh;k++){const xx=side?gx+Math.round(hip*.85*k/gh):gx-Math.round(hip*.85*k/gh);p(xx,ry+1+k,C.woodD);p(side?xx+1:xx-1,ry+1+k,P.d)}p(gx+(side?2:-2),ry+3,C.gold);p(gx+(side?2:-2),ry+4,C.red);r(side?gx:gx-Math.round(hip*.85),ry+gh,Math.round(hip*.85)+1,1,P.d)}
   // hip seams from the gable feet down to the eave corners
   const g2=Math.round(h*.42);for(let k=0;k<h-g2-2;k++){const t=k/(h-g2-2);const yy=ry+g2+1+k;p(x+Math.round(hip*.15+hip*.85*(1-t)*.0)+Math.round(hip*(1-t))-1,yy,P.d);p(x+w-Math.round(hip*(1-t)),yy,P.d)}}
  // ridge with chiwen (owl-tail ornaments) at both ends
- const r0=x+hip+1,r1=x+w-hip-1;r(r0,ry-2,r1-r0,3,C.ridge);r(r0,ry-2,r1-r0,1,mix(C.ridge,P.l,.4));for(let cx=r0+3;cx<r1-2;cx+=5)p(cx,ry-1,mix(C.ridge,P.l,.3));
- if(o.chiwen!==false)for(const[sx,dir]of[[r0-1,1],[r1,-1]]){r(sx-1,ry-6,3,5,C.ridge);p(sx+dir,ry-7,C.ridge);p(sx+dir*2,ry-8,C.ridge);p(sx+dir*2,ry-7,C.ridge);p(sx,ry-5,P.l);p(sx-dir,ry-7,C.ridge)}
+ const r0=x+hip+1,r1=x+w-hip-1;if(o.ridge!==false){r(r0,ry-2,r1-r0,3,C.ridge);r(r0,ry-2,r1-r0,1,mix(C.ridge,P.l,.4));for(let cx=r0+3;cx<r1-2;cx+=5)p(cx,ry-1,mix(C.ridge,P.l,.3));
+ if(o.chiwen!==false)for(const[sx,dir]of[[r0-1,1],[r1,-1]]){r(sx-1,ry-6,3,5,C.ridge);p(sx+dir,ry-7,C.ridge);p(sx+dir*2,ry-8,C.ridge);p(sx+dir*2,ry-7,C.ridge);p(sx,ry-5,P.l);p(sx-dir,ry-7,C.ridge)}}
  // upturned corner tips
  for(const[cx,dir]of[[x,-1],[x+w-1,1]]){p(cx+dir,y+h-lift(0)-1,P.d);p(cx+dir,y+h-lift(0)-2,P.d);p(cx+2*dir,y+h-lift(0)-3,P.d)}
  // rafter ends under the eave
@@ -109,15 +110,96 @@ function songHall(k,w,h,o){const big=BIG[k];if(!big)return;const W=w*32,H=h*32,H
   const dx=doorX+4;r(dx-9,HT-24,18,24,C.woodD);r(dx-8,HT-23,16,23,'#2a1a10');r(dx-8,HT-23,3,23,C.red);r(dx+5,HT-23,3,23,C.red);
   for(let x=fx+6;x<fx+fw-12;x+=24)if(Math.abs(x+6-dx)>20)zwin(d,x+2,fy+10,12,12);
   r(dx-11,fy+5,22,7,'#1d1d1d');r(dx-10,fy+6,20,5,'#2a2a2a');for(let x=dx-7;x<dx+7;x+=4)r(x,fy+7,2,3,C.gold);lant(d,dx-16,fy+12);lant(d,dx+13,fy+12);
-  roof(d,4,4,W,rh+4,{type:'xieshan',P:o.P,lift:5});
+  if(o.double){// double eaves (chongyan): a smaller hip-and-gable roof over a clerestory, then a skirt roof all round
+   const uh=Math.round(rh*.58),sy=uh-2;roof(d,18,2,W-28,uh,{type:'xieshan',P:o.P,lift:4});r(14,sy,W-20,8,C.wall);dougong(d,14,sy,W-20);for(let x=20;x<W-10;x+=16)col(d,x,sy+3,5);
+   roof(d,2,sy+6,W+4,rh-sy+0,{type:'gable',P:o.P,lift:5,ridge:false,chiwen:false})}
+  else roof(d,4,4,W,rh+4,{type:o.type||'xieshan',P:o.P,lift:5});
+  // stone platform and steps up to the door
+  r(dx-12,HT-3,24,3,C.stone);r(dx-12,HT-3,24,1,C.stoneL);r(dx-10,HT-6,20,1,C.stoneL);
   if(o.extra)o.extra(d,W,HT,dx,fy)},1)}
-songHall('yamen',4,3,{P:{b:'#4b545e',d:'#2a3036',l:'#6c7884',h:'#8a96a3'},extra:(d,W,HT,dx,fy)=>{const{r,p}=d;// the yamen drum and a pair of stone lions
+songHall('yamen',4,3,{double:1,P:{b:'#4b545e',d:'#2a3036',l:'#6c7884',h:'#8a96a3'},extra:(d,W,HT,dx,fy)=>{const{r,p}=d;// the yamen drum and a pair of stone lions
  for(const sx of[dx-30,dx+24]){r(sx,HT-10,8,8,C.stone);r(sx+1,HT-14,6,6,C.stoneL);p(sx+2,HT-12,'#2a1a10');r(sx,HT-3,8,2,C.stoneD)}d.ci(fx2(W)-14,HT-16,6,C.redD);d.ci(fx2(W)-14,HT-16,5,C.red);r(fx2(W)-20,HT-9,12,2,C.woodD)}});
-songHall('teahouse',3,3,{extra:(d,W,HT,dx,fy)=>{huanmen(d,dx,fy+2,30,18);wineFlag(d,W-2,8,HT-20)}});
-songHall('warehouse',3,3,{P:{b:'#5d6873',d:'#3a424b',l:'#8592a0',h:'#9aa6b4'}});
+songHall('teahouse',3,3,{double:1,extra:(d,W,HT,dx,fy)=>{huanmen(d,dx,fy+2,30,18);wineFlag(d,W-2,8,HT-20)}});
+songHall('warehouse',3,3,{type:'gable',P:{b:'#5d6873',d:'#3a424b',l:'#8592a0',h:'#9aa6b4'}});
 songHall('escort',3,3,{extra:(d,W,HT,dx,fy)=>{const{r}=d;r(W,6,2,HT-24,C.woodD);r(W-10,8,10,13,C.gold);r(W-8,11,6,1,C.red);r(W-8,14,6,1,C.red);r(W-8,17,6,1,C.red)}});
 function fx2(W){return W}
 
 BLD.yard=mk(64,72,d=>{const{r,p}=d;r(1,10,62,61,'#b9a47a');for(let y=12;y<70;y+=6)for(let x=2+(y%12?3:0);x<62;x+=7){r(x,y,6,5,'#c9b48a');r(x,y,6,1,'#d8c49c');p(x+5,y+4,'#a8936a')}
  for(let x=0;x<64;x+=3){r(x,3,2,9,'#6f8a3a');p(x,3,'#9ab85a');p(x+1,6,'#5a7230')}r(0,7,64,1,'#4a5a24');r(0,10,2,60,'#6f8a3a');r(62,10,2,60,'#5a7230');
  for(const[x,y]of[[50,58],[6,60]]){r(x,y,9,8,'#8a5a32');r(x,y,9,2,'#a5703f');r(x+4,y,1,8,'#6b4430')}d.el(58,66,6,2,'rgba(0,0,0,.2)')},1);
+
+// a wing whose ridge runs toward the viewer: we see its gable end, with bargeboards and a hanging-fish ornament
+function wing(d,x,y,w,h,wallH){const{r,p}=d;const P={b:C.tile,d:C.tileD,l:C.tileL,h:C.tileH},cx=x+(w>>1);
+ for(let yy=y;yy<y+h;yy++)for(let i=0;i<w;i++){const left=i<w/2;let c=left?mix(P.h,P.b,.35):mix(P.b,P.d,.35);if((yy-y)%4==0)c=mix(c,P.d,.45);else if((yy-y)%4==1)c=mix(c,P.h,.25);if(i==(w>>1)||i==(w>>1)-1)c=C.ridge;p(x+i,yy,c)}
+ // gable end facing us
+ const gy=y+h;wall(d,x+2,gy+5,w-4,wallH,{});for(let k=0;k<6;k++){const half=Math.round((w/2-1)*k/5);r(cx-half,gy+k,half*2,1,k==5?C.woodD:C.wall);p(cx-half-1,gy+k,P.d);p(cx+half,gy+k,P.d)}
+ p(cx,gy+1,C.gold);r(cx-1,gy+2,2,2,C.red);r(x-1,gy-1,w+2,1,P.d)}
+BLD.h2=mk(56,66,d=>{const{r,p}=d;shadow(d,28,63,25,3);
+ wall(d,4,30,34,22,{mid:1});zwin(d,8,36,9,8);door(d,19,38,8,14);roof(d,0,12,42,19,{type:'gable',lift:3});lant(d,15,32);
+ wing(d,38,20,16,18,14);zwin(d,42,48,8,6);
+ // low courtyard wall with tile coping and a moon gate
+ r(2,56,52,6,C.wall);r(2,55,52,2,C.tile);r(2,55,52,1,C.tileL);for(let x=3;x<54;x+=4)p(x,56,C.tileD);r(22,56,10,6,'#c9b48a');r(21,55,12,1,C.tileD);d.el(27,62,5,1,'rgba(0,0,0,.15)');
+ r(6,58,4,4,'#a5503a');d.ci(8,57,2,'#4f9a52');r(44,58,5,4,C.woodD)},1);
+BLD.h2m=mk(56,66,d=>{const{r,p}=d;shadow(d,28,63,25,3);
+ wing(d,2,20,16,18,14);zwin(d,6,48,8,6);
+ wall(d,18,30,34,22,{mid:1});zwin(d,40,36,9,8);door(d,28,38,8,14,'#7a5233');roof(d,14,12,42,19,{type:'gable',lift:3});lant(d,25,32);
+ r(2,56,52,6,C.wall);r(2,55,52,2,C.tile);r(2,55,52,1,C.tileL);for(let x=3;x<54;x+=4)p(x,56,C.tileD);r(26,56,10,6,'#c9b48a');r(25,55,12,1,C.tileD);r(46,58,6,4,C.reed)},1);
+// farmhouse with a lean-to shed and a haystack
+BLD.h1=mk(54,60,d=>{const{r,p}=d;shadow(d,26,57,23,3);
+ for(let x=1;x<53;x+=3){r(x,47,1,10,'#8a6a40');p(x,46,'#a8885a')}r(0,50,54,1,'#7a5a30');r(0,54,54,1,'#7a5a30');
+ wall(d,6,30,30,20,{c:'#d9c49a',s:'#c2aa7c',mid:1});zwin(d,10,36,6,6);door(d,22,37,7,13,'#7a5233');thatchRoof(d,2,13,38,19);
+ // lean-to: a sloping thatch over posts, firewood stacked beneath
+ for(let i=0;i<14;i++){const yy=24+Math.round(i*.4);r(38+i,yy,1,8,i%3?C.thatch:C.thatchD)}r(38,32,14,1,C.thatchD);r(50,32,1,16,C.wood);for(let k=0;k<3;k++)r(39,40+k*3,10,2,k%2?'#8a5a32':'#a5703f');
+ d.el(46,52,0,0,'#000');r(30,4,4,10,'#7a6a5a');r(30,4,4,1,'#9a8a7a');
+ d.el(8,52,6,4,C.thatchD);d.el(8,51,5,3,C.thatch);p(7,49,C.thatchL)},1);
+BLD.h1m=BLD.h1;
+
+// ---------- workshops and civic buildings: a Song building plus the yard props that say what happens there ----------
+function shop(o){return mk(o.w||52,o.h||64,d=>{const{r,p}=d;const W=o.w||52,H=o.h||64;shadow(d,W/2,H-3,W/2-3,3);
+ if(o.under)o.under(d,W,H);
+ const bx=o.bx??4,bw=o.bw??30,by=o.by??(H-30),bh=o.bh??22;if(bw>0){wall(d,bx,by,bw,bh,{c:o.wallC,mid:bw>24});
+  if(o.open){r(bx+3,by+5,bw-6,bh-8,'#3a2a1c');o.open(d,bx+3,by+5,bw-6,bh-8)}else{zwin(d,bx+4,by+6,7,7);door(d,bx+bw-12,by+7,8,bh-7,o.doorC||'#7a5233')}
+  if(o.thatch)thatchRoof(d,bx-4,by-18,bw+8,19);else roof(d,bx-4,by-18,bw+8,19,{type:o.xs?'xieshan':'gable',lift:3})}
+ if(o.props)o.props(d,W,H)},1)}
+const logs=(d,x,y,n=3)=>{const{r,p}=d;for(let k=0;k<n;k++)for(let j=0;j<n-k;j++){const lx=x+j*6+k*3,ly=y-k*4;d.ci(lx+2,ly+2,2,'#8a5a32');p(lx+2,ly+2,'#c8a070');p(lx+1,ly+1,'#a5703f')}};
+const planks=(d,x,y)=>{const{r}=d;for(let k=0;k<4;k++){r(x,y-k*2,16,2,k%2?'#c8a070':'#b08858');r(x,y-k*2+1,16,1,'#8a6a40')}};
+const jar=(d,x,y,c='#6b4430')=>{const{r,p}=d;r(x+1,y,6,1,'#2a1a10');r(x,y+1,8,7,c);r(x+1,y+8,6,1,shade2(c));p(x+2,y+2,'#c89a70');r(x+1,y,6,1,'#c2412d')};
+const shade2=c=>mix(c,'#000000',.35);
+BLD.saw=shop({props:(d,W,H)=>{const{r,p}=d;logs(d,36,H-14);planks(d,34,H-22);r(8,H-10,14,2,'#8a5a32');r(9,H-8,1,5,'#6b4430');r(20,H-8,1,5,'#6b4430');r(6,H-14,2,8,'#a5703f');r(22,H-14,2,8,'#a5703f');r(7,H-12,16,1,'#c8ccd0')}});
+BLD.woodcut=shop({thatch:1,bw:26,props:(d,W,H)=>{const{r,p}=d;logs(d,32,H-12,4);r(10,H-12,8,6,'#8a5a32');d.el(14,H-12,4,1,'#c8a070');r(15,H-20,1,9,'#6b4430');r(13,H-21,4,3,'#9aa2aa')}});
+BLD.worm=shop({open:(d,x,y,w,h)=>{const{r,p}=d;for(let k=0;k<3;k++){r(x,y+k*5,w,1,'#a5703f');for(let i=x+1;i<x+w-1;i+=2)p(i,y+k*5-1,'#f4f0e4')}},props:(d,W,H)=>{const{r,p}=d;for(let k=0;k<3;k++){d.el(42,H-10-k*4,6,2,'#c9a860');for(let i=0;i<5;i++)p(38+i*2,H-11-k*4,'#4f9a52')}}});
+BLD.silk=shop({xs:1,open:(d,x,y,w,h)=>{const{r,p}=d;r(x+2,y+1,1,h-1,'#a5703f');r(x+w-3,y+1,1,h-1,'#a5703f');r(x+2,y+2,w-4,1,'#a5703f');for(let i=x+4;i<x+w-4;i+=2)r(i,y+3,1,h-6,'#e8dcc4');r(x+3,y+h-4,w-6,2,'#8a5a32')},
+ props:(d,W,H)=>{const{r}=d;r(36,H-30,14,1,'#6b4430');r(36,H-30,1,22,'#6b4430');r(49,H-30,1,22,'#6b4430');for(const[i,c]of[[38,'#c2412d'],[41,'#3b5590'],[44,'#e0a63a'],[47,'#4f9a52']])r(i,H-29,2,10,c)}});
+for(let f=0;f<3;f++){
+ BLD['teawk'+f]=shop({props:(d,W,H)=>{const{r,p}=d;for(let k=0;k<2;k++){d.el(42,H-10-k*7,8,2,'#c9a860');d.el(42,H-10-k*7,6,1,'#5a9a4a')}r(4,H-8,10,5,'#3a3a3a');d.el(9,H-8,5,2,'#5a5a5a');if(f)for(let i=0;i<3;i++)p(7+i*2,H-12-((i+f)%3)*2,'#dddddd')}});
+ BLD['kiln'+f]=shop({w:60,bw:0,props:(d,W,H)=>{const{r,p}=d;// dragon kiln: a long brick tunnel climbing the slope, stoke holes glowing
+  for(let i=0;i<46;i++){const y=H-12-Math.round(i*.42);r(6+i,y-10,1,12,i%4==0?'#7a3a26':'#a8503a');p(6+i,y-10,'#c06a48');p(6+i,y+1,'#5a2a1a')}
+  for(let i=0;i<5;i++){const x=10+i*9,y=H-16-Math.round((x-6)*.42);r(x,y,4,4,'#2a1a10');r(x+1,y+1,2,3,['#f08a3a','#f8c040','#e0602a'][(i+f)%3])}
+  r(50,H-46,6,14,'#7a3a26');r(50,H-46,6,1,'#a8503a');logs(d,2,H-6,2);for(let k=0;k<3;k++)jar(d,38+k*7,H-12,'#7fa8a0')}});
+ BLD['saltw'+f]=shop({bw:22,props:(d,W,H)=>{const{r,p}=d;for(let k=0;k<2;k++){r(28,H-20+k*9,22,6,'#6e5a3a');r(29,H-19+k*9,20,4,k?'#d8e4ea':'#a8c4d4')}d.el(12,H-6,5,3,'#f4f4f0');d.el(12,H-7,3,2,'#ffffff');if(f)for(let i=0;i<3;i++)p(32+i*6,H-24-((i+f)%3),'#e8e8e8')}});
+ BLD['brew'+f]=shop({props:(d,W,H)=>{for(let k=0;k<3;k++)jar(d,30+k*7,H-14);jar(d,34,H-22);wineFlag(d,47,H-50,40);if(f){d.p(12,H-36-f,'#dddddd');d.p(13,H-38-f,'#dddddd')}}});}
+BLD.clay=shop({bw:0,props:(d,W,H)=>{const{r,p}=d;d.el(24,H-14,18,8,'#8a6a44');d.el(24,H-14,15,6,'#6f8aa0');p(18,H-16,'#a8c4d4');for(const[x,y]of[[8,H-6],[40,H-6],[44,H-12]]){d.el(x,y,5,3,'#b07a50');d.el(x-1,y-1,3,2,'#c8956a')}r(34,H-24,1,10,'#6b4430');r(32,H-25,5,3,'#8a8a8a')}});
+BLD.quarry=shop({bw:0,props:(d,W,H)=>{const{r,p}=d;for(let i=0;i<5;i++){r(4+i*9,H-30+i%2*4,9,20,i%2?'#8e8676':'#a8a090');r(4+i*9,H-30+i%2*4,9,2,'#c8c0b0')}for(let k=0;k<3;k++)r(14+k*9,H-10,8,6,'#b8b0a0'),r(14+k*9,H-10,8,1,'#d8d0c0');
+ r(40,H-40,1,30,'#6b4430');r(30,H-40,20,1,'#6b4430');r(30,H-39,1,8,'#c8a070');r(28,H-31,5,4,'#9a9282')}});
+BLD.well=mk(36,44,d=>{const{r,p}=d;shadow(d,18,41,14,3);d.el(18,34,11,5,'#7f7a6e');d.el(18,33,10,4,'#a8a294');d.el(18,33,7,3,'#3a5a70');r(6,14,2,20,'#6b4430');r(28,14,2,20,'#6b4430');r(7,20,22,2,'#8a5a32');d.ci(18,21,2,'#a5703f');r(18,22,1,9,'#c8a070');r(16,30,4,3,'#6b4430');roof(d,2,4,32,11,{type:'gable',lift:2,chiwen:false})},1);
+BLD.temple=mk(48,84,d=>{const{r,p}=d;shadow(d,24,81,18,3);r(8,72,32,9,C.stone);r(8,72,32,1,C.stoneL);r(18,72,12,9,C.stoneL);for(let y=74;y<81;y+=2)r(18,y,12,1,C.stone);// pagoda: seven tiled eaves
+ for(let s=0;s<6;s++){const w=26-s*3,x=24-w/2,y=62-s*10;wall(d,x+2,y,w-4,10,{c:s%2?'#efe4cc':C.wall});if(s==0)door(d,21,y+1,6,9);else zwin(d,22,y+2,4,5);roof(d,x-3,y-5,w+6,6,{type:'gable',lift:3,chiwen:false,ridge:false})}
+ r(23,2,2,10,C.gold);for(let k=0;k<4;k++)r(21,5+k*2,6,1,C.gold);p(24,1,C.gold)},1);
+BLD.garrison=mk(56,64,d=>{const{r,p}=d;shadow(d,28,61,26,3);r(2,34,52,26,'#c9b48a');// walled yard
+ for(let x=2;x<54;x+=1){r(x,32,1,6,'#9a8a72');if(x%4==0)r(x,30,2,2,'#9a8a72')}r(2,32,52,1,'#b8a88a');r(22,32,12,6,'#c9b48a');
+ wall(d,8,40,26,16,{});door(d,26,44,6,12);zwin(d,12,44,7,6);roof(d,4,26,34,15,{type:'gable',lift:2});
+ r(44,8,8,30,'#6b4430');r(43,8,10,2,'#8a5a32');r(42,4,12,5,C.tile);r(42,4,12,1,C.tileL);r(46,12,4,6,'#3a2a1c');// watchtower
+ r(38,38,1,20,C.woodD);r(39,39,9,7,C.red);r(41,41,5,1,C.gold);r(41,43,5,1,C.gold);for(let x=40;x<52;x+=3){r(x,50,1,8,'#6b4430');p(x,49,'#c8ccd0')}},1);
+BLD.academy=mk(60,66,d=>{const{r,p}=d;shadow(d,30,63,28,3);r(4,54,52,9,C.stone);r(4,54,52,1,C.stoneL);r(24,54,12,9,C.stoneL);for(let y=56;y<63;y+=2)r(24,y,12,1,C.stone);
+ wall(d,8,32,44,22,{frame:false});dougong(d,8,32,44);for(let x=8;x<52;x+=11)col(d,x,36,18);zwin(d,12,40,8,8);zwin(d,40,40,8,8);door(d,25,38,10,16);
+ roof(d,2,10,56,24,{type:'xieshan',lift:4,P:{b:'#3e6d64',d:'#244a44',l:'#5f9488',h:'#82b4a6'}});r(22,34,16,5,'#1d1d1d');for(let x=25;x<36;x+=4)r(x,35,2,3,C.gold);
+ r(0,46,6,12,C.stone);r(1,44,4,2,C.stoneL);p(2,48,'#2a1a10');p(2,50,'#2a1a10')},1);// stele
+BLD.wharf=mk(52,48,d=>{const{r,p}=d;shadow(d,26,45,24,2);for(let x=2;x<50;x+=1){r(x,30,1,8,x%5?'#a5703f':'#8a5a32')}r(2,30,48,1,'#c8a070');for(const x of[4,16,28,40])r(x,38,3,8,'#6b4430');
+ r(38,6,2,26,'#6b4430');r(28,6,20,2,'#6b4430');r(29,8,1,10,'#c8a070');r(26,18,6,5,'#c9a860');// crane with a bale
+ for(let k=0;k<3;k++)r(6+k*8,22,7,8,['#c9a860','#8a5a32','#efe3c0'][k]),r(6+k*8,22,7,1,'#e2c682')},1);
+BLD.exchange=mk(52,78,d=>{const{r,p}=d;shadow(d,26,75,23,3);wall(d,4,52,44,22);door(d,21,56,10,18,C.red);zwin(d,8,57,8,8);zwin(d,36,57,8,8);for(const x of[4,46])col(d,x,52,22);
+ roof(d,0,24,52,10,{type:'gable',lift:2,chiwen:false});wall(d,6,34,40,16);for(let x=10;x<42;x+=8)zwin(d,x,37,6,8);roof(d,3,8,46,20,{type:'xieshan',lift:4});
+ r(17,46,18,7,'#1d1d1d');d.ci(26,49,3,C.gold);r(25,48,2,2,'#1d1d1d');lant(d,8,48);lant(d,41,48)},1);
+BLD.port=mk(56,70,d=>{const{r,p}=d;shadow(d,28,67,25,3);wall(d,4,40,48,26,{frame:false});dougong(d,4,40,48);for(let x=4;x<52;x+=12)col(d,x,44,22);door(d,22,48,12,18);
+ roof(d,0,14,56,28,{type:'xieshan',lift:5});for(const x of[2,52]){r(x,10,1,40,C.woodD);r(x+1,12,7,10,x<10?'#3b5590':C.red);r(x+2,14,5,1,C.gold)}r(20,42,16,5,'#1d1d1d');for(let x=23;x<34;x+=4)r(x,43,2,3,C.gold)},1);
+BLD.mulberry=mk(48,48,d=>{const{r,p}=d;for(let k=0;k<3;k++){const x=8+k*15;d.el(x+2,44,7,2,'rgba(0,0,0,.25)');r(x+1,30,2,14,'#6b4430');for(const[a,b,c]of[[0,26,7],[-3,30,5],[4,30,5]]){d.el(x+2+a,b,c,c-1,'#3d803a');d.el(x+1+a,b-1,c-1,c-2,'#5ea34a')}for(let i=0;i<4;i++)p(x-2+i*2,26+(i%2)*3,'#4a2040')}},1);

@@ -5,48 +5,70 @@ const SKIN=['#f2cfa6','#e8b98c','#d6a172'],SKD=['#d8a882','#c99a70','#b88458'];
 const shade=(c,f)=>{const n=parseInt(c.slice(1),16);const ch=k=>Math.max(0,Math.min(255,Math.round(((n>>k)&255)*f)));return'#'+((ch(16)<<16)|(ch(8)<<8)|ch(0)).toString(16).padStart(6,'0')};
 
 // o: {skin, hair, style:'bun'|'short'|'long'|'top', robe, trim, legs, hat:null|'cone'|'futou'|'helm'|'cap'|'band'|'fur', pole, weapon:null|'spear'|'saber'|'staff', fan}
-export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],hr=o.hair||'#2a1a10',hrl=shade(hr,1.6),rb=o.robe,rbd=shade(rb,.72),rbl=shade(rb,1.22),tr=o.trim||'#f1e9d6',lg=o.legs||'#3a2a20';
- const draw=(dir,f)=>mk(24,32,({r,p,el})=>{el(12,30,7,2,'rgba(0,0,0,.28)');const side=dir=='side',back=dir=='up';const st=f?1:0;
-  // legs
-  if(side){r(9+st*2,25,3,5,lg);r(13-st*2,25,3,5,shade(lg,.8));r(9+st*2,29,4,1,'#1d140e');r(13-st*2,29,4,1,'#1d140e')}else{r(8,25,3,5-st,lg);r(13,25,3,4+st,lg);r(8,29-st,4,1,'#1d140e');r(12,28+st,4,1,'#1d140e')}
-  // body / robe
-  r(7,16,10,10,rb);r(6,18,12,7,rb);r(14,16,3,10,rbd);r(7,16,2,8,rbl);r(6,24,12,2,rbd);
-  if(!back){r(11,16,2,6,tr);p(10,16,tr);p(13,16,tr);r(7,21,10,1,shade(tr,.75))}else r(7,21,10,1,shade(rb,.6));
-  // arms
-  if(side){r(10,18,4,6,rbd);r(11+st,23,3,2,sk)}else{r(4,17,3,7,rb);r(17,17,3,7,rbd);r(4,23,3,2,sk);r(17,23,3,2,skd)}
-  // head
+// Chibi people, 32x32, drawn from Song dress references: scholars in long round-collar robes and futou caps with long
+// straight wings, soldiers in lamellar over red padded robes with an aventail helmet, merchants in soft-tailed caps,
+// working folk in short jackets and trousers, women in knee-length beizi over skirts. Walk cycles have 4 frames + idle.
+// o: {skin,hair,style:'bun'|'twin'|'short'|'top', robe, trim, legs, len:'long'|'knee'|'short', hat:'futou'|'soft'|'helm'|'bamboo'|'jin'|'band'|'fur'|null,
+//     armor, beizi:color, belt, pole, weapon:'spear'|'saber'|'staff', fan, purse, jade, basket}
+export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],hr=o.hair||'#2a1a10',hrl=shade(hr,1.7),rb=o.robe,rbd=shade(rb,.7),rbl=shade(rb,1.2),tr=o.trim||shade(rb,.55),lg=o.legs||'#3a2a20',len=o.len||'knee';
+ const draw=(dir,f)=>mk(32,35,(D)=>{const X=4,Y=3;const st=f=='i'?0:[1,0,-1,0][f],oy=f=='i'||f%2==0?0:-1,side=dir=='side',back=dir=='up';
+  const r=(x,y,w,h,c)=>D.r(x+X,y+oy+Y,w,h,c),p=(x,y,c)=>D.p(x+X,y+oy+Y,c),rl=(x,y,w,h,c)=>D.r(x+X,y+Y,w,h,c),pl=(x,y,c)=>D.p(x+X,y+Y,c);D.el(16,30+Y,7,2,'rgba(0,0,0,.28)');
+  // ---- legs and feet (not bobbing) ----
+  const hem=len=='long'?28:len=='knee'?25:22;const shoe='#1d140e';
+  if(side){const a=9+st*2,b=13-st*2;if(hem<28){rl(b,hem,3,29-hem,shade(lg,.8));rl(a,hem,3,29-hem,lg)}rl(a,29,4,1,shoe);rl(b,29,4,1,shoe);if(st){pl(a+(st>0?3:0),28,shoe)}}
+  else{const la=st>0?1:0,ra=st<0?1:0;if(hem<28){rl(8,hem,3,29-hem-la,lg);rl(13,hem,3,29-hem-ra,lg)}rl(8,29-la,3,1,shoe);rl(13,29-ra,3,1,shoe);if(hem>=28){rl(8,28,3,1,shoe);rl(13,28,3,1,shoe)}}
+  // ---- robe / jacket body ----
+  r(7,16,10,hem-16,rb);r(6,19,12,hem-19,rb);if(len=='long'){r(5,23,14,hem-23,rb);r(5,hem-1,14,1,rbd)}r(15,16,2,hem-16,rbd);r(7,16,2,hem-17,rbl);r(6,hem-1,12,1,rbd);
+  if(len=='long'&&!side&&st){p(st>0?8:15,hem-1,rbl)}// hem sways
+  if(o.beizi&&!back){const bz=o.beizi;r(6,17,4,hem-18,bz);r(14,17,4,hem-18,bz);r(9,17,1,hem-18,shade(bz,.6));r(14,17,1,hem-18,shade(bz,.6))}
+  if(!back&&!side){// collar: round collar for robes, crossed for jackets
+   if(o.round){r(9,15,6,2,tr);r(10,16,4,1,rb)}else{p(10,16,tr);p(11,17,tr);p(12,18,tr);p(13,17,tr);p(14,16,tr)}}
+  if(o.belt||o.round){r(6,21,12,1,o.beltc||'#2a1a10');if(o.jade&&!back){p(9,22,'#7fc8a0');p(9,23,'#5aa880')}if(o.purse){r(13,22,3,3,'#8a5a32');p(14,22,'#e0a63a')}}
+  if(o.armor){const s1='#9aa2aa',s2='#6a7078',s3='#c8ccd0';for(let yy=16;yy<23;yy+=2)for(let xx=6;xx<18;xx+=2){p(xx+(yy%4?1:0),yy,s1);p(xx+(yy%4?1:0),yy+1,s2)}r(6,16,12,1,s3);
+   r(4,16,4,4,s2);r(16,16,4,4,s2);r(4,16,4,1,s3);r(16,16,4,1,s3);r(6,23,12,1,'#5a3a22');r(7,24,10,3,shade(rb,.9));for(let xx=7;xx<17;xx+=2)p(xx,25,s1)}
+  // ---- arms (swing opposite the legs) ----
+  if(side){const ax=10+st*-2;r(ax,17,4,6,rbd);r(ax+1,23,3,2,sk)}else{const al=-st,ar=st;r(4,17+al,3,7,o.armor?'#6a7078':rb);r(17,17+ar,3,7,o.armor?'#5a6068':rbd);r(4,24+al,3,2,sk);r(17,24+ar,3,2,skd)}
+  // ---- head ----
   r(6,5,12,11,sk);r(5,7,14,7,sk);r(16,6,2,9,skd);r(7,15,10,1,skd);
-  // hair
   r(5,4,14,4,hr);r(6,3,12,2,hr);r(7,4,6,1,hrl);if(back){r(5,4,14,11,hr);r(7,5,4,1,hrl)}else if(side){r(5,4,9,10,hr);r(5,8,3,6,hr)}else{r(5,6,2,6,hr);r(17,6,2,6,hr);r(8,7,3,1,hr)}
-  if(o.style=='bun'||o.style=='top'){r(9,0,6,4,hr);r(10,0,3,1,hrl);if(o.style=='bun')p(15,1,'#e0a63a')}if(o.style=='long'&&!side){r(4,8,2,9,hr);r(18,8,2,9,hr)}
-  // face
+  if(o.style=='bun'||o.style=='top'){r(9,0,6,4,hr);r(10,0,3,1,hrl);if(o.style=='bun'){p(15,1,'#e0a63a');p(16,0,'#e0a63a')}}
+  if(o.style=='twin'){r(3,3,4,4,hr);r(17,3,4,4,hr);p(4,3,hrl);p(18,3,hrl);p(6,6,'#c2412d');p(17,6,'#c2412d')}
   if(!back){if(side){r(15,10,2,3,'#2a1a10');p(15,10,'#ffffff');p(17,13,'#e89a8a')}else{r(8,10,2,3,'#2a1a10');r(14,10,2,3,'#2a1a10');p(8,10,'#ffffff');p(14,10,'#ffffff');p(7,13,'#e89a8a');p(16,13,'#e89a8a');p(11,14,skd);p(12,14,skd)}}
-  // hats
-  const h=o.hat;if(h=='cone'){r(1,4,22,2,'#d8c38a');r(3,3,18,1,'#e8d49a');r(6,1,12,2,'#e8d49a');r(9,0,6,1,'#f0e0b0');r(1,5,22,1,'#a89060');for(let x=4;x<21;x+=3)p(x,3,'#c0a870')}
-  if(h=='futou'){r(5,1,14,5,'#1d1d1d');r(7,0,10,1,'#1d1d1d');r(0,3,5,1,'#1d1d1d');r(19,3,5,1,'#1d1d1d');p(8,2,'#4a4a4a')}
-  if(h=='helm'){r(5,1,14,6,'#8a9098');r(6,0,12,2,'#a8aeb6');r(5,6,14,1,'#6a7078');r(11,-1,2,2,'#c2412d');p(12,-2,'#c2412d');r(4,5,2,6,'#7a8088');r(18,5,2,6,'#6a7078')}
-  if(h=='cap'){r(6,1,12,4,'#3a2a20');r(7,0,10,1,'#4a3a2a');r(5,4,14,1,'#2a1a10');p(11,2,'#e0a63a')}
-  if(h=='band'){r(5,6,14,2,'#c2412d');if(!back){p(4,7,'#c2412d')}else{r(10,8,2,4,'#c2412d')}}
-  if(h=='fur'){r(4,0,16,6,'#8a6a48');r(5,0,14,2,'#a88a68');for(let x=5;x<19;x+=2)p(x,5,'#6a4a30');r(3,5,3,6,'#8a6a48');r(18,5,3,6,'#8a6a48')}
-  // gear
-  if(o.pole){r(-0,15,24,1,'#8a5a32');r(0,16,4,5,'#a5703f');r(20,16,4,5,'#a5703f');r(0,16,4,1,'#c8a070');r(20,16,4,1,'#c8a070')}
-  if(o.weapon=='spear'){r(20,0,1,28,'#6b4430');r(19,-1,3,3,'#c8ccd0')}if(o.weapon=='saber'){r(19,14,1,10,'#c8ccd0');r(18,22,3,1,'#6b4430')}if(o.weapon=='staff')r(20,4,1,24,'#8a5a32');
-  if(o.fan&&!back){r(17,17,4,3,'#f4ecd0');p(18,18,'#c2412d')}
-  if(o.armor&&!back){r(7,17,10,5,'#8a9098');r(7,17,10,1,'#a8aeb6');r(11,17,2,5,'#6a7078')}},1);
- for(const dir of['down','up','side'])for(let f=0;f<2;f++)F[dir+f]=draw(dir,f);return F}
+  // ---- headwear ----
+  const h=o.hat,K='#161616';
+  if(h=='futou'){r(6,1,12,6,K);r(8,0,8,1,K);p(9,2,'#3a3a3a');r(9,0,6,2,K);// cap, raised back
+   if(side){r(0,4,6,1,K)}else{r(-4,4,10,1,K);r(18,4,10,1,K);p(-4,3,K);p(27,3,K)}}// long straight wings
+  if(h=='soft'){r(6,1,12,6,'#2a2420');r(9,0,6,2,'#2a2420');p(10,1,'#4a4440');if(back||side){r(side?4:8,7,2,8,'#2a2420');if(!side)r(14,7,2,8,'#2a2420')}else{p(5,7,'#2a2420');p(18,7,'#2a2420')}}
+  if(h=='jin'){r(5,1,14,6,'#2f3a4a');r(7,0,10,1,'#2f3a4a');r(5,6,14,1,'#1f2a3a');if(back)r(10,7,4,5,'#2f3a4a')}
+  if(h=='helm'){const s1='#9aa2aa',s2='#6a7078';r(6,0,12,6,s1);r(7,-1,10,1,'#c8ccd0');r(6,5,12,1,s2);r(11,-3,2,3,'#c2412d');p(10,-3,'#c2412d');p(13,-2,'#a8301f');
+   for(let yy=6;yy<14;yy+=2){if(back){r(5,yy,14,1,s2);r(5,yy+1,14,1,s1)}else{r(4,yy,3,1,s2);r(17,yy,3,1,s2);r(4,yy+1,3,1,s1);r(17,yy+1,3,1,s1)}}if(!back&&!side)r(7,6,10,1,'#c8ccd0')}
+  if(h=='bamboo'){r(0,4,24,2,'#d8c38a');r(2,3,20,1,'#e8d49a');r(6,1,12,2,'#e8d49a');r(9,0,6,1,'#f0e0b0');r(0,5,24,1,'#a89060');for(let x=3;x<22;x+=3)p(x,3,'#c0a870')}
+  if(h=='band'){r(5,6,14,2,'#c2412d');if(back)r(10,8,2,4,'#c2412d');else p(4,7,'#c2412d')}
+  if(h=='fur'){r(4,0,16,6,'#8a6a48');r(5,0,14,2,'#a88a68');for(let x=5;x<19;x+=2)p(x,5,'#6a4a30');r(3,5,3,6,'#8a6a48');r(18,5,3,6,'#8a6a48');if(back)r(10,6,4,9,'#2a1a10')}// Jin queue
+  // ---- carried things ----
+  if(o.pole){r(-2,15,28,1,'#8a5a32');r(-2,16,5,5,'#a5703f');r(21,16,5,5,'#a5703f');r(-2,16,5,1,'#c8a070');r(21,16,5,1,'#c8a070')}
+  if(o.basket&&!back){r(1,20,5,4,'#c9a860');r(1,20,5,1,'#e2c682');p(3,19,'#8a6a40')}
+  if(o.weapon=='spear'){r(21,1,1,27,'#6b4430');r(20,-1,3,3,'#c8ccd0');p(21,-2,'#e8ecf0');r(20,3,3,2,'#c2412d')}
+  if(o.weapon=='saber'){r(20,15,1,10,'#c8ccd0');r(19,23,3,1,'#6b4430')}if(o.weapon=='staff')r(21,4,1,24,'#8a5a32');
+  if(o.fan&&!back){r(18,19+(-st>0?1:0),4,3,'#f4ecd0');p(19,20,'#3b5590');p(21,21,'#8a5a32')}
+  if(o.abacus&&!back){r(1,18,6,4,'#6b4430');r(2,19,4,2,'#3a2a1c');p(2,19,'#e0a63a');p(4,20,'#e0a63a')}},1);
+ for(const dir of['down','up','side']){for(let f=0;f<4;f++)F[dir+f]=draw(dir,f);F[dir+'i']=draw(dir,'i')}return F}
 
 // a cast of townsfolk and the named sprites the game uses
 export const PEOPLE={};
-const FOLK=[{robe:'#3b5590',hat:'cone'},{robe:'#4f7a52',style:'bun',hair:'#2a1a10'},{robe:'#e8e0cc',trim:'#3b5590',style:'top'},{robe:'#b8342a',style:'bun',hair:'#3a2418',skin:1},{robe:'#6a4a7a',style:'long'},{robe:'#8a5a32',hat:'cap',skin:2},{robe:'#2f6a6a',style:'short',hair:'#4a2a18'}];
-FOLK.forEach((o,i)=>{PEOPLE['folk'+i]=chibi(o);PEOPLE['porter'+i]=chibi({...o,pole:1,hat:i%2?'cone':o.hat})});
-PEOPLE.hero_wen=chibi({robe:'#3b5590',trim:'#f1e9d6',hat:'futou',fan:1});
-PEOPLE.hero_wu=chibi({robe:'#8a3a26',trim:'#e0a63a',hat:'helm',weapon:'spear',armor:1,skin:1});
-PEOPLE.hero_fu=chibi({robe:'#8a5a32',trim:'#e0a63a',hat:'cap',legs:'#4a3020'});
-PEOPLE.soldier=chibi({robe:'#8a3a26',trim:'#9aa0a6',hat:'helm',weapon:'spear',armor:1});
-PEOPLE.escort=chibi({robe:'#c8a040',trim:'#c2412d',hat:'band',weapon:'saber',skin:1});
-PEOPLE.bandit=chibi({robe:'#3a3a3a',trim:'#5a2a2a',hat:'band',weapon:'saber',skin:2,legs:'#2a2020'});
-PEOPLE.jinfoot=chibi({robe:'#4a4a44',trim:'#8a6a48',hat:'fur',weapon:'spear',skin:1});
-PEOPLE.woodcutter=chibi({robe:'#6b4430',trim:'#d8c38a',hat:'band',skin:1});
+const FOLK=[{robe:'#d8ccb0',legs:'#5a4a3a',len:'short',hat:'bamboo',belt:1},{robe:'#c9a46a',beizi:'#4f7a52',len:'long',style:'bun',hair:'#2a1a10'},{robe:'#7a8a96',len:'short',legs:'#3a3a3a',style:'top',belt:1},
+ {robe:'#e8dcc4',beizi:'#b8463a',len:'long',style:'twin',hair:'#3a2418',skin:1},{robe:'#8a6a4a',len:'knee',hat:'soft',belt:1},{robe:'#a89a7a',len:'short',hat:'band',skin:2,legs:'#4a3a2a',belt:1},{robe:'#5f7f8a',len:'knee',hat:'jin',round:1}];
+FOLK.forEach((o,i)=>{PEOPLE['folk'+i]=chibi(o);PEOPLE['porter'+i]=chibi({...o,len:'short',beizi:null,pole:1,hat:i%2?'bamboo':'band',style:'top',belt:1})});
+PEOPLE.hero_wen=chibi({robe:'#4a6a9a',round:1,len:'long',hat:'futou',fan:1,jade:1,beltc:'#2a1a10'});// scholar-official: round-collar robe, winged futou
+PEOPLE.hero_wu=chibi({robe:'#a8352a',len:'knee',hat:'helm',weapon:'spear',armor:1,skin:1,legs:'#4a2a20'});// lamellar over a red padded robe
+PEOPLE.hero_fu=chibi({robe:'#7a5a3a',beizi:'#a8823a',len:'knee',hat:'soft',purse:1,abacus:1,belt:1,legs:'#3a2a20'});// merchant: soft-tailed cap, purse, abacus
+PEOPLE.soldier=chibi({robe:'#a8352a',len:'knee',hat:'helm',weapon:'spear',armor:1,legs:'#4a2a20'});
+PEOPLE.escort=chibi({robe:'#c8a040',len:'short',hat:'band',weapon:'saber',skin:1,belt:1,legs:'#3a2a20'});
+PEOPLE.bandit=chibi({robe:'#3a3a3a',len:'short',hat:'band',weapon:'saber',skin:2,legs:'#2a2020',belt:1});
+PEOPLE.jinfoot=chibi({robe:'#4a4a44',len:'knee',hat:'fur',weapon:'spear',skin:1,belt:1});
+PEOPLE.woodcutter=chibi({robe:'#6b4430',len:'short',hat:'band',skin:1,belt:1,legs:'#3a2a20'});
+PEOPLE.vendor=chibi({robe:'#c9b48a',len:'short',hat:'bamboo',pole:1,belt:1});
+PEOPLE.child=chibi({robe:'#c2412d',len:'short',style:'twin',legs:'#3a2a20'});
 
 // ---------- big trees (64x96), pines (48x96), bushes, rocks, stumps ----------
 const LEAVES=[['#2f6e36','#4c9442','#74b956','#a6dc7a'],['#255e30','#3d803a','#5ea34a','#8cc466'],['#8e3e1a','#c0662a','#e8963a','#f8c860'],['#5a6a5a','#7a8a7a','#a8b4a8','#ffffff']];
@@ -69,4 +91,25 @@ export function stump(){return mk(32,24,({r,p,el})=>{el(16,20,9,3,'rgba(0,0,0,.2
 export const PROPS={};for(let s=0;s<4;s++){for(let v=0;v<3;v++){PROPS['tree'+s+v]=bigTree(s,v);PROPS['bush'+s+v]=bush(s,v)}for(let v=0;v<2;v++)PROPS['pine'+s+v]=pineTree(s,v)}
 for(let v=0;v<2;v++)PROPS['rock'+v]=rockProp(v);PROPS.stump=stump();
 // pick the texture key for a person walking in direction (dx,dy)
-export function face(name,dx,dy,moving,t){const side=Math.abs(dx)>Math.abs(dy)*1.1;const dir=side?'side':dy<0?'up':'down';const f=moving?Math.floor(t/150)%2:0;return{k:'c_'+name+'_'+dir+f,flip:side&&dx<0}}
+export function face(name,dx,dy,moving,t){const side=Math.abs(dx)>Math.abs(dy)*1.1;const dir=side?'side':dy<0?'up':'down';const f=moving?Math.floor(t/110)%4:'i';return{k:'c_'+name+'_'+dir+f,flip:side&&dx<0}}
+
+// ---------- ambient life: animals, birds, smoke, boats, speech bubbles ----------
+export const LIFE={};
+for(let f=0;f<2;f++){
+ LIFE['hen'+f]=mk(12,12,({r,p,el})=>{el(6,11,4,1,'rgba(0,0,0,.25)');r(3,5,6,4,'#f4f0e4');r(2,6,2,2,'#e8e0cc');r(8,3,3,3,'#f4f0e4');p(9,2,'#c2412d');p(10,2,'#c2412d');p(11,4,'#e0a63a');p(9,4,'#1d1d1d');r(4,9,1,2-f,'#e0a63a');r(7,9,1,1+f,'#e0a63a');p(4,6,'#d8d0bc')},1);
+ LIFE['hen'+f+'p']=mk(12,12,({r,p,el})=>{el(6,11,4,1,'rgba(0,0,0,.25)');r(3,5,6,4,'#f4f0e4');r(2,4,2,2,'#e8e0cc');r(8,7,3,3,'#f4f0e4');p(10,6,'#c2412d');p(11,9,'#e0a63a');p(9,8,'#1d1d1d');r(4,9,1,2,'#e0a63a');r(7,9,1,2,'#e0a63a')},1);// pecking
+ LIFE['dog'+f]=mk(20,14,({r,p,el})=>{el(10,13,7,1,'rgba(0,0,0,.25)');r(4,5,10,4,'#c08a4a');r(4,5,10,1,'#d8a868');r(13,2,5,5,'#c08a4a');r(16,4,3,2,'#a8743a');p(17,4,'#1d1d1d');p(15,3,'#1d1d1d');r(13,1,2,2,'#8a5a2a');r(1,4,4,2-f,'#c08a4a');
+  r(5,9,2,3+(f?-1:0),'#a8743a');r(12,9,2,3+(f?0:-1),'#a8743a');r(7,9,2,3+(f?0:-1),'#a8743a');r(10,9,2,3+(f?-1:0),'#a8743a')},1);
+ LIFE['bird'+f]=mk(10,6,({r,p})=>{if(f){r(0,1,4,1,'#2a2420');r(6,1,4,1,'#2a2420');r(4,2,2,2,'#2a2420')}else{p(0,4,'#2a2420');r(1,3,3,1,'#2a2420');r(6,3,3,1,'#2a2420');p(9,4,'#2a2420');r(4,2,2,2,'#2a2420')}},0);
+ LIFE['sampan'+f]=mk(40,20,({r,p,el})=>{el(20,16,18,3,'rgba(0,30,60,.35)');r(4,11,32,4,'#7a5230');r(6,15,28,1,'#5a3d22');r(2,10,4,2,'#7a5230');r(34,10,4,2,'#7a5230');r(4,11,32,1,'#9a7048');
+  r(14,4,12,7,'#c9a860');r(13,3,14,2,'#a08040');for(let x=15;x<26;x+=2)p(x,6,'#a08040');// reed cabin
+  r(30,4,2,6,'#e8dcc4');r(29,2,4,2,'#d8c38a');r(31,10,1,1,'#3a2a20');r(36,6-f,1,8,'#6b4430');p(37,13-f,'#6b4430')},1);// boatman with a pole
+}
+LIFE.smoke=mk(8,8,({el})=>{el(4,4,3,3,'rgba(220,220,220,.75)');el(3,3,2,2,'rgba(250,250,250,.8)')},0);
+const bub=(fn)=>mk(14,13,({r,p})=>{r(1,0,12,9,'#2a1a10');r(0,1,14,7,'#2a1a10');r(2,1,10,7,'#fffaf0');r(1,2,12,5,'#fffaf0');r(4,9,3,2,'#2a1a10');p(5,9,'#fffaf0');p(4,11,'#2a1a10');fn(r,p)},0);
+LIFE.b_dots=bub((r,p)=>{p(4,4,'#2a1a10');p(7,4,'#2a1a10');p(10,4,'#2a1a10')});
+LIFE.b_bang=bub((r,p)=>{r(6,2,2,3,'#c2412d');p(6,6,'#c2412d');p(7,6,'#c2412d')});
+LIFE.b_heart=bub((r,p)=>{r(4,3,2,2,'#e0506a');r(8,3,2,2,'#e0506a');r(5,4,4,2,'#e0506a');p(6,6,'#e0506a');p(7,6,'#e0506a')});
+LIFE.b_coin=bub((r,p)=>{r(5,2,4,5,'#e0a63a');r(4,3,6,3,'#e0a63a');r(6,4,2,1,'#8a5a1a')});
+LIFE.b_note=bub((r,p)=>{r(8,2,1,4,'#3b5590');r(8,2,3,1,'#3b5590');r(6,5,3,2,'#3b5590')});
+LIFE.b_tea=bub((r,p)=>{r(4,3,6,3,'#8fc0a6');r(4,3,6,1,'#cde8d8');r(10,4,1,1,'#8fc0a6');p(6,2,'#cccccc');p(8,1,'#cccccc')});
