@@ -2,9 +2,10 @@
 import {S,bus,save,log} from './state.js';
 import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP} from './data.js';
 import {BLD,SP,BIG} from './art.js';
+import {landName} from './land.js';
 import {titleHTML,startTitle,CHIP,GROUPS} from './menu.js';
 import {genPerson,portrait,talkLine,newsLine} from './villagers.js';
-import {pop,count,totals,storeCap,cost,needOf,bld,blds,porters,door,ZONES,at,porterTarget} from './town.js';
+import {pop,count,totals,storeCap,cost,needOf,bld,blds,porters,door,ZONES,at,porterTarget,builders,crewSize} from './town.js';
 import {strength,partyCap,armyOpen,defense,jinPower,cargoCap,cargoUsed,fight,ranks,GOALS,tnow,pickTale,resolve,TALES,PETITIONS,newGame} from './game.js';
 import {heroTown,priceAt,trade,load,MODE,priceOf,have,winTown,deed,throne,THRONE,hero,removeBand,ENEMY,realmPath} from './realm.js';
 
@@ -48,13 +49,15 @@ function tools(){const tr=$('#tools');tr.style.display=ui.plan&&ui.mode=='town'?
 // ---------- side panel ----------
 function pane(){const p=$('#pane');if(!S.town)return;if(p.contains(document.activeElement)&&document.activeElement.tagName=='SELECT')return;
  p.innerHTML=ui.tab=='here'?here():ui.tab=='stores'?storesP():ui.tab=='realm'?realmP():ledger()}
-function matLine(b){return Object.entries(b.site.need).map(([g,n])=>`${GN[g]} ${b.site.have[g]||0}/${n}`).join(', ')}
+function matLine(b,j=b.site){return Object.entries(j.need).map(([g,n])=>`${GN[g]} ${j.have[g]||0}/${n}`).join(', ')}
+function crewLine(b){const n=builders.filter(w=>w.job==b.id&&w.st=='work').length,c=builders.filter(w=>w.job==b.id).length;return n?n+' at work':c?c+' on the way':builders.length?'Waiting for a free builder':'No builders. Hire some from among your people.'}
 function here(){if(ui.tool){const d=B[ui.tool];return`<h2>${esc(d.n)}</h2><p>${esc(d.d)}</p>`+row('Cost',fmt(cost(ui.tool))+' cash')+(d.mat?row('Materials',Object.entries(d.mat).map(([g,n])=>n+' '+GN[g]).join(', ')):'')+(d.w?row('Workers',d.w):'')+(d.in?row('Uses',Object.entries(d.in).map(([g,n])=>n+' '+GN[g]).join(' + ')):'')+(d.out?row('Makes',GN[d.out]):'')+(d.need?row('Unlocks at',needOf(ui.tool)+' people',pop()<needOf(ui.tool)?'bad':'ok'):'')+'<p class="hint">Porters will carry the materials to the site. Right-click or Esc to stop.</p>'}
  const c=ui.ctx;
  if(c&&c.type=='inside')return inside(bld(c.id));
  if(c&&c.type=='town')return townP(c.tw);
  if(c&&c.type=='building'){const b=bld(c.id);if(!b)return overview();const D=B[b.k];let h=`<h2>${esc(D.n)}</h2>`;
-  if(b.site)h+=row('Building site',Math.round(b.site.prog*100)+'%')+row('Materials',matLine(b))+(door(b)?'':'<p class="bad">Needs a road beside it so porters can reach it.</p>');
+  if(b.upg)h+=row('Rebuilding with a tile roof',Math.round(b.upg.prog*100)+'%')+row('Materials',matLine(b,b.upg))+row('Builders',crewLine(b));
+  if(b.site)h+=row('Building site',Math.round(b.site.prog*100)+'%')+row('Materials',matLine(b))+row('Builders',crewLine(b))+(door(b)?'':'<p class="bad">Needs a road beside it so porters can reach it.</p>');
   else{if(!door(b)&&b.k!='road')h+='<p class="bad">Needs a road beside it.</p>';
    if(b.k=='house'){h+=row('Level',b.l||1)+row('Residents',b.p+' / '+CAP[b.l||1])+(b.fed===false?'<p class="bad">No rice reached this house last month.</p>':'')}
    if(D.w)h+=row('Staffing',Math.round((S.staff??1)*100)+'%',(S.staff??1)<1?'bad':'ok');
@@ -65,7 +68,7 @@ function here(){if(ui.tool){const d=B[ui.tool];return`<h2>${esc(d.n)}</h2><p>${e
  if(c&&c.type=='lair'){const L=c.L;return`<h2>${esc(L.n)}</h2>`+row('Enemy strength',L.str)+row('Your strength',strength(),strength()<L.str?'bad':'ok')+row('Spoils','about '+L.loot)+`<p><button class="btn red" data-act="lair" data-l="${L.id}">Attack</button></p><p>Clearing it opens the highlands around it.</p>`}
  return overview()}
 function overview(){const P=pop();if(ui.mode=='realm'){const tw=heroTown();return`<h2>On the road</h2>`+row('Party strength',strength())+row('Cargo',cargoUsed()+' / '+cargoCap())+Object.entries(S.cargo).filter(([,n])=>n>0).map(([g,n])=>row(GN[g],n)).join('')+'<p class="hint">Click a place on the map to travel there, or use WASD. Towns trade, hire and scheme. Lairs hold spoils, and danger.</p>'}
- return`<h2>Qingshui</h2>`+row('People',fmt(P))+row('Porters',porters.length+' (want '+porterTarget()+')')+row('Workers filled',Math.round((S.staff??1)*100)+'%',(S.staff??1)<1?'bad':'ok')+row('Mood',Math.round(S.happy))+row('Storage',Object.values(totals()).reduce((a,v)=>a+v,0)+' / '+storeCap())+(S.petition!=null?'<p class="ok">A petition waits at the yamen.</p>':'')+(S.tale!==tnow()?'<p class="ok">Something is stirring at the teahouse.</p>':'')+'<p class="hint">Walk with WASD or click the map. Press Plan to build. Walk through a hall\'s door to go inside.</p>'}
+ return`<h2>Qingshui</h2>`+row('People',fmt(P))+row('Porters',porters.length+' (want '+porterTarget()+')')+row('Builders',crewSize()+(crewSize()<3?' (talk to villagers to hire more)':''))+row('Workers filled',Math.round((S.staff??1)*100)+'%',(S.staff??1)<1?'bad':'ok')+row('Mood',Math.round(S.happy))+row('Storage',Object.values(totals()).reduce((a,v)=>a+v,0)+' / '+storeCap())+(S.petition!=null?'<p class="ok">A petition waits at the yamen.</p>':'')+(S.tale!==tnow()?'<p class="ok">Something is stirring at the teahouse.</p>':'')+(S.town&&S.town.land?row('Land',landName(S.town.land)):'')+'<p class="hint">Walk with WASD or click the map. Press Plan to build. Walk through a hall\'s door to go inside.</p>'}
 function stockList(st){const e=Object.entries(st||{}).filter(([,n])=>n>0);return e.length?'<h3>Stock</h3>'+e.map(([g,n])=>row(GN[g],n)).join(''):'<p>Empty.</p>'}
 function inside(b){if(!b)return overview();const cap=partyCap();
  if(b.k=='yamen'){let h='<h2>The yamen hall</h2><p>Clerks bow as you enter. Ledgers are stacked high on your desk.</p>';
@@ -76,7 +79,7 @@ function inside(b){if(!b)return overview();const cap=partyCap();
   h+='<h3>Overheard</h3><p>'+rumor()+'</p>';return h}
  if(b.k=='escort')return`<h2>Escort agency</h2><p>Banners of the agency hang over racks of spears. The master bows.</p>`+row('Biaoju with you',S.party.biaoju+(S.party.biaoju?' ('+S.party.bjT+' months left)':''))+`<p><button class="btn" data-act="deed" data-a="escort">Hire 10 escorts for 3 months (120)</button></p><p class="hint">Escorts fight at twice the strength of yamen soldiers.</p>`;
  return`<h2>${esc(B[b.k].n)}</h2>`+stockList(b.st)}
-function rumor(){const r=[];if(S.jin>60)r.push('They say Jin riders have been seen south of the Huai.');for(const L of LAIRS)if(!S.lairs[L.id]){r.push('Travellers whisper about the '+L.n.toLowerCase()+'.');break}if(S.rep.outlaw<25)r.push('The bandit brothers curse your name over their wine.');if(S.rep.court>65)r.push('Word is the ministers speak well of you.');if(S.rep.people<35)r.push('People grumble about the prefect.');if(!S.zones[1])r.push('A tiger was seen in the hills north-west of town.');return esc(r[Math.floor(Math.random()*r.length)]||'Talk is of the price of rice.')}
+function rumor(){const r=[];if(S.jin>60)r.push('They say Jin riders have been seen crossing the Liao frontier.');for(const L of LAIRS)if(!S.lairs[L.id]){r.push('Travellers whisper about the '+L.n.toLowerCase()+'.');break}if(S.rep.outlaw<25)r.push('The bandit brothers curse your name over their wine.');if(S.rep.court>65)r.push('Word is the ministers speak well of you.');if(S.rep.people<35)r.push('People grumble about the prefect.');if(!S.zones[1])r.push('A tiger was seen in the hills north-west of town.');return esc(r[Math.floor(Math.random()*r.length)]||'Talk is of the price of rice.')}
 function townP(tw){const idx=TOWNS.indexOf(tw);let h=`<h2>${esc(tw.n)}</h2><p>${esc(tw.d)}</p>`;
  if(tw.home)return h+`<p><button class="btn red" data-act="enter">Enter Qingshui</button></p>`;
  if(tw.jin){return h+'<p class="bad">Jin banners fly over the walls.</p>'+(tw.act.includes('recapture')?`<p><button class="btn red" data-act="deed" data-a="recapture">Storm the walls (strength ${S.path=='wu'?700:1000})</button></p>`:'')}
@@ -142,4 +145,4 @@ export function initUI(start){
   save();ui.toast(msg);ui.refresh()});
  $('#modal').addEventListener('click',e=>{const tk=e.target.closest('[data-talk]');if(tk&&ui.onTalk){ui.onTalk(tk.dataset.talk);return}if(e.target.closest('[data-close]'))ui.close();const bb=e.target.closest('[data-b]');if(bb&&ui.onBattle)ui.onBattle(bb.dataset.b);if(e.target.closest('[data-new]'))ui.title(null);const pc=e.target.closest('.pc');if(pc){newGame(pc.dataset.path);ui.close();start(true)}if(e.target.closest('[data-continue]')){ui.close();start(false)}});
  setInterval(()=>{if(!ui.modalOpen){top();if(ui.tab!='stores')pane()}},700)}
-export function chooseHTML(){return`<h2>Who are you?</h2><p>It is 1142. The Jin hold the north and threaten the Huai. You are the new prefect of Qingshui, a river town by the sea. Pick the life you begin with. Each leads up its own ladder of ranks, and any of them can end on the Dragon Throne.</p><div class="pick">${Object.entries(PATHS).map(([k,v])=>`<button class="pc" data-path="${k}"><img src="${SP['pc_'+k].toDataURL()}" alt=""><b>${v.n}</b><span>${v.p}</span><small>${v.bonus}</small></button>`).join('')}</div>`}
+export function chooseHTML(){return`<h2>Who are you?</h2><p>It is 1120. Emperor Huizong rules from Kaifeng, and beyond the Liao frontier the Jurchen Jin are rising. You are the new prefect of Qingshui, a river town by the sea. Pick the life you begin with. Each leads up its own ladder of ranks, and any of them can end on the Dragon Throne.</p><div class="pick">${Object.entries(PATHS).map(([k,v])=>`<button class="pc" data-path="${k}"><img src="${SP['pc_'+k].toDataURL()}" alt=""><b>${v.n}</b><span>${v.p}</span><small>${v.bonus}</small></button>`).join('')}</div>`}

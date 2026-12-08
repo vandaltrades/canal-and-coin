@@ -1,7 +1,8 @@
 // town.js: your town's map, buildings, and the physical economy (gatherers, workshops, porters, stores)
 import {S,log,bus} from './state.js';
-import {B,GOODS,BASE,RATE,CAP,SEAS,MONTH_S,MARKETG,EXPORTS,TALES,PETITIONS} from './data.js';
+import {B,GOODS,BASE,RATE,CAP,SEAS,MONTH_S,MARKETG,EXPORTS,TALES,PETITIONS,UPG} from './data.js';
 import {rnd} from './art.js';
+import {landOf,shape,startStock,has} from './land.js';
 
 export const W=48,H=36;
 export const DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
@@ -13,24 +14,36 @@ export const done=b=>!b.site;
 const sz=k=>B[k].sz||[1,1];
 
 // ---------- map ----------
-export function genTown(seed){const g=rnd(seed),t=[];for(let i=0;i<W*H;i++)t.push({t:'G',v:Math.floor(g()*4),bi:-1,wood:4,wild:0});
+export function genTown(seed,land=landOf(seed)){const g=rnd(seed),t=[];for(let i=0;i<W*H;i++)t.push({t:'G',v:Math.floor(g()*4),bi:-1,wood:4,wild:0});
  const A=(x,y)=>t[y*W+x],coast=[];
  for(let y=0;y<H;y++){coast[y]=41+Math.round(2*Math.sin(y/5)+g()*1.2);for(let x=coast[y];x<W;x++)A(x,y).t=x<coast[y]+2?'B':'S'}
  let ry=25;for(let x=0;x<W;x++){const ny=Math.max(20,Math.min(H-4,Math.round(25+4*Math.sin(x/7)+(g()-.5)*2)));for(let y=Math.min(ry,ny);y<=Math.max(ry,ny);y++)if(A(x,y).t!='S')A(x,y).t='R';ry=ny;if(x>=coast[ry]+2)break}
  for(let y=0;y<H;y++){if(A(12,y).t=='R')break;A(12,y).t='C';A(12,y).grand=1}
  const blob=(cx,cy,rad,ty,f)=>{for(let y=0;y<H;y++)for(let x=0;x<W;x++){const d=Math.hypot(x-cx,(y-cy)*1.2)+g()*1.8;if(d<rad&&A(x,y).t=='G'&&(!f||f(x,y)))A(x,y).t=ty}};
- blob(5,5,7,'H');blob(4,4,3.5,'K');blob(33,31,4,'H');blob(30,4,3,'H');blob(22,4,4,'F');blob(3,31,5,'F');blob(36,10,3.5,'F');blob(18,31,3,'F');blob(9,13,3,'F');
- for(const c of t)if(c.t=='G'&&g()<.03)c.t='F';
+ shape(land,t,A,g,blob,W,H);
  // the wild hills (tigers) and the bandit woods: blocked until cleared
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=A(x,y);if(x<11&&y<11&&c.t!='C')c.wild=1;if(x<9&&y>26&&c.t!='R'&&c.t!='S')c.wild=2}
  return t}
 export const ZONES=[{id:1,n:'Tiger hills',k:'tiger',str:30,loot:120,lx:9,ly:9,d:'Rocky hills full of stone and old forest. A tiger hunts here.'},{id:2,n:'Bandit woods',k:'bandit',str:55,loot:250,lx:7,ly:28,d:'Thick woods where a bandit gang has its camp.'}];
 
-export function newTown(){const seed=(Math.random()*1e9)|0;S.town={t:genTown(seed),bl:{},nid:1};
+export function newTown(){const seed=(Math.random()*1e9)|0,land=landOf(seed);S.town={t:genTown(seed,land),bl:{},nid:1,seed,land};
  const clearArea=(x,y,w,h)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const c=at(i,j);if(c&&c.t!='R'&&c.t!='C'){c.t='G';c.wild=0}}};
- clearArea(13,9,24,8);for(let x=10;x<39;x++){const c=at(x,14);c.road=1;if(!isW(c))c.t=c.t=='S'?'S':'G'}for(let y=5;y<34;y++){const c=at(26,y);if(c.t=='S')continue;c.road=1;if(!isW(c)&&c.t!='B')c.t='G'}
- add('yamen',20,11,true);add('teahouse',27,11,true);for(let x=15;x<19;x++)add('house',x,15,true);add('yard',22,15,true);
- const ym=S.town.bl[1];ym.st={logs:20,planks:16,stone:12,rice:40}}
+ clearArea(13,9,24,8);for(let j=9;j<17;j++)for(let i=13;i<37;i++){const c=at(i,j);if(c){delete c.ore;if(c.t=='R'&&i!=26)c.t='G'}}for(let x=10;x<39;x++){const c=at(x,14);c.road=1;if(!isW(c))c.t=c.t=='S'?'S':'G'}for(let y=5;y<34;y++){const c=at(26,y);if(c.t=='S')continue;c.road=1;if(!isW(c)&&c.t!='B')c.t='G'}
+ add('yamen',20,11,true);add('teahouse',27,11,true);for(const x of[14,16,18])add('house',x,15,true);add('yard',22,15,true);
+ const ym=S.town.bl[1];const ss=startStock(land);ym.st=ss.st;S.coin+=ss.coin}
+export const outOf=b=>b.ore||B[b.k].out;
+const FOOD=['rice','fish','game'];
+// how well a farm does on this spot: rich soil, nearby forest, open meadow, the vein it taps
+export function mulOf(b){const land=S.town.land,k=b.k;const cells=[];for(let j=b.y-1;j<=b.y+b.h;j++)for(let i=b.x-1;i<=b.x+b.w;i++){const c=at(i,j);if(c)cells.push(c)}
+ const foot=[];for(let j=b.y;j<b.y+b.h;j++)for(let i=b.x;i<b.x+b.w;i++)foot.push(at(i,j));
+ if(k=='paddy'){return foot.some(c=>c.rich)?1.5:foot.some(c=>c.poor)?.6:1}
+ if(k=='fishery'){return(has(land,'river')?1.5:land&&land.a=='scarce'?.7:1)*(cells.some(c=>c.t=='S')?1.2:1)}
+ if(k=='hunter'){let n=0;for(let j=b.y-4;j<=b.y+4;j++)for(let i=b.x-4;i<=b.x+4;i++){const c=at(i,j);if(c&&c.t=='F')n++}return Math.max(.3,Math.min(1.7,n/14))*(has(land,'forest')?1.2:1)}
+ if(k=='ranch'){const m=cells.filter(c=>c.mead).length/cells.length;return(.5+m*1.3)*(has(land,'pasture')?1.15:1)}
+ if(k=='mine'){return b.ore=='gold'?.35:1}
+ if(k=='mulberry'||k=='tea')return foot.some(c=>c.poor)?.7:1;
+ return 1}
+export const oreBeside=fake=>{for(let j=fake.y-1;j<=fake.y+fake.h;j++)for(let i=fake.x-1;i<=fake.x+fake.w;i++){const c=at(i,j);if(c&&c.ore&&!c.wild)return c.ore}return null};
 export function add(k,x,y,instant){const[w,h]=sz(k),id=S.town.nid++;const b={id,k,x,y,w,h,st:{},inv:{},out:0,prog:0,l:0,p:0,res:{},inc:{}};
  if(!instant&&(B[k].mat||k!='road')){b.site={need:{...(B[k].mat||{})},have:{},prog:0}}
  for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)at(i,j).bi=id;S.town.bl[id]=b;bus.emit('built',b);return b}
@@ -61,17 +74,20 @@ export function why(k,x,y){const[w,h]=sz(k);
  for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const c=at(i,j);if(!c)return'Off the map';if(c.wild)return'The wilds must be cleared first';if(c.bi>=0)return'Something is built here';
   if(k=='road'){if(c.road)return'Already a road';if(c.t=='S')return'Cannot pave the sea';if(c.t=='F')return'Clear the forest first'}
   else if(k=='canal'){if(c.road)return'There is a road here';if(c.t!='G'&&c.t!='B')return'Dig canals in open ground'}
-  else{if(c.road)return'There is a road here';if(k=='tea'){if(c.t!='H')return'Tea grows only on hills'}else if(c.t!='G'&&c.t!='B')return c.t=='H'?'Hills are for tea and quarries':c.t=='F'?'Clear the forest first':c.t=='K'?'Rocky ground: build a quarry beside it':'Needs dry ground'}}
+  else{if(c.road)return'There is a road here';if(k=='mine'&&c.t=='H'){}else if(k=='tea'){if(c.t!='H')return'Tea grows only on hills'}else if(c.t!='G'&&c.t!='B')return c.t=='H'?'Hills are for tea and quarries':c.t=='F'?'Clear the forest first':c.t=='K'?'Rocky ground: build a quarry beside it':'Needs dry ground'}}
  const fake={x,y,w,h};
  if(k=='paddy'||k=='clay'||k=='wharf'){if(!adjT(fake,isW))return'Must touch a river or canal'}
  if(k=='saltw'||k=='port'){if(!adjT(fake,c=>c.t=='S'))return'Must touch the sea'}
+ if(k=='fishery'&&!adjT(fake,c=>isW(c)||c.t=='S'))return'Must touch a river, canal or the sea';
+ if(k=='mine'&&!oreBeside(fake))return'Must touch an ore vein (glinting rock)';
+ if(k=='hunter'){let n=0;for(let j=y-4;j<=y+4;j++)for(let i=x-4;i<=x+4;i++){const c=at(i,j);if(c&&c.t=='F')n++}if(n<4)return'Needs forest within 4 tiles'}
  if(k=='quarry'&&!adjT(fake,c=>(c.t=='H'||c.t=='K')&&!c.wild))return'Must touch a hill or rocky ground';
  const price=k=='road'&&isW(at(x,y))?Math.round(25*(1+S.infl)):cost(k);if(S.coin<price)return'Not enough cash ('+price+')';return''}
 export function place(k,x,y){const e=why(k,x,y);if(e)return e;const c=at(x,y);
  if(k=='bull'){S.coin-=cost(k);if(c.bi>=0)remove(bld(c.bi));else if(c.road){c.road=0;bus.emit('ground',{x,y})}else if(c.t=='F'){c.t='G';addGood('logs',2);bus.emit('ground',{x,y})}else if(c.t=='C'){c.t='G';bus.emit('ground',{x,y})}return''}
  if(k=='canal'){c.t='C';S.coin-=cost(k);bus.emit('ground',{x,y});return''}
  if(k=='road'){S.coin-=isW(c)?Math.round(25*(1+S.infl)):cost(k);c.road=1;bus.emit('ground',{x,y});return''}
- S.coin-=cost(k);add(k,x,y);return''}
+ S.coin-=cost(k);const nb=add(k,x,y);if(k=='mine')nb.ore=oreBeside({x,y,w:nb.w,h:nb.h});return''}
 
 // ---------- roads and paths ----------
 export function roadPath(a,b){if(!a||!b)return null;const key=(x,y)=>y*W+x,prev=new Int32Array(W*H).fill(-2);const q=[key(a[0],a[1])];prev[q[0]]=-1;const goal=key(b[0],b[1]);
@@ -85,12 +101,13 @@ export function porterTarget(){return Math.min(40,3+Math.floor(pop()/12))}
 function homeDoor(){const y=blds().find(b=>b.k=='yamen');return y?door(y):null}
 function syncPorters(){const want=porterTarget(),d=homeDoor();if(!d)return;while(porters.length<want)porters.push({x:d[0],y:d[1],path:[],job:null,carry:null,robe:porters.length%ROBEN,wait:Math.random()});while(porters.length>want){const p=porters.pop();if(p.job)cancel(p)}}
 function cancel(p){const j=p.job;if(!j)return;const s=bld(j.src),d=bld(j.dst);if(!p.carry&&s)s.res[j.g]=(s.res[j.g]||1)-1;if(d)d.inc[j.g]=(d.inc[j.g]||1)-1;if(p.carry&&!d)addGood(p.carry,1);p.job=null;p.carry=null;p.path=[]}
-const avail=(b,g)=>B[b.k].kind=='store'?(b.st[g]||0)-(b.res[g]||0):(B[b.k].out==g?b.out-(b.res[g]||0):0);
+const avail=(b,g)=>B[b.k].kind=='store'?(b.st[g]||0)-(b.res[g]||0):(outOf(b)==g?b.out-(b.res[g]||0):0);
 const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 function sourceFor(g,dst,excludeStores){let best=null,bd=1e9;for(const b of blds()){if(!done(b)||b===dst||!door(b))continue;if(excludeStores&&B[b.k].kind=='store')continue;if(avail(b,g)<=0)continue;const d=dist(b,dst);if(d<bd){bd=d;best=b}}return best}
 function needs(){const out=[];
  for(const b of blds()){const D=B[b.k];if(!door(b))continue;
   if(b.site){for(const g in b.site.need){const lack=b.site.need[g]-(b.site.have[g]||0)-(b.inc[g]||0);if(lack>0)out.push({dst:b,g,pr:0})}continue}
+  if(b.upg){for(const g in b.upg.need){const lack=b.upg.need[g]-(b.upg.have[g]||0)-(b.inc[g]||0);if(lack>0)out.push({dst:b,g,pr:2,fromStore:1})}}
   if(D.kind=='make')for(const g in D.in){if((b.inv[g]||0)+(b.inc[g]||0)<D.in[g]*2)out.push({dst:b,g,pr:1})}
   if(b.k=='market')for(const g of MARKETG)if((b.st[g]||0)+(b.inc[g]||0)<5)out.push({dst:b,g,pr:3,fromStore:1});
   if(b.k=='wharf'||b.k=='port'){const list=b.k=='port'?['tea','silk','porcelain']:EXPORTS;const n=used(b);if(n<10)for(const g of list)if(S.exp[g]&&total(g)>S.keep)out.push({dst:b,g,pr:4,fromStore:1})}}
@@ -99,14 +116,14 @@ function assign(p){const d0={x:p.x,y:p.y};
  // 1. deliver to whoever needs something
  for(const n of needs()){const src=n.fromStore?stores().filter(s=>door(s)&&avail(s,n.g)>(n.dst.k=='wharf'||n.dst.k=='port'?0:0)).sort((a,b)=>dist(a,n.dst)-dist(b,n.dst))[0]:sourceFor(n.g,n.dst);if(!src)continue;if(start(p,src,n.dst,n.g))return true}
  // 2. haul finished goods from producers to the nearest store with room
- for(const b of blds()){if(!done(b)||!B[b.k].out||B[b.k].kind=='store'||!door(b))continue;if(b.out-(b.res[B[b.k].out]||0)<=0)continue;const g=B[b.k].out;const dst=stores().filter(s=>door(s)&&used(s)<B[s.k].cap).sort((a,c)=>dist(a,b)-dist(c,b))[0];if(dst&&start(p,b,dst,g))return true}
+ for(const b of blds()){if(!done(b)||!B[b.k].out||B[b.k].kind=='store'||!door(b))continue;const g=outOf(b);if(b.out-(b.res[g]||0)<=0)continue;const dst=stores().filter(s=>door(s)&&used(s)<B[s.k].cap).sort((a,c)=>dist(a,b)-dist(c,b))[0];if(dst&&start(p,b,dst,g))return true}
  return false}
 function start(p,src,dst,g){const a=[Math.round(p.x),Math.round(p.y)],sd=door(src),dd=door(dst);const p1=roadPath(a,sd);if(!p1)return false;if(!roadPath(sd,dd))return false;
  src.res[g]=(src.res[g]||0)+1;dst.inc[g]=(dst.inc[g]||0)+1;p.job={src:src.id,dst:dst.id,g,stage:0};p.path=p1;return true}
 function arrive(p){const j=p.job,s=bld(j.src),d=bld(j.dst);
  if(j.stage==0){if(!s||!d){cancel(p);return}s.res[j.g]--;if(B[s.k].kind=='store'){if((s.st[j.g]||0)<=0){d.inc[j.g]--;p.job=null;return}s.st[j.g]--}else{if(s.out<=0){d.inc[j.g]--;p.job=null;return}s.out--}p.carry=j.g;j.stage=1;p.path=roadPath(door(s),door(d))||[];if(!p.path.length){cancel(p)}return}
  if(!d){addGood(j.g,1);p.job=null;p.carry=null;return}d.inc[j.g]--;
- if(d.site)d.site.have[j.g]=(d.site.have[j.g]||0)+1;else if(B[d.k].kind=='make')d.inv[j.g]=(d.inv[j.g]||0)+1;else d.st[j.g]=(d.st[j.g]||0)+1;
+ if(d.site)d.site.have[j.g]=(d.site.have[j.g]||0)+1;else if(d.upg&&d.upg.need[j.g])d.upg.have[j.g]=(d.upg.have[j.g]||0)+1;else if(B[d.k].kind=='make')d.inv[j.g]=(d.inv[j.g]||0)+1;else d.st[j.g]=(d.st[j.g]||0)+1;
  p.carry=null;p.job=null;bus.emit('delivered',d)}
 function movePorter(p,dt){const spd=(2.4+(S.porterPay?0.6:0))*dt;let left=spd;while(left>0&&p.path.length){const[tx,ty]=p.path[0];const dx=tx-p.x,dy=ty-p.y,dd=Math.hypot(dx,dy);if(dd<=left){p.x=tx;p.y=ty;p.path.shift();left-=dd}else{p.x+=dx/dd*left;p.y+=dy/dd*left;left=0}p.dir=dx<0?-1:dx>0?1:p.dir}
  if(!p.path.length&&p.job)arrive(p)}
@@ -115,17 +132,37 @@ function movePorter(p,dt){const spd=(2.4+(S.porterPay?0.6:0))*dt;let left=spd;wh
 function gatherUpdate(b,dt,staff){let a=gatherers[b.id];if(!a)a=gatherers[b.id]={x:b.x,y:b.y,st:'idle',t:0};const spd=1.4*Math.max(.25,staff);
  if(a.st=='idle'){if(b.out>=4)return;let best=null,bd=99;for(let j=-5;j<=5;j++)for(let i=-5;i<=5;i++){const c=at(b.x+i,b.y+j);if(!c||c.t!='F'||c.wild||c.bi>=0||c.res)continue;const d=Math.abs(i)+Math.abs(j);if(d<bd){bd=d;best=[b.x+i,b.y+j]}}
   if(!best){a.none=1;return}a.none=0;at(best[0],best[1]).res=1;a.tx=best[0];a.ty=best[1];a.st='out'}
- else if(a.st=='out'||a.st=='back'){const tx=a.st=='out'?a.tx:b.x,ty=a.st=='out'?a.ty:b.y;const dx=tx-a.x,dy=ty-a.y,d=Math.hypot(dx,dy);if(d<spd*dt){a.x=tx;a.y=ty;if(a.st=='out'){a.st='work';a.t=Math.max(2,MONTH_S/B[b.k].rate-2*bd(a,b)/spd)}else{a.st='idle';a.carry=0;b.out++}}else{a.x+=dx/d*spd*dt;a.y+=dy/d*spd*dt;a.dir=dx<0?-1:1}}
+ else if(a.st=='out'||a.st=='back'){const tx=a.st=='out'?a.tx:b.x,ty=a.st=='out'?a.ty:b.y;const dx=tx-a.x,dy=ty-a.y,d=Math.hypot(dx,dy);if(d<spd*dt){a.x=tx;a.y=ty;if(a.st=='out'){a.st='work';a.t=Math.max(2,MONTH_S/B[b.k].rate-2*bd(a,b)/spd)}else{a.st='idle';a.carry=0;b.out++;S.got=S.got||{};S.got.logs=(S.got.logs||0)+1}}else{a.x+=dx/d*spd*dt;a.y+=dy/d*spd*dt;a.dir=dx<0?-1:1}}
  else if(a.st=='work'){a.t-=dt*Math.max(.25,staff);if(a.t<=0){const c=at(a.tx,a.ty);c.res=0;c.wood=(c.wood??4)-1;if(c.wood<=0){c.t='G';c.stump=6;c.wood=4;bus.emit('ground',{trees:1})}a.st='back';a.carry=1}}}
 const bd=(a,b)=>Math.hypot(a.tx-b.x,a.ty-b.y);
 
+// ---------- builders: hired people who walk to sites and raise them once materials are in ----------
+export const builders=[];
+export const crewSize=()=>(S.crew??2)+Object.values(S.people||{}).filter(p=>p.hired=='builder').length;
+const ready=b=>{const j=b.site||b.upg;return j&&Object.keys(j.need).every(g=>(j.have[g]||0)>=j.need[g])};
+export const jobOf=b=>b.site||b.upg;
+function syncBuilders(){const want=crewSize(),d=homeDoor();if(!d)return;const hired=Object.values(S.people||{}).filter(p=>p.hired=='builder');
+ while(builders.length<want)builders.push({x:d[0],y:d[1],path:[],job:null,st:'idle',i:builders.length});while(builders.length>want)builders.pop();
+ builders.forEach((w,i)=>{w.person=i<(S.crew??2)?null:hired[i-(S.crew??2)]})}
+function builderUpdate(w,dt){const spd=2.2*dt;
+ if(w.job&&!S.town.bl[w.job]){w.job=null;w.st='idle';w.path=[]}
+ if(w.st=='idle'){const free=blds().filter(b=>jobOf(b)&&door(b)&&builders.filter(o=>o.job==b.id).length<3);free.sort((a,c)=>(ready(c)-ready(a))||(Math.abs(a.x-w.x)+Math.abs(a.y-w.y))-(Math.abs(c.x-w.x)+Math.abs(c.y-w.y)));
+  const b=free[0];if(b){const p=roadPath([Math.round(w.x),Math.round(w.y)],door(b));if(p){w.job=b.id;w.path=p;w.st='go'}}else{const d=homeDoor();if(d&&(Math.round(w.x)!=d[0]||Math.round(w.y)!=d[1])&&!w.path.length){const p=roadPath([Math.round(w.x),Math.round(w.y)],d);if(p){w.path=p;w.st='home'}}}}
+ if(w.path.length){let left=spd;while(left>0&&w.path.length){const[tx,ty]=w.path[0];const dx=tx-w.x,dy=ty-w.y,dd=Math.hypot(dx,dy);if(dd<=left){w.x=tx;w.y=ty;w.path.shift();left-=dd}else{w.x+=dx/dd*left;w.y+=dy/dd*left;left=0}w.dx=dx;w.dy=dy}
+  if(!w.path.length){if(w.st=='go')w.st='work';else if(w.st=='home')w.st='idle'}return}
+ if(w.st=='work'){const b=bld(w.job);const j=b&&jobOf(b);if(!j){w.job=null;w.st='idle';return}
+  // a builder can lay foundations before materials arrive, but cannot pass a fifth of the work without them
+  const cap=ready(b)?1:.2;if(j.prog<cap){j.prog=Math.min(cap,j.prog+dt/(b.k=='house'?9:14)*(S.staff??1));w.busy=1}else{w.busy=0}
+  if(j.prog>=1){w.job=null;w.st='idle'}}}
+
 // ---------- the moment-to-moment economy ----------
 let syncT=0,assignT=0;
-export function update(dt){if(!S.town)return;const staff=S.staff??1;
+export function update(dt){if(!S.town)return;const staff=S.staff??1;syncBuilders();for(const w of builders)builderUpdate(w,dt);
  for(const b of blds()){const D=B[b.k];
-  if(b.site){const s=b.site;if(Object.keys(s.need).every(g=>(s.have[g]||0)>=s.need[g])){s.prog+=dt/5;if(s.prog>=1){delete b.site;b.prog=0;log('Finished building: '+D.n+'.');bus.emit('finished',b)}}continue}
+  if(b.site){const s=b.site;if(s.prog>=1){delete b.site;b.prog=0;log('Finished building: '+D.n+'.');bus.emit('finished',b)}continue}
+  if(b.upg&&b.upg.prog>=1){b.l=b.upg.to;delete b.upg;log('A house was rebuilt with a tile roof.');bus.emit('finished',b)}
   if(!D.w||!door(b))continue;
-  if(D.kind=='farm'){const sf=D.seas?SEAS[D.seas][S.m]:1;if(b.out<4)b.prog+=dt*D.rate/MONTH_S*staff*sf;if(b.prog>=1){b.prog-=1;b.out++;S.made[D.out]=1}}
+  if(D.kind=='farm'){const sf=D.seas?SEAS[D.seas][S.m]:1;if(b.mul==null)b.mul=mulOf(b);const og=outOf(b);if(b.out<4)b.prog+=dt*D.rate/MONTH_S*staff*sf*b.mul;if(b.prog>=1){b.prog-=1;b.out++;S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}
   else if(D.kind=='gather')gatherUpdate(b,dt,staff);
   else if(D.kind=='make'){const ok=Object.keys(D.in).every(g=>(b.inv[g]||0)>=D.in[g]);b.working=ok&&b.out<4;if(b.working){b.prog+=dt*D.rate/MONTH_S*staff;if(b.prog>=1){b.prog=0;for(const g in D.in)b.inv[g]-=D.in[g];b.out+=D.n_out||1;S.made[D.out]=1}}}}
  syncT-=dt;if(syncT<=0){syncT=1;syncPorters()}
@@ -133,16 +170,16 @@ export function update(dt){if(!S.town)return;const staff=S.staff??1;
  for(const p of porters){if(p.job||p.path.length)movePorter(p,dt);else if(doAssign){if(!assign(p)){p.wait-=.3;if(p.wait<=0){p.wait=2+Math.random()*3;const d=homeDoor();if(d&&Math.random()<.5){const r=roadPath([Math.round(p.x),Math.round(p.y)],d);if(r)p.path=r.slice(0,8)}}}}}}
 
 // ---------- the monthly reckoning ----------
-export function monthly(){const rep={tax:0,com:0,trade:0,up:0,trib:0,imp:0,towns:0,sold:{}};const P=pop();
+export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:0,trade:0,up:0,trib:0,imp:0,towns:0,sold:{}};const P=pop();
  const jobs=blds().filter(b=>done(b)&&B[b.k].w).reduce((a,b)=>a+B[b.k].w,0);const workers=Math.max(0,Math.floor(P*.65)-porterTarget()+3);S.staff=jobs?Math.min(1,workers/jobs):1;
  // houses eat and grow
  let refugees=S.refugees||0;
  for(const h of blds()){if(h.k!='house'||h.site)continue;const cx=h.x,cy=h.y;const road=!!door(h);const mk=cover(cx,cy,['market']);const st=cover(cx,cy,['yamen','warehouse','yard'],8);const tm=cover(cx,cy,['temple','academy']);
-  const take=(g,amt)=>{h.acc=h.acc||{};h.acc[g]=(h.acc[g]||0)+amt;let ok=true;while(h.acc[g]>=1){let src=null;if(mk&&(mk.st[g]||0)>0)src=mk;else if(g=='rice'&&st&&(st.st[g]||0)>0)src=st;if(!src){ok=false;h.acc[g]=Math.min(h.acc[g],1.5);break}src.st[g]--;h.acc[g]-=1;if(src===mk)rep.com+=BASE[g]*.5*(S.tax/.1)*(S.feeCut>0?.5:1)}return ok};
-  if(h.l==0)h.l=1;const fed=h.p==0||take('rice',[0,.5,.75,1][h.l]);let want=1;
+  const take=(g,amt)=>{h.acc=h.acc||{};h.acc[g]=(h.acc[g]||0)+amt;let ok=true;while(h.acc[g]>=1){let src=null;if(mk&&(mk.st[g]||0)>0)src=mk;else if(FOOD.includes(g)&&st&&(st.st[g]||0)>0)src=st;if(!src){ok=false;h.acc[g]=Math.min(h.acc[g],1.5);break}src.st[g]--;h.acc[g]-=1;if(src===mk)rep.com+=BASE[g]*.5*(S.tax/.1)*(S.feeCut>0?.5:1)}return ok};
+  if(h.l==0)h.l=1;const fg=FOOD.find(g=>(mk&&(mk.st[g]||0)>0)||(st&&(st.st[g]||0)>0))||'rice';const fed=h.p==0||take(fg,[0,.5,.75,1][h.l]);let want=1;
   if(fed&&mk&&((mk.st.tea||0)>0||(mk.st.salt||0)>0)){want=2;take((mk.st.tea||0)>=(mk.st.salt||0)?'tea':'salt',.25)}
   if(want==2&&tm&&mk&&(mk.st.silk||0)>0&&(mk.st.wine||0)>0&&h.l>=2){want=3;take('silk',.25);take('wine',.25)}
-  if(!road)want=1;if(want>h.l)h.l++;else if(want<h.l)h.l--;
+  if(!road)want=1;if(want>h.l){if(!h.upg&&UPG[h.l+1])h.upg={to:h.l+1,need:{...UPG[h.l+1]},have:{},prog:0}}else if(want<h.l&&!h.upg)h.l--;
   if(!road)h.p=Math.max(0,h.p-1);else if(!fed)h.p=Math.max(0,h.p-Math.ceil(h.p*.15));else if(S.happy>=45&&h.p<CAP[h.l]){const add=Math.max(1,Math.ceil((CAP[h.l]-h.p)*.3));h.p+=add;const r=Math.min(refugees,CAP[h.l]-h.p);h.p+=Math.max(0,r);refugees-=Math.max(0,r)}
   else if(S.happy<35||h.p>CAP[h.l])h.p=Math.max(0,h.p-Math.max(1,h.p-CAP[h.l]));
   h.fed=fed;rep.tax+=h.p*RATE[h.l]*(S.tax/.1)*(S.path=='wen'?1.2:1)}
@@ -152,7 +189,7 @@ export function monthly(){const rep={tax:0,com:0,trade:0,up:0,trib:0,imp:0,towns
  if(S.imp&&count('port')){const n=4*count('port'),pr=S.price.arom*.7;if(S.coin>n*pr&&addGood('arom',n))rep.imp=n*pr}
  for(const g of GOODS)S.price[g]=Math.max(BASE[g]*.5,Math.min(BASE[g]*1.8,S.price[g]+(BASE[g]-S.price[g])*.1+BASE[g]*(Math.random()-.5)*.1));
  for(const b of blds())if(done(b)&&B[b.k].w)rep.up+=(B[b.k].kind=='service'?3:1)*(1+S.infl);
- rep.up+=porters.length*(S.porterPay?.3:.15)+S.party.yamen*.3+S.party.merc*1.2+S.party.army*.6;
+ rep.up+=porters.length*(S.porterPay?.3:.15)+Object.values(S.people||{}).filter(p=>p.hired=='builder').length*3+(S.crew??2)*2+S.party.yamen*.3+S.party.merc*1.2+S.party.army*.6;
  for(const c of S.town.t)if(c.stump){c.stump--;if(c.stump<=0){c.t='F';c.stump=0;bus.emit('ground',{trees:1})}}
  S.traded+=rep.trade;S.coin+=rep.tax+rep.com+rep.trade-rep.up-rep.imp;S.rep_last=rep;
  if(S.feeCut>0)S.feeCut--;if(S.truce>0)S.truce--;

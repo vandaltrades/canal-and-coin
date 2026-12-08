@@ -19,6 +19,12 @@ export default class Life{
    this.extra.push({k:'hen',img:sc.add.image(x,y,'l_hen0').setOrigin(.5,1),x,y,hx:x,hy:y,t:Math.random()*3,dx:0,dy:0})}
   this.extra.push({k:'dog',img:sc.add.image(25*T,15*T,'l_dog0').setOrigin(.5,1),x:25*T,y:15*T,t:0,tx:25*T,ty:15*T});
   for(let i=0;i<2;i++)this.extra.push({k:'kid',img:sc.add.image(17*T,16*T,'c_child_downi').setOrigin(.5,1),x:16*T+i*20,y:16*T+20,t:0,tx:17*T,ty:16*T,ph:i});
+  // grazing herds at pastures, deer and boar in the woods, fish leaping in the water
+  const animal=(k,x,y,rng)=>this.extra.push({k:'beast',sp:k,img:sc.add.image(x,y,'l_'+k+'0').setOrigin(.5,1),x,y,hx:x,hy:y,rng,t:Math.random()*3,dx:0,dy:0});
+  for(const b of blds().filter(b=>b.k=='ranch'&&done(b)))for(let i=0;i<4;i++)animal(i%2?'sheep':'ox',(b.x+1)*T+(Math.random()-.5)*60,(b.y+b.h)*T+6+Math.random()*24,40);
+  const woods=[],water=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(c.t=='F'&&!c.wild)woods.push([x,y]);if(c.t=='R'&&!c.road)water.push([x,y])}
+  const nw=Math.min(8,Math.floor(woods.length/18));for(let i=0;i<nw;i++){const[x,y]=rnd(woods);animal(Math.random()<.6?'deer':'boar',x*T+16,y*T+28,56)}
+  for(let i=0;i<Math.min(4,Math.floor(water.length/25));i++){const[x,y]=rnd(water);this.extra.push({k:'fish',img:sc.add.image(x*T+16,y*T+20,'l_fish0').setOrigin(.5,1).setVisible(false),x:x*T+16,y:y*T+20,t:2+Math.random()*8,ph:0,cells:water})}
   // boats on the river and the Grand Canal
   this.water=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(c.t=='R'||c.t=='C')this.water.push([x,y])}
   for(let i=0;i<3;i++)this.spawnBoat(i)}
@@ -63,6 +69,14 @@ export default class Life{
   // ---- guards, hens, dog, kids ----
   for(const e of this.extra){e.t-=dt;
    if(e.k=='guard'){if(e.t<=0){e.t=3+Math.random()*5;const d=Math.random();e.img.setTexture(d<.6?'c_soldier_downi':'c_soldier_sidei').setFlipX(e.o<0?d>.8:d<.8)}}
+   else if(e.k=='beast'){const hp=this.sc.hp;const fx=hp?e.x-hp.x:99,fy=hp?e.y-hp.y:99,hd=Math.hypot(fx,fy),wild=e.sp=='deer'||e.sp=='boar';
+    if(wild&&hd<70){e.dx=fx/hd*(e.sp=='deer'?80:50);e.dy=fy/hd*50;e.t=.6;e.hx=e.x+e.dx*.6;e.hy=e.y+e.dy*.6}
+    else if(e.t<=0){e.t=1.5+Math.random()*3;if(Math.random()<.45){e.dx=(Math.random()-.5)*24;e.dy=(Math.random()-.5)*12}else e.dx=e.dy=0}
+    e.x=Math.max(e.hx-e.rng,Math.min(e.hx+e.rng,e.x+e.dx*dt));e.y=Math.max(e.hy-e.rng/2,Math.min(e.hy+e.rng/2,e.y+e.dy*dt));const mv=e.dx||e.dy;
+    const c=at(Math.floor(e.x/T),Math.floor((e.y-4)/T));if(c&&(isW(c)||c.t=='S')){e.x-=e.dx*dt*2;e.y-=e.dy*dt*2;e.dx=-e.dx;e.dy=-e.dy}
+    e.img.setTexture('l_'+e.sp+(mv?Math.floor(time/(wild?120:220))%2:0)).setFlipX(e.dx<0).setPosition(Math.round(e.x),Math.round(e.y)).setDepth(e.y)}
+   else if(e.k=='fish'){if(e.t<=0){if(e.ph==0){e.ph=1;e.t=.35;e.img.setTexture('l_fish0').setVisible(true)}else if(e.ph==1){e.ph=2;e.t=.5;e.img.setTexture('l_fish1')}else{e.ph=0;e.t=3+Math.random()*9;e.img.setVisible(false);const[x,y]=rnd(e.cells);e.x=x*T+16;e.y=y*T+20}}
+    e.img.setPosition(e.x,e.y-(e.ph==1?4:0)).setDepth(e.y)}
    else if(e.k=='hen'){if(e.t<=0){e.t=.6+Math.random()*1.6;if(Math.random()<.5){e.dx=(Math.random()-.5)*30;e.dy=(Math.random()-.5)*16;e.peck=0}else{e.dx=e.dy=0;e.peck=1}}
     const tx=Math.max(e.hx-30,Math.min(e.hx+30,e.x+e.dx*dt)),ty=Math.max(e.hy-12,Math.min(e.hy+12,e.y+e.dy*dt));e.x=tx;e.y=ty;const moving=e.dx||e.dy;
     e.img.setTexture(e.peck&&Math.floor(time/260)%2?'l_hen0p':'l_hen'+(moving?Math.floor(time/150)%2:0)).setFlipX(e.dx<0).setPosition(Math.round(e.x),Math.round(e.y)).setDepth(e.y)}

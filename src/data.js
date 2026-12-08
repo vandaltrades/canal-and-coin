@@ -1,16 +1,17 @@
 import {S} from './state.js';
 import {pop,count,addGood,takeGood} from './town.js';
 // data.js: goods, buildings, paths, towns, encounters
-export const GOODS=['logs','stone','clay','water','rice','leaves','mulb','cocoon','planks','tea','silk','porcelain','salt','wine','arom'];
-export const GN={logs:'Logs',stone:'Stone',clay:'Clay',water:'Water',rice:'Rice',leaves:'Tea leaves',mulb:'Mulberry leaves',cocoon:'Cocoons',planks:'Planks',tea:'Tea bricks',silk:'Silk',porcelain:'Porcelain',salt:'Salt',wine:'Rice wine',arom:'Aromatics'};
-export const BASE={logs:3,stone:4,clay:3,water:1,rice:6,leaves:5,mulb:3,cocoon:10,planks:7,tea:22,silk:45,porcelain:55,salt:16,wine:26,arom:60};
-export const EXPORTS=['rice','tea','silk','porcelain','salt','wine','planks'];
-export const MARKETG=['rice','tea','salt','silk','wine'];
+export const UPG={2:{planks:2,tiles:4},3:{planks:3,tiles:6,stone:2}};
+export const GOODS=['logs','stone','clay','water','rice','leaves','mulb','cocoon','planks','tiles','tea','silk','porcelain','salt','wine','arom','fish','game','stock','copper','iron','gold'];
+export const GN={logs:'Logs',stone:'Stone',clay:'Clay',water:'Water',rice:'Rice',leaves:'Tea leaves',mulb:'Mulberry leaves',cocoon:'Cocoons',planks:'Planks',tiles:'Roof tiles',tea:'Tea bricks',silk:'Silk',porcelain:'Porcelain',salt:'Salt',wine:'Rice wine',arom:'Aromatics',fish:'Fish',game:'Venison',stock:'Livestock',copper:'Copper ore',iron:'Iron ore',gold:'Gold'};
+export const BASE={logs:3,stone:4,clay:3,water:1,rice:6,leaves:5,mulb:3,cocoon:10,planks:7,tiles:6,tea:22,silk:45,porcelain:55,salt:16,wine:26,arom:60,fish:4,game:7,stock:20,copper:14,iron:10,gold:90};
+export const EXPORTS=['fish','game','stock','copper','iron','gold','rice','tea','silk','porcelain','salt','wine','planks'];
+export const MARKETG=['fish','game','rice','tea','salt','silk','wine'];
 // kind: road, house, gather (walks out), farm (works on site), make (refines), store, service
 export const B={
  road:{n:'Road',c:3,d:'Porters and people walk on roads. Across a river or canal it becomes a stone bridge (25).'},
  canal:{n:'Canal',c:12,d:'Dig a waterway. Paddies, clay pits and wharves need water beside them.'},
- house:{n:'House',c:15,mat:{logs:1,planks:1},kind:'house',d:'Home for 8, 16 or 28 people. Needs rice from a market or store within 8 tiles. Grows with tea or salt, then silk, wine and a temple.'},
+ house:{n:'House',c:15,mat:{logs:3},sz:[2,2],kind:'house',d:'Home for 8, 16 or 28 people. Needs rice from a market or store within 8 tiles. Grows with tea or salt, then silk, wine and a temple.'},
  woodcut:{n:'Woodcutter',c:25,mat:{logs:2},w:2,kind:'gather',out:'logs',rate:5,d:'Walks out to trees within 5 tiles and fells them. Stumps regrow in half a year.'},
  quarry:{n:'Quarry',c:30,mat:{logs:2},w:3,kind:'farm',out:'stone',rate:4,d:'Cuts stone. Must touch a hill or rocky ground.'},
  clay:{n:'Clay pit',c:20,mat:{logs:1},w:2,kind:'farm',out:'clay',rate:4,d:'Digs clay. Must touch a river or canal.'},
@@ -18,28 +19,33 @@ export const B={
  paddy:{n:'Rice paddy',c:20,w:2,kind:'farm',out:'rice',rate:3,seas:'rice',d:'Grows rice, ripest in autumn. Must touch a river or canal.'},
  tea:{n:'Tea terrace',c:25,w:2,kind:'farm',out:'leaves',rate:3,seas:'tea',d:'Tea leaves are picked in spring. Only on hills.'},
  mulberry:{n:'Mulberry grove',c:25,w:1,kind:'farm',out:'mulb',rate:4,d:'Leaves to feed silkworms.'},
+ fishery:{n:'Fishery',c:20,mat:{logs:2},w:2,kind:'farm',out:'fish',rate:4,d:'Nets and cormorant boats. Must touch a river, canal or the sea. Fish feeds houses when rice runs short.'},
+ hunter:{n:"Hunter's lodge",c:25,mat:{logs:2},w:1,kind:'farm',out:'game',rate:3,d:'Hunts deer and boar in the forest within 4 tiles. More forest, more game. Venison feeds houses too.'},
+ ranch:{n:'Pasture',c:30,mat:{logs:3},sz:[2,2],w:2,kind:'farm',out:'stock',rate:2,d:'Oxen and sheep. Best on open meadow (flowered grass). Livestock sells well to horse traders.'},
+ mine:{n:'Mine',c:60,mat:{logs:3,stone:2},w:3,kind:'farm',out:'copper',rate:2,d:'Digs the ore vein it touches: copper, iron, or rarely gold. Can sit on a hillside. Look for glinting rock.'},
  saw:{n:'Sawmill',c:50,mat:{logs:3,stone:2},w:2,kind:'make',in:{logs:1},out:'planks',n_out:2,rate:4,d:'Saws 1 log into 2 planks.'},
- worm:{n:'Silkworm house',c:50,mat:{planks:3},w:2,kind:'make',in:{mulb:2},out:'cocoon',rate:3,d:'Silkworms eat 2 mulberry baskets and spin a cocoon.'},
- silk:{n:'Silk workshop',c:70,mat:{planks:3,stone:1},w:3,kind:'make',in:{cocoon:2},out:'silk',rate:2,d:'Reels and weaves 2 cocoons into a bolt of silk.'},
- teawk:{n:'Tea workshop',c:60,mat:{planks:2,stone:2},w:2,kind:'make',in:{leaves:2,logs:1},out:'tea',rate:3,d:'Roasts and presses 2 baskets of leaves into a tea brick, burning a log.'},
+ tilekiln:{n:'Tile kiln',c:40,mat:{logs:2,stone:2},w:2,kind:'make',in:{clay:1,logs:1},out:'tiles',rate:4,n_out:2,d:'Fires clay into grey roof tiles. Tile roofs let houses grow past thatch.'},
+ worm:{n:'Silkworm house',c:50,mat:{planks:3,tiles:2},w:2,kind:'make',in:{mulb:2},out:'cocoon',rate:3,d:'Silkworms eat 2 mulberry baskets and spin a cocoon.'},
+ silk:{n:'Silk workshop',c:70,mat:{planks:3,tiles:2,stone:1},w:3,kind:'make',in:{cocoon:2},out:'silk',rate:2,d:'Reels and weaves 2 cocoons into a bolt of silk.'},
+ teawk:{n:'Tea workshop',c:60,mat:{planks:2,tiles:2,stone:2},w:2,kind:'make',in:{leaves:2,logs:1},out:'tea',rate:3,d:'Roasts and presses 2 baskets of leaves into a tea brick, burning a log.'},
  kiln:{n:'Dragon kiln',c:90,mat:{stone:5,clay:2},w:3,kind:'make',in:{clay:2,logs:2},out:'porcelain',rate:2,d:'Fires 2 clay with 2 logs into celadon porcelain.'},
  saltw:{n:'Salt works',c:50,mat:{stone:2,logs:2},w:2,kind:'make',in:{logs:1},out:'salt',rate:3,d:'Boils sea brine over a log fire. Must touch the sea. Salt is a state monopoly.'},
- brew:{n:'Brewery',c:60,mat:{planks:3,stone:2},w:2,kind:'make',in:{rice:2,water:2},out:'wine',rate:3,d:'Brews 2 rice and 2 water into a jar of rice wine.'},
- market:{n:'Market',c:80,mat:{planks:4},w:2,kind:'service',r:8,d:'Porters stock it with rice, tea, salt, silk and wine. Houses within 8 tiles buy here and pay commerce tax.'},
+ brew:{n:'Brewery',c:60,mat:{planks:3,tiles:2,stone:2},w:2,kind:'make',in:{rice:2,water:2},out:'wine',rate:3,d:'Brews 2 rice and 2 water into a jar of rice wine.'},
+ market:{n:'Market',c:80,mat:{planks:4,tiles:3},w:2,kind:'service',r:8,d:'Porters stock it with rice, tea, salt, silk and wine. Houses within 8 tiles buy here and pay commerce tax.'},
  yard:{n:'Storage yard',c:30,mat:{logs:2},sz:[2,2],kind:'store',cap:40,d:'An open yard. Watch goods pile up here as porters bring them in.'},
- warehouse:{n:'Warehouse',c:60,mat:{planks:4,stone:4},sz:[3,3],kind:'store',cap:80,enter:1,d:'Stores 80 goods. Walk inside to see the stock.'},
- temple:{n:'Temple',c:120,mat:{planks:4,stone:6},w:2,kind:'service',r:9,d:'Lifts the mood nearby. Houses need one to reach the third level.'},
- garrison:{n:'Garrison',c:90,mat:{stone:6,planks:2},w:3,kind:'service',d:'Barracks for yamen soldiers (+15 cap) and later an army.'},
- escort:{n:'Escort agency',c:120,mat:{planks:6,stone:4},sz:[3,3],kind:'service',enter:1,d:'A biaoju agency. Hire escorts here for journeys.'},
- teahouse:{n:'Teahouse',c:100,mat:{planks:6,stone:2},sz:[3,3],kind:'service',enter:1,d:'Gossip, travellers, offers and trouble. Visit each month.'},
- wharf:{n:'Canal wharf',c:100,mat:{planks:6},w:3,kind:'service',d:'Porters bring export goods here. A boat calls each month and buys them. Must touch a river or canal.'},
- port:{n:'Trade office',c:300,mat:{planks:8,stone:6},w:4,kind:'service',need:150,d:'Maritime trade office. Ships tea, silk and porcelain overseas at high prices. Must touch the sea.'},
- exchange:{n:'Exchange',c:200,mat:{planks:4,stone:4},w:2,kind:'service',need:250,d:'Lets you issue jiaozi paper money.'},
- academy:{n:'Academy',c:200,mat:{planks:6,stone:6},w:2,kind:'service',r:10,need:300,d:'Scholars bring influence at court and count as a temple.'},
+ warehouse:{n:'Warehouse',c:60,mat:{planks:4,tiles:3,stone:4},sz:[3,3],kind:'store',cap:80,enter:1,d:'Stores 80 goods. Walk inside to see the stock.'},
+ temple:{n:'Temple',c:120,mat:{planks:4,tiles:3,stone:6},w:2,kind:'service',r:9,d:'Lifts the mood nearby. Houses need one to reach the third level.'},
+ garrison:{n:'Garrison',c:90,mat:{stone:6,planks:2,tiles:2},w:3,kind:'service',d:'Barracks for yamen soldiers (+15 cap) and later an army.'},
+ escort:{n:'Escort agency',c:120,mat:{planks:6,tiles:5,stone:4},sz:[3,3],kind:'service',enter:1,d:'A biaoju agency. Hire escorts here for journeys.'},
+ teahouse:{n:'Teahouse',c:100,mat:{planks:6,tiles:5,stone:2},sz:[3,3],kind:'service',enter:1,d:'Gossip, travellers, offers and trouble. Visit each month.'},
+ wharf:{n:'Canal wharf',c:100,mat:{planks:6,tiles:5},w:3,kind:'service',d:'Porters bring export goods here. A boat calls each month and buys them. Must touch a river or canal.'},
+ port:{n:'Trade office',c:300,mat:{planks:8,tiles:6,stone:6},w:4,kind:'service',need:150,d:'Maritime trade office. Ships tea, silk and porcelain overseas at high prices. Must touch the sea.'},
+ exchange:{n:'Exchange',c:200,mat:{planks:4,tiles:3,stone:4},w:2,kind:'service',need:250,d:'Lets you issue jiaozi paper money.'},
+ academy:{n:'Academy',c:200,mat:{planks:6,tiles:5,stone:6},w:2,kind:'service',r:10,need:300,d:'Scholars bring influence at court and count as a temple.'},
  yamen:{n:'Yamen',sz:[4,3],kind:'store',cap:60,enter:1,d:'Your office and the first storehouse. Walk inside to hear petitions and hire yamen soldiers.'},
  bull:{n:'Clear',c:2,d:'Remove a building, road, dug canal, or fell a forest by hand.'}
 };
-export const TOOLS=['road','canal','house','woodcut','quarry','clay','well','paddy','tea','mulberry','saw','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','temple','garrison','escort','teahouse','wharf','port','exchange','academy','bull'];
+export const TOOLS=['road','canal','house','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','tea','mulberry','saw','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','temple','garrison','escort','teahouse','wharf','port','exchange','academy','bull'];
 export const RATE=[0,.15,.3,.5],CAP=[0,8,16,28];
 export const SEAS={rice:[0,0,.3,.6,.9,1.1,1.3,1.6,2.2,2,.6,0],tea:[0,.4,1.6,2,1.6,1,.8,.6,.4,.2,0,0]};
 export const SEASON=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'];
@@ -52,9 +58,9 @@ export const PATHS={
  wu:{n:'Soldier',p:'Wu guan, the military official path',bonus:'Hero fights like 25 men, garrisons cost half, the army unlocks a rank earlier.',ranks:[
   ['Militia captain',()=>true,''],['Commandant',()=>count('garrison')>=1&&S.wins>=1,'a garrison and 1 battle won'],['Garrison commander',()=>S.wins>=4&&S.cleared>=1,'4 battles won and a lair cleared'],
   ['Military governor',()=>S.wins>=8&&S.cleared>=3&&pop()>=300,'8 wins, 3 lairs cleared, 300 people'],['Grand marshal',()=>S.wins>=14&&S.jinBeaten>=1,'14 wins and a Jin army beaten']]},
- fu:{n:'Merchant',p:'Fu shang, the rich merchant path',bonus:'Start with more cash, carry more cargo, trade income +15%.',ranks:[
-  ['Peddler',()=>true,''],['Shopkeeper',()=>S.traded>=800,'800 cash earned in trade'],['Guild head',()=>S.traded>=4000&&S.rep.merch>=55,'4,000 in trade, merchant favour 55'],
-  ['Merchant prince',()=>S.traded>=12000&&count('port')>0,'12,000 in trade and a trade office'],['Lord of the sea roads',()=>S.traded>=30000,'30,000 in trade']]}};
+ fu:{n:'Merchant',p:'Shang ren, the merchant path. Rise to fu shang, the great merchant',bonus:'Start with more cash, carry more cargo, trade income +15%.',ranks:[
+  ['Peddler (shang ren)',()=>true,''],['Shopkeeper',()=>S.traded>=800,'800 cash earned in trade'],['Guild head',()=>S.traded>=4000&&S.rep.merch>=55,'4,000 in trade, merchant favour 55'],
+  ['Fu shang, the great merchant',()=>S.traded>=12000&&count('port')>0,'12,000 in trade and a trade office'],['Lord of the sea roads',()=>S.traded>=30000,'30,000 in trade']]}};
 
 // the realm: 56 x 44 tiles
 export const RW=56,RH=44;
@@ -64,8 +70,8 @@ export const TOWNS=[
  {id:'suzhou',n:'Suzhou',x:37,y:21,own:1,c:5000,inc:90,def:20,spr:'c_town',pro:['silk'],dem:['rice','salt','wine'],act:['escort','lecture'],d:'Silk city of canals and gardens.'},
  {id:'mingzhou',n:'Mingzhou',x:42,y:28,own:1,c:6500,inc:110,def:20,spr:'c_port',pro:['arom','salt'],dem:['silk','porcelain'],act:['merc'],d:'Seaport for ships to Korea and Japan.'},
  {id:'quanzhou',n:'Quanzhou',x:35,y:40,own:1,c:9000,inc:160,def:20,spr:'c_port',pro:['arom'],dem:['silk','porcelain','tea'],act:['escort','merc'],d:'Great southern port full of foreign merchants. Over the mountains, or the long coast road.'},
- {id:'linan',n:"Lin'an",x:32,y:28,cap:1,spr:'c_linan',pro:['porcelain'],dem:['rice','tea','salt','silk','wine','arom'],act:['court','lecture','escort','throne'],d:'The temporary capital, beside West Lake. The court sits here.'},
- {id:'kaifeng',n:'Kaifeng',x:11,y:3,jin:1,spr:'c_kaifeng',act:['recapture'],d:'The old Northern Song capital, held by the Jin.'},
+ {id:'linan',n:"Hangzhou",x:32,y:28,spr:'c_linan',pro:['porcelain','silk'],dem:['rice','tea','salt','wine','arom'],act:['lecture','escort'],d:'The great city of the south, beside West Lake. Fang La\'s rebels are rising in the hills nearby.'},
+ {id:'kaifeng',n:'Kaifeng',x:11,y:3,cap:1,spr:'c_kaifeng',pro:['arom'],dem:['rice','tea','salt','silk','wine','porcelain'],act:['court','lecture','escort','throne'],d:'Bianjing, the Eastern Capital, a million people behind its walls. Emperor Huizong paints and builds gardens while the Jin rise in the north.'},
  {id:'home',n:'Qingshui',x:40,y:33,home:1,spr:'c_home',act:['enter'],d:'Your town.'}];
 export const LAIRS=[
  {id:'tiger1',n:'Tiger den of the Tianmu hills',x:26,y:31,k:'tiger',str:40,loot:150,reg:1},

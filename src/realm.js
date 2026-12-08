@@ -56,8 +56,8 @@ export function grace(t=6){graceT=t}
 export function bandsUpdate(dt){spawnT-=dt;graceT-=dt;if(spawnT<=0){spawnT=3;
   const wantJin=S.jin>35?Math.min(4,1+Math.floor((S.jin-35)/20)):0,wantB=S.truce>0?0:S.rep.outlaw<30?3:2,wantA=2;
   const n=k=>bands.filter(b=>b.k==k).length;const spot=f=>{for(let i=0;i<50;i++){const x=Math.floor(Math.random()*RW),y=Math.floor(Math.random()*RH);if(passable(x,y)&&!rat(x,y).town&&f(x,y)&&Math.hypot(x-S.hero.rx,y-S.hero.ry)>8)return[x,y]}return null};
-  if(n('jin')<wantJin){const s=spot((x,y)=>y<10);if(s)bands.push({k:'jin',x:s[0],y:s[1],tx:s[0],ty:s[1],t:0,str:50+S.inv*25+(S.y-1142)*5,area:y=>y<(S.jin>70?19:11)})}
-  if(n('bandit')<wantB){const s=spot((x,y)=>y>12&&rat(x,y).road);if(s)bands.push({k:'bandit',x:s[0],y:s[1],tx:s[0],ty:s[1],t:0,str:20+Math.floor(Math.random()*25)+(S.y-1142)*3,area:y=>y>12})}
+  if(n('jin')<wantJin){const s=spot((x,y)=>y<10);if(s)bands.push({k:'jin',x:s[0],y:s[1],tx:s[0],ty:s[1],t:0,str:50+S.inv*25+(S.y-1120)*5,area:y=>y<(S.jin>70?19:11)})}
+  if(n('bandit')<wantB){const s=spot((x,y)=>y>12&&rat(x,y).road);if(s)bands.push({k:'bandit',x:s[0],y:s[1],tx:s[0],ty:s[1],t:0,str:20+Math.floor(Math.random()*25)+(S.y-1120)*3,area:y=>y>12})}
   if(n('wolf')+n('tiger')<wantA){const s=spot((x,y)=>{const c=rat(x,y);return y>24&&x<32&&(c.t=='F'||c.t=='H'||c.t=='m')});if(s)bands.push({k:Math.random()<.5?'wolf':'tiger',x:s[0],y:s[1],tx:s[0],ty:s[1],t:0,str:15+Math.floor(Math.random()*20),area:y=>y>22})}}
  const[hx,hy]=heroPos();
  for(const b of bands){b.t+=dt*(b.k=='jin'?1.6:1.1);if(b.t>=1){b.t=0;b.x=b.tx;b.y=b.ty;let opts=[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy])=>passable(b.x+dx,b.y+dy)&&!rat(b.x+dx,b.y+dy).town&&b.area(b.y+dy));

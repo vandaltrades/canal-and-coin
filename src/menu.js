@@ -31,12 +31,12 @@ export function paintTitle(cv){const W=cv.width=480,H=cv.height=270,x=cv.getCont
  x.fillStyle='#b8342a';x.fillRect(22,22,22,22);x.fillStyle='#f4e8d0';x.fillRect(26,26,6,2);x.fillRect(26,30,6,2);x.fillRect(34,26,6,6);x.fillRect(26,34,14,2);x.fillRect(32,36,2,4);
  return cv}
 
-const CN={wen:'文官',wu:'武官',fu:'富商'};
+const CN={wen:'文官',wu:'武官',fu:'商人'};
 const PERKS={wen:['Round-collar robe and winged futou of the civil service','Climb through the exams and the court','Win with influence: become chancellor, then emperor'],
- wu:['Lamellar armour over a red war robe','Lead yamen men, mercenaries and armies','Win by the sword: defend the Huai or seize the throne'],
+ wu:['Lamellar armour over a red war robe','Lead yamen men, mercenaries and armies','Win by the sword: hold the north or seize the throne'],
  fu:['Soft-tailed cap, purse and abacus','Trade cargo between towns, buy up whole towns','Win with wealth: own the realm, then the throne']};
 export function titleHTML(save){return`<div class="title"><canvas id="ttl"></canvas><div class="tt-in">
- <h1>Canal and Coin<span>運河與錢</span></h1><p class="tt-sub">1142. The Jin hold the north and threaten the Huai. You arrive in Qingshui, a river town by the sea. Choose who you are. Every path can end on the Dragon Throne.</p>
+ <h1>Canal and Coin<span>運河與錢</span></h1><p class="tt-sub">1120, the Xuanhe years. Emperor Huizong rules from Kaifeng. Beyond the Liao frontier the Jurchen Jin are rising. You arrive in Qingshui, a river town by the sea. Choose who you are. Every path can end on the Dragon Throne.</p>
  ${save?`<div class="tt-save"><span>Welcome back, ${save.path=='wen'?'scholar':save.path=='wu'?'commander':'merchant'}. It is ${save.y}.</span><button class="btn red" data-continue>Continue</button></div>`:''}
  <div class="pick">${Object.entries(PATHS).map(([k,v])=>`<button class="pc" data-path="${k}"><div class="pc-art"><img data-anim="hero_${k}" alt=""></div><b>${v.n}<em>${CN[k]}</em></b><span>${v.p}</span><ul>${PERKS[k].map(t=>`<li>${t}</li>`).join('')}</ul><small>${v.bonus}</small></button>`).join('')}</div></div></div>`}
 // cycle the walk frames on the hero cards
@@ -55,4 +55,4 @@ export const CHIP={cash:ic(r=>{r(2,1,8,10,'#2b1b14');r(1,2,10,8,'#2b1b14');r(3,2
  Jin:ic(r=>{r(2,0,1,12,'#2b1b14');r(3,1,7,6,'#1d1d1d');r(4,2,5,4,'#8a6a48');r(5,3,3,2,'#1d1d1d')})};
 
 // ---- build tray groups ----
-export const GROUPS=[['Paths',['road','canal','bull']],['Homes',['house']],['Gather',['woodcut','quarry','clay','well']],['Farms',['paddy','tea','mulberry']],['Workshops',['saw','worm','silk','teawk','kiln','saltw','brew']],['Trade',['market','yard','warehouse','wharf','port','exchange']],['Civic',['temple','garrison','escort','teahouse','academy']]];
+export const GROUPS=[['Paths',['road','canal','bull']],['Homes',['house']],['Gather',['woodcut','quarry','clay','well','mine']],['Food',['paddy','fishery','hunter','ranch']],['Farms',['tea','mulberry']],['Workshops',['saw','tilekiln','worm','silk','teawk','kiln','saltw','brew']],['Trade',['market','yard','warehouse','wharf','port','exchange']],['Civic',['temple','garrison','escort','teahouse','academy']]];

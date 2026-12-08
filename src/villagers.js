@@ -52,9 +52,9 @@ const JOBLINE={farmer:'The paddies want water and hands.',porter:'My shoulders a
  boatman:'The Grand Canal carries everything, if the tolls allow.',herbalist:'Summer fevers are coming. Keep wells clean.',smith:'Iron is scarce since the north fell.',washerwoman:'Everyone\'s secrets come out in the wash.',
  monk:'The temple bell would steady this town.',nun:'Alms for the temple, prefect?',student:'I am studying for the prefectural exam.',widow:'My son went north with the army.',idler:'Nothing to do but watch the boats.',pilgrim:'I walk to the temple at Lin\'an.',farmhand:'I come in from the hamlets to sell greens.'};
 export function talkLine(p,ctx){const L=[];const op=OPEN[p.temper]||OPEN.cheerful;L.push(op[(p.met+p.id.toString().length)%op.length]);
- if(ctx.famine)L.push('There is not enough rice. Children go hungry.');else if(ctx.jin>60)L.push('They say the Jin are massing across the Huai. Will you protect us?');
+ if(ctx.famine)L.push('There is not enough rice. Children go hungry.');else if(ctx.jin>60)L.push('They say the Jin are rising beyond the Liao. Will you protect us?');
  else if(!ctx.tiger)L.push('Nobody dares go into the tiger hills for stone or timber.');else if(p.mood<40)L.push('Life is hard here. Something must change.');else L.push(JOBLINE[p.job]||JOBLINE.idler);
  return L}
 export function newsLine(p,ctx){const N=[];if(!ctx.tiger)N.push('A tiger took a goat by the western hills. The woodcutters stay away.');if(!ctx.bandit)N.push('Bandits camp in the southern woods. Travellers pay them or bleed.');
- if(ctx.jin>40)N.push('Refugees from the north say the Jin cavalry ride without rest.');N.push('In Lin\'an they say the court has made peace with the Jin, and General Yue is in prison.','A merchant from Quanzhou paid double for porcelain last month.','The teahouse keeper hears everything first.');
+ if(ctx.jin>40)N.push('Refugees from the north say the Jin cavalry ride without rest.');N.push('In Kaifeng they say the court wants an alliance with the Jin against the Liao. Is that wise?','They say the emperor\'s Flower and Rock convoys take any stone they like, even from a farmer\'s field.','Fang La has raised rebels in the Jiangnan hills, angry at the Flower and Rock levies.','A merchant from Quanzhou paid double for porcelain last month.','The teahouse keeper hears everything first.');
  return N[(p.met*3+p.seed)%N.length]}

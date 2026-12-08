@@ -153,6 +153,50 @@ BLD.h1=mk(54,60,d=>{const{r,p}=d;shadow(d,26,57,23,3);
  d.el(46,52,0,0,'#000');r(30,4,4,10,'#7a6a5a');r(30,4,4,1,'#9a8a7a');
  d.el(8,52,6,4,C.thatchD);d.el(8,51,5,3,C.thatch);p(7,49,C.thatchL)},1);
 BLD.h1m=BLD.h1;
+// ---------- bigger houses that fill a 2x2 plot (64px) with a little eave overhang ----------
+BLD.h1=mk(72,72,d=>{const{r,p}=d;shadow(d,36,69,32,3);
+ // packed-earth yard and wattle fence
+ d.el(36,62,30,6,'rgba(150,120,80,.35)');for(let x=1;x<71;x+=3){r(x,58,1,11,'#8a6a40');p(x,57,'#a8885a')}r(0,61,72,1,'#7a5a30');r(0,65,72,1,'#7a5a30');r(30,57,11,13,'rgba(0,0,0,0)');
+ wall(d,8,34,40,24,{c:'#d9c49a',s:'#c2aa7c',mid:1});zwin(d,12,41,8,7);zwin(d,37,41,7,7);door(d,24,42,9,16,'#7a5233');r(23,41,11,1,C.woodD);
+ r(12,34,1,24,C.woodD);r(44,34,1,24,C.woodD);// posts
+ thatchRoof(d,3,13,50,23);for(let x=8;x<48;x+=6)p(x,34,C.thatchD);
+ // lean-to with firewood
+ for(let i=0;i<18;i++){const yy=26+Math.round(i*.42);r(50+i,yy,1,9,i%3?C.thatch:C.thatchD)}r(50,35,18,1,C.thatchD);r(66,35,1,20,C.wood);r(51,35,1,20,C.wood);
+ for(let k=0;k<4;k++){r(52,40+k*3,13,2,k%2?'#8a5a32':'#a5703f');for(let i=53;i<64;i+=3)p(i,40+k*3,'#c8a070')}
+ r(38,4,5,12,'#7a6a5a');r(38,4,5,1,'#9a8a7a');r(38,8,5,1,'#6a5a4a');// chimney
+ d.el(6,58,7,5,C.thatchD);d.el(6,57,6,4,C.thatch);p(4,54,C.thatchL);p(7,55,C.thatchL);// haystack
+ r(46,59,5,4,'#a5703f');r(46,59,5,1,'#c8a070');r(16,60,6,4,C.reed);r(16,60,6,1,C.reedL);// basket, sack
+ r(56,62,3,3,'#5a7a9a');r(55,61,5,1,'#7a9aba');// water jar
+ p(26,64,'#f4f0e0');p(27,64,'#f4f0e0');p(27,63,C.red);p(28,65,'#e0a63a')},1);
+BLD.h1m=BLD.h1;
+function court(d,x0){const{r,p}=d;// low courtyard wall with tile coping and a moon gate
+ r(2,68,72,7,C.wall);r(2,67,72,2,C.tile);r(2,67,72,1,C.tileL);for(let x=3;x<74;x+=4)p(x,68,C.tileD);
+ r(x0-6,67,13,8,'#c9b48a');d.ci(x0,73,6,'#c9b48a');r(x0-7,66,15,1,C.tileD);d.el(x0,75,6,1,'rgba(0,0,0,.15)');
+ for(const k of[x0-8,x0+8])r(k,67,1,8,mix(C.wall,'#000000',.15))}
+BLD.h2=mk(76,78,d=>{const{r,p}=d;shadow(d,38,75,34,3);
+ wall(d,6,36,44,26,{mid:1});col(d,6,36,26);col(d,49,36,26);zwin(d,10,43,10,8);zwin(d,37,43,10,8);door(d,23,44,10,18);
+ roof(d,0,14,56,23,{type:'gable',lift:3});lant(d,20,38);lant(d,36,38);dougong(d,6,35,44);
+ wing(d,54,24,20,20,16);zwin(d,59,57,10,6);
+ court(d,28);r(6,70,5,4,'#a5503a');d.ci(8,68,3,'#4f9a52');p(7,66,'#86c96a');r(62,70,6,4,C.woodD);r(62,70,6,1,C.wood);
+ d.ci(68,64,5,'#4f9a52');d.ci(66,62,3,'#6cb85a');r(68,66,1,4,C.woodD)},1);// small courtyard tree
+BLD.h2m=mk(76,78,d=>{const{r,p}=d;shadow(d,38,75,34,3);
+ wing(d,2,24,20,20,16);zwin(d,7,57,10,6);
+ wall(d,26,36,44,26,{mid:1});col(d,26,36,26);col(d,69,36,26);zwin(d,30,43,9,8);zwin(d,56,43,10,8);door(d,42,44,10,18,'#7a5233');
+ roof(d,20,14,56,23,{type:'gable',lift:3});lant(d,40,38);lant(d,55,38);dougong(d,26,35,44);
+ court(d,47);r(66,70,6,4,C.reed);r(66,70,6,1,C.reedL);for(let x=28;x<34;x++)p(x,71+(x%2),'#8a6a40')},1);
+BLD.h3=mk(72,96,d=>{const{r,p}=d;shadow(d,36,93,33,3);
+ wall(d,6,66,60,24,{frame:true});r(11,70,50,15,'#3a2a1c');for(let x=12;x<60;x+=4){r(x,77,3,8,['#c9973f','#d8c8a0','#8a5a32','#efe3c0'][x%4]);p(x+1,76,'#e8e0cc')}
+ r(10,83,52,3,C.woodL);r(10,83,52,1,'#b08060');for(const x of[6,35,65])col(d,x,66,24);
+ awning(d,11,62,50);
+ wall(d,8,42,56,18,{c:C.wall});for(let x=12;x<60;x+=10)zwin(d,x,45,7,9);r(6,56,60,2,C.redD);for(let x=7;x<65;x+=3)r(x,53,1,3,C.red);r(6,53,60,1,C.redL);
+ roof(d,1,33,70,11,{type:'gable',lift:2,chiwen:false});
+ roof(d,4,10,64,24,{type:'xieshan',lift:5});
+ r(24,36,24,7,'#1d1d1d');r(25,37,22,5,'#2a1a10');for(let x=27;x<46;x+=4)r(x,38,2,3,C.gold);
+ lant(d,10,58);lant(d,61,58);r(2,86,6,5,C.reed);r(2,86,6,1,C.reedL);r(64,85,6,6,'#a5703f');r(64,85,6,1,'#c8a070')},1);
+BLD.h3m=mk(72,96,d=>{const{r,p}=d;shadow(d,36,93,33,3);
+ wall(d,6,66,60,24);r(11,70,32,15,'#3a2a1c');for(let x=12;x<42;x+=5){r(x,76,4,9,['#a5503a','#efe3c0','#8fc0a6'][x%3])}door(d,49,70,11,20);for(const x of[6,65])col(d,x,66,24);
+ awning(d,11,62,32);wall(d,8,42,56,18);for(let x=12;x<60;x+=10)zwin(d,x,45,7,9);r(6,56,60,2,C.redD);for(let x=7;x<65;x+=3)r(x,53,1,3,C.red);
+ roof(d,1,33,70,11,{type:'gable',lift:2,chiwen:false});roof(d,4,10,64,24,{type:'xieshan',lift:5});wineFlag(d,66,8,56);huanmen(d,54,50,16,16)},1);
 
 // ---------- workshops and civic buildings: a Song building plus the yard props that say what happens there ----------
 function shop(o){return mk(o.w||52,o.h||64,d=>{const{r,p}=d;const W=o.w||52,H=o.h||64;shadow(d,W/2,H-3,W/2-3,3);
@@ -203,3 +247,33 @@ BLD.exchange=mk(52,78,d=>{const{r,p}=d;shadow(d,26,75,23,3);wall(d,4,52,44,22);d
 BLD.port=mk(56,70,d=>{const{r,p}=d;shadow(d,28,67,25,3);wall(d,4,40,48,26,{frame:false});dougong(d,4,40,48);for(let x=4;x<52;x+=12)col(d,x,44,22);door(d,22,48,12,18);
  roof(d,0,14,56,28,{type:'xieshan',lift:5});for(const x of[2,52]){r(x,10,1,40,C.woodD);r(x+1,12,7,10,x<10?'#3b5590':C.red);r(x+2,14,5,1,C.gold)}r(20,42,16,5,'#1d1d1d');for(let x=23;x<34;x+=4)r(x,43,2,3,C.gold)},1);
 BLD.mulberry=mk(48,48,d=>{const{r,p}=d;for(let k=0;k<3;k++){const x=8+k*15;d.el(x+2,44,7,2,'rgba(0,0,0,.25)');r(x+1,30,2,14,'#6b4430');for(const[a,b,c]of[[0,26,7],[-3,30,5],[4,30,5]]){d.el(x+2+a,b,c,c-1,'#3d803a');d.el(x+1+a,b-1,c-1,c-2,'#5ea34a')}for(let i=0;i<4;i++)p(x-2+i*2,26+(i%2)*3,'#4a2040')}},1);
+
+// building sites sized to the footprint: stakes and rope, a stone footing, stacked timber
+for(const n of[1,2,3,4]){const w=n*32;BLD['site'+n]=mk(w,40,d=>{const{r,p}=d;r(2,10,w-4,28,'#b8a27a');for(let x=4;x<w-4;x+=6)p(x,20+(x%4),'#a08a62');r(4,32,w-8,4,C.stone);r(4,32,w-8,1,C.stoneL);
+ for(const x of[2,w-4]){r(x,6,2,30,C.wood);p(x,5,C.woodL)}r(2,8,w-2,1,'#d8c38a');r(2,34,w-2,1,'#d8c38a');for(let x=8;x<w-8;x+=10)r(x,14,1,18,'rgba(107,68,48,.5)')},1)}
+// tile kiln: a beehive kiln of brick, stacks of grey tiles drying and fired
+BLD.tilekiln=shop({bw:22,thatch:1,props:(d,W,H)=>{const{r,p}=d;d.el(38,H-14,12,10,'#8a4a32');d.el(37,H-16,10,8,'#a8603e');r(35,H-10,6,6,'#2a1a10');r(36,H-9,4,4,'#f08a3a');r(37,H-28,3,6,'#7a3a26');
+ for(let k=0;k<4;k++){r(4+k*0,H-8-k*2,14,2,'#59636e');r(4,H-8-k*2,14,1,'#8a96a3')}for(let k=0;k<3;k++){r(20,H-6-k*2,10,2,'#b0784a');r(20,H-6-k*2,10,1,'#c8956a')}}});
+
+// ---------- land-specific producers ----------
+// fishery: stilt hut by the water, nets drying on poles, a basket of fish, a cormorant on its perch
+BLD.fishery=shop({thatch:1,bw:24,props:(d,W,H)=>{const{r,p}=d;for(const x of[32,46]){r(x,H-30,1,22,'#6b4430')}r(32,H-29,15,1,'#8a6a40');
+ for(let y=H-28;y<H-12;y+=2)for(let x=33;x<46;x+=2)p(x+(y%4?1:0),y,'#9a9070');r(33,H-28,13,1,'#7a7050');
+ r(36,H-9,8,6,C.reed);r(36,H-9,8,1,C.reedL);for(const x of[37,40,42])r(x,H-10,2,1,'#9ab0c0');
+ r(48,H-14,1,9,'#6b4430');d.el(48,H-16,2,3,'#2a2a2a');p(49,H-18,'#e0a63a');p(48,H-17,'#ffffff')}});
+// hunter's lodge: log hut with antlers over the door, hides on a frame, a bow
+BLD.hunter=shop({thatch:1,bw:26,wallC:'#9a7a52',props:(d,W,H)=>{const{r,p}=d;r(14,H-32,1,3,'#e8dcc0');r(20,H-32,1,3,'#e8dcc0');r(13,H-33,1,1,'#e8dcc0');r(21,H-33,1,1,'#e8dcc0');r(15,H-30,5,1,'#e8dcc0');
+ r(33,H-26,1,20,'#6b4430');r(47,H-26,1,20,'#6b4430');r(33,H-26,15,1,'#6b4430');r(35,H-24,11,13,'#b08050');r(36,H-23,9,11,'#c89a68');for(let y=H-22;y<H-12;y+=3)p(37+(y%2),y,'#8a5a32');
+ r(36,H-8,10,2,'#5a3a22');d.el(40,H-6,5,2,'#8a5a32');r(28,H-20,1,13,'#4a3020');for(let y=H-19;y<H-8;y++)p(29+Math.round(Math.sin((y-H+19)/11*3.1)*2),y,'#d8c8a0')}});
+// pasture: post-and-rail paddock, a thatched byre, a hay rick and a trough
+BLD.ranch=mk(72,66,d=>{const{r,p}=d;shadow(d,36,63,33,3);d.el(36,50,32,12,'#7ab05a');for(let i=0;i<40;i++){const x=6+(i*17)%60,y=42+(i*7)%16;p(x,y,'#9ad070');p(x+1,y-1,'#5a9a4a')}
+ for(let x=2;x<70;x+=6){r(x,40,2,22,'#8a6a40');p(x,39,'#a8885a')}r(2,44,68,1,'#a8885a');r(2,52,68,1,'#a8885a');r(2,60,68,1,'#8a6a40');r(30,44,12,17,'rgba(0,0,0,0)');
+ wall(d,6,18,30,18,{c:'#b89a6a',s:'#9a7a4a'});r(18,24,9,12,'#3a2a1c');thatchRoof(d,2,4,38,16);
+ d.el(54,34,10,8,C.thatchD);d.el(54,32,9,7,C.thatch);r(52,24,4,3,C.thatchL);r(53,22,1,3,C.woodD);
+ r(44,54,14,4,'#8a5a32');r(45,54,12,1,'#6aa0c8');r(44,57,14,1,'#5a3a22')},1);
+// mine: a timbered adit cut into rock, ore cart on rails, spoil heap, windlass
+BLD.mine=mk(52,58,d=>{const{r,p}=d;shadow(d,26,55,23,3);d.el(26,30,24,20,'#7a7468');d.el(24,26,20,16,'#8e8676');d.el(20,20,12,8,'#a8a090');for(let i=0;i<14;i++)p(8+(i*13)%36,14+(i*7)%24,'#c8c0b0');
+ r(16,26,20,22,'#1a1410');r(14,24,3,26,'#6b4430');r(35,24,3,26,'#6b4430');r(13,22,26,4,'#8a5a32');r(13,22,26,1,'#a5703f');r(18,26,16,2,'#0e0a08');
+ for(let x=18;x<34;x+=4)r(x,47,2,1,'#5a3a22');r(16,48,20,1,'#5a5e66');r(16,50,20,1,'#5a5e66');for(let y=50;y<56;y++){r(22,y,1,1,'#5a5e66');r(30,y,1,1,'#5a5e66')}
+ r(20,40,12,6,'#6b4430');r(21,39,10,2,'#9aa0aa');p(23,38,'#c8743a');p(27,38,'#9aa0aa');d.ci(22,46,1.5,'#2a2a2a');d.ci(30,46,1.5,'#2a2a2a');
+ d.el(44,50,7,4,'#6a645a');d.el(44,48,5,3,'#857e70');r(3,36,1,14,'#6b4430');r(9,36,1,14,'#6b4430');r(3,37,7,2,'#8a5a32');d.ci(6,38,2,'#a5703f')},1);

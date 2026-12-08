@@ -62,6 +62,7 @@ export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],
   if(o.pole){r(-2,15,28,1,'#8a5a32');r(-2,16,5,5,'#a5703f');r(21,16,5,5,'#a5703f');r(-2,16,5,1,'#c8a070');r(21,16,5,1,'#c8a070')}
   if(o.basket&&!back){r(1,20,5,4,'#c9a860');r(1,20,5,1,'#e2c682');p(3,19,'#8a6a40')}
   if(o.weapon=='spear'){r(21,1,1,27,'#6b4430');r(20,-1,3,3,'#c8ccd0');p(21,-2,'#e8ecf0');r(20,3,3,2,'#c2412d')}
+  if(o.tool=='hammer'){r(20,16+(st>0?-2:0),1,8,'#8a5a32');r(19,15+(st>0?-2:0),3,2,'#6a7078')}
   if(o.weapon=='saber'){r(20,15,1,10,'#c8ccd0');r(19,23,3,1,'#6b4430')}if(o.weapon=='staff')r(21,4,1,24,'#8a5a32');
   if(o.fan&&!back){r(18,19+(-st>0?1:0),4,3,'#f4ecd0');p(19,20,'#3b5590');p(21,21,'#8a5a32')}
   if(o.abacus&&!back){r(1,18,6,4,'#6b4430');r(2,19,4,2,'#3a2a1c');p(2,19,'#e0a63a');p(4,20,'#e0a63a')}},1);
@@ -80,6 +81,7 @@ PEOPLE.escort=chibi({robe:'#c8a040',len:'short',hat:'band',weapon:'saber',skin:1
 PEOPLE.bandit=chibi({robe:'#3a3a3a',len:'short',hat:'band',weapon:'saber',skin:2,legs:'#2a2020',belt:1});
 PEOPLE.jinfoot=chibi({robe:'#4a4a44',len:'knee',hat:'fur',weapon:'spear',skin:1,belt:1});
 PEOPLE.woodcutter=chibi({robe:'#6b4430',len:'short',hat:'band',skin:1,belt:1,legs:'#3a2a20'});
+PEOPLE.builder0=chibi({robe:'#8a6a4a',len:'short',hat:'band',tool:'hammer',belt:1,legs:'#3a2a20',beard:'mustache'});PEOPLE.builder1=chibi({robe:'#6a7a8a',len:'short',hat:'bamboo',tool:'hammer',belt:1,skin:1,legs:'#3a3a3a'});
 PEOPLE.vendor=chibi({robe:'#c9b48a',len:'short',hat:'bamboo',pole:1,belt:1});
 PEOPLE.child=chibi({robe:'#c2412d',len:'short',style:'twin',legs:'#3a2a20'});
 
