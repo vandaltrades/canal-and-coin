@@ -1,4 +1,5 @@
 // realm.js: the Southern Song realm map, travel, warbands and beasts, and what you can do in each town
+import {lv} from './quests.js';
 import {S,log,bus,save} from './state.js';
 import {RW,RH,TOWNS,LAIRS,BASE,PATHS} from './data.js';
 import {rnd} from './art.js';
@@ -70,7 +71,7 @@ export const ENEMY={jin:'Jin riders',bandit:'Bandits',wolf:'A wolf pack',tiger:'
 // trade and deeds in towns
 export function priceAt(tw,g){let m=1;if(tw.pro&&tw.pro.includes(g))m=.6;else if(tw.dem&&tw.dem.includes(g))m=1.6;else if(tw.cap)m=1.25;return Math.max(1,Math.round(BASE[g]*m*(1+.12*Math.sin(tnow()/2+tw.x))*(1+(50-S.rep.merch)/300)))}
 export function trade(tw,g,buy,n=5){if(buy){const pr=priceAt(tw,g)*n;if(S.coin<pr)return'Not enough cash';if(cargoUsed()+n>cargoCap())return'Your carts are full';S.coin-=pr;S.cargo[g]=(S.cargo[g]||0)+n}
- else{if((S.cargo[g]||0)<n)return'You are not carrying that much';const pr=Math.round(priceAt(tw,g)*.9*n);S.coin+=pr;S.cargo[g]-=n;S.traded+=pr;ranks()}return''}
+ else{if((S.cargo[g]||0)<n)return'You are not carrying that much';const pr=Math.round(priceAt(tw,g)*.9*n*(1+lv('acumen')*.03));S.coin+=pr;S.cargo[g]-=n;S.traded+=pr;ranks()}return''}
 export function load(g,toCart,n=5){if(toCart){if(cargoUsed()+n>cargoCap())return'Your carts are full';if(!takeGood(g,n))return'Not enough in your stores';S.cargo[g]=(S.cargo[g]||0)+n}else{if((S.cargo[g]||0)<n)return'Not carrying that much';if(!addGood(g,n))return'Your stores are full';S.cargo[g]-=n}return''}
 export const MODE={cash:{v:'Buy',u:'cash',f:1,p:'fu'},inf:{v:'Persuade',u:'influence',f:1/40,p:'wen'},tr:{v:'Seize',u:'strength',f:1/14,p:'wu'}};
 export const priceOf=(base,m)=>Math.ceil(base*MODE[m].f*(S.path==MODE[m].p?.6:1));

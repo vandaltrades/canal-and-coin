@@ -3,6 +3,7 @@ import {S,bus,save,log} from './state.js';
 import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP} from './data.js';
 import {BLD,SP,BIG} from './art.js';
 import {landName} from './land.js';
+import {STATS,hstat,lvl,lv,ACH,fame,title,active,questOf,offerFor,accept,ready,handIn,drop,boardFor,takeBoard,here as qHere,finishHere} from './quests.js';
 import {titleHTML,startTitle,CHIP,GROUPS} from './menu.js';
 import {genPerson,portrait,talkLine,newsLine} from './villagers.js';
 import {pop,count,totals,storeCap,cost,needOf,bld,blds,porters,door,ZONES,at,porterTarget,builders,crewSize} from './town.js';
@@ -24,9 +25,15 @@ export const ui={zoom:2,tool:null,plan:false,modalOpen:false,ctx:null,tab:'here'
  modal(html){$('#modal .card').innerHTML=html;$('#modal').style.display='flex';this.modalOpen=true},
  close(){$('#modal').style.display='none';$('#modal').classList.remove('full');this.modalOpen=false;this.refresh()},
  talk(p,onEnd){const g=genPerson(p.seed),look=g.look,home=p.home?bld(p.home):null;p.met=(p.met||0)+1;const ctx={famine:S.famine,jin:S.jin,tiger:S.zones&&S.zones[1],bandit:S.zones&&S.zones[2]};
+  let pend=null;const qbtn=()=>{const q=questOf(p);if(pend)return`<button class="btn red" data-talk="qyes">Accept the errand</button><button class="btn" data-talk="qno">Not now</button>`;
+   if(q)return(ready(q)?`<button class="btn red" data-talk="qin">Hand over: ${esc(q.ask)}</button>`:`<button class="btn" data-talk="qwhat">About your errand</button>`)+`<button class="btn" data-talk="qdrop">Give up the errand</button>`;
+   return offerFor(p)?`<button class="btn red" data-talk="ask">Any troubles I can help with?</button>`:''};
   const draw=(line)=>{this.modal(`<div class="talk"><div class="tk-por"><img src="${portrait(look)}" alt=""></div><div class="tk-body"><h2>${esc(p.name)}</h2><p class="tk-meta">${esc(p.job)}, ${esc(p.temper)}${home?', lives in a house on the '+(home.y<14?'north':'south')+' side':', passing through'}${p.hired?', <b>working for you as a '+p.hired+'</b>':''}</p><div class="tk-mood">Mood <span class="bar"><i style="width:${p.mood}%;background:${p.mood>60?'#4f9a52':p.mood>35?'#e0a63a':'#c2412d'}"></i></span></div><div class="tk-say">${line.map(l=>`<p>“${esc(l)}”</p>`).join('')}</div>
-   <div class="btns"><button class="btn" data-talk="news">Ask for news</button><button class="btn" data-talk="gift" ${S.coin<10?'disabled':''}>Give 10 cash</button>${p.home&&!p.hired?`<button class="btn" data-talk="hire">Hire as builder (3 cash a month)</button>`:''}${p.hired?`<button class="btn" data-talk="fire">Let them go</button>`:''}<button class="btn red" data-talk="bye">Farewell</button></div></div></div>`)};
-  draw(talkLine(p,ctx));this.onTalk=a=>{if(a=='bye'){this.onTalk=null;this.close();onEnd&&onEnd();return}if(a=='news')draw([newsLine(p,ctx)]);if(a=='gift'&&S.coin>=10){S.coin-=10;p.mood=Math.min(100,p.mood+12);S.happy=Math.min(100,S.happy+.3);draw(['You are generous, prefect. I will remember this.'])}
+   <div class="btns">${qbtn()}<button class="btn" data-talk="news">Ask for news</button><button class="btn" data-talk="gift" ${S.coin<10?'disabled':''}>Give 10 cash</button>${p.home&&!p.hired?`<button class="btn" data-talk="hire">Hire as builder (3 cash a month)</button>`:''}${p.hired?`<button class="btn" data-talk="fire">Let them go</button>`:''}<button class="btn red" data-talk="bye">Farewell</button></div></div></div>`)};
+  draw(talkLine(p,ctx));this.onTalk=a=>{if(a=='ask'){pend=offerFor(p);draw(pend?[pend.text]:['No, all is well.']);return}if(a=='qyes'&&pend){accept(pend);pend=null;draw(['Thank you! I knew the yamen would listen.']);this.refresh();return}if(a=='qno'){pend=null;draw(['I understand. Another time.']);return}
+   if(a=='qwhat'){const q=questOf(p);draw([q.kind=='find'&&q.found?'You found it? Please, give it here!':q.kind=='letter'&&!q.delivered?'Has the letter reached '+(TOWNS.find(t=>t.id==q.town)||{}).n+' yet?':'Remember: '+q.ask]);return}
+   if(a=='qin'){const q=questOf(p);const line=q&&handIn(q,p);draw([line||'Not quite yet, I think.']);this.refresh();return}if(a=='qdrop'){const q=questOf(p);if(q)drop(q);draw(['Oh. I see. I will manage somehow.']);this.refresh();return}
+   if(a=='bye'){this.onTalk=null;this.close();onEnd&&onEnd();return}if(a=='news')draw([newsLine(p,ctx)]);if(a=='gift'&&S.coin>=10){S.coin-=10;p.mood=Math.min(100,p.mood+12);S.happy=Math.min(100,S.happy+.3);draw(['You are generous, prefect. I will remember this.'])}
    if(a=='hire'){p.hired='builder';draw(['A builder? I can carry, saw and lay tiles. When do I start?'])}if(a=='fire'){p.hired=null;p.mood=Math.max(0,p.mood-8);draw(['Very well. I will find other work.'])}this.refresh()}},
  title(save){this.modal(titleHTML(save));$('#modal').classList.add('full');startTitle()}};
 
@@ -48,7 +55,17 @@ function tools(){const tr=$('#tools');tr.style.display=ui.plan&&ui.mode=='town'?
 
 // ---------- side panel ----------
 function pane(){const p=$('#pane');if(!S.town)return;if(p.contains(document.activeElement)&&document.activeElement.tagName=='SELECT')return;
- p.innerHTML=ui.tab=='here'?here():ui.tab=='stores'?storesP():ui.tab=='realm'?realmP():ledger()}
+ p.innerHTML=ui.tab=='here'?here():ui.tab=='stores'?storesP():ui.tab=='realm'?realmP():ui.tab=='hero'?heroP():ui.tab=='people'?peopleP():ledger()}
+const PORT={};const por=p=>PORT[p.seed]||(PORT[p.seed]=portrait(genPerson(p.seed).look));
+function heroP(){const h=hstat(),f=fame(),pa=PATHS[S.path];let o=`<h2>${esc(pa.ranks[S.rank][0])}</h2><p class="tk-meta">${esc(title())}. Renown ${f}.</p>`;
+ o+='<h3>Virtues</h3>'+Object.entries(STATS).map(([k,st])=>{const x=h[k]||0,L=lvl(x),nx=10*(L+1)*(L+1),pv=10*L*L;return`<div class="virt"><b>${st.cn}</b> ${st.n} <span class="lvl">Lv ${L}</span>${bar(Math.round((x-pv)/(nx-pv)*100),'#c2412d')}<small>${st.d}</small></div>`}).join('');
+ const q=active();o+='<h3>Errands and tasks</h3>'+(q.length?q.map(x=>`<div class="goal ${ready(x)?'done':''}">${ready(x)?'&#10003;':'&#9675;'} ${esc(x.ask)} <small>for ${esc(x.gname)}${ready(x)&&x.kind!='supply'&&x.kind!='bandit'&&x.kind!='parcel'?', go back to them':''}</small></div>`).join(''):'<p class="hint">Villagers with a red ! above their heads need help. Notice boards in other towns post tasks too.</p>');
+ const n=ACH.filter(a=>S.ach&&S.ach[a[0]]).length;o+=`<h3>Deeds (${n} of ${ACH.length})</h3><div class="deeds">`+ACH.map(([id,t,d,,pts])=>{const on=S.ach&&S.ach[id];return`<div class="deed ${on?'on':''}" title="${esc(d)}"><b>${on?'&#9733;':'&#9734;'} ${esc(t)}</b><small>${esc(d)} (+${pts})</small></div>`}).join('')+'</div>';
+ return o}
+function peopleP(){const ps=Object.values(S.people||{});let o=`<h2>Residents</h2><p class="hint">${ps.length} people you know of. Click a villager in town to talk.</p>`;
+ if(!ps.length)return o+'<p>No one has moved in yet. Houses fill as rice and work arrive.</p>';
+ ps.sort((a,b)=>(b.met?1:0)-(a.met?1:0)||(b.mood||0)-(a.mood||0));
+ return o+'<div class="folk">'+ps.map(p=>{const q=questOf(p),off=!q&&offerFor(p),hm=p.home&&bld(p.home);return`<div class="fk"><img src="${por(p)}" alt=""><div><b>${esc(p.name)}</b>${off?' <span class="bad">!</span>':''}<br><small>${esc(p.job)}, ${esc(p.temper)}${hm?', '+(hm.y<14?'north':'south')+' side':', moved away'}${p.hired?', <b>your '+p.hired+'</b>':''}${p.met?'':', not yet met'}</small>${bar(p.mood||0,p.mood>60?'#4f9a52':p.mood>35?'#e0a63a':'#c2412d')}${q?'<small>Errand: '+esc(q.ask)+'</small>':''}</div></div>`}).join('')+'</div>'}
 function matLine(b,j=b.site){return Object.entries(j.need).map(([g,n])=>`${GN[g]} ${j.have[g]||0}/${n}`).join(', ')}
 function crewLine(b){const n=builders.filter(w=>w.job==b.id&&w.st=='work').length,c=builders.filter(w=>w.job==b.id).length;return n?n+' at work':c?c+' on the way':builders.length?'Waiting for a free builder':'No builders. Hire some from among your people.'}
 function here(){if(ui.tool){const d=B[ui.tool];return`<h2>${esc(d.n)}</h2><p>${esc(d.d)}</p>`+row('Cost',fmt(cost(ui.tool))+' cash')+(d.mat?row('Materials',Object.entries(d.mat).map(([g,n])=>n+' '+GN[g]).join(', ')):'')+(d.w?row('Workers',d.w):'')+(d.in?row('Uses',Object.entries(d.in).map(([g,n])=>n+' '+GN[g]).join(' + ')):'')+(d.out?row('Makes',GN[d.out]):'')+(d.need?row('Unlocks at',needOf(ui.tool)+' people',pop()<needOf(ui.tool)?'bad':'ok'):'')+'<p class="hint">Porters will carry the materials to the site. Right-click or Esc to stop.</p>'}
@@ -84,6 +101,8 @@ function townP(tw){const idx=TOWNS.indexOf(tw);let h=`<h2>${esc(tw.n)}</h2><p>${
  if(tw.home)return h+`<p><button class="btn red" data-act="enter">Enter Qingshui</button></p>`;
  if(tw.jin){return h+'<p class="bad">Jin banners fly over the walls.</p>'+(tw.act.includes('recapture')?`<p><button class="btn red" data-act="deed" data-a="recapture">Storm the walls (strength ${S.path=='wu'?700:1000})</button></p>`:'')}
  h+='<h3>Market</h3><table><tr><th>Good</th><th>Price</th><th>Carried</th><th></th></tr>'+GOODS.filter(g=>!['water','clay','mulb','leaves','cocoon'].includes(g)).map(g=>`<tr><td>${GN[g]}${tw.pro&&tw.pro.includes(g)?' <small class="ok">cheap</small>':tw.dem&&tw.dem.includes(g)?' <small class="bad">wanted</small>':''}</td><td>${priceAt(tw,g)}</td><td>${S.cargo[g]||0}</td><td><button class="mini" data-act="buy" data-g="${g}">Buy 5</button><button class="mini" data-act="sell" data-g="${g}" ${(S.cargo[g]||0)>=5?'':'disabled'}>Sell 5</button></td></tr>`).join('')+'</table>'+row('Cargo',cargoUsed()+' / '+cargoCap());
+ {const hq=qHere(tw),bq=boardFor(tw);if(hq.length||bq){h+='<h3>Notice board</h3>';for(const q of hq)h+=`<p>${esc(q.ask)}<br><button class="btn red" data-act="qfin" data-q="${q.id}">${q.kind=='letter'||q.kind=='parcel'?'Deliver it':'Report and hand over'}</button></p>`;
+  if(bq)h+=`<p>${esc(bq.text)}<br><small>${esc(bq.ask)} Reward: ${bq.rw.coin} cash, ${STATS[bq.rw.stat].n} +${bq.rw.xp}.</small><br><button class="btn" data-act="qboard">Take the task</button></p>`}}
  const acts={court:'Present gifts at court (100)',lecture:'Lecture at the academy',escort:'Hire 10 biaoju escorts (120)',merc:'Hire 10 mercenaries (250, 12 a month)'};h+='<h3>Here you can</h3>'+tw.act.filter(a=>acts[a]).map(a=>`<button class="btn" data-act="deed" data-a="${a}">${acts[a]}</button>`).join(' ');
  if(tw.own){const own=S.towns.includes(idx);h+='<h3>Allegiance</h3>'+(own?'<p class="ok">This town answers to you. It pays '+tw.inc+' a month and adds '+tw.def+' to your defence.</p>':Object.keys(MODE).map(m=>{const pr=priceOf(tw.c,m);return`<button class="btn" data-act="win" data-m="${m}" ${have(m)>=pr?'':'disabled'}>${MODE[m].v} it: ${fmt(pr)} ${MODE[m].u}</button>`}).join(' '))}
  if(tw.cap){const can=S.rank>=3&&S.towns.length>=3;h+='<h3>The Dragon Throne</h3><p>'+(can?'The throne is within reach.':'Reach the fourth rank of your path and hold three towns.')+'</p>'+Object.keys(THRONE).map(m=>{const pr=Math.ceil(THRONE[m][0]*(S.path==MODE[m].p?.6:1));return`<div style="margin:4px 0"><button class="btn ${can?'red':''}" data-act="throne" data-m="${m}" ${can&&have(m)>=pr?'':'disabled'}>${THRONE[m][1]}: ${fmt(pr)} ${MODE[m].u}</button></div>`}).join('')}
@@ -137,6 +156,8 @@ export function initUI(start){
   else if(a=='win')msg=winTown(TOWNS.indexOf(tw),b.dataset.m)||'It is done.';
   else if(a=='throne')msg=throne(b.dataset.m);
   else if(a=='enter')bus.emit('enterTown');
+  else if(a=='qboard'){const q=boardFor(tw);if(q){takeBoard(tw,q);msg='Task taken: '+q.ask}}
+  else if(a=='qfin'){const q=active().find(x=>x.id==+b.dataset.q);if(q)msg=finishHere(q,tw)}
   else if(a=='goto'){const p=realmPath([S.hero.rx,S.hero.ry],[+b.dataset.x,+b.dataset.y]);if(ui.mode!='realm')bus.emit('leaveTown');if(p){hero.path=p;hero.k=0}else msg='No road there from here yet.'}
   else if(a=='zone'){const z=ZONES.find(z=>z.id==+b.dataset.z);battleModal(z.n,{k:z.k,str:z.str,loot:z.loot},()=>{S.zones[z.id]=1;S.cleared++;for(const c of S.town.t)if(c.wild==z.id)c.wild=0;log('You cleared the '+z.n.toLowerCase()+'. Its stone and timber are yours.');ranks();bus.emit('ground')});return}
   else if(a=='lair'){const L=LAIRS.find(l=>l.id==b.dataset.l);bus.emit('lair',L);return}

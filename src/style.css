@@ -67,3 +67,13 @@ aside{background:linear-gradient(rgba(244,236,214,.0),rgba(244,236,214,0)),var(-
 .talk{display:flex;gap:14px;align-items:flex-start}.tk-por{flex:none;width:128px;height:140px;background:linear-gradient(#d9e6d0,#b9cfae);border:3px solid var(--edge);border-radius:8px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
 .tk-por img{width:128px;height:140px;image-rendering:pixelated}.tk-body{flex:1}.tk-meta{font-size:13px;text-transform:none}.tk-mood{font-size:13px;margin:4px 0}.tk-say p{font-size:16px;color:var(--ink)!important;font-weight:700;margin:6px 0;background:var(--panel2);border:2px solid var(--line);border-radius:6px;padding:6px 8px}
 @media(max-width:560px){.talk{flex-direction:column;align-items:center}}
+/* hero and residents ledgers */
+.virt{margin:6px 0;display:grid;grid-template-columns:auto 1fr auto;gap:2px 6px;align-items:center}
+.virt b{font-family:'Noto Serif SC',serif;font-size:18px;color:#8a2420}.virt .lvl{font-weight:700;color:#5a3a22}
+.virt .bar{grid-column:1/4;width:100%}.virt small{grid-column:1/4;color:#6b5a48}
+.deeds{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.deed{border:1px solid #d8c8a0;border-radius:4px;padding:4px 6px;opacity:.55;background:#f6efdc}
+.deed.on{opacity:1;border-color:#e0a63a;background:#fff4d6}.deed b{display:block;font-size:12px}.deed small{font-size:11px;color:#6b5a48}
+.folk{display:flex;flex-direction:column;gap:6px}.fk{display:flex;gap:8px;align-items:center;border-bottom:1px dashed #d8c8a0;padding-bottom:5px}
+.fk img{width:44px;height:44px;image-rendering:pixelated;background:#e8dcc0;border-radius:4px}.fk div{flex:1}.fk .bar{width:100%;display:block;margin-top:2px}
+.tabs button{padding:6px 4px;font-size:12.5px;flex:1}

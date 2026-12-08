@@ -1,6 +1,7 @@
 // life.js: the town's everyday bustle. Townsfolk run errands between doors, stop to chat, shop at the market and
 // sip tea; guards stand at the yamen gate; a hawker calls his wares; children play; hens peck; a dog roams;
 // sampans pole along the river and canal; chimney smoke rises and birds cross the sky.
+import {offerFor} from './quests.js';
 import {S} from './state.js';
 import {T} from './art.js';
 import {face} from './chars.js';
@@ -65,6 +66,7 @@ export default class Life{
   // neighbours who stop near each other strike up a chat
   this.scanT-=dt;if(this.scanT<=0){this.scanT=.8;const idle=this.folk.filter(f=>f.wait>0&&!f.bub&&f.img.visible&&!f.talking);for(let i=0;i<idle.length;i++)for(let j=i+1;j<idle.length;j++){const A=idle[i],B=idle[j];if(Math.hypot(A.x-B.x,A.y-B.y)<40&&Math.random()<.5){this.say(A,rnd(BUBBLES));B.wait=Math.max(B.wait,2);setTimeout(()=>{if(B.img.active)this.say(B,rnd(BUBBLES))},900);A.lx=B.x-A.x;A.ly=B.y-A.y;B.lx=A.x-B.x;B.ly=A.y-B.y}}
    // the odd passer-by calls out at random
+   for(const f of this.folk)if(!f.bub&&f.img.visible&&!f.talking&&offerFor(f.person)&&Math.random()<.5)this.say(f,'bang',1.4);
    const w=this.folk.filter(f=>!f.bub&&f.path.length&&f.img.visible);if(w.length&&Math.random()<.25)this.say(rnd(w),rnd(['dots','note','bang']),1.6)}
   // ---- guards, hens, dog, kids ----
   for(const e of this.extra){e.t-=dt;

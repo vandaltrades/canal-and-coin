@@ -1,4 +1,5 @@
 // TownScene: draws your town and lets you walk it, enter halls, and plan buildings
+import {active,questTick,offerFor} from '../quests.js';
 import Phaser from 'phaser';
 import {S,bus} from '../state.js';
 import {B,GOODS} from '../data.js';
@@ -123,7 +124,10 @@ export default class TownScene extends Phaser.Scene{
  talkTo(f){const open=()=>{f.talking=1;f.lx=this.hp.x-f.x;f.ly=this.hp.y-f.y;this.lastMv=[f.x-this.hp.x,f.y-this.hp.y];ui.talk(f.person,()=>{f.talking=0;f.wait=1})};
   if(Math.hypot(f.x-this.hp.x,f.y-this.hp.y)<44){open();return}f.talking=1;const tx=Math.floor(f.x/T),ty=Math.floor((f.y-4)/T);const path=this.pathTo(tx,ty);if(path){this.hpath=path.slice(0,-1);if(!this.hpath.length){open();return}this.onArrive=open;this.cameras.main.startFollow(this.heroC,true,.12,.12)}else{f.talking=0;ui.toast('You cannot reach them from here')}}
  // ---------- frame ----------
- update(time,delta){if(this.dead)return;const dt=Math.min(.1,delta/1000);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
+ questDraw(time){this.qimg=this.qimg||{};const want={};for(const q of active())if(q.kind=='find'&&!q.found){want[q.id]=1;let im=this.qimg[q.id];if(!im)im=this.qimg[q.id]=this.add.image(q.x*T+16,q.y*T+20,'q_spark0').setDepth(q.y*T+30);im.setTexture('q_spark'+(Math.floor(time/300)%2)).setAlpha(.6+.4*Math.sin(time/200))}
+  for(const id in this.qimg)if(!want[id]){this.qimg[id].destroy();delete this.qimg[id]}
+  questTick(Math.floor(this.hp.x/T),Math.floor((this.hp.y-4)/T))}
+ update(time,delta){if(this.dead)return;const dt=Math.min(.1,delta/1000);this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
   if(time>4000&&!realmReady()){realmStart(this.textures);realmStep(7)}
   if(this.dirtyR){for(const e of this.dirtyR)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3);this.dirtyR=null;this.syncTrees()}if(this.treesDirty){this.treesDirty=0;this.syncTrees()}
   this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
