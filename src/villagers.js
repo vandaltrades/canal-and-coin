@@ -1,0 +1,60 @@
+// villagers.js: every townsperson is generated from a seed: face, hair, build, clothes, name, trade and temper.
+// Song naming: men often went by birth order (Dalang, Erlang, Sanlang...), women by Erniang, Sanniang and so on,
+// alongside proper given names. Clothes use the period's affordable dyes: indigo, ochre, madder, tea-brown, grey, undyed.
+import {chibi} from './chars.js';
+import {S} from './state.js';
+
+const R=seed=>{let s=(seed*2654435761)>>>0||1;return()=>{s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return s/4294967296}};
+const pick=(g,a)=>a[Math.floor(g()*a.length)];
+const SURN=['Wang','Li','Zhang','Liu','Chen','Yang','Zhao','Huang','Zhou','Wu','Xu','Sun','Hu','Zhu','Gao','Lin','He','Guo','Ma','Luo','Song','Zheng','Xie','Han','Tang','Feng','Yu','Dong','Xiao','Cheng','Cao','Yuan','Deng','Fu','Shen','Lu','Jiang','Cai','Jia','Ding','Wei','Xue','Ye','Yan','Pan','Du','Dai','Xia','Zhong','Tian'];
+const MALE=['Dalang','Erlang','Sanlang','Silang','Wulang','Liulang','Qilang','Bao','Shun','Fu','Gui','Heng','Jian','Kang','Ming','Qiang','Rui','Tai','Wen','Xiang','Yi','Zhen','Cheng','De','Hai','Lin','Song','Tao','Yong','Zhong'];
+const FEMALE=['Daniang','Erniang','Sanniang','Siniang','Wuniang','Liuniang','Qiniang','Lan','Mei','Ying','Hua','Xiu','Yu','Zhu','Qiao','Yan','Fang','Jin','Lian','Ping','Rong','Shu','Ting','Wan','Xia','Yun','Zhen','Hong','Li','Ning'];
+const SKIN=[0,0,1,1,1,2];
+const HAIR=['#1d140e','#241812','#2a1a10','#33221a','#3a2418','#4a2a18'];
+const GREY=['#8a8a88','#a8a8a4','#c8c8c2','#6a6a68'];
+const DYE=['#3b5590','#2f4a7a','#5a7a9a','#c9a46a','#b8863a','#a8463a','#8a3a2a','#7a5a3a','#6b4430','#8a8a7a','#6a6a62','#d8ccb0','#e8dcc4','#4f7a52','#5f7f6a','#7a6a8a','#a87a5a','#5f7f8a'];
+const TROUS=['#3a2a20','#2a2a2a','#4a3a2a','#3a3a44','#5a4a3a'];
+export const JOBS=['farmer','porter','woodcutter','potter','weaver','fisher','carpenter','tea picker','peddler','cook','scribe','boatman','herbalist','smith','washerwoman','monk','nun','student','widow','idler'];
+const TEMPER=['cheerful','grumpy','shy','proud','pious','greedy','kind','nervous','gossipy','brave'];
+
+export function genPerson(seed){const g=R(seed+11);const female=g()<.48,age=g()<.12?'elder':g()<.1?'youth':'adult',elder=age=='elder';
+ const sur=pick(g,SURN),given=pick(g,female?FEMALE:MALE);const hair=elder?pick(g,GREY):pick(g,HAIR);
+ const robe=pick(g,DYE);let beizi=null;if(female&&g()<.6){beizi=pick(g,DYE);if(beizi==robe)beizi=null}
+ const style=female?pick(g,['bun','bun','twin','coil','long','tail']):pick(g,['top','top','top','short','bald','tail']);
+ const hat=female?(g()<.15?'band':null):pick(g,[null,null,'bamboo','band','soft','jin',null]);
+ const look={skin:pick(g,SKIN),hair,style:style=='short'?'top':style,fringe:pick(g,['mid','side','part']),robe,beizi,trim:g()<.5?pick(g,DYE):null,legs:pick(g,TROUS),
+  len:female?(g()<.7?'long':'knee'):pick(g,['short','short','knee','long']),hat:style=='bald'&&!hat?null:hat,belt:!female||g()<.4,beltc:pick(g,['#2a1a10','#6b4430','#8a2420']),
+  face:pick(g,['round','round','long','wide']),eyes:pick(g,['big','big','dot','narrow','smile','sleepy','wide']),brow:pick(g,[null,'thin','thick','angry','worried','thin']),
+  mouth:pick(g,['flat','smile','smile','open','frown']),beard:!female&&(elder||g()<.35)?pick(g,['mustache','goatee','full','long']):null,elder,
+  pin:pick(g,['#e0a63a','#c2412d','#7fc8a0','#ffffff']),mole:g()<.12?pick(g,[7,16]):0,blush:female||g()<.4,basket:g()<.15};
+ if(style=='bald')look.style='bald';
+ const job=elder?pick(g,['widow','monk','herbalist','scribe','idler','farmer']):pick(g,JOBS);
+ return{seed,name:sur+' '+given,female,age,job,temper:pick(g,TEMPER),look}}
+
+// textures are built lazily the first time a person is seen
+const made=new Set();
+export function ensureTex(scene,key,look){if(made.has(key)&&scene.textures.exists('c_'+key+'_downi'))return;const F=chibi(look);for(const f in F){const k='c_'+key+'_'+f;if(!scene.textures.exists(k))scene.textures.addCanvas(k,F[f])}made.add(key)}
+export function portrait(look){const F=chibi(look);return F.downi.toDataURL()}
+
+// the people of your town: one record per visible resident, kept in the save
+export function residents(houses){S.people=S.people||{};const out=[];for(const h of houses){if(!h.p)continue;const n=Math.min(4,Math.ceil(h.p/7));for(let i=0;i<n;i++){const id=h.id*10+i;if(!S.people[id]){const p=genPerson(id*7919+(S.seed||1));S.people[id]={id,home:h.id,name:p.name,job:p.job,temper:p.temper,mood:55+Math.floor(Math.random()*20),met:0,gift:0,seed:p.seed}}out.push(S.people[id])}}return out}
+export function lookOf(p){return genPerson(p.seed).look}
+// visitors wander through even an empty town: peddlers, pilgrims, farmhands from nearby hamlets
+export function visitor(i){const seed=900000+i*7717+(S.seed||1);const p=genPerson(seed);return{id:'x'+i,home:null,name:p.name,job:i%3==0?'peddler':i%3==1?'pilgrim':'farmhand',temper:p.temper,mood:60,met:0,seed}}
+
+// ---- what people say: shaped by their temper, their trade and the state of the town ----
+const OPEN={cheerful:['A fine day, prefect!','Ha! Good to see you about.'],grumpy:['What now?','Hmph. Another official.'],shy:['Oh! Prefect... good day.','...Yes?'],proud:['You may address me.','I am busy, but speak.'],
+ pious:['May the Buddha keep you.','Peace upon your house, prefect.'],greedy:['Have you come with silver?','Prices are terrible, you know.'],kind:['Have you eaten yet, prefect?','You look tired. Rest a little.'],
+ nervous:['Is something wrong?','I paid my tax, I swear it!'],gossipy:['Have you heard?','Come close, I know something.'],brave:['Need a strong arm, prefect?','I fear no bandit.']};
+const JOBLINE={farmer:'The paddies want water and hands.',porter:'My shoulders ache, but the pole pays.',woodcutter:'The good timber is up in the hills, where the tiger walks.',potter:'Give me clay and a hot kiln and I will give you roof tiles.',
+ weaver:'Silk from Qingshui could sell in Lin\'an, if we had the worms.',fisher:'The river is generous this season.',carpenter:'I could raise a house in a month, with planks and a crew.',
+ 'tea picker':'The best leaves come before the Qingming rains.',peddler:'Needles, combs, almanacs! Buy something, prefect?',cook:'Rice is dear. People notice.',scribe:'I write letters for those who cannot.',
+ boatman:'The Grand Canal carries everything, if the tolls allow.',herbalist:'Summer fevers are coming. Keep wells clean.',smith:'Iron is scarce since the north fell.',washerwoman:'Everyone\'s secrets come out in the wash.',
+ monk:'The temple bell would steady this town.',nun:'Alms for the temple, prefect?',student:'I am studying for the prefectural exam.',widow:'My son went north with the army.',idler:'Nothing to do but watch the boats.',pilgrim:'I walk to the temple at Lin\'an.',farmhand:'I come in from the hamlets to sell greens.'};
+export function talkLine(p,ctx){const L=[];const op=OPEN[p.temper]||OPEN.cheerful;L.push(op[(p.met+p.id.toString().length)%op.length]);
+ if(ctx.famine)L.push('There is not enough rice. Children go hungry.');else if(ctx.jin>60)L.push('They say the Jin are massing across the Huai. Will you protect us?');
+ else if(!ctx.tiger)L.push('Nobody dares go into the tiger hills for stone or timber.');else if(p.mood<40)L.push('Life is hard here. Something must change.');else L.push(JOBLINE[p.job]||JOBLINE.idler);
+ return L}
+export function newsLine(p,ctx){const N=[];if(!ctx.tiger)N.push('A tiger took a goat by the western hills. The woodcutters stay away.');if(!ctx.bandit)N.push('Bandits camp in the southern woods. Travellers pay them or bleed.');
+ if(ctx.jin>40)N.push('Refugees from the north say the Jin cavalry ride without rest.');N.push('In Lin\'an they say the court has made peace with the Jin, and General Yue is in prison.','A merchant from Quanzhou paid double for porcelain last month.','The teahouse keeper hears everything first.');
+ return N[(p.met*3+p.seed)%N.length]}

@@ -4,7 +4,8 @@
 import {S} from './state.js';
 import {T} from './art.js';
 import {face} from './chars.js';
-import {W,H,at,isW,blds,done,door,roadPath,pop} from './town.js';
+import {W,H,at,isW,blds,done,door,roadPath,pop,bld} from './town.js';
+import {residents,visitor,ensureTex,lookOf} from './villagers.js';
 
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const BUBBLES=['dots','dots','note','heart','coin','tea','bang'];
@@ -26,27 +27,39 @@ export default class Life{
   this.boats.push({img,lane,k:dir>0?0:lane.length-1,dir,f:Math.random(),spd:.25+Math.random()*.15,canal})}
  roads(){if(this.roadsAt>0&&this.t-this.roadsAt<8)return this.rd;this.roadsAt=this.t;this.rd=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(at(x,y).road)this.rd.push([x,y]);
   this.poi=[];for(const b of blds()){if(!done(b))continue;const d=door(b);if(!d)continue;const w=b.k=='market'||b.k=='teahouse'?4:b.k=='house'?1:2;for(let i=0;i<w;i++)this.poi.push({d,b})}return this.rd}
- want(){return Math.max(10,Math.min(42,Math.floor(pop()/6)+8))}
- newFolk(){const rd=this.roads();if(!rd.length)return null;const[x,y]=rnd(rd);const r=Math.floor(Math.random()*7);
-  const img=this.sc.add.image(x*T+16,y*T+24,'c_folk'+r+'_downi').setOrigin(.5,1);return{x:x*T+16,y:y*T+22,tile:[x,y],path:[],wait:Math.random()*3,r,img,spd:34+Math.random()*16,lane:(Math.random()-.5)*14,bub:null,bt:0,vx:0,vy:0,walkT:Math.random()*999}}
- pick(f){const rd=this.roads();let goal;if(this.poi.length&&Math.random()<.7){goal=rnd(this.poi)}else goal={d:rnd(rd)};const p=roadPath(f.tile,goal.d);if(p&&p.length>1){f.path=p.slice(1);f.goal=goal}else f.wait=1+Math.random()*2}
+ // the cast: every resident of a finished house, plus a few visitors passing through
+ cast(){const res=residents(blds().filter(b=>b.k=='house'&&done(b)));const nv=Math.max(4,10-Math.floor(res.length/2));const vis=[];for(let i=0;i<nv;i++)vis.push(visitor(i));return res.concat(vis)}
+ spawn(person){const rd=this.roads();if(!rd.length)return null;let start=null;const h=person.home&&bld(person.home);if(h){const d=door(h);if(d)start=d}if(!start)start=rnd(rd);
+  const key='v'+person.id;ensureTex(this.sc,key,lookOf(person));const[x,y]=start;const img=this.sc.add.image(x*T+16,y*T+22,'c_'+key+'_downi').setOrigin(.5,1);
+  return{person,key,x:x*T+16,y:y*T+22,tile:[x,y],path:[],wait:Math.random()*2,img,spd:32+Math.random()*18,lane:(Math.random()-.5)*14,bub:null,bt:0,vx:0,vy:0,walkT:Math.random()*999,inside:0}}
+ pick(f){const rd=this.roads();const h=f.person.home&&bld(f.person.home);let goal;
+  if(h&&Math.random()<.3){const d=door(h);if(d)goal={d,home:1}}if(!goal){if(this.poi.length&&Math.random()<.7)goal=rnd(this.poi);else goal={d:rnd(rd)}}
+  const p=roadPath(f.tile,goal.d);if(p&&p.length>1){f.path=p.slice(1);f.goal=goal}else if(goal.home&&p){f.goal=goal;f.inside=4+Math.random()*8;f.img.setVisible(false)}else f.wait=1+Math.random()*2}
+ // who is under the pointer?
+ at(wx,wy){let best=null,bd=1e9;for(const f of this.folk){if(!f.img.visible)continue;const dx=wx-f.x,dy=wy-(f.y-14);const d=Math.abs(dx)*1.2+Math.abs(dy);if(Math.abs(dx)<12&&Math.abs(dy)<18&&d<bd){bd=d;best=f}}return best}
  say(f,k,secs=2.2){if(f.bub)f.bub.destroy();f.bub=this.sc.add.image(f.x,f.y-34,'l_b_'+k).setOrigin(.5,1).setDepth(9e5-1);f.bt=secs}
  update(dt,time){const sc=this.sc;this.t+=dt;
   // ---- townsfolk ----
-  const want=this.want();while(this.folk.length<want){const f=this.newFolk();if(!f)break;this.folk.push(f)}while(this.folk.length>want){const f=this.folk.pop();f.img.destroy();if(f.bub)f.bub.destroy()}
+  this.castT=(this.castT||0)-dt;if(this.castT<=0){this.castT=2;const cast=this.cast(),ids=new Set(cast.map(p=>p.id));
+   for(let i=this.folk.length-1;i>=0;i--){const f=this.folk[i];if(!ids.has(f.person.id)){f.img.destroy();if(f.bub)f.bub.destroy();this.folk.splice(i,1)}}
+   const have=new Set(this.folk.map(f=>f.person.id));for(const p of cast)if(!have.has(p.id)){const f=this.spawn(p);if(f)this.folk.push(f)}}
   for(const f of this.folk){if(f.bub){f.bt-=dt;f.bub.setPosition(Math.round(f.x),Math.round(f.y-30));if(f.bt<=0){f.bub.destroy();f.bub=null}}
+   if(f.talking){f.img.setTexture(face(f.key,f.lx||0,f.ly||1,false,0).k).setFlipX(face(f.key,f.lx||0,f.ly||1,false,0).flip);continue}
+   if(f.inside>0){f.inside-=dt;if(f.inside<=0){f.img.setVisible(true);f.wait=.5}continue}
    let tvx=0,tvy=0;
    if(f.wait>0){f.wait-=dt;if(f.wait<=0&&!f.path.length)this.pick(f)}
-   else if(f.path.length){const[tx,ty]=f.path[0];const last=f.path.length==1;if(last&&f.jx==null){f.jx=(Math.random()-.5)*22;f.jy=(Math.random()-.5)*10}const gx=tx*T+16+(last?f.jx:f.lane*(ty!=f.tile[1]?1:0)),gy=ty*T+22+(last?f.jy:f.lane*.5*(tx!=f.tile[0]?1:0));const dx=gx-f.x,dy=gy-f.y,d=Math.hypot(dx,dy);
-    if(d<4){f.tile=[tx,ty];f.path.shift();if(!f.path.length)f.jx=f.jy=null;if(!f.path.length){f.wait=2+Math.random()*5;const b=f.goal&&f.goal.b;if(b){if(b.k=='market')this.say(f,Math.random()<.6?'coin':'dots');else if(b.k=='teahouse')this.say(f,'tea');else if(Math.random()<.3)this.say(f,'dots')}}}
+   else if(f.path.length){const[tx,ty]=f.path[0];const last=f.path.length==1;if(last&&f.jx==null){f.jx=f.goal&&f.goal.home?0:(Math.random()-.5)*22;f.jy=f.goal&&f.goal.home?-4:(Math.random()-.5)*10}const gx=tx*T+16+(last?f.jx:f.lane*(ty!=f.tile[1]?1:0)),gy=ty*T+22+(last?f.jy:f.lane*.5*(tx!=f.tile[0]?1:0));const dx=gx-f.x,dy=gy-f.y,d=Math.hypot(dx,dy);
+    if(d<4){f.tile=[tx,ty];f.path.shift();if(!f.path.length){f.jx=f.jy=null;f.wait=2+Math.random()*5;const g=f.goal||{},b=g.b;
+     if(g.home){f.inside=5+Math.random()*10;f.img.setVisible(false);f.vx=f.vy=0}
+     else if(b){if(b.k=='market')this.say(f,Math.random()<.6?'coin':'dots');else if(b.k=='teahouse')this.say(f,'tea');else if(Math.random()<.3)this.say(f,'dots')}}}
     else{tvx=dx/d*f.spd;tvy=dy/d*f.spd}}
    else this.pick(f);
    const a=Math.min(1,dt*8);f.vx+=(tvx-f.vx)*a;f.vy+=(tvy-f.vy)*a;f.x+=f.vx*dt;f.y+=f.vy*dt;const sp=Math.hypot(f.vx,f.vy);f.walkT+=dt*1000*Math.max(.5,sp/45);
-   const fr=face('folk'+f.r,f.vx||f.lx||0,f.vy||f.ly||1,sp>8,f.walkT);if(sp>8){f.lx=f.vx;f.ly=f.vy}f.img.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(f.x),Math.round(f.y)).setDepth(f.y)}
+   const fr=face(f.key,f.vx||f.lx||0,f.vy||f.ly||1,sp>8,f.walkT);if(sp>8){f.lx=f.vx;f.ly=f.vy}f.img.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(f.x),Math.round(f.y)).setDepth(f.y)}
   // neighbours who stop near each other strike up a chat
-  this.scanT-=dt;if(this.scanT<=0){this.scanT=.8;const idle=this.folk.filter(f=>f.wait>0&&!f.bub);for(let i=0;i<idle.length;i++)for(let j=i+1;j<idle.length;j++){const A=idle[i],B=idle[j];if(Math.hypot(A.x-B.x,A.y-B.y)<40&&Math.random()<.5){this.say(A,rnd(BUBBLES));B.wait=Math.max(B.wait,2);setTimeout(()=>{if(B.img.active)this.say(B,rnd(BUBBLES))},900);A.lx=B.x-A.x;A.ly=B.y-A.y;B.lx=A.x-B.x;B.ly=A.y-B.y}}
+  this.scanT-=dt;if(this.scanT<=0){this.scanT=.8;const idle=this.folk.filter(f=>f.wait>0&&!f.bub&&f.img.visible&&!f.talking);for(let i=0;i<idle.length;i++)for(let j=i+1;j<idle.length;j++){const A=idle[i],B=idle[j];if(Math.hypot(A.x-B.x,A.y-B.y)<40&&Math.random()<.5){this.say(A,rnd(BUBBLES));B.wait=Math.max(B.wait,2);setTimeout(()=>{if(B.img.active)this.say(B,rnd(BUBBLES))},900);A.lx=B.x-A.x;A.ly=B.y-A.y;B.lx=A.x-B.x;B.ly=A.y-B.y}}
    // the odd passer-by calls out at random
-   const w=this.folk.filter(f=>!f.bub&&f.path.length);if(w.length&&Math.random()<.25)this.say(rnd(w),rnd(['dots','note','bang']),1.6)}
+   const w=this.folk.filter(f=>!f.bub&&f.path.length&&f.img.visible);if(w.length&&Math.random()<.25)this.say(rnd(w),rnd(['dots','note','bang']),1.6)}
   // ---- guards, hens, dog, kids ----
   for(const e of this.extra){e.t-=dt;
    if(e.k=='guard'){if(e.t<=0){e.t=3+Math.random()*5;const d=Math.random();e.img.setTexture(d<.6?'c_soldier_downi':'c_soldier_sidei').setFlipX(e.o<0?d>.8:d<.8)}}

@@ -6,7 +6,7 @@ import {ZONES} from './town.js';
 
 export function newGame(path){reset({v:2,path,rank:0,coin:path=='fu'?1200:800,happy:60,tax:.1,infl:0,inf:0,jin:10,inv:0,towns:[],m:2,y:1142,price:{...BASE},
  exp:{tea:true,silk:true,porcelain:true,salt:true,wine:true},keep:10,imp:false,notes:0,log:[],goals:{},made:{},rep:{people:50,court:50,merch:50,outlaw:30},
- party:{yamen:5,biaoju:0,bjT:0,merc:0,army:0},hero:{mode:'town',x:24,y:14,rx:41,ry:35,bonus:0},cargo:{},cd:{},wins:0,cleared:0,jinBeaten:0,zones:{},lairs:{},traded:0,tribs:0,mt:0});
+ party:{yamen:5,biaoju:0,bjT:0,merc:0,army:0},hero:{mode:'town',x:24,y:14,rx:41,ry:35,bonus:0},cargo:{},cd:{},wins:0,cleared:0,jinBeaten:0,zones:{},lairs:{},traded:0,tribs:0,mt:0});S.seed=(Math.random()*1e9)|0;
  newTown();log('You arrive in Qingshui as a '+PATHS[path].n.toLowerCase()+' and its new prefect. The Jin hold the north.');save()}
 
 export const tnow=()=>S.y*12+S.m;

@@ -111,10 +111,14 @@ export default class TownScene extends Phaser.Scene{
   if(ui.tool&&p.button==0&&DRAG[ui.tool]){const key=t.x+','+t.y;if(key!=this.painting){this.painting=key;place(ui.tool,t.x,t.y);ui.refresh()}return}
   if(Math.abs(dx)+Math.abs(dy)>6){this.dragStart.moved=1;this.cameras.main.stopFollow();this.cameras.main.setScroll(this.dragStart.sx-dx/this.cameras.main.zoom,this.dragStart.sy-dy/this.cameras.main.zoom)}}
  up(p){const ds=this.dragStart;this.dragStart=null;this.painting=null;if(!ds||ds.moved||ui.modalOpen)return;if(ui.tool){if(p.button==2)ui.setTool(null);return}
+  const w=this.cameras.main.getWorldPoint(p.x,p.y),who=this.life&&this.life.at(w.x,w.y);if(who){this.talkTo(who);return}
   const t=this.tile(p),c=at(t.x,t.y);if(!c)return;
   if(c.wild){const z=ZONES.find(z=>z.id==c.wild);ui.show({type:'zone',z});return}
   if(c.bi>=0){const b=bld(c.bi);ui.show({type:'building',id:b.id});if(BIG[b.k]&&!b.site){const dx=b.x+Math.floor(b.w/2),dy=b.y+b.h;const path=this.pathTo(dx,dy);if(path){this.hpath=path.concat([[dx,dy-1],[dx,dy-2]].filter(([x,y])=>at(x,y)&&at(x,y).bi==b.id))}}return}
   const path=this.pathTo(t.x,t.y);if(path){this.hpath=path;this.cameras.main.startFollow(this.heroC,true,.15,.15)}ui.show({type:'tile',x:t.x,y:t.y})}
+ // walk up to a villager and speak with them
+ talkTo(f){const open=()=>{f.talking=1;f.lx=this.hp.x-f.x;f.ly=this.hp.y-f.y;this.lastMv=[f.x-this.hp.x,f.y-this.hp.y];ui.talk(f.person,()=>{f.talking=0;f.wait=1})};
+  if(Math.hypot(f.x-this.hp.x,f.y-this.hp.y)<44){open();return}f.talking=1;const tx=Math.floor(f.x/T),ty=Math.floor((f.y-4)/T);const path=this.pathTo(tx,ty);if(path){this.hpath=path.slice(0,-1);if(!this.hpath.length){open();return}this.onArrive=open;this.cameras.main.startFollow(this.heroC,true,.12,.12)}else{f.talking=0;ui.toast('You cannot reach them from here')}}
  // ---------- frame ----------
  update(time,delta){if(this.dead)return;const dt=Math.min(.1,delta/1000);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
   if(time>4000&&!realmReady()){realmStart(this.textures);realmStep(7)}

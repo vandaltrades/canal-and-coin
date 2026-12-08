@@ -3,6 +3,7 @@ import {S,bus,save,log} from './state.js';
 import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP} from './data.js';
 import {BLD,SP,BIG} from './art.js';
 import {titleHTML,startTitle,CHIP,GROUPS} from './menu.js';
+import {genPerson,portrait,talkLine,newsLine} from './villagers.js';
 import {pop,count,totals,storeCap,cost,needOf,bld,blds,porters,door,ZONES,at,porterTarget} from './town.js';
 import {strength,partyCap,armyOpen,defense,jinPower,cargoCap,cargoUsed,fight,ranks,GOALS,tnow,pickTale,resolve,TALES,PETITIONS,newGame} from './game.js';
 import {heroTown,priceAt,trade,load,MODE,priceOf,have,winTown,deed,throne,THRONE,hero,removeBand,ENEMY,realmPath} from './realm.js';
@@ -21,6 +22,11 @@ export const ui={zoom:2,tool:null,plan:false,modalOpen:false,ctx:null,tab:'here'
  refresh(){top();pane();tabs()},
  modal(html){$('#modal .card').innerHTML=html;$('#modal').style.display='flex';this.modalOpen=true},
  close(){$('#modal').style.display='none';$('#modal').classList.remove('full');this.modalOpen=false;this.refresh()},
+ talk(p,onEnd){const g=genPerson(p.seed),look=g.look,home=p.home?bld(p.home):null;p.met=(p.met||0)+1;const ctx={famine:S.famine,jin:S.jin,tiger:S.zones&&S.zones[1],bandit:S.zones&&S.zones[2]};
+  const draw=(line)=>{this.modal(`<div class="talk"><div class="tk-por"><img src="${portrait(look)}" alt=""></div><div class="tk-body"><h2>${esc(p.name)}</h2><p class="tk-meta">${esc(p.job)}, ${esc(p.temper)}${home?', lives in a house on the '+(home.y<14?'north':'south')+' side':', passing through'}${p.hired?', <b>working for you as a '+p.hired+'</b>':''}</p><div class="tk-mood">Mood <span class="bar"><i style="width:${p.mood}%;background:${p.mood>60?'#4f9a52':p.mood>35?'#e0a63a':'#c2412d'}"></i></span></div><div class="tk-say">${line.map(l=>`<p>“${esc(l)}”</p>`).join('')}</div>
+   <div class="btns"><button class="btn" data-talk="news">Ask for news</button><button class="btn" data-talk="gift" ${S.coin<10?'disabled':''}>Give 10 cash</button>${p.home&&!p.hired?`<button class="btn" data-talk="hire">Hire as builder (3 cash a month)</button>`:''}${p.hired?`<button class="btn" data-talk="fire">Let them go</button>`:''}<button class="btn red" data-talk="bye">Farewell</button></div></div></div>`)};
+  draw(talkLine(p,ctx));this.onTalk=a=>{if(a=='bye'){this.onTalk=null;this.close();onEnd&&onEnd();return}if(a=='news')draw([newsLine(p,ctx)]);if(a=='gift'&&S.coin>=10){S.coin-=10;p.mood=Math.min(100,p.mood+12);S.happy=Math.min(100,S.happy+.3);draw(['You are generous, prefect. I will remember this.'])}
+   if(a=='hire'){p.hired='builder';draw(['A builder? I can carry, saw and lay tiles. When do I start?'])}if(a=='fire'){p.hired=null;p.mood=Math.max(0,p.mood-8);draw(['Very well. I will find other work.'])}this.refresh()}},
  title(save){this.modal(titleHTML(save));$('#modal').classList.add('full');startTitle()}};
 
 // ---------- top bar ----------
@@ -134,6 +140,6 @@ export function initUI(start){
   else if(a=='print'){S.coin+=300;S.notes+=300;S.infl+=.05}else if(a=='redeem'){S.coin-=315;S.notes-=300;S.infl=Math.max(0,S.infl-.05)}
   else if(a=='reset'){ui.modal('<h2>Start over?</h2><p>Your current game will be lost.</p><div class="btns"><button class="btn red" data-new>Start a new game</button><button class="btn" data-close>Cancel</button></div>');return}
   save();ui.toast(msg);ui.refresh()});
- $('#modal').addEventListener('click',e=>{if(e.target.closest('[data-close]'))ui.close();const bb=e.target.closest('[data-b]');if(bb&&ui.onBattle)ui.onBattle(bb.dataset.b);if(e.target.closest('[data-new]'))ui.title(null);const pc=e.target.closest('.pc');if(pc){newGame(pc.dataset.path);ui.close();start(true)}if(e.target.closest('[data-continue]')){ui.close();start(false)}});
+ $('#modal').addEventListener('click',e=>{const tk=e.target.closest('[data-talk]');if(tk&&ui.onTalk){ui.onTalk(tk.dataset.talk);return}if(e.target.closest('[data-close]'))ui.close();const bb=e.target.closest('[data-b]');if(bb&&ui.onBattle)ui.onBattle(bb.dataset.b);if(e.target.closest('[data-new]'))ui.title(null);const pc=e.target.closest('.pc');if(pc){newGame(pc.dataset.path);ui.close();start(true)}if(e.target.closest('[data-continue]')){ui.close();start(false)}});
  setInterval(()=>{if(!ui.modalOpen){top();if(ui.tab!='stores')pane()}},700)}
 export function chooseHTML(){return`<h2>Who are you?</h2><p>It is 1142. The Jin hold the north and threaten the Huai. You are the new prefect of Qingshui, a river town by the sea. Pick the life you begin with. Each leads up its own ladder of ranks, and any of them can end on the Dragon Throne.</p><div class="pick">${Object.entries(PATHS).map(([k,v])=>`<button class="pc" data-path="${k}"><img src="${SP['pc_'+k].toDataURL()}" alt=""><b>${v.n}</b><span>${v.p}</span><small>${v.bonus}</small></button>`).join('')}</div>`}
