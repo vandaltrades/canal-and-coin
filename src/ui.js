@@ -15,7 +15,7 @@ import * as DT from './dicetable.js';
 import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP,MONTH_S} from './data.js';
 import {BLD,SP,BIG} from './art.js';
 import {landName} from './land.js';
-import {reserve,horseCargo,horseStrength} from './trade.js';
+import {reserve,horseCargo,horseStrength,DAY_S} from './trade.js';
 import {WALLS,wallTier} from './town.js';
 import {CITIES} from './city.js';
 import {STATS,hstat,lvl,lv,ACH,fame,title,active,questOf,offerFor,accept,ready,handIn,drop,boardFor,takeBoard,here as qHere,finishHere} from './quests.js';
@@ -52,10 +52,20 @@ export const ui={zoom:2,tool:null,plan:false,modalOpen:false,ctx:null,tab:'here'
    if(a=='hire'){p.hired='builder';draw(['A builder? I can carry, saw and lay tiles. When do I start?'])}if(a=='fire'){p.hired=null;p.mood=Math.max(0,p.mood-8);draw(['Very well. I will find other work.'])}this.refresh()}},
  title(save){this.modal(titleHTML(save));$('#modal').classList.add('full');startTitle()}};
 
+// ---------- clock and purse panel ----------
+const SEAS=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'];
+// the Song day was told in twelve double-hours, each named for a branch of the zodiac
+const SHI=[['Zi','Rat'],['Chou','Ox'],['Yin','Tiger'],['Mao','Rabbit'],['Chen','Dragon'],['Si','Snake'],['Wu','Horse'],['Wei','Goat'],['Shen','Monkey'],['You','Rooster'],['Xu','Dog'],['Hai','Pig']];
+function hud(){if(!S.town||!$('#hud'))return;const day=Math.min(30,Math.floor((S.mt||0)/MONTH_S*30)+1);const fr=((S.dayT??DAY_S*.3)%DAY_S)/DAY_S;const hr=(6+fr*24)%24;const sh=SHI[Math.floor(((hr+1)%24)/2)];
+ $('#hday').textContent=SEAS[S.m]+' '+day;$('#hyr').textContent='Xuanhe era, '+S.y;const h12=Math.floor(hr)%12||12,mi=Math.floor((hr%1)*6)*10;$('#htime').innerHTML=`${h12}:${String(mi).padStart(2,'0')} ${hr<12?'am':'pm'}<small>hour of the ${sh[1]}</small>`;
+ $('#hdial i').style.transform=`rotate(${fr*360-90}deg)`;$('#hdial').classList.toggle('night',hr<5||hr>=19);
+ $('#hcoin').innerHTML=`<img src="${CHIP.cash}" alt=""><span>${String(Math.max(0,Math.floor(S.coin))).padStart(7,' ').split('').map(c=>`<b>${c==' '?'':c}</b>`).join('')}</span>`}
+setInterval(()=>{try{hud()}catch(e){}},400);
 // ---------- top bar ----------
 function top(){if(!S.town)return;const t=totals(),P=pop();
- $('#chips').innerHTML=[['#e0a63a',fmt(S.coin),'cash','Strings of cash'],['#f0c8a0',fmt(P),'people','Population'],[S.happy>60?'#4f9a52':S.happy>40?'#e0a63a':'#c2412d',Math.round(S.happy),'mood','Mood'],['#3b5590',fmt(S.inf),'influence','Influence at court'],['#9aa0a6',strength(),'strength','Your party\'s fighting strength'],['#1d1d1d',Math.round(S.jin)+'%','Jin','Jin threat: at 100% they invade']].map(([c,v,l,ti])=>`<span class="chip" title="${ti}"><img src="${CHIP[l]}" alt=""><b>${v}</b> ${l}</span>`).join('');
+ $('#chips').innerHTML=[['#f0c8a0',fmt(P),'people','Population'],[S.happy>60?'#4f9a52':S.happy>40?'#e0a63a':'#c2412d',Math.round(S.happy),'mood','Mood'],['#3b5590',fmt(S.inf),'influence','Influence at court'],['#9aa0a6',strength(),'strength','Your party\'s fighting strength'],['#1d1d1d',Math.round(S.jin)+'%','Jin','Jin threat: at 100% they invade']].map(([c,v,l,ti])=>`<span class="chip" title="${ti}"><img src="${CHIP[l]}" alt=""><b>${v}</b> ${l}</span>`).join('');
  $('#rank').textContent=PATHS[S.path].ranks[S.rank][0];$('#date').textContent=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'][S.m]+', '+S.y+(ui.mode=='realm'?' · day '+(Math.floor((S.mt||0)/MONTH_S*30)+1):'');
+hud();
  $('#planBtn').style.display=ui.mode=='town'&&!S.visiting?'':'none';$('#planBtn').classList.toggle('on',ui.plan);$('#modeBtn').textContent=ui.mode=='town'?'Travel the realm':(heroTown()&&heroTown().home?'Enter Qingshui':'Realm map');
  document.querySelectorAll('#spd button').forEach(b=>b.classList.toggle('on',+b.dataset.s==ui.speed))}
 function tabs(){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==ui.tab))}

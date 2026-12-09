@@ -24,7 +24,7 @@ export class Raid{
   for(let i=0;i<ne;i++)this.spawn('escort',gx+(i%3-1)*14,gy+20+Math.floor(i/3)*12,{hp:55,dmg:10,spd:56,side:1,per:5,pool:'biaoju'});
   for(let i=0;i<na;i++)this.spawn('soldier',gx+(i%4-1.5)*14,gy+40+Math.floor(i/4)*12,{hp:50,dmg:9,spd:50,side:1,per:10,pool:'army'});
   sc.life&&sc.life.panic();log(`Bandits! ${n} of them come down the ${dir} road. The people flee indoors.`);bus.emit('toast',`Bandits raid from the ${dir}! Fight them off.`)}
- spawn(k,x,y,o){const img=this.sc.add.image(x,y,'c_'+k+'_downi').setOrigin(.5,1);const bar=this.sc.add.rectangle(x,y-36,18,3,o.side?0x4f9a52:0xc2412d).setOrigin(.5).setDepth(9e5);
+ spawn(k,x,y,o){const img=this.sc.add.image(x,y,'c_'+k+'_downi').setOrigin(.5,1);const bar=this.sc.add.rectangle(x,y-48,18,3,o.side?0x4f9a52:0xc2412d).setOrigin(.5).setDepth(9e5);
   this.units.push({k,x,y,img,bar,hp:o.hp,max:o.hp,dmg:o.dmg,spd:o.spd,side:o.side||0,cd:Math.random()*.6,carry:0,state:'in',per:o.per,pool:o.pool,tx:x,ty:y})}
  foes(u){return this.units.filter(v=>v.hp>0&&v.side!=u.side)}
  nearest(u,list){let b=null,bd=1e9;for(const v of list){const d=Math.hypot(v.x-u.x,v.y-u.y);if(d<bd){bd=d;b=v}}return[b,bd]}
@@ -45,9 +45,9 @@ export class Raid{
      if(u.lt>1.2){u.lt=0;const t=totals();const gs=Object.keys(t).filter(g=>t[g]>0);if(gs.length&&u.carry<6){const g=gs[Math.floor(Math.random()*gs.length)];if(takeGood(g,1)){u.carry++;u.loot=u.loot||{};u.loot[g]=(u.loot[g]||0)+1;this.stolen[g]=(this.stolen[g]||0)+1}}else u.carry=6;
       if(u.goal.b.k=='house'&&u.goal.b.p>0&&Math.random()<.25){u.goal.b.p=Math.max(0,u.goal.b.p-1);this.dead.push(1)}if(u.carry>=6)u.state='flee'}}}}
    const d=Math.hypot(mx,my);if(d>1){const v=Math.min(d,u.spd*dt*(u.carry?.8:1));u.x+=mx/d*v;u.y+=my/d*v}
-   const fr=face(u.k,mx,my,d>1,time+u.x);u.img.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(u.x),Math.round(u.y)).setDepth(u.y);u.bar.setPosition(Math.round(u.x),Math.round(u.y-38)).setScale(Math.max(0,u.hp/u.max),1)}
+   const fr=face(u.k,mx,my,d>1,time+u.x);u.img.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(u.x),Math.round(u.y)).setDepth(u.y);u.bar.setPosition(Math.round(u.x),Math.round(u.y-50)).setScale(Math.max(0,u.hp/u.max),1)}
   if(!this.hbar){this.hbg=this.sc.add.rectangle(0,0,26,4,0x000000,.5).setDepth(9e5);this.hbar=this.sc.add.rectangle(0,0,24,2,0x4fc0ff).setOrigin(0,.5).setDepth(9e5+1)}
-  this.hbg.setPosition(Math.round(hero.x),Math.round(hero.y-44));this.hbar.setPosition(Math.round(hero.x-12),Math.round(hero.y-44)).setScale(Math.max(0,this.heroHP/100),1);
+  this.hbg.setPosition(Math.round(hero.x),Math.round(hero.y-56));this.hbar.setPosition(Math.round(hero.x-12),Math.round(hero.y-56)).setScale(Math.max(0,this.heroHP/100),1);
   // the hero strikes anyone in reach
   this.heroCD-=dt;if(this.heroHP>0&&this.heroCD<=0){const bs=this.units.filter(u=>u.hp>0&&u.side==0);const[b,bd]=this.nearest(hero,bs);if(b&&bd<34){this.heroCD=S.path=='wu'?.45:.7;const dmg=(S.path=='wu'?22:12)*(1+lv('valor')*.15);this.hit(b,dmg,hero);this.heroHits=(this.heroHits||0)+1}}
   // bandits whose comrades have fallen lose heart

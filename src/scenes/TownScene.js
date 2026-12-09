@@ -187,7 +187,7 @@ export default class TownScene extends Phaser.Scene{
    const work=w.st=='work'&&w.busy;const fr=work?{k:'c_'+key+'_'+(Math.floor(time/220+i)%2?'side0':'sidei'),flip:i%2==1}:face(key,w.dx||0,w.dy||1,w.path.length>0,time+i*80);s.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(x),Math.round(y)).setDepth(y);
    if(work&&Math.random()<dt*.8){const p=this.add.image(x+(i%2?-10:10),y-8,'l_smoke').setTint(0xc9b48a).setDepth(y+1).setScale(.5);this.tweens.add({targets:p,y:y-18,alpha:0,scale:1.2,duration:700,onComplete:()=>p.destroy()})}});
   // PO
-  while(this.pSpr.length<PO.length){const c=this.add.container(0,0);const w=this.add.image(0,0,'c_porter0_down0').setOrigin(.5,1);const it=this.add.image(-10,-11,'i_logs').setOrigin(.5,1);const it2=this.add.image(10,-11,'i_logs').setOrigin(.5,1);c.add([w,it,it2]);this.pSpr.push({c,w,it,it2})}
+  while(this.pSpr.length<PO.length){const c=this.add.container(0,0);const w=this.add.image(0,0,'c_porter0_down0').setOrigin(.5,1);const it=this.add.image(-10,-24,'i_logs').setOrigin(.5,1);const it2=this.add.image(10,-24,'i_logs').setOrigin(.5,1);c.add([w,it,it2]);this.pSpr.push({c,w,it,it2})}
   while(this.pSpr.length>PO.length)this.pSpr.pop().c.destroy();
   PO.forEach((p,i)=>{const s=this.pSpr[i];const x=p.x*T+16,y=p.y*T+24;s.c.setPosition(Math.round(x),Math.round(y)).setDepth(y);const moving=p.path.length>0;const nx=p.path[0];const fr=face('porter'+(p.robe%7),nx?nx[0]-p.x:p.dir||0,nx?nx[1]-p.y:0,moving,time+i*90);s.w.setTexture(fr.k).setFlipX(fr.flip);for(const q of[s.it,s.it2]){q.setVisible(!!p.carry);if(p.carry)q.setTexture('i_'+p.carry)}});
   // woodcutters

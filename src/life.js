@@ -45,13 +45,13 @@ export default class Life{
   const p=roadPath(f.tile,goal.d);if(p&&p.length>1){f.path=p.slice(1);f.goal=goal}else if(goal.home&&p){f.goal=goal;f.inside=4+Math.random()*8;f.img.setVisible(false)}else f.wait=1+Math.random()*2}
  // who is under the pointer?
  at(wx,wy){let best=null,bd=1e9;for(const f of this.folk){if(!f.img.visible)continue;const dx=wx-f.x,dy=wy-(f.y-14);const d=Math.abs(dx)*1.2+Math.abs(dy);if(Math.abs(dx)<12&&Math.abs(dy)<18&&d<bd){bd=d;best=f}}return best}
- say(f,k,secs=2.2){if(f.bub)f.bub.destroy();f.bub=this.sc.add.image(f.x,f.y-34,'l_b_'+k).setOrigin(.5,1).setDepth(9e5-1);f.bt=secs}
+ say(f,k,secs=2.2){if(f.bub)f.bub.destroy();f.bub=this.sc.add.image(f.x,f.y-46,'l_b_'+k).setOrigin(.5,1).setDepth(9e5-1);f.bt=secs}
  update(dt,time){const sc=this.sc;this.t+=dt;
   // ---- townsfolk ----
   this.castT=(this.castT||0)-dt;if(this.castT<=0){this.castT=2;const cast=this.cast(),ids=new Set(cast.map(p=>p.id));
    for(let i=this.folk.length-1;i>=0;i--){const f=this.folk[i];if(!ids.has(f.person.id)){f.img.destroy();if(f.bub)f.bub.destroy();this.folk.splice(i,1)}}
    const have=new Set(this.folk.map(f=>f.person.id));for(const p of cast)if(!have.has(p.id)){const f=this.spawn(p);if(f)this.folk.push(f)}}
-  for(const f of this.folk){if(f.bub){f.bt-=dt;f.bub.setPosition(Math.round(f.x),Math.round(f.y-30));if(f.bt<=0){f.bub.destroy();f.bub=null}}
+  for(const f of this.folk){if(f.bub){f.bt-=dt;f.bub.setPosition(Math.round(f.x),Math.round(f.y-42));if(f.bt<=0){f.bub.destroy();f.bub=null}}
    if(f.talking){f.img.setTexture(face(f.key,f.lx||0,f.ly||1,false,0).k).setFlipX(face(f.key,f.lx||0,f.ly||1,false,0).flip);continue}
    if(f.flee){const dx=f.fx-f.x,dy=f.fy-f.y,d=Math.hypot(dx,dy);if(d<4){f.flee=0;f.hid=1;f.inside=1e9;f.img.setVisible(false);if(f.bub){f.bub.destroy();f.bub=null}continue}const v=Math.min(d,98*dt);f.x+=dx/d*v;f.y+=dy/d*v;const fr=face(f.key,dx,dy,true,time*1.6);f.img.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(f.x),Math.round(f.y)).setDepth(f.y);continue}
    if(f.inside>0){f.inside-=dt;if(f.inside<=0){f.img.setVisible(true);f.wait=.5}continue}
