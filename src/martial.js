@@ -16,8 +16,23 @@ const RIVALS=[['the White Crane hall of Suzhou','fist'],['the Golden Staff templ
 export function school(){return S.wuguan||null}
 export function found(style){if(!count('wuguan'))return'Build a martial hall first.';if(S.wuguan)return'';if(S.coin<200)return'Founding a school costs 200.';S.coin-=200;
  S.wuguan={style,disc:6,lvl:1,champ:{n:NAMES[Math.floor(Math.random()*NAMES.length)],sk:2},wins:0,losses:0,spons:1};log(`You found a ${STYLES[style].n} school in Qingshui.`);return`The ${STYLES[style].n} school opens its gate. Six disciples kowtow to their master, ${S.wuguan.champ.n}.`}
-export const guard=()=>S.wuguan?Math.round(S.wuguan.disc*3*(1+S.wuguan.lvl*.1)):0;
-export function monthly(){const w=S.wuguan;if(!w||!count('wuguan'))return;if(w.spons){if(S.coin>=40){S.coin-=40;w.disc=Math.min(10+w.lvl*10,w.disc+1+(Math.random()<.4?1:0))}else w.disc=Math.max(0,w.disc-1)}
+const mig=w=>{if(w&&!w.post){w.post={escort:0,army:0,merc:0};w.pol=w.pol||'escort';w.tr=w.tr||0}return w};
+export const POSTS={escort:{n:'Caravan escort',d:'Hired out to the biaoju: they ride with your caravans (+5 escort strength each) and earn 5 cash a month each.'},
+ army:{n:'Army',d:'Serve as drill sergeants with the local levy: +3 strength each in every fight, and the generals notice your school.'},
+ merc:{n:'Wandering mercenaries',d:'Roam the rivers and lakes selling their swords: 12 cash a month each and renown, but some never come back.'}};
+export const guard=()=>{const w=mig(S.wuguan);return w?Math.round((w.post.escort*5+w.disc)*(1+w.lvl*.1)):0};
+export const armyStr=()=>{const w=mig(S.wuguan);return w?w.post.army*3:0};
+export function setPolicy(k){const w=mig(S.wuguan);if(w&&POSTS[k])w.pol=k}
+export function recall(k){const w=mig(S.wuguan);if(!w||!w.post[k])return;w.post[k]--;w.disc++}
+export function sendOut(k){const w=mig(S.wuguan);if(!w||w.disc<=0||!POSTS[k])return;w.disc--;w.post[k]++}
+function postings(w){let earn=0;const p=w.post;earn+=p.escort*5+p.merc*12;
+ // graduates: trainees who finish their training go where the school's policy sends them
+ if(w.disc>0&&w.spons){w.tr+=.5+w.lvl*.25;let g=0;while(w.tr>=1&&w.disc>0){w.tr--;w.disc--;p[w.pol]++;g++}if(g)log(`${g} disciple${g>1?'s':''} finished training and joined the ${POSTS[w.pol].n.toLowerCase()}.`)}
+ let lost=0;for(let i=0;i<p.merc;i++)if(Math.random()<.04)lost++;if(lost){p.merc-=lost;log(`${lost} of your wandering disciples fell on the road.`)}
+ if(p.merc>=3&&Math.random()<.1){S.qfame=(S.qfame||0)+2;ST.post('Your disciples abroad',`<h2>Word from the rivers and lakes</h2><p>Your wandering disciples broke a gang of river pirates near ${['Yangzhou','Suzhou','Jiangning','Huzhou'][Math.floor(Math.random()*4)]}. Travellers now speak your school's name in the teahouses.</p><button class="btn red" data-close>Good</button>`,{kind:'school'})}
+ if(p.army>=4&&Math.random()<.06){S.qfame=(S.qfame||0)+2;ST.post('A general takes note',`<h2>Praise from the garrison</h2><p>The levy drilled by your disciples outshone the regulars at the spring review. The garrison commander sends you a jar of wine and his compliments.</p><button class="btn red" data-close>Good</button>`,{kind:'school'})}
+ if(earn){S.coin+=earn;w.earn=earn}}
+export function monthly(){const w=mig(S.wuguan);if(!w||!count('wuguan'))return;postings(w);if(w.spons){if(S.coin>=40){S.coin-=40;w.disc=Math.min(10+w.lvl*10,w.disc+1+(Math.random()<.4?1:0))}else w.disc=Math.max(0,w.disc-1)}
  if(!w.challenge&&Math.random()<.18){const[n,st]=RIVALS[Math.floor(Math.random()*RIVALS.length)];w.challenge={n,st,champ:NAMES[Math.floor(Math.random()*NAMES.length)],sk:Math.max(1,Math.min(6,w.champ.sk+Math.floor(Math.random()*3)-1)),stake:100+w.lvl*50};
   ST.post('A challenge',`<h2>A challenge from ${w.challenge.n}</h2><p>${w.challenge.champ} of ${w.challenge.n} has nailed a challenge to your school's gate: a duel between champions, ${STYLES[st].n} against your ${STYLES[w.style].n}, with ${w.challenge.stake} cash staked on it. Refusing will cost your school face.</p><div class="btns"><button class="btn red" data-fx="duelgo">Accept the duel</button><button class="btn" data-fx="duelno">Refuse</button></div>`)}}
 export function refuse(){const w=S.wuguan;if(!w||!w.challenge)return'';w.disc=Math.max(0,w.disc-2);w.challenge=null;return'Your disciples hang their heads. Two of them leave for a braver school.'}
@@ -27,7 +42,9 @@ let D=null;
 export function startDuel(){const w=S.wuguan;if(!w||!w.challenge)return null;const c=w.challenge;
  D={a:{n:w.champ.n,st:w.style,sk:w.champ.sk,hp:100,pose:'stance'},b:{n:c.champ,st:c.st,sk:c.sk,hp:100,pose:'stance'},log:[],busy:0,over:0,round:0};return D}
 export const duel=()=>D;
+export function skip(){if(!D)return;let n=0;while(!D.end&&n++<60){D.busy=0;exchange(autoMove())}D.busy=0;D.cur=null;D.done=1}
 function aiMove(f){const ai=STYLES[f.st].ai;const L=[];for(const k in ai)for(let i=0;i<ai[k];i++)L.push(k);return L[Math.floor(Math.random()*L.length)]}
+export function autoMove(){if(!D)return'strike';const mine=aiMove(D.a);if(Math.random()<D.a.sk*.07){const guess=aiMove(D.b);const counter={kick:'strike',block:'kick',strike:'block',tech:'block'}[guess];return counter}return mine}
 const NAME={strike:'strike',kick:'kick',block:'block',tech:'weapon form'};
 export function exchange(mv){if(!D||D.busy||D.over)return null;const em=aiMove(D.b);D.round++;let hitA=0,hitB=0,txt;
  const dmg=(f,m)=>Math.round((m=='tech'?22:m=='kick'?15:12)*(1+f.sk*.12)*(.85+Math.random()*.3));
@@ -92,11 +109,13 @@ export function draw(cv,now){const x=cv.getContext('2d');const W=cv.width,H=cv.h
  const bar=(bx,hp,al)=>{x.fillStyle='#2a1a10';x.fillRect(bx,104,70,6);x.fillStyle=hp>50?'#4f9a52':hp>25?'#e0a63a':'#c2412d';x.fillRect(al?bx+1:bx+69-Math.round(68*hp/100),105,Math.round(68*hp/100),4)};bar(8,D.a.hp,1);bar(W-78,D.b.hp,0)}
 export function html(esc){if(!D)return'';const done=D.done;const btn=(k,n)=>`<button class="btn" data-fx="dm:${k}" ${D.busy||done?'disabled':''}>${n}</button>`;
  return`<h2>${esc(D.a.n)} <small>(${STYLES[D.a.st].n})</small> vs ${esc(D.b.n)} <small>(${STYLES[D.b.st].n})</small></h2><canvas id="duelcv" width="240" height="114"></canvas>`+
-  `<p class="hint">Strike beats kick, kick breaks a block, block counters a strike. A weapon form hits hardest but a block turns it aside.</p>`+
-  (done?`<p><b>${esc(D.result||'')}</b></p><button class="btn red" data-fx="duelend">Leave the courtyard</button>`:`<div class="btns duelbtns">${btn('strike','Strike')}${btn('kick','Kick')}${btn('block','Block')}${btn('tech',STYLES[D.a.st].weap?STYLES[D.a.st].n+' form':'Flying form')}</div>`)+
+  ``+
+  (done?`<p><b>${esc(D.result||'')}</b></p><button class="btn red" data-fx="duelend">Leave the courtyard</button>`:`<p class="hint">Your champion fights on their own. Watch, or skip to the result.</p><div class="btns duelbtns"><button class="btn" data-fx="duelskip">Skip to the result</button></div>`)+
   `<div class="duellog">${D.log.slice(0,4).map(l=>`<div>${esc(l)}</div>`).join('')}</div>`}
 export function schoolHTML(esc,row){const w=S.wuguan;let h='<h2>Martial hall</h2><p>Wooden dummies, sand bags and racks of staves and sabres. Disciples drill in the courtyard at dawn.</p>';
  if(!w)return h+'<h3>Found a school</h3>'+Object.entries(STYLES).map(([k,s])=>`<div class="row"><span><b>${s.n}</b> ${s.cn}<br><small>${s.d}</small></span><span><button class="mini" data-act="wfound" data-s="${k}" ${S.coin<200?'disabled':''}>Found (200)</button></span></div>`).join('');
- const s=STYLES[w.style];h+=row('Style',`${s.n} ${s.cn}`)+row('Master and champion',`${esc(w.champ.n)} ${'&#9733;'.repeat(w.champ.sk)}`)+row('Disciples',`${w.disc} of ${10+w.lvl*10}`)+row('Duels',`${w.wins} won, ${w.losses} lost`)+row('Caravan guard',`+${guard()} escort strength`);
+ const s=STYLES[w.style];h+=row('Style',`${s.n} ${s.cn}`)+row('Master and champion',`${esc(w.champ.n)} ${'&#9733;'.repeat(w.champ.sk)}`)+row('Disciples',`${w.disc} of ${10+w.lvl*10}`)+row('Duels',`${w.wins} won, ${w.losses} lost`)+row('Caravan guard',`+${guard()} escort strength`);mig(w);
+ h+='<h3>Disciples at work</h3>'+row('In training',`${w.disc}`)+Object.entries(POSTS).map(([k,p])=>`<div class="row"><span><b>${p.n}</b>: ${w.post[k]}<br><small>${p.d}</small></span><span><button class="mini" data-act="wsend" data-k="${k}" ${w.disc?'':'disabled'}>+</button><button class="mini" data-act="wrecall" data-k="${k}" ${w.post[k]?'':'disabled'}>&minus;</button></span></div>`).join('')+
+  `<p>Graduates go to <select data-act="wpol">${Object.entries(POSTS).map(([k,p])=>`<option value="${k}" ${w.pol==k?'selected':''}>${p.n}</option>`).join('')}</select></p>`+(w.earn?`<p class="hint">Last month they earned ${w.earn} cash.</p>`:'');
  h+=`<p><label><input type="checkbox" data-act="wspons" ${w.spons?'checked':''}> Sponsor the school (40 cash a month: rice, medicine, new recruits)</label></p>`;
- h+=w.challenge?`<p class="bad">${esc(w.challenge.champ)} of ${esc(w.challenge.n)} awaits your answer.</p><button class="btn red" data-act="wduel">Fight the duel</button>`:`<p class="hint">Rival schools send challenges from time to time; they land in your Story tab.</p>`;return h}
+ h+=w.challenge?`<p class="bad">${esc(w.challenge.champ)} of ${esc(w.challenge.n)} awaits your answer.</p><button class="btn red" data-act="wduel">Send your champion</button>`:`<p class="hint">Rival schools send challenges from time to time; they land in your Story tab.</p>`;return h}
