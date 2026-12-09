@@ -61,3 +61,5 @@ import {growTown} from './town.js';
 import * as VEN from './venture.js';window.VE=VEN;bus.on('month',VEN.monthly);
 bus.on('leaveTown',()=>{if(S.deal)S.deal.left=1});
 import * as CRM from './crafts.js';window.CR=CRM;
+import * as HEM from './heirs.js';window.HE=HEM;bus.on('month',HEM.monthly);
+bus.on('heroDown',()=>HEM.wounded());

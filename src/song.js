@@ -305,6 +305,9 @@ BLD.mulberry=mk(48,48,d=>{const{r,p}=d;for(let k=0;k<3;k++){const x=8+k*15;d.el(
 for(const n of[1,2,3,4,5]){const w=n*32;BLD['site'+n]=mk(w,40,d=>{const{r,p}=d;r(2,10,w-4,28,'#b8a27a');for(let x=4;x<w-4;x+=6)p(x,20+(x%4),'#a08a62');r(4,32,w-8,4,C.stone);r(4,32,w-8,1,C.stoneL);
  for(const x of[2,w-4]){r(x,6,2,30,C.wood);p(x,5,C.woodL)}r(2,8,w-2,1,'#d8c38a');r(2,34,w-2,1,'#d8c38a');for(let x=8;x<w-8;x+=10)r(x,14,1,18,'rgba(107,68,48,.5)')},1)}
 // tile kiln: a beehive kiln of brick, stacks of grey tiles drying and fired
+// clan temple: a small hall with ancestral tablets on an altar, incense smoke and paper lanterns
+BLD.clanhall=shop({bw:20,props:(d,W,H)=>{const{r,p}=d;r(20,H-14,24,8,'#8a2a1a');r(20,H-14,24,1,'#b8443a');for(let x=23;x<42;x+=4){r(x,H-20,2,6,'#2a1a10');p(x,H-21,'#e0b040')}d.el(32,H-5,4,2,'#6b4430');r(31,H-12,1,6,'#d8d0c0');p(31,H-14,'#c8c0b0');p(32,H-16,'#c8c0b0');
+ for(const x of[8,56]){d.el(x,H-26,3,4,'#d8443a');p(x,H-27,'#f8a070');r(x,H-30,1,2,'#3a2418')}}});
 // smithy: a glowing forge with bellows, an anvil, a rack of blades and a water trough
 BLD.smithy=shop({bw:22,props:(d,W,H)=>{const{r,p}=d;r(6,H-16,12,10,'#6a5a4a');r(6,H-16,12,1,'#8a7a6a');r(9,H-14,6,4,'#2a1a10');r(10,H-13,4,2,'#f08a3a');p(11,H-13,'#ffd060');
  r(20,H-10,8,3,'#5a5e66');r(22,H-7,4,4,'#3a3a3a');r(19,H-11,3,1,'#7a7e86');for(let x=34;x<52;x+=4){r(x,H-24,1,14,'#9aa0aa');p(x,H-25,'#d8dce4');r(x-1,H-11,3,1,'#6b4430')}r(32,H-24,22,1,'#6b4430');

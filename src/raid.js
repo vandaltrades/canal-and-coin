@@ -48,7 +48,7 @@ export class Raid{
    // the hero counts as a defender
    if(u.side==0&&this.heroHP>0){const hd=Math.hypot(hero.x-u.x,hero.y-u.y);if(hd<fd){f={x:hero.x,y:hero.y,hero:1};fd=hd}}
    if(u.side==0&&u.state=='flee'){mx=this.edge[0]-u.x;my=this.edge[1]-u.y;if(Math.hypot(mx,my)<20){u.hp=0;u.img.destroy();u.bar.destroy();if(u.mount){u.mount.destroy();u.mount=null}u.gone=1;continue}}
-   else if(f&&fd<22){if(u.cd<=0){u.cd=.8+Math.random()*.3;if(f.hero){this.heroHP-=u.dmg*.6;this.sc.heroS.setTintFill(0xff6060);this.sc.time.delayedCall(90,()=>this.sc.heroS.clearTint());if(this.heroHP<=0){const ym=blds().find(b=>b.k=='yamen');if(ym){hero.x=(ym.x+ym.w/2)*T;hero.y=(ym.y+ym.h)*T+20}log('You are struck down and carried to the yamen.');bus.emit('toast','You are wounded! The fight goes on without you.')}}else{this.hit(f,u.dmg*(u.charge?2.2:1),u);if(u.charge){u.charge=0;SFX.thud&&SFX.thud()}}}}
+   else if(f&&fd<22){if(u.cd<=0){u.cd=.8+Math.random()*.3;if(f.hero){this.heroHP-=u.dmg*.6;this.sc.heroS.setTintFill(0xff6060);this.sc.time.delayedCall(90,()=>this.sc.heroS.clearTint());if(this.heroHP<=0){const ym=blds().find(b=>b.k=='yamen');if(ym){hero.x=(ym.x+ym.w/2)*T;hero.y=(ym.y+ym.h)*T+20}log('You are struck down and carried to the yamen.');bus.emit('heroDown');bus.emit('toast','You are wounded! The fight goes on without you.')}}else{this.hit(f,u.dmg*(u.charge?2.2:1),u);if(u.charge){u.charge=0;SFX.thud&&SFX.thud()}}}}
    else if(f&&u.bow&&fd<130&&!f.hero&&u.cd<=0){u.cd=1.3+Math.random()*.5;this.shoot(u,f);mx=f.x-u.x;my=f.y-u.y}
    else if(f&&(u.side==1||fd<(u.mount?110:70))){mx=f.x-u.x;my=f.y-u.y}
    else if(u.side==0){// go loot
