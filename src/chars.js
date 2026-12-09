@@ -27,10 +27,15 @@ export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],
   if(o.beizi&&!back){const bz=o.beizi;r(7,15,2,hem-16,bz);r(15,15,2,hem-16,bz);r(9,15,1,hem-16,shade(bz,.6));r(14,15,1,hem-16,shade(bz,.6))}
   if(!back&&!side){if(o.round){r(10,14,4,1,tr);p(10,15,tr);p(13,15,tr)}else{p(10,14,tr);p(11,15,tr);p(12,16,tr);p(13,15,tr);p(14,14,tr)}}
   if(o.belt||o.round){r(8,21,8,1,o.beltc||'#2a1a10');if(len!='short')r(7,21,1,1,o.beltc||'#2a1a10');if(o.jade&&!back){p(10,22,'#7fc8a0');p(10,23,'#5aa880')}if(o.purse){r(13,22,2,3,'#8a5a32');p(13,22,'#e0a63a')}}
-  if(o.armor){const G=o.armor=='gold',s1=G?'#e0b040':o.armor=='leather'?'#8a5a32':'#9aa2aa',s2=G?'#a07818':o.armor=='leather'?'#5a3a22':'#6a7078',s3=G?'#fff0a0':o.armor=='leather'?'#b07848':'#c8ccd0';for(let yy=14;yy<22;yy+=2)for(let xx=8;xx<16;xx+=2){p(xx+(yy%4?1:0),yy,s1);p(xx+(yy%4?1:0),yy+1,s2)}r(8,14,8,1,s3);
+  if(o.armor){const AC={gold:['#e0b040','#a07818','#fff0a0'],leather:['#8a5a32','#5a3a22','#b07848'],black:['#4a4a56','#26262e','#e0a63a']}[o.armor]||['#9aa2aa','#6a7078','#c8ccd0'];const s1=AC[0],s2=AC[1],s3=AC[2];for(let yy=14;yy<22;yy+=2)for(let xx=8;xx<16;xx+=2){p(xx+(yy%4?1:0),yy,s1);p(xx+(yy%4?1:0),yy+1,s2)}r(8,14,8,1,s3);
    r(6,14,3,3,s2);r(15,14,3,3,s2);r(6,14,3,1,s3);r(15,14,3,1,s3);r(8,22,8,1,'#5a3a22');r(8,23,8,3,shade(rb,.9));for(let xx=8;xx<16;xx+=2)p(xx,24,s1)}
+  if(o.armor&&o.skirt&&!side){const AC={gold:['#e0b040','#a07818'],black:['#4a4a56','#26262e']}[o.armor]||['#9aa2aa','#6a7078'];for(let yy=26;yy<hem-1;yy+=2)for(let xx=7;xx<17;xx+=2){p(xx+(yy%4?1:0),yy,AC[0]);p(xx+(yy%4?1:0),yy+1,AC[1])}r(11,26,2,hem-27,shade(rb,.85))}
+  // chest mirror (huxin jing) and beast-head shoulder guards (tunshou), a knotted silk scarf at the throat
+  if(o.mirror&&!back&&!side){r(11,16,2,3,o.mirror);r(10,17,4,1,o.mirror);p(11,16,'#ffffff');p(12,18,shade(o.mirror,.6))}
+  if(o.scarf&&!back){r(9,13,6,2,o.scarf);if(!side){p(12,15,shade(o.scarf,.7));r(11,16,1,3,o.scarf);r(13,16,1,2,o.scarf)}}
   // ---- arms (swing opposite the legs) ----
   if(side){const ax=11+st*-2;r(ax,15,3,7,rbd);r(ax,15,1,7,rb);r(ax,22,3,2,sk)}else{const al=-st,ar=st;r(6,15+al,2,7,o.armor&&o.armor!='leather'?(o.armor=='gold'?'#a07818':'#6a7078'):rb);r(16,15+ar,2,7,o.armor&&o.armor!='leather'?(o.armor=='gold'?'#806010':'#5a6068'):rbd);r(6,22+al,2,2,sk);r(16,22+ar,2,2,skd)}
+  if(o.pads){const pc=o.pads,pd=shade(pc,.6);if(side){r(10,14,4,3,pc);p(13,15,pd)}else if(!back){r(5,14,3,3,pc);r(16,14,3,3,pc);p(6,15,pd);p(17,15,pd);p(5,16,'#ffffff');p(18,16,'#ffffff')}else{r(5,14,3,3,pc);r(16,14,3,3,pc)}}
   // ---- head ----
   const fs=o.face||'round',bald=o.style=='bald';
   r(10,13,4,1,skd);
@@ -58,6 +63,9 @@ export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],
   if(h=='jin'){r(7,0,10,5,'#2f3a4a');r(8,-1,8,1,'#2f3a4a');r(7,4,10,1,'#1f2a3a');if(back)r(11,5,2,5,'#2f3a4a')}
   if(h=='helm'){const s1='#9aa2aa',s2='#6a7078';r(7,-1,10,5,s1);r(8,-2,8,1,'#c8ccd0');r(7,3,10,1,s2);r(11,-5,2,3,'#c2412d');p(10,-4,'#c2412d');
    for(let yy=4;yy<12;yy+=2){if(back){r(7,yy,10,1,s2);r(7,yy+1,10,1,s1)}else{r(6,yy,2,1,s2);r(16,yy,2,1,s2);r(6,yy+1,2,1,s1);r(16,yy+1,2,1,s1)}}}
+  if(h=='doumou'){const HC={gold:['#e0b040','#a07818','#fff0a0'],black:['#3a3a44','#1d1d24','#e0a63a']}[o.helmc]||['#9aa2aa','#6a7078','#d0d4d8'];const[a1,a2,a3]=HC;
+   r(8,-2,8,1,a1);r(7,-1,10,4,a1);r(8,-1,3,1,a3);r(6,3,12,1,a2);r(11,-5,2,3,'#c2412d');p(10,-4,'#c2412d');p(13,-3,'#a8301f');p(11,-6,a3);if(o.helmc)r(7,2,10,1,a3);
+   const fl=o.flapc||a2;if(back)r(7,4,10,9,fl);else if(side)r(7,4,4,9,fl);else{r(6,4,2,9,fl);r(16,4,2,9,fl)}for(let yy=6;yy<13;yy+=2){if(back)r(7,yy,10,1,shade(fl,.75));else if(!side){p(6,yy,shade(fl,.75));p(17,yy,shade(fl,.75))}}}
   if(h=='helmg'||h=='helmw'){const s1='#e0b040',s2='#a07818';r(7,-1,10,5,s1);r(8,-2,8,1,'#fff0a0');r(7,3,10,1,s2);r(11,-7,2,6,'#c2412d');p(10,-6,'#e0563a');p(13,-5,'#a8301f');p(11,-8,'#e0563a');if(h=='helmw'&&!back){r(3,-1,4,1,s1);r(2,-2,3,1,s1);p(1,-3,'#fff0a0');r(17,-1,4,1,s1);r(19,-2,3,1,s1);p(22,-3,'#fff0a0')}
    for(let yy=4;yy<12;yy+=2){if(back){r(7,yy,10,1,s2);r(7,yy+1,10,1,s1)}else{r(6,yy,2,1,s2);r(16,yy,2,1,s2);r(6,yy+1,2,1,s1);r(16,yy+1,2,1,s1)}}}
   if(h=='bamboo'){r(2,3,20,2,'#d8c38a');r(4,2,16,1,'#e8d49a');r(7,0,10,2,'#e8d49a');r(10,-1,4,1,'#f0e0b0');r(2,4,20,1,'#a89060');for(let x=4;x<21;x+=3)p(x,2,'#c0a870')}
@@ -82,11 +90,11 @@ PEOPLE.hero_wen=chibi({robe:'#4a6a9a',round:1,len:'long',hat:'futou',fan:1,jade:
 PEOPLE.hero_wu=chibi({robe:'#a8352a',len:'knee',hat:'jin',sheath:1,armor:'leather',skin:1,legs:'#4a2a20',boots:'#2a1a10'});
 // the soldier hero's dress follows his rank: from militia captain in a leather jerkin to grand marshal in gilt armour and a phoenix-winged helm
 export const WU_LOOKS=[
- {robe:'#a8352a',len:'knee',hat:'jin',sheath:1,armor:'leather',skin:1,legs:'#4a2a20',boots:'#2a1a10',sash:'#e0a63a'},// militia captain
- {robe:'#a8352a',len:'knee',hat:'soft',sheath:1,armor:1,skin:1,legs:'#4a2a20',boots:'#2a1a10',cape:'#7a2420'},// commandant
- {robe:'#a8352a',len:'knee',hat:'helm',sheath:1,armor:1,skin:1,legs:'#3a2418',boots:'#1d140e',cape:'#b8342a',baton:1},// garrison commander
- {robe:'#5a3a7a',len:'knee',hat:'helmg',sheath:1,armor:'gold',skin:1,legs:'#2a1a20',boots:'#1d140e',cape:'#b8342a',baton:1},// military governor
- {robe:'#5a3a7a',len:'long',hat:'helmw',sheath:1,armor:'gold',skin:1,legs:'#2a1a20',boots:'#1d140e',cape:'#1d1d2a',baton:1,beard:'mustache'}];// grand marshal
+ {robe:'#b8342a',round:1,len:'long',hat:'soft',sheath:1,belt:1,beltc:'#2a1a10',skin:1,legs:'#3a2418',boots:'#1d140e'},// militia captain: crimson round-collar robe, black soft futou, dao at the hip
+ {robe:'#b8342a',len:'knee',hat:'doumou',sheath:1,armor:1,pads:'#7a8088',scarf:'#3b5590',skin:1,legs:'#3a2418',boots:'#1d140e'},// commandant: iron lamellar, doumou helmet with earflaps
+ {robe:'#b8342a',len:'long',hat:'doumou',sheath:1,armor:1,skirt:1,mirror:'#d0d4d8',pads:'#c8a040',scarf:'#c2412d',skin:1,legs:'#3a2418',boots:'#1d140e',beard:'goatee'},// garrison commander: long lamellar coat, chest mirror, beast-head shoulders, red scarf
+ {robe:'#5a3a7a',len:'long',hat:'doumou',helmc:'black',sheath:1,armor:'black',skirt:1,mirror:'#e0b040',pads:'#e0b040',scarf:'#c2412d',skin:1,legs:'#2a1a20',boots:'#1d140e',beard:'goatee'},// military governor: black-lacquered armour trimmed in gold over a purple robe
+ {robe:'#5a3a7a',len:'long',hat:'doumou',helmc:'gold',flapc:'#a07818',sheath:1,armor:'gold',skirt:1,mirror:'#fff0a0',pads:'#e0b040',scarf:'#5a3a7a',skin:1,legs:'#2a1a20',boots:'#1d140e',beard:'long'}];// grand marshal: gilt lamellar, gilt doumou, purple robe and scarf, long beard
 WU_LOOKS.forEach((o,i)=>{PEOPLE['hero_wu'+i]=chibi(o)});
 export const heroKey=S=>S.path=='wu'?'hero_wu'+Math.max(0,Math.min(4,S.rank||0)):'hero_'+S.path;
 PEOPLE.hero_fu=chibi({robe:'#7a5a3a',beizi:'#a8823a',len:'knee',hat:'soft',purse:1,abacus:1,belt:1,legs:'#3a2a20'});// merchant: soft-tailed cap, purse, abacus
