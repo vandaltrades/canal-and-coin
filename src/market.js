@@ -15,7 +15,7 @@ export const NEWS=[
  {id:'tea',n:'Fine spring tea in Fujian and Hunan',d:'The hills are green and the tea is plentiful.',towns:[...SOUTH,...MID],g:{tea:.6},len:2},
  {id:'pirates',n:'Pirates off the Fujian coast',d:'Few ships reach port. Aromatics from the south seas are scarce inland.',towns:[...NORTH,...JN,...MID,...WEST],g:{arom:1.6},len:3},
  {id:'garden',n:'The emperor builds a new garden',d:'Huizong wants rare rocks and fine timber hauled to Kaifeng for his Genyue garden.',towns:['kaifeng'],g:{stone:2,planks:1.6,porcelain:1.5},len:4},
- {id:'salt',n:'The salt monopoly tightens',d:'New salt vouchers and fewer licences. Salt costs more everywhere.',towns:ALL(),g:{salt:1.4},len:2},
+ {id:'salt',n:'The salt monopoly tightens',d:'New salt vouchers and fewer licences. Salt costs more everywhere.',get towns(){return ALL()},g:{salt:1.4},len:2},
  {id:'kilns',n:'Kilns overproduce',d:'Hongzhou and Jingdezhen kilns flood the markets with bowls.',towns:[...MID,...JN],g:{porcelain:.7},len:2},
  {id:'shu',n:'Brocade from Shu is scarce',d:'The gorges are flooded and Chengdu silk cannot come downriver.',towns:[...MID,...JN,...NORTH],g:{silk:1.4},len:2},
  {id:'horses',n:'Tea-horse fair in Chengdu',d:'Tibetan herders bring horses to trade for tea.',towns:WEST,g:{horse:.6,tea:1.5},len:2}];

@@ -131,3 +131,14 @@ aside{background:var(--parch);margin:6px;border-radius:6px;width:340px}
 .slot .btn{min-height:30px;padding:3px 10px}
 .tt-load{margin:8px auto;max-width:520px;background:rgba(251,233,191,.92);border:3px solid var(--fr0);border-radius:6px;padding:4px 10px;text-align:left}
 .tt-load summary{cursor:pointer;font-weight:800;color:#4a2510;padding:4px 0}
+.fac{border:2px solid #dcb878;border-radius:5px;padding:5px 7px;margin:6px 0;background:rgba(255,246,220,.6)}
+.fac.fac-ally{border-color:#4f9a52}.fac.fac-feud{border-color:#c2412d;background:rgba(194,65,45,.06)}.fac.fac-yours{border-color:#e0a63a;background:rgba(224,166,58,.12)}
+.fac-h{display:flex;align-items:center;gap:6px}.fac-h i{width:10px;height:10px;border:1px solid #2b1b14;border-radius:2px;flex:none}.fac-h b{flex:1;font-size:14px}
+.fac-st{font-size:11px;font-weight:800;text-transform:uppercase;color:#8a5a32}.fac-feud .fac-st{color:#c2412d}.fac-ally .fac-st{color:#2f7a45}.fac-yours .fac-st{color:#a07818}
+.fac small{display:block;font-size:12px;color:#5d5146}.fac-r{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 6px;align-items:center;font-size:11px;margin:3px 0}.fac-r .bar{width:100%}
+.fac-b{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}.fac-b .mini{margin:0}
+.case .sus{border-top:1px dashed #dcb878;padding:5px 0}.case .clue{color:#8a2420!important;font-weight:700}.mini.red{background:linear-gradient(#d4503a,#a8352a);color:#fff}
+.gi{display:inline-flex;align-items:center;gap:6px}.gi img{width:24px;height:24px;image-rendering:pixelated;background:#f3dfb2;border:1px solid #c79a5a;border-radius:4px;padding:1px}
+.pact{background:#fbeccb;border:1px solid #c79a5a;border-radius:6px;padding:8px 10px;margin:6px 0}.pact p{margin:4px 0}
+.menu-t{display:flex;flex-direction:column;gap:6px}.dish{border:1px solid #d8b878;border-radius:6px;padding:6px 8px;background:#fbf0d6}.dish.on{border-color:#a8352a;background:#fde8cf}
+.dish-h{display:flex;justify-content:space-between;gap:8px}.dish-h span{color:#8a5a32;font-size:12px;white-space:nowrap}.dish p{margin:3px 0;font-size:12px}.dish small{display:block;margin-bottom:4px}

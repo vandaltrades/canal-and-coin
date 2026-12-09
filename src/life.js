@@ -73,7 +73,7 @@ export default class Life{
   // ---- guards, hens, dog, kids ----
   for(const e of this.extra){e.t-=dt;
    if(e.k=='guard'){if(e.t<=0){e.t=3+Math.random()*5;const d=Math.random();e.img.setTexture(d<.6?'c_soldier_downi':'c_soldier_sidei').setFlipX(e.o<0?d>.8:d<.8)}}
-   else if(e.k=='beast'){const hp=this.sc.hp;const fx=hp?e.x-hp.x:99,fy=hp?e.y-hp.y:99,hd=Math.hypot(fx,fy),wild=e.sp=='deer'||e.sp=='boar';
+   else if(e.k=='beast'){if(e.dead)continue;const hp=this.sc.hp;const fx=hp?e.x-hp.x:99,fy=hp?e.y-hp.y:99,hd=Math.hypot(fx,fy),wild=e.sp=='deer'||e.sp=='boar';
     if(wild&&hd<70){e.dx=fx/hd*(e.sp=='deer'?80:50);e.dy=fy/hd*50;e.t=.6;e.hx=e.x+e.dx*.6;e.hy=e.y+e.dy*.6}
     else if(e.t<=0){e.t=1.5+Math.random()*3;if(Math.random()<.45){e.dx=(Math.random()-.5)*24;e.dy=(Math.random()-.5)*12}else e.dx=e.dy=0}
     e.x=Math.max(e.hx-e.rng,Math.min(e.hx+e.rng,e.x+e.dx*dt));e.y=Math.max(e.hy-e.rng/2,Math.min(e.hy+e.rng/2,e.y+e.dy*dt));const mv=e.dx||e.dy;

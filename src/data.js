@@ -4,25 +4,27 @@ import {RW,RH,P as GP} from './geo.js';
 const at=(lon,lat)=>{const[x,y]=GP(lon,lat);return{x:Math.round(x-1),y:Math.round(y-1)}};
 // data.js: goods, buildings, paths, towns, encounters
 export const UPG={2:{planks:2,tiles:4},3:{planks:3,tiles:6,stone:2}};
-export const GOODS=['logs','stone','clay','water','rice','leaves','mulb','cocoon','planks','tiles','tea','silk','porcelain','salt','wine','arom','fish','game','stock','copper','iron','gold','horse'];
-export const GN={logs:'Logs',stone:'Stone',clay:'Clay',water:'Water',rice:'Rice',leaves:'Tea leaves',mulb:'Mulberry leaves',cocoon:'Cocoons',planks:'Planks',tiles:'Roof tiles',tea:'Tea bricks',silk:'Silk',porcelain:'Porcelain',salt:'Salt',wine:'Rice wine',arom:'Aromatics',fish:'Fish',game:'Venison',stock:'Livestock',copper:'Copper ore',iron:'Iron ore',gold:'Gold',horse:'Horses'};
-export const BASE={logs:3,stone:4,clay:3,water:1,rice:6,leaves:5,mulb:3,cocoon:10,planks:7,tiles:6,tea:22,silk:45,porcelain:55,salt:16,wine:26,arom:60,fish:4,game:7,stock:20,copper:14,iron:10,gold:90,horse:40};
+export const GOODS=['logs','stone','clay','water','rice','leaves','mulb','cocoon','planks','tiles','tea','silk','porcelain','salt','wine','arom','fish','game','stock','copper','iron','gold','horse','jade','silver','herbs','cart'];
+export const GN={cart:'Carts',logs:'Logs',stone:'Stone',clay:'Clay',water:'Water',rice:'Rice',leaves:'Tea leaves',mulb:'Mulberry leaves',cocoon:'Cocoons',planks:'Planks',tiles:'Roof tiles',tea:'Tea bricks',silk:'Silk',porcelain:'Porcelain',salt:'Salt',wine:'Rice wine',arom:'Aromatics',fish:'Fish',game:'Venison',stock:'Livestock',copper:'Copper ore',iron:'Iron ore',gold:'Gold',horse:'Horses',jade:'Raw jade',silver:'Silver ore',herbs:'Mountain herbs'};
+export const BASE={cart:140,logs:3,stone:4,clay:3,water:1,rice:6,leaves:5,mulb:3,cocoon:10,planks:7,tiles:6,tea:22,silk:45,porcelain:55,salt:16,wine:26,arom:60,fish:4,game:7,stock:20,copper:14,iron:10,gold:90,horse:40,jade:130,silver:70,herbs:55};
 export const EXPORTS=['fish','game','stock','copper','iron','gold','rice','tea','silk','porcelain','salt','wine','planks'];
 export const MARKETG=['fish','game','rice','tea','salt','silk','wine'];
 // kind: road, house, gather (walks out), farm (works on site), make (refines), store, service
 export const B={
+ mpath:{n:'Mountain path',c:25,mat:{stone:2,logs:1},d:'Cut steps and a trail through hills or rocky ground so people can cross. Hills and rock cannot be walked until a path is cleared.'},
  road:{n:'Road',c:3,d:'Porters and people walk on roads. Across a river or canal it becomes a stone bridge (25).'},
  canal:{n:'Canal',c:12,d:'Dig a waterway. Paddies, clay pits and wharves need water beside them.'},
  house:{n:'House',c:15,mat:{logs:3},sz:[3,3],kind:'house',d:'Home for 8, 16 or 28 people. Needs rice from a market or store within 8 tiles. Grows with tea or salt, then silk, wine and a temple.'},
- woodcut:{sz:[2,2],n:'Woodcutter',c:25,mat:{logs:2},w:2,kind:'gather',out:'logs',rate:5,d:'Walks out to trees within 5 tiles and fells them. Stumps regrow in half a year.'},
- quarry:{sz:[2,2],n:'Quarry',c:30,mat:{logs:2},w:3,kind:'farm',out:'stone',rate:4,d:'Cuts stone. Must touch a hill or rocky ground.'},
+ woodcut:{sz:[2,2],n:'Woodcutter',c:25,mat:{logs:2},w:2,kind:'gather',out:'logs',rate:5,d:'Woodcutters walk anywhere in town to the nearest tree and fell it. Stumps slowly grow back as saplings, then trees, over about a year.'},
+ quarry:{sz:[2,2],n:'Quarry',c:30,mat:{logs:2},w:3,kind:'gather',find:'rock',out:'stone',rate:4,d:'Quarrymen walk to the nearest rocky ground or boulder in town and cut stone there. Must touch a hill or rocky ground.'},
  clay:{sz:[2,2],n:'Clay pit',c:20,mat:{logs:1},w:2,kind:'farm',out:'clay',rate:4,d:'Digs clay. Must touch a river or canal.'},
  well:{n:'Well',c:20,mat:{stone:2},w:1,kind:'farm',out:'water',rate:6,d:'Draws water for the brewery.'},
  paddy:{n:'Rice paddy',c:20,w:2,kind:'farm',out:'rice',rate:3,seas:'rice',d:'Grows rice, ripest in autumn. Must touch a river or canal.'},
  tea:{n:'Tea terrace',c:25,w:2,kind:'farm',out:'leaves',rate:3,seas:'tea',d:'Tea leaves are picked in spring. Only on hills.'},
  mulberry:{n:'Mulberry grove',c:25,w:1,kind:'farm',out:'mulb',rate:4,d:'Leaves to feed silkworms.'},
  fishery:{sz:[2,2],n:'Fishery',c:20,mat:{logs:2},w:2,kind:'farm',out:'fish',rate:4,d:'Nets and cormorant boats. Must touch a river, canal or the sea. Fish feeds houses when rice runs short.'},
- hunter:{sz:[2,2],n:"Hunter's lodge",c:25,mat:{logs:2},w:1,kind:'farm',out:'game',rate:3,d:'Hunts deer and boar in the forest within 4 tiles. More forest, more game. Venison feeds houses too.'},
+ hunter:{sz:[2,2],n:"Hunter's lodge",c:25,mat:{logs:2},w:1,kind:'gather',find:'woods',out:'game',rate:3,d:'Hunts deer and boar in the forest within 4 tiles. More forest, more game. Venison feeds houses too.'},
+ cartwright:{sz:[2,2],n:'Cartwright',c:60,mat:{logs:3,planks:2},w:2,kind:'make',in:{planks:3,horse:1},out:'cart',rate:1,d:'Builds two-wheeled horse carts from planks and a horse. Each cart lets you haul 20 more loads on the road.'},
  ranch:{n:'Pasture',c:30,mat:{logs:3},sz:[2,2],w:2,kind:'farm',out:'stock',rate:2,d:'Oxen and sheep. Best on open meadow (flowered grass). Livestock sells well to horse traders.'},
  mine:{sz:[2,2],n:'Mine',c:60,mat:{logs:3,stone:2},w:3,kind:'farm',out:'copper',rate:2,d:'Digs the ore vein it touches: copper, iron, or rarely gold. Can sit on a hillside. Look for glinting rock.'},
  nightmkt:{n:'Night market',c:90,mat:{planks:4,tiles:2},sz:[2,2],w:2,kind:'service',need:120,d:'Lantern-lit stalls that open at dusk, as in Kaifeng. Adds commerce every month and lifts the mood. Horse merchants trade here.'},
@@ -50,11 +52,11 @@ export const B={
  yamen:{n:'Yamen',sz:[5,4],kind:'store',cap:60,enter:1,d:'Your office and the first storehouse. Walk inside to hear petitions and hire yamen soldiers.'},
  bull:{n:'Clear',c:2,d:'Remove a building, road, dug canal, or fell a forest by hand.'}
 };
-export const TOOLS=['road','canal','house','manor','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','tea','mulberry','saw','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','garrison','escort','teahouse','den','wharf','port','exchange','academy','bull'];
+export const TOOLS=['road','mpath','canal','house','manor','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','tea','mulberry','saw','cartwright','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','garrison','escort','teahouse','den','wharf','port','exchange','academy','bull'];
 export const RATE=[0,.15,.3,.5],CAP=[0,10,22,40];
 export const SEAS={rice:[0,0,.3,.6,.9,1.1,1.3,1.6,2.2,2,.6,0],tea:[0,.4,1.6,2,1.6,1,.8,.6,.4,.2,0,0]};
 export const SEASON=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'];
-export const MONTH_S=20; // seconds per month at 1x
+export const MONTH_S=80; // seconds per month at 1x (4x button = old pace)
 
 export const PATHS={
  wen:{n:'Scholar',p:'Wen guan, the civil official path',bonus:'House tax +20%, mood +5, double influence, academy at 150 people.',ranks:[

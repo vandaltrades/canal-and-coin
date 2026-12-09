@@ -5,7 +5,7 @@ import {MONTH_S} from './data.js';
 import {SP,BLD,ITEM,WALK,BIG} from './art.js';
 import {PEOPLE,PROPS,LIFE} from './chars.js';
 import './song.js';
-import {genCity} from './city.js';
+import {genCity,CITY_V} from './city.js';
 import {raidTextures} from './raid.js';
 import {signTextures} from './signs.js';
 import {TOWNS as TW} from './data.js';
@@ -13,7 +13,9 @@ import {sparkle,checkAch,offerFor} from './quests.js';
 import {waterTex} from './ground.js';
 import {update as econ} from './town.js';
 import * as town from './town.js';
-import {monthTick} from './game.js';
+import {monthTick,jinTick,invasion} from './game.js';window.INV=invasion;
+import * as TH from './teahouse.js';
+import * as CT from './carts.js';window.CT=CT;bus.on('monthHome',()=>CT.collect());
 import {genRealm,walk,bandsUpdate,rat,passable,grace} from './realm.js';
 import {ui,initUI,chooseHTML} from './ui.js';
 import TownScene from './scenes/TownScene.js';
@@ -21,26 +23,26 @@ import RealmScene from './scenes/RealmScene.js';
 
 class Boot extends Phaser.Scene{constructor(){super('boot')}
  create(){const add=(k,c)=>{if(!this.textures.exists(k))this.textures.addCanvas(k,c)};
-  sparkle().forEach((c,i)=>add('q_spark'+i,c));leadTex(add);TR.ruinTex(add);raidTextures(add);signTextures(add);for(const k in SP)add('sp_'+k,SP[k]);for(const k in BLD)add('b_'+k,BLD[k]);for(const k in ITEM)add('i_'+k,ITEM[k]);for(const k in WALK)add('w_'+k,WALK[k]);for(const k in BIG){add('big_'+k+'_in',BIG[k].inner);add('big_'+k+'_roof',BIG[k].roof)}
+  sparkle().forEach((c,i)=>add('q_spark'+i,c));leadTex(add);TR.ruinTex(add);raidTextures(add);signTextures(add);CT.cartTex(add);for(const k in SP)add('sp_'+k,SP[k]);for(const k in BLD)add('b_'+k,BLD[k]);for(const k in ITEM)add('i_'+k,ITEM[k]);for(const k in WALK)add('w_'+k,WALK[k]);for(const k in BIG){add('big_'+k+'_in',BIG[k].inner);add('big_'+k+'_roof',BIG[k].roof)}
   for(const n in PEOPLE)for(const f in PEOPLE[n])add('c_'+n+'_'+f,PEOPLE[n][f]);for(const k in PROPS)add('pr_'+k,PROPS[k]);for(const k in LIFE)add('l_'+k,LIFE[k]);add('water',waterTex(false));
   genRealm();this.scene.launch('clock');bus.emit('booted')}}
 class Clock extends Phaser.Scene{constructor(){super('clock')}
  update(t,delta){if(!S.town||ui.modalOpen||!ui.speed)return;let dt=Math.min(.1,delta/1000)*ui.speed;
   // on the realm map time is turn-based: it stands still until you move, then runs by the days the road takes
   if(ui.mode=='realm'){const days=walk(Math.min(.1,delta/1000));if(!days)return;dt=days*MONTH_S/30;bandsUpdate(days*.35)}
-  CV.tick(dt*30/MONTH_S);if(!S.visiting)econ(dt);S.mt=(S.mt||0)+dt;if(S.mt>=MONTH_S){S.mt=0;monthTick()}}}
+  jinTick(dt,ui.mode=='town'&&!S.visiting);CV.tick(dt*30/MONTH_S);if(!S.visiting)econ(dt);S.mt=(S.mt||0)+dt;if(S.mt>=MONTH_S){S.mt=0;monthTick()}}}
 window.S=S;window.bus=bus;window.dbg=town;window.ui=ui;window.game=new Phaser.Game({type:Phaser.AUTO,parent:'view',pixelArt:true,roundPixels:true,backgroundColor:'#2f75a8',scale:{mode:Phaser.Scale.RESIZE,width:'100%',height:'100%'},scene:[Boot,Clock,TownScene,RealmScene],disableContextMenu:true});
 function go(scene){const g=window.game;for(const k of['town','realm'])if(g.scene.isActive(k)||g.scene.isSleeping(k))g.scene.stop(k);g.scene.start(scene)}
 function start(fresh){S.hero.mode=S.hero.mode||'town';JK.applyFallen();if(S.geo!=1120){S.geo=1120;[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}go(S.hero.mode=='realm'?'realm':'town');ui.refresh()}
 bus.on('booted',()=>{initUI(start);if(sessionStorage.getItem('cc-autoload')){sessionStorage.removeItem('cc-autoload');if(load()){start(false);ui.toast('Game loaded');return}}ui.title(load()?{path:S.path,y:S.y}:null)});
 bus.on('leaveTown',()=>{if(ui.mode!='town')return;S.hero.mode='realm';if(S.visiting){const tw=TW.find(t=>t.id==S.visiting);goHome();[S.hero.rx,S.hero.ry]=tw.gate}else{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}save();grace();go('realm')});
 // visiting a great city: swap its map and people in, keep your own town safe in S.home
-function goHome(){if(!S.visiting)return;S.xt[S.visiting]={town:S.town,people:S.people};S.town=S.home.town;S.people=S.home.people;delete S.home;delete S.visiting}
-bus.on('enterCity',id=>{S.xt=S.xt||{};if(!S.xt[id])S.xt[id]=genCity(id);if(!S.visiting){S.home={town:S.town,people:S.people};S.town=S.xt[id].town;S.people=S.xt[id].people;S.visiting=id}S.hero.mode='town';S.hero.x=26;S.hero.y=33;ui.ctx=null;save();go('town')});
+function goHome(){if(!S.visiting)return;S.xt[S.visiting]={town:S.town,people:S.people,v:CITY_V};S.town=S.home.town;S.people=S.home.people;delete S.home;delete S.visiting}
+bus.on('enterCity',id=>{S.xt=S.xt||{};if(!S.xt[id]||(S.xt[id].v||1)<CITY_V&&S.visiting!=id)S.xt[id]=genCity(id);if(!S.visiting){S.home={town:S.town,people:S.people};S.town=S.xt[id].town;S.people=S.xt[id].people;S.visiting=id}S.hero.mode='town';S.hero.x=26;S.hero.y=33;ui.ctx=null;save();go('town')});
 bus.on('enterTown',()=>{goHome();S.hero.mode='town';S.hero.x=26;S.hero.y=30;save();go('town')});
 bus.on('sendHome',()=>{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate});
 setInterval(()=>{if(S.town)checkAch()},3000);
 import * as Q from './quests.js';window.Q=Q;window.TOWNS=TW;window.offerTest=offerFor;
-import * as RM from './realm.js';window.RM=RM;
+import * as RM from './realm.js';window.RM=RM;import * as PA from './pacts.js';window.PA=PA;window.TH=TH;
 import {leadTex,monthly as leadsMonthly} from './rumours.js';bus.on('month',leadsMonthly);import * as RU from './rumours.js';window.RU=RU;
-import * as CV from './convoy.js';window.CV=CV;import * as MK from './market.js';bus.on('month',MK.monthly);window.MK=MK;import * as GU from './guests.js';bus.on('monthHome',GU.monthly);window.GU=GU;import * as TR from './ruins.js';bus.on('month',TR.monthly);window.TR=TR;import * as SE from './secrets.js';bus.on('monthHome',SE.monthly);window.SE=SE;import * as JK from './jingkang.js';bus.on('monthHome',JK.monthly);window.JK=JK;import * as DN from './den.js';bus.on('monthHome',DN.monthly);window.DN=DN;import * as HH from './household.js';bus.on('monthHome',HH.monthly);window.HH=HH;import * as FAM from './family.js';bus.on('monthHome',FAM.monthly);bus.on('monthHome',FAM.linkMonthly);window.FAM=FAM;import * as RV from './rival.js';window.RV=RV;bus.on('month',RV.monthly);
+import * as CV from './convoy.js';window.CV=CV;import * as MK from './market.js';bus.on('month',MK.monthly);window.MK=MK;import * as GU from './guests.js';bus.on('monthHome',GU.monthly);bus.on('monthHome',TH.monthly);window.GU=GU;import * as TR from './ruins.js';bus.on('month',TR.monthly);window.TR=TR;import * as SE from './secrets.js';bus.on('monthHome',SE.monthly);window.SE=SE;import * as JK from './jingkang.js';bus.on('monthHome',JK.monthly);window.JK=JK;import * as DN from './den.js';bus.on('monthHome',DN.monthly);window.DN=DN;import * as HH from './household.js';bus.on('monthHome',HH.monthly);window.HH=HH;import * as YM from './yamen.js';bus.on('monthHome',YM.monthly);window.YM=YM;import * as FA from './factions.js';bus.on('monthHome',town.rareMonthly);bus.on('month',FA.monthly);bus.on('monthHome',FA.monthlyHome);window.FA=FA;import * as FAM from './family.js';bus.on('monthHome',FAM.monthly);bus.on('monthHome',FAM.linkMonthly);window.FAM=FAM;import * as RV from './rival.js';window.RV=RV;bus.on('month',RV.monthly);

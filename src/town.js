@@ -3,6 +3,7 @@ import {S,log,bus} from './state.js';
 import {B,GOODS,BASE,RATE,CAP,SEAS,MONTH_S,MARKETG,EXPORTS,TALES,PETITIONS,UPG} from './data.js';
 import {rnd} from './art.js';
 import {landOf,shape,startStock,has} from './land.js';
+import * as YM from './yamen.js';
 
 export const W=48,H=36;
 export const DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
@@ -30,7 +31,7 @@ export function newTown(forced){const seed=(Math.random()*1e9)|0,land=forced||la
  const clearArea=(x,y,w,h)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const c=at(i,j);if(c&&c.t!='R'&&c.t!='C'){c.t='G';c.wild=0}}};
  clearArea(13,9,24,9);for(let j=9;j<18;j++)for(let i=13;i<37;i++){const c=at(i,j);if(c){delete c.ore;if(c.t=='R'&&i!=26)c.t='G'}}for(let x=10;x<39;x++){const c=at(x,14);c.road=1;if(!isW(c))c.t=c.t=='S'?'S':'G'}for(let y=5;y<34;y++){const c=at(26,y);if(c.t=='S')continue;c.road=1;if(!isW(c)&&c.t!='B')c.t='G'}
  add('yamen',20,10,true);add('teahouse',27,10,true);for(const x of[13,16,19]){const h=add('house',x,15,true);h.l=1;h.p=6}add('yard',22,15,true);
- const ym=S.town.bl[1];const ss=startStock(land);ym.st=ss.st;S.coin+=ss.coin}
+ S.town.rs=1;seedRare(4);const ym=S.town.bl[1];const ss=startStock(land);ym.st=ss.st;S.coin+=ss.coin}
 export const outOf=b=>b.ore||B[b.k].out;
 const FOOD=['rice','fish','game'];
 // how well a farm does on this spot: rich soil, nearby forest, open meadow, the vein it taps
@@ -69,11 +70,13 @@ export function cover(x,y,keys,rr){for(const b of blds()){if(!keys.includes(b.k)
 export const cost=k=>Math.round(B[k].c*(k=='garrison'&&S.path=='wu'?.5:1)*(1+S.infl));
 export const needOf=k=>{let n=B[k].need||0;if(k=='academy'&&S.path=='wen')n=150;if(k=='port'&&S.path=='fu')n=80;return n};
 export function why(k,x,y){if(S.visiting)return'You can only build in your own town';const[w,h]=sz(k);
+ if(k=='mpath'&&(total('stone')<2||total('logs')<1))return'Needs 2 stone and 1 log in your stores';
  if(k=='bull'){const c=at(x,y);if(!c)return'Off the map';if(c.wild)return'The wilds must be cleared first';const b=c.bi>=0?bld(c.bi):null;if(b&&b.k=='yamen')return'You cannot tear down your own yamen';if(!b&&!c.road&&c.t!='F'&&!(c.t=='C'&&!c.grand))return'Nothing to clear';return S.coin<cost(k)?'Not enough cash':''}
  if(needOf(k)&&pop()<needOf(k))return'Needs '+needOf(k)+' people';
  if(k=='manor'&&blds().some(b=>b.k=='manor'))return'You already have a residence. Upgrade it from inside';
  for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const c=at(i,j);if(!c)return'Off the map';if(c.wild)return'The wilds must be cleared first';if(c.bi>=0)return'Something is built here';
-  if(k=='road'){if(c.road)return'Already a road';if(c.t=='S')return'Cannot pave the sea';if(c.t=='F')return'Clear the forest first'}
+  if(k=='mpath'){if(c.road)return'Already a path';if(c.t!='H'&&c.t!='K')return'Mountain paths are cut through hills and rock';continue}
+  if(k=='road'){if(c.road)return'Already a road';if(c.t=='H'||c.t=='K')return'Too steep for a road: cut a mountain path';if(c.t=='S')return'Cannot pave the sea';if(c.t=='F')return'Clear the forest first'}
   else if(k=='canal'){if(c.road)return'There is a road here';if(c.t!='G'&&c.t!='B')return'Dig canals in open ground'}
   else{if(c.road)return'There is a road here';if(k=='mine'&&c.t=='H'){}else if(k=='tea'){if(c.t!='H')return'Tea grows only on hills'}else if(c.t!='G'&&c.t!='B')return c.t=='H'?'Hills are for tea and quarries':c.t=='F'?'Clear the forest first':c.t=='K'?'Rocky ground: build a quarry beside it':'Needs dry ground'}}
  const fake={x,y,w,h};
@@ -87,6 +90,7 @@ export function why(k,x,y){if(S.visiting)return'You can only build in your own t
 export function place(k,x,y){const e=why(k,x,y);if(e)return e;const c=at(x,y);
  if(k=='bull'){S.coin-=cost(k);if(c.bi>=0)remove(bld(c.bi));else if(c.road){c.road=0;bus.emit('ground',{x,y})}else if(c.t=='F'){c.t='G';addGood('logs',2);bus.emit('ground',{x,y})}else if(c.t=='C'){c.t='G';bus.emit('ground',{x,y})}return''}
  if(k=='canal'){c.t='C';S.coin-=cost(k);bus.emit('ground',{x,y});return''}
+ if(k=='mpath'){S.coin-=cost(k);takeGood('stone',2);takeGood('logs',1);c.road=1;c.mpath=1;bus.emit('ground',{x,y});return''}
  if(k=='road'){S.coin-=isW(c)?Math.round(25*(1+S.infl)):cost(k);c.road=1;bus.emit('ground',{x,y});return''}
  S.coin-=cost(k);const nb=add(k,x,y);if(k=='mine')nb.ore=oreBeside({x,y,w:nb.w,h:nb.h});return''}
 
@@ -95,6 +99,11 @@ export function roadPath(a,b){if(!a||!b)return null;const key=(x,y)=>y*W+x,prev=
  for(let h=0;h<q.length;h++){const k=q[h];if(k==goal)break;const x=k%W,y=(k/W)|0;for(const[dx,dy]of DIRS){const nx=x+dx,ny=y+dy,c=at(nx,ny);if(!c||!c.road)continue;const nk=key(nx,ny);if(prev[nk]!=-2)continue;prev[nk]=k;q.push(nk)}}
  if(prev[goal]==-2)return null;const path=[];for(let k=goal;k!=-1;k=prev[k])path.push([k%W,(k/W)|0]);return path.reverse()}
 
+// ---------- rare finds in the town's own mountains: jade seams, silver, and medicinal herbs ----------
+export const RARE=['jade','silver','herbs'];
+export function seedRare(n){const cand=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(c&&(c.t=='H'||c.t=='K')&&c.bi<0&&!c.road&&!c.rare)cand.push(c)}
+ let made=0;for(let i=0;i<n&&cand.length;i++){const c=cand.splice(Math.floor(Math.random()*cand.length),1)[0];const g=RARE[Math.random()<.25?0:Math.random()<.5?1:2];c.rare={g,n:2+Math.floor(Math.random()*4)};made++}return made}
+export function rareMonthly(){if(S.visiting)return;if(!S.town.rs){S.town.rs=1;seedRare(3)}if(Math.random()<.18&&seedRare(1))log('Woodcutters report something glinting up in the hills.')}
 // ---------- porters ----------
 export const porters=[];export const gatherers={};
 const ROBEN=7;
@@ -131,15 +140,17 @@ function movePorter(p,dt){const spd=(2.4+(S.porterPay?0.6:0))*dt;let left=spd;wh
 
 // ---------- gatherers (woodcutters walk out to the trees) ----------
 function gatherUpdate(b,dt,staff){let a=gatherers[b.id];if(!a)a=gatherers[b.id]={x:b.x,y:b.y,st:'idle',t:0};const spd=1.4*Math.max(.25,staff);
- if(a.st=='idle'){if(b.out>=4)return;let best=null,bd=99;for(let j=-5;j<=5;j++)for(let i=-5;i<=5;i++){const c=at(b.x+i,b.y+j);if(!c||c.t!='F'||c.wild||c.bi>=0||c.res)continue;const d=Math.abs(i)+Math.abs(j);if(d<bd){bd=d;best=[b.x+i,b.y+j]}}
+ // gatherers search the whole town (never the uncleared wilds) for the nearest tree, rock or game cover
+ if(a.st=='idle'){if(b.out>=4)return;const f=B[b.k].find||'tree';const ok=c=>f=='tree'?c.t=='F':f=='rock'?(c.t=='K'||c.rock||c.t=='H'&&c.bi<0&&!c.road&&!c.mpath):c.t=='F';let best=null,bd=1e9;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(!c||!ok(c)||c.wild||c.bi>=0||c.res||c.rare)continue;const d=Math.abs(x-b.x)+Math.abs(y-b.y)+(f!='tree'?Math.random()*3:0);if(d<bd){bd=d;best=[x,y]}}
   if(!best){a.none=1;return}a.none=0;at(best[0],best[1]).res=1;a.tx=best[0];a.ty=best[1];a.st='out'}
- else if(a.st=='out'||a.st=='back'){const tx=a.st=='out'?a.tx:b.x,ty=a.st=='out'?a.ty:b.y;const dx=tx-a.x,dy=ty-a.y,d=Math.hypot(dx,dy);if(d<spd*dt){a.x=tx;a.y=ty;if(a.st=='out'){a.st='work';a.t=Math.max(2,MONTH_S/B[b.k].rate-2*bd(a,b)/spd)}else{a.st='idle';a.carry=0;b.out++;S.got=S.got||{};S.got.logs=(S.got.logs||0)+1}}else{a.x+=dx/d*spd*dt;a.y+=dy/d*spd*dt;a.dir=dx<0?-1:1}}
- else if(a.st=='work'){a.t-=dt*Math.max(.25,staff);if(a.t<=0){const c=at(a.tx,a.ty);c.res=0;c.wood=(c.wood??4)-1;if(c.wood<=0){c.t='G';c.stump=6;c.wood=4;bus.emit('ground',{trees:1})}a.st='back';a.carry=1}}}
+ else if(a.st=='out'||a.st=='back'){const tx=a.st=='out'?a.tx:b.x,ty=a.st=='out'?a.ty:b.y;const dx=tx-a.x,dy=ty-a.y,d=Math.hypot(dx,dy);if(d<spd*dt){a.x=tx;a.y=ty;if(a.st=='out'){a.st='work';a.t=Math.max(2,MONTH_S/B[b.k].rate-2*bd(a,b)/spd)}else{a.st='idle';a.carry=0;b.out++;const og=outOf(b);S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}else{a.x+=dx/d*spd*dt;a.y+=dy/d*spd*dt;a.dir=dx<0?-1:1}}
+ else if(a.st=='work'){a.t-=dt*Math.max(.25,staff);if(a.t<=0){const c=at(a.tx,a.ty);c.res=0;if((B[b.k].find||'tree')=='tree'){c.wood=(c.wood??4)-1;if(c.wood<=0){c.t='G';c.stump=10;c.wood=4;bus.emit('ground',{trees:1})}}bus.emit('harvest',{b,g:outOf(b),at:[a.tx,a.ty]});a.st='back';a.carry=1}}}
 const bd=(a,b)=>Math.hypot(a.tx-b.x,a.ty-b.y);
 
 // ---------- builders: hired people who walk to sites and raise them once materials are in ----------
 export const builders=[];
-export const crewSize=()=>(S.crew??2)+Object.values(S.people||{}).filter(p=>p.hired=='builder').length;
+export const crewSize=()=>(S.crew??2)+YM.corveeCrew()+Object.values(S.people||{}).filter(p=>p.hired=='builder').length;
 const ready=b=>{const j=b.site||b.upg;return j&&Object.keys(j.need).every(g=>(j.have[g]||0)>=j.need[g])};
 export const jobOf=b=>b.site||b.upg;
 function syncBuilders(){const want=crewSize(),d=homeDoor();if(!d)return;const hired=Object.values(S.people||{}).filter(p=>p.hired=='builder');
@@ -163,7 +174,7 @@ export function update(dt){if(!S.town)return;const staff=S.staff??1;syncBuilders
   if(b.site){const s=b.site;if(s.prog>=1){delete b.site;b.prog=0;log('Finished building: '+D.n+'.');bus.emit('finished',b)}continue}
   if(b.upg&&b.upg.prog>=1){b.l=b.upg.to;delete b.upg;log(b.k=='manor'?'Your residence has been rebuilt and enlarged.':'A house was rebuilt with a tile roof.');bus.emit('finished',b)}
   if(!D.w||!door(b))continue;
-  if(D.kind=='farm'){const sf=D.seas?SEAS[D.seas][S.m]:1;if(b.mul==null)b.mul=mulOf(b);const og=outOf(b);if(b.out<4)b.prog+=dt*D.rate/MONTH_S*staff*sf*b.mul;if(b.prog>=1){b.prog-=1;b.out++;S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}
+  if(D.kind=='farm'){const sf=D.seas?SEAS[D.seas][S.m]:1;if(b.mul==null)b.mul=mulOf(b);const og=outOf(b);if(b.out<4)b.prog+=dt*D.rate/MONTH_S*staff*sf*b.mul;if(b.prog>=1){b.prog-=1;b.out++;S.made[og]=1;bus.emit('harvest',{b,g:og});S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}
   else if(D.kind=='gather')gatherUpdate(b,dt,staff);
   else if(D.kind=='make'){const ok=Object.keys(D.in).every(g=>(b.inv[g]||0)>=D.in[g]);b.working=ok&&b.out<4;if(b.working){b.prog+=dt*D.rate/MONTH_S*staff;if(b.prog>=1){b.prog=0;for(const g in D.in)b.inv[g]-=D.in[g];b.out+=D.n_out||1;S.made[D.out]=1}}}}
  syncT-=dt;if(syncT<=0){syncT=1;syncPorters()}

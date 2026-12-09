@@ -1,3 +1,4 @@
+import * as PA from './pacts.js';
 // convoy.js: trade caravans you send out from Qingshui. Pick a town, a route, an escort and the cargo;
 // the caravan walks the realm map on its own, may be robbed on the way, sells at the far market and comes home.
 import {S,bus,log} from './state.js';
@@ -18,7 +19,7 @@ export function routes(tw){const a=home().gate,b=[tw.x,tw.y+1];const road=realmP
 export const riskOf=(x,y)=>{const c=rat(x,y);let r=.004;if(!c||!c.road)r*=3;if(LAIRS.some(L=>!(S.lairs||{})[L.id]&&Math.hypot(L.x-x,L.y-y)<5))r*=4;if(S.rep.outlaw>=60)r*=.3;if(S.rival&&S.rival.hate>60&&!S.rival.allied)r*=1.5;return r};
 export function routeRisk(p){let ok=1;for(const[x,y]of p)ok*=Math.pow(1-riskOf(x,y),dayCost(x,y));return Math.round((1-ok)*100)}
 
-export function send(o){if(S.visiting)return'Go home first.';const tw=TOWNS.find(t=>t.id==o.to);if(!tw)return'Pick a town.';const r=routes(tw),p=o.route=='cut'?r.cut:r.road;if(!p)return'No way there.';
+export function send(o){if(S.visiting)return'Go home first.';const tw=TOWNS.find(t=>t.id==o.to);if(!tw)return'Pick a town.';if(!PA.has(tw.id))return`No trade contract with ${tw.n}. Sign one there first.`;const r=routes(tw),p=o.route=='cut'?r.cut:r.road;if(!p)return'No way there.';
  const es=ESCORT[o.escort];if(S.coin<es.cost)return'Not enough cash for the escort.';let n=0;for(const g in o.cargo)n+=o.cargo[g];if(!n)return'Load some cargo.';if(n>CAP)return'A caravan carries '+CAP+' loads at most.';
  for(const g in o.cargo)if(total(g)<o.cargo[g])return'Not enough '+GN[g].toLowerCase()+' in your stores.';
  for(const g in o.cargo)takeGood(g,o.cargo[g]);S.coin-=es.cost;
@@ -43,7 +44,7 @@ export const where=c=>{const k=Math.floor(c.i),t=c.i-k,a=c.path[k],b=c.path[Math
 export const daysLeft=c=>{let d=0;for(let k=Math.floor(c.i)+1;k<c.path.length;k++)d+=dayCost(c.path[k][0],c.path[k][1]);return Math.ceil(d)};
 
 // the sending form
-export function formHTML(sel){const towns=TOWNS.filter(t=>!t.home&&!t.jin);const to=TOWNS.find(t=>t.id==sel.to)||towns[0];sel.to=to.id;const r=routes(to);
+export function formHTML(sel){const towns=TOWNS.filter(t=>!t.home&&!t.jin&&PA.has(t.id));if(!towns.length)return'<h2>Send a caravan</h2><p>You hold no trade contracts yet. Travel to a neighbouring town and sign one with its merchant guild, then caravans can be sent there.</p><p><button class="btn" data-close>Close</button></p>';const to=TOWNS.find(t=>t.id==sel.to)||towns[0];sel.to=to.id;const r=routes(to);
  const opt=(k,p,n)=>p?`<label class="rad"><input type="radio" name="route" value="${k}" ${sel.route==k?'checked':''}> ${n}: ${pathDays(p)} days, risk about ${routeRisk(p)}%</label>`:'';
  let h=`<h2>Send a caravan</h2><p class="hint">Loads come out of your Qingshui stores. A caravan carries up to ${CAP} loads and sells at the far market at 90% of its price.</p>`;
  h+=`<p>To <select data-cv="to">${towns.map(t=>`<option value="${t.id}" ${t.id==to.id?'selected':''}>${t.n}</option>`).join('')}</select></p>`;

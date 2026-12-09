@@ -8,7 +8,7 @@ import {PEOPLE,LIFE,chibi,face} from './chars.js';
 import {T} from './art.js';
 
 // ---------- day and night ----------
-export const DAY_S=150;// seconds of play for a full day
+export const DAY_S=240;// seconds of play for a full day
 export function nightF(){const p=((S.dayT||DAY_S*.3)%DAY_S)/DAY_S;// 0 dawn .. .55 dusk .. 1
  if(p<.08)return 1-p/.08;if(p<.55)return 0;if(p<.65)return(p-.55)/.1;return 1}
 export const isNight=()=>nightF()>.6;

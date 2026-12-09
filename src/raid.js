@@ -14,16 +14,18 @@ export class Raid{
  constructor(sc,en){this.sc=sc;this.en=en;this.t=0;this.units=[];this.kills=0;this.lost=0;this.stolen={};this.dead=[];this.over=false;this.heroCD=0;this.heroHP=100;
   // where they come from: the end of a road at the map edge
   const ends=[];for(let x=1;x<W-1;x++){if(at(x,1)&&at(x,1).road)ends.push([x,0]);if(at(x,H-2)&&at(x,H-2).road)ends.push([x,H-1])}for(let y=1;y<H-1;y++){if(at(1,y)&&at(1,y).road)ends.push([0,y]);if(at(W-2,y)&&at(W-2,y).road)ends.push([W-1,y])}
-  const e=ends.length?ends[Math.floor(Math.random()*ends.length)]:[0,14];this.edge=[e[0]*T+16,e[1]*T+24];
+  const north=ends.filter(q=>q[1]==0);const e=en.k=='jin'?(north.length?north[0]:[Math.floor(W/2),0]):ends.length?ends[Math.floor(Math.random()*ends.length)]:[0,14];this.edge=[e[0]*T+16,e[1]*T+24];
   const dir=e[0]==0?'west':e[0]==W-1?'east':e[1]==0?'north':'south';
-  const n=Math.max(4,Math.min(12,Math.round(en.str/7)));for(let i=0;i<n;i++)this.spawn('bandit',this.edge[0]+(Math.random()-.5)*50,this.edge[1]+(Math.random()-.5)*50,{hp:30+en.str/4,dmg:6+en.str/12,spd:44+Math.random()*10});
+  this.jin=en.k=='jin';if(this.jin){// the Jin come from the north road in a column: riders in front, foot behind, a banner bearer
+   const n=Math.max(10,Math.min(22,Math.round(en.str/30)));for(let i=0;i<n;i++){const rider=i<n/3;this.spawn(rider?'jinrider':'jinfoot',this.edge[0]+(i%4-1.5)*16,this.edge[1]+Math.floor(i/4)*14*(e[1]==0?-1:1),{hp:rider?70:55,dmg:rider?11:9,spd:rider?62:46})}}
+  else{const n=Math.max(4,Math.min(12,Math.round(en.str/7)));for(let i=0;i<n;i++)this.spawn('bandit',this.edge[0]+(Math.random()-.5)*50,this.edge[1]+(Math.random()-.5)*50,{hp:30+en.str/4,dmg:6+en.str/12,spd:44+Math.random()*10})}
   // defenders: yamen soldiers and escorts muster at the yamen gate
   const ym=blds().find(b=>b.k=='yamen');const gx=ym?(ym.x+ym.w/2)*T:24*T,gy=ym?(ym.y+ym.h)*T+24:15*T;const P=S.party;
-  const ns=Math.min(10,Math.ceil((P.yamen||0)/5)),ne=Math.min(6,Math.ceil((P.biaoju||0)/5)),na=Math.min(8,Math.ceil((P.army||0)/10));
+  const ns=Math.min(10,Math.ceil((P.yamen||0)/5)),ne=Math.min(6,Math.ceil((P.biaoju||0)/5)),na=Math.min(8,Math.ceil((P.army||0)/10))+(en.k=='jin'?Math.min(8,blds().filter(b=>b.k=='garrison').length*3):0);
   for(let i=0;i<ns;i++)this.spawn('soldier',gx+(i%5-2)*14,gy+Math.floor(i/5)*12,{hp:40,dmg:7,spd:52,side:1,per:5,pool:'yamen'});
   for(let i=0;i<ne;i++)this.spawn('escort',gx+(i%3-1)*14,gy+20+Math.floor(i/3)*12,{hp:55,dmg:10,spd:56,side:1,per:5,pool:'biaoju'});
   for(let i=0;i<na;i++)this.spawn('soldier',gx+(i%4-1.5)*14,gy+40+Math.floor(i/4)*12,{hp:50,dmg:9,spd:50,side:1,per:10,pool:'army'});
-  sc.life&&sc.life.panic();log(`Bandits! ${n} of them come down the ${dir} road. The people flee indoors.`);bus.emit('toast',`Bandits raid from the ${dir}! Fight them off.`)}
+  sc.life&&sc.life.panic();if(this.jin){log(`The Jin are here! Their column comes down the ${dir} road. Drums beat from the walls.`);bus.emit('toast','The Jin attack! Lead your men.')}else{log(`Bandits come down the ${dir} road. The people flee indoors.`);bus.emit('toast',`Bandits raid from the ${dir}! Fight them off.`)}}
  spawn(k,x,y,o){const img=this.sc.add.image(x,y,'c_'+k+'_downi').setOrigin(.5,1);const bar=this.sc.add.rectangle(x,y-48,18,3,o.side?0x4f9a52:0xc2412d).setOrigin(.5).setDepth(9e5);
   this.units.push({k,x,y,img,bar,hp:o.hp,max:o.hp,dmg:o.dmg,spd:o.spd,side:o.side||0,cd:Math.random()*.6,carry:0,state:'in',per:o.per,pool:o.pool,tx:x,ty:y})}
  foes(u){return this.units.filter(v=>v.hp>0&&v.side!=u.side)}
@@ -51,13 +53,13 @@ export class Raid{
   // the hero strikes anyone in reach
   this.heroCD-=dt;if(this.heroHP>0&&this.heroCD<=0){const bs=this.units.filter(u=>u.hp>0&&u.side==0);const[b,bd]=this.nearest(hero,bs);if(b&&bd<34){this.heroCD=S.path=='wu'?.45:.7;const dmg=(S.path=='wu'?22:12)*(1+lv('valor')*.15);this.hit(b,dmg,hero);this.heroHits=(this.heroHits||0)+1}}
   // bandits whose comrades have fallen lose heart
-  const bl=this.units.filter(u=>u.hp>0&&u.side==0),start=this.units.filter(u=>u.side==0).length;if(bl.length&&bl.length<=start*.35)for(const u of bl)u.state='flee';
-  if(!bl.length||this.t>150)this.end()}
+  const bl=this.units.filter(u=>u.hp>0&&u.side==0),start=this.units.filter(u=>u.side==0).length;if(bl.length&&bl.length<=start*(this.jin?.25:.35))for(const u of bl)u.state='flee';
+  const df=this.units.filter(u=>u.hp>0&&u.side==1).length;if(!bl.length||this.t>150||(this.jin&&!df&&this.heroHP<=0))this.end()}
  end(){if(this.over)return;this.over=true;for(const u of this.units){if(u.img&&u.img.active&&u.hp>0){this.sc.tweens.add({targets:u.img,alpha:0,duration:600,onComplete:()=>u.img.destroy()})}if(u.bar&&u.bar.active)u.bar.destroy()}
   const lostG=Object.entries(this.stolen).filter(([,n])=>n>0);let restored=0;for(const[g,n]of Object.entries(this.stolen))if(n<0)restored-=n;
-  const won=this.kills>=this.units.filter(u=>u.side==0).length*.5;const bounty=this.kills*Math.round(4+this.en.str/10);S.coin+=bounty;
+  const won=this.kills>=this.units.filter(u=>u.side==0).length*(this.jin?.6:.5);const bounty=this.kills*Math.round(4+this.en.str/10);S.coin+=bounty;
   if(won){S.wins++;S.rep.outlaw=Math.max(0,S.rep.outlaw-4);S.rep.people=Math.min(100,S.rep.people+3);S.happy=Math.min(100,S.happy+3)}else{S.happy=Math.max(0,S.happy-6);S.rep.outlaw=Math.min(100,S.rep.outlaw+3)}
   if(this.heroHits)grow('valor',Math.min(20,4+this.heroHits));
-  const msg=`${won?'The bandits are driven off':'The bandits got away with plunder'}. ${this.kills} bandits fell, ${this.lost} of your men lost${this.dead.length?', '+this.dead.length+' villagers killed':''}. `+(lostG.length?'Stolen: '+lostG.map(([g,n])=>n+' '+g).join(', ')+'.':'Nothing was stolen.')+(bounty?' Bounty on the dead: '+bounty+' cash.':'');
-  log(msg);bus.emit('toast',won?'Raid repelled!':'The raiders escaped.');this.sc.life&&this.sc.life.allClear();this.heroHP=100;if(this.hbar){this.hbar.destroy();this.hbg.destroy()}this.done=1;bus.emit('raidOver',{won,msg})}
+  const who=this.jin?'Jin soldiers':'bandits';const msg=`${this.jin?(won?'The Jin assault is thrown back':'The Jin break into the town'):won?'The bandits are driven off':'The bandits got away with plunder'}. ${this.kills} ${who} fell, ${this.lost} of your men lost${this.dead.length?', '+this.dead.length+' villagers killed':''}. `+(lostG.length?'Stolen: '+lostG.map(([g,n])=>n+' '+g).join(', ')+'.':'Nothing was stolen.')+(bounty?' Bounty on the dead: '+bounty+' cash.':'');
+  log(msg);bus.emit('toast',won?(this.jin?'The Jin are thrown back!':'Raid repelled!'):(this.jin?'The Jin break through!':'The raiders escaped.'));if(this.jin)bus.emit('jinOver',won);this.sc.life&&this.sc.life.allClear();this.heroHP=100;if(this.hbar){this.hbar.destroy();this.hbg.destroy()}this.done=1;bus.emit('raidOver',{won,msg})}
  destroy(){if(this.hbar&&this.hbar.active){this.hbar.destroy();this.hbg.destroy()}for(const u of this.units){if(u.img&&u.img.active)u.img.destroy();if(u.bar&&u.bar.active)u.bar.destroy()}}}

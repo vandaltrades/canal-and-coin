@@ -1,3 +1,5 @@
+import Harvest from '../harvest.js';
+import * as CT from '../carts.js';
 // TownScene: draws your town and lets you walk it, enter halls, and plan buildings
 import {Caravan,tickDay,nightF} from '../trade.js';
 import {Raid} from '../raid.js';
@@ -14,6 +16,7 @@ import {ui} from '../ui.js';
 import {paint,sprinkle,K,vn} from '../ground.js';
 import {face,heroKey} from '../chars.js';
 import Life from '../life.js';
+import * as town from '../town.js';
 import * as FAM from '../family.js';
 const DEF={};const bkName=b=>b.k=='manor'?'manor'+Math.min(3,b.l||1):b.k;
 // halls built before the size change keep their footprint and get textures drawn at that size
@@ -33,12 +36,12 @@ export default class TownScene extends Phaser.Scene{
   this.ring=this.add.circle(0,0,10,0,0).setStrokeStyle(1,0xfff0b4,.8).setDepth(9e5).setVisible(false);
   this.heroC=this.add.container(0,0).setDepth(10);this.heroS=this.add.image(0,0,'c_'+heroKey(S)+'_down0').setOrigin(.5,1);this.heroC.add(this.heroS);this.follow=[];for(let i=0;i<4;i++){const f=this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1).setVisible(false);this.follow.push(f)}
   this.trail=[];this.hp={x:S.hero.x*T+16,y:S.hero.y*T+28};this.hpath=[];
-  SC=this;this.redrawAll();this.syncAll();this.life=new Life(this);
+  SC=this;this.redrawAll();this.syncAll();this.life=new Life(this);this.harvest=new Harvest(this);
   this.cameras.main.startFollow(this.heroC,true,.15,.15);
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
   this.input.on('pointerdown',p=>this.down(p));this.input.on('pointermove',p=>this.move(p));this.input.on('pointerup',p=>this.up(p));
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
-  this.events.once('shutdown',()=>{if(this.raid){this.raid.end();this.raid.destroy();this.raid=null}});this.events.once('shutdown',()=>{if(this.caravan)this.caravan.destroy()});this.offs=[bus.on('caravan',()=>{if(!this.caravan&&!S.visiting)this.caravan=new Caravan(this)}),bus.on('raidTown',en=>{if(!this.raid&&!S.visiting)this.raid=new Raid(this,en)}),bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e);TC.regions=[]}else this.dirty=1}),bus.on('pickup',e=>this.fly(e,1)),bus.on('drop',e=>this.fly(e,0)),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];this.events.once('shutdown',()=>{this.offs.forEach(f=>f());this.bSpr=null;this.life&&this.life.destroy();this.pSpr=[];this.gSpr={};this.props={};this.lairs={};this.vis={}});
+  this.events.once('shutdown',()=>{if(this.raid){this.raid.end();this.raid.destroy();this.raid=null}});this.events.once('shutdown',()=>{if(this.caravan)this.caravan.destroy()});this.offs=[bus.on('harvest',e=>{if(this.harvest)this.harvest.play(e.b,e.g,e.at)}),bus.on('caravan',()=>{if(!this.caravan&&!S.visiting)this.caravan=new Caravan(this)}),bus.on('raidTown',en=>{if(!this.raid&&!S.visiting)this.raid=new Raid(this,en)}),bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e);TC.regions=[]}else this.dirty=1}),bus.on('pickup',e=>this.fly(e,1)),bus.on('drop',e=>this.fly(e,0)),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];this.events.once('shutdown',()=>{this.offs.forEach(f=>f());this.bSpr=null;this.life&&this.life.destroy();this.pSpr=[];this.gSpr={};this.props={};this.lairs={};this.vis={}});
   bus.emit('scene','town')}
  // ---------- ground ----------
  classOf(x,y){const c=at(x,y);if(!c)return K.grass;if(c.road&&!isW(c)&&c.t!='S')return K.dirt;switch(c.t){case'R':return K.water;case'C':return K.canal;case'S':return K.sea;case'B':return K.sand;case'H':case'K':{const d=this.hd?this.hd[y*W+x]:1;return d>=5?K.mtn:d>=3||c.t=='K'?K.rock:K.hill}}return c.poor?K.north:K.grass}
@@ -55,6 +58,7 @@ export default class TownScene extends Phaser.Scene{
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,c=at(x,y);let key=null,ox=16,oy=T;const r=hsh(x,y,1);
    if(c.t=='F'){key=c.t=='F'&&(r<.35||c.wild==1)?'pr_pine'+s+(r<.17?0:1):'pr_tree'+s+Math.floor(r*3);ox=8+Math.floor(hsh(x,y,2)*16);oy=T-2+Math.floor(hsh(x,y,3)*6)}
    else if(c.stump)key='pr_stump';
+   else if(c.bi<0&&c.rare){key='pr_rare_'+c.rare.g;ox=16;oy=T-2}
    else if(c.bi<0&&c.ore&&r<.6){key='pr_ore_'+c.ore;ox=6+Math.floor(hsh(x,y,2)*20);oy=T-4}
    else if(c.bi<0&&!c.road&&!isW(c)&&c.t!='S'){if(c.mead&&c.t=='G'&&r<.3){key='pr_flower'+Math.floor(hsh(x,y,4)*3);ox=6+Math.floor(hsh(x,y,2)*20);oy=8+Math.floor(hsh(x,y,3)*22)}else if((c.t=='G')&&r<.045)key='pr_bush'+s+Math.floor(hsh(x,y,4)*3);else if((c.t=='H'||c.t=='K')&&r<(c.t=='K'?.12:.05))key='pr_rock'+(r<.03?0:1);else if(c.t=='B'&&r<.05)key='pr_rock1'}
    let im=this.props[i];if(!key){if(im){im.destroy();delete this.props[i]}continue}
@@ -91,7 +95,7 @@ export default class TownScene extends Phaser.Scene{
   if(this.season!=seasonOf(S.m))this.redrawAll();this.syncTrees()}
  // where goods sit on a building, so a porter's load can be seen leaving or arriving there
  spot(b){const v=this.vis[b.id],bx=b.x*T,by=(b.y+b.h)*T;if(b.k=='warehouse'&&v&&v.bay)return[bx+18,by-8];if(b.k=='yard')return[bx+28,b.y*T+30];if(b.site||b.upg)return[bx+b.w*T/2,by-12];if(B[b.k].out&&!BIG[b.k])return[bx+24,by-12];return[bx+b.w*T/2,by-6]}
- fly(e,take){if(S.visiting||!e.b||!this.vis[e.b.id])return;const[sx,sy]=this.spot(e.b),px=e.x*T+16,py=e.y*T+12;const from=take?[sx,sy]:[px,py],to=take?[px,py]:[sx,sy];
+ fly(e,take){if(S.visiting||!e.b||(!this.vis[e.b.id]&&!e.force))return;const[sx,sy]=e.force?[e.b.x*T+16,e.b.y*T+14]:this.spot(e.b),px=e.x*T+16,py=e.y*T+12;const from=take?[sx,sy]:[px,py],to=take?[px,py]:[sx,sy];
   const ic=this.add.image(from[0],from[1],'i_'+e.g).setDepth(9000).setScale(1.25);this.tweens.add({targets:ic,x:to[0],y:to[1],duration:420,ease:'Quad.easeInOut',onUpdate:tw=>{ic.y-=Math.sin(tw.progress*Math.PI)*1.2},onComplete:()=>ic.destroy()});
   const tx=this.add.text(sx,sy-10,(take?'-1 ':'+1 ')+(GN[e.g]||e.g),{fontFamily:'monospace',fontSize:'9px',color:take?'#ffd8a0':'#d8ffc0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,1).setDepth(9001).setResolution(2);
   this.tweens.add({targets:tx,y:sy-26,alpha:0,duration:1100,delay:150,onComplete:()=>tx.destroy()})}
@@ -113,7 +117,7 @@ export default class TownScene extends Phaser.Scene{
   if(b.inv)Object.entries(b.inv).forEach(([g,n],j)=>{for(let i=0;i<Math.min(3,n);i++)icon(g,bx+1+j*12,by-13-i*4)});
   if(st)Object.entries(st).filter(([,n])=>n>0).forEach(([g,n],j)=>{for(let i=0;i<Math.min(3,n);i++)icon(g,bx+2+(j%4)*12,by-15-Math.floor(j/4)*12-i*3)})}
  // ---------- walking ----------
- walkable(x,y,fx,fy){const c=at(x,y);if(!c||c.wild)return false;if(c.bi>=0){const b=bld(c.bi);if(!B[b.k].enter||b.site)return false;const f=at(fx,fy);const dx=b.x+Math.floor(b.w/2),dy=b.y+b.h-1;if(!f||f.bi!=b.id)return x==dx&&y==dy&&fy==y+1}
+ walkable(x,y,fx,fy){const c=at(x,y);if(!c||c.wild)return false;if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.bi);if(!B[b.k].enter||b.site)return false;const f=at(fx,fy);const dx=b.x+Math.floor(b.w/2),dy=b.y+b.h-1;if(!f||f.bi!=b.id)return x==dx&&y==dy&&fy==y+1}
   const f=at(fx,fy);if(f&&f.bi>=0&&c.bi!=f.bi&&B[bld(f.bi).k].enter){const b=bld(f.bi);if(!(fx==b.x+Math.floor(b.w/2)&&fy==b.y+b.h-1&&y==fy+1))return false}
   if(c.road)return true;return!(isW(c)||c.t=='S')}
  pathTo(tx,ty){const sx=Math.floor(this.hp.x/T),sy=Math.floor((this.hp.y-4)/T);const prev=new Map(),key=(x,y)=>y*W+x;const q=[[sx,sy]];prev.set(key(sx,sy),null);
@@ -155,6 +159,8 @@ export default class TownScene extends Phaser.Scene{
   const w=this.cameras.main.getWorldPoint(p.x,p.y),who=this.life&&this.life.at(w.x,w.y);if(who){this.talkTo(who);return}
   const t=this.tile(p),c=at(t.x,t.y);if(!c)return;
   if(c.wild){const z=ZONES.find(z=>z.id==c.wild);ui.show({type:'zone',z});return}
+  if(c.rare){const hx=Math.floor(this.hp.x/T),hy=Math.floor((this.hp.y-4)/T);if(Math.max(Math.abs(hx-t.x),Math.abs(hy-t.y))>1){ui.toast(`${GN[c.rare.g]} glints up there. Cut a mountain path to reach it.`);return}
+   if(!town.addGood(c.rare.g,1)){ui.toast('Your stores are full');return}this.fly({b:{id:-1,x:t.x,y:t.y,w:1,h:1,k:'rare'},g:c.rare.g,x:hx,y:hy,force:1},1);ui.toast(`You dig out ${GN[c.rare.g].toLowerCase()}.`);S.got=S.got||{};S.got[c.rare.g]=(S.got[c.rare.g]||0)+1;if(--c.rare.n<=0){delete c.rare;ui.toast('The seam is worked out.')}this.syncTrees();return}
   if(c.bi>=0){const b=bld(c.bi);ui.show({type:'building',id:b.id});if(BIG[b.k]&&!b.site){const dx=b.x+Math.floor(b.w/2),dy=b.y+b.h;const path=this.pathTo(dx,dy);if(path){this.hpath=path.concat([[dx,dy-1],[dx,dy-2]].filter(([x,y])=>at(x,y)&&at(x,y).bi==b.id))}}return}
   const path=this.pathTo(t.x,t.y);if(path){this.hpath=path;this.cameras.main.startFollow(this.heroC,true,.15,.15)}ui.show({type:'tile',x:t.x,y:t.y})}
  // walk up to a villager and speak with them
@@ -194,9 +200,12 @@ export default class TownScene extends Phaser.Scene{
   PO.forEach((p,i)=>{const s=this.pSpr[i];const x=p.x*T+16,y=p.y*T+24;s.c.setPosition(Math.round(x),Math.round(y)).setDepth(y);const moving=p.path.length>0;const nx=p.path[0];const fr=face('porter'+(p.robe%7),nx?nx[0]-p.x:p.dir||0,nx?nx[1]-p.y:0,moving,time+i*90);s.w.setTexture(fr.k).setFlipX(fr.flip);for(const q of[s.it,s.it2]){q.setVisible(!!p.carry);if(p.carry)q.setTexture('i_'+p.carry)}});
   // woodcutters
   for(const id in this.gSpr)if(!GA[id]||!S.town.bl[id]){this.gSpr[id].c.destroy();delete this.gSpr[id]}
-  for(const id in GA){const a=GA[id];let s=this.gSpr[id];if(!s){const c=this.add.container(0,0);const w=this.add.image(0,0,'c_woodcutter_down0').setOrigin(.5,1);const it=this.add.image(8,-10,'i_logs').setOrigin(.5,1);c.add([w,it]);s=this.gSpr[id]={c,w,it}}
-   const x=a.x*T+16,y=a.y*T+26;s.c.setPosition(Math.round(x),Math.round(y)).setDepth(y+2);s.it.setVisible(!!a.carry);s.c.setVisible(a.st!='idle');{const fr=face('woodcutter',a.dir||1,0,a.st!='work',time);s.w.setTexture(fr.k).setFlipX(fr.flip)}s.w.y=a.st=='work'?-(Math.floor(time/250)%2)*2:0}
-  this.famUpdate(dt,time);this.life.update(dt,time)}
+  for(const id in GA){const a=GA[id];let s=this.gSpr[id];if(!s){const c=this.add.container(0,0);const gb=S.town.bl[id],gk=gb&&gb.k=='hunter'?'hunter':'woodcutter';const w=this.add.image(0,0,'c_'+gk+'_down0').setOrigin(.5,1);const it=this.add.image(8,-10,'i_'+(gb&&(gb.ore||B[gb.k].out)||'logs')).setOrigin(.5,1);c.add([w,it]);s=this.gSpr[id]={c,w,it,gk}}
+   const x=a.x*T+16,y=a.y*T+26;s.c.setPosition(Math.round(x),Math.round(y)).setDepth(y+2);s.it.setVisible(!!a.carry);s.c.setVisible(a.st!='idle');{const fr=face(s.gk||'woodcutter',a.dir||1,0,a.st!='work',time);s.w.setTexture(fr.k).setFlipX(fr.flip)}s.w.y=a.st=='work'?-(Math.floor(time/250)%2)*2:0}
+  this.famUpdate(dt,time);this.life.update(dt,time);this.cartUpdate(time)}
+ cartUpdate(time){if(!this.train){this.train=new CT.Train(this);this.cartT=time+1500;this.arrived=CT.cargoOf()>0;this.events.once('shutdown',()=>{this.train=null})}if(this.unloading)return;
+  if((this.arrived||S.unloadNow)&&!S.visiting&&CT.cargoOf()>0&&this.train.mem.length&&time>this.cartT){this.unloading=1;this.arrived=false;S.unloadNow=0;this.train.unload(dst=>{if(!dst){this.unloading=0;return}let moved=0;for(const g in S.cargo){while(S.cargo[g]>0&&town.addGood(g,1)){S.cargo[g]--;moved++;if(moved<=12)this.time.delayedCall(moved*120,()=>this.fly({b:dst,g,x:dst.x,y:dst.y+dst.h,force:1},0))}if(!S.cargo[g])delete S.cargo[g]}ui.toast(moved?`Your carts unload ${moved} loads into the ${B[dst.k].n.toLowerCase()}.`:'Your stores are full. The carts wait.');this.time.delayedCall(4000,()=>{this.unloading=0;this.cartT=this.time.now+8000});ui.refresh()});return}
+  if(time%500<20&&!S.visiting)CT.collect();this.train.sync(CT.shown());this.train.update(this.hp.x,this.hp.y,time,this.hpath.length>0||!!this.moving)}
  folkUpdate(dt,time){const want=Math.min(30,Math.floor(blds().reduce((a,b)=>a+(b.k=='house'?b.p:0),0)/12));const roads=[];if(this.folk.length<want){for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(at(x,y).road)roads.push([x,y])}
   while(this.folk.length<want&&roads.length){const[x,y]=roads[Math.floor(Math.random()*roads.length)];this.folk.push({x,y,tx:x,ty:y,k:1,r:Math.floor(Math.random()*7),img:this.add.image(0,0,'c_folk0_down0').setOrigin(.5,1)})}
   while(this.folk.length>want)this.folk.pop().img.destroy();

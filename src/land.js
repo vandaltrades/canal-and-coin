@@ -62,6 +62,13 @@ for(const ore in ORE_C){const[c,l,d]=ORE_C[ore];PROPS['ore_'+ore]=mk(32,26,({r,p
  const vein=[[6,15],[8,14],[10,13],[12,13],[14,12],[16,11],[18,12],[20,13],[22,15],[24,16]];for(const[x,y]of vein){r(x,y,2,2,c);p(x,y,l)}for(const[x,y]of[[9,11],[17,15],[13,16],[25,14]]){p(x,y,c);p(x+1,y,d)}
  p(15,10,'#ffffff');p(23,14,'#ffffff');if(ore=='gold'){p(11,12,'#ffffff');p(19,11,'#fff8d0')}
  for(const[x,y]of[[4,21],[27,22],[22,22]]){r(x,y,2,2,d);p(x,y,c)}p(8,22,'#8a8274');p(17,23,'#8a8274')})}
+// rare finds: a jade seam, a silver vein, a clump of lingzhi and ginseng; each with a glint so it can be spotted from afar
+const RARE_C={jade:['#4fae7a','#9ae0b8','#2f7a52'],silver:['#c8ccd4','#ffffff','#8a909a'],herbs:['#a8502a','#d8804a','#3f8a46']};
+for(const g in RARE_C){const[c,l,d]=RARE_C[g];PROPS['rare_'+g]=mk(32,30,({r,p,el})=>{el(16,27,13,3,'rgba(0,0,0,.28)');
+ if(g=='herbs'){el(16,24,10,4,'#5a4a30');for(const[x,y,h]of[[10,16,8],[16,12,12],[22,15,9]]){r(x,y,2,h,'#e8d8b0');el(x+1,y,5,3,c);el(x+1,y-1,4,2,l);p(x-1,y,d)}for(const[x,y]of[[7,22],[25,21],[13,23]]){r(x,y,3,2,'#3f8a46');p(x+1,y-1,'#7ac05a')}}
+ else{el(15,19,12,8,'#5f594f');el(14,17,11,7,'#7f786a');el(13,15,8,4,'#9a9282');for(const[x,y]of[[8,18],[11,16],[14,17],[17,15],[20,17],[23,19]]){r(x,y,3,2,c);p(x,y,l)}p(12,14,'#ffffff')}
+ // a four-point glint
+ r(25,2,1,7,'#ffffff');r(22,5,7,1,'#ffffff');p(25,5,'#fff8c0');p(24,4,'rgba(255,255,255,.6)');p(26,6,'rgba(255,255,255,.6)')})}
 const FL=['#e8d860','#f0f0f0','#d87aa8','#a88ad8'];
 for(let i=0;i<3;i++)PROPS['flower'+i]=mk(14,8,({r,p})=>{for(let k=0;k<5;k++){const x=1+((k*5+i*3)%12),y=2+((k*3+i)%5);r(x,y+1,1,2,'#3f7a3a');p(x,y,FL[(k+i)%4])}});
 // animals: two walk frames each, facing right

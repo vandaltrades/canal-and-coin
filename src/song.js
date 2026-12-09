@@ -303,6 +303,10 @@ BLD.mulberry=mk(48,48,d=>{const{r,p}=d;for(let k=0;k<3;k++){const x=8+k*15;d.el(
 for(const n of[1,2,3,4,5]){const w=n*32;BLD['site'+n]=mk(w,40,d=>{const{r,p}=d;r(2,10,w-4,28,'#b8a27a');for(let x=4;x<w-4;x+=6)p(x,20+(x%4),'#a08a62');r(4,32,w-8,4,C.stone);r(4,32,w-8,1,C.stoneL);
  for(const x of[2,w-4]){r(x,6,2,30,C.wood);p(x,5,C.woodL)}r(2,8,w-2,1,'#d8c38a');r(2,34,w-2,1,'#d8c38a');for(let x=8;x<w-8;x+=10)r(x,14,1,18,'rgba(107,68,48,.5)')},1)}
 // tile kiln: a beehive kiln of brick, stacks of grey tiles drying and fired
+BLD.cartwright=shop({bw:24,props:(d,W,H)=>{const{r,p}=d;// a cart on blocks with one wheel off, spare wheels against the wall
+ const wheel=(x,y,rd)=>{d.ci(x,y,rd,'#5a3a22');d.ci(x,y,rd-2,'#a5703f');d.ci(x,y,rd-3,'#00000000');for(let a=0;a<4;a++){const dx=Math.round(Math.cos(a*.785)*(rd-1)),dy=Math.round(Math.sin(a*.785)*(rd-1));p(x+dx,y+dy,'#6b4430');p(x-dx,y-dy,'#6b4430')}p(x,y,'#3a2418')};
+ r(28,H-20,22,5,'#a5703f');r(28,H-20,22,1,'#c8a070');r(28,H-15,22,1,'#6b4430');r(48,H-18,10,2,'#8a5a32');r(30,H-14,3,6,'#7a5a3a');r(44,H-14,3,6,'#7a5a3a');
+ wheel(36,H-12,6);wheel(14,H-14,6);wheel(20,H-12,5);planks(d,2,H-4)}});
 BLD.tilekiln=shop({bw:22,thatch:1,props:(d,W,H)=>{const{r,p}=d;d.el(38,H-14,12,10,'#8a4a32');d.el(37,H-16,10,8,'#a8603e');r(35,H-10,6,6,'#2a1a10');r(36,H-9,4,4,'#f08a3a');r(37,H-28,3,6,'#7a3a26');
  for(let k=0;k<4;k++){r(4+k*0,H-8-k*2,14,2,'#59636e');r(4,H-8-k*2,14,1,'#8a96a3')}for(let k=0;k<3;k++){r(20,H-6-k*2,10,2,'#b0784a');r(20,H-6-k*2,10,1,'#c8956a')}}});
 

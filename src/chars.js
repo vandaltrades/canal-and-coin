@@ -70,6 +70,7 @@ export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],
    for(let yy=4;yy<12;yy+=2){if(back){r(7,yy,10,1,s2);r(7,yy+1,10,1,s1)}else{r(6,yy,2,1,s2);r(16,yy,2,1,s2);r(6,yy+1,2,1,s1);r(16,yy+1,2,1,s1)}}}
   if(h=='bamboo'){r(2,3,20,2,'#d8c38a');r(4,2,16,1,'#e8d49a');r(7,0,10,2,'#e8d49a');r(10,-1,4,1,'#f0e0b0');r(2,4,20,1,'#a89060');for(let x=4;x<21;x+=3)p(x,2,'#c0a870')}
   if(h=='band'){r(7,4,10,1,'#c2412d');if(back)r(11,5,1,4,'#c2412d');else p(6,5,'#c2412d')}
+  if(h=='turban'){r(6,-2,12,6,'#f0ece0');r(7,-1,10,1,'#d8d0c0');r(6,1,12,1,'#d8d0c0');r(6,3,12,1,'#c8c0b0');r(11,-3,2,2,'#c8a040')}
   if(h=='fur'){r(6,-1,12,5,'#8a6a48');r(7,-1,10,1,'#a88a68');for(let x=7;x<17;x+=2)p(x,3,'#6a4a30');r(5,3,2,6,'#8a6a48');r(17,3,2,6,'#8a6a48');if(back)r(11,4,2,10,'#2a1a10')}
   // ---- carried things ----
   if(o.pole){r(-2,14,28,1,'#8a5a32');r(-2,15,5,5,'#a5703f');r(21,15,5,5,'#a5703f');r(-2,15,5,1,'#c8a070');r(21,15,5,1,'#c8a070');r(0,13,1,2,'#6b4430');r(23,13,1,2,'#6b4430')}
@@ -101,9 +102,11 @@ PEOPLE.hero_fu=chibi({robe:'#7a5a3a',beizi:'#a8823a',len:'knee',hat:'soft',purse
 PEOPLE.soldier=chibi({robe:'#a8352a',len:'knee',hat:'helm',weapon:'spear',armor:1,legs:'#4a2a20'});
 PEOPLE.escort=chibi({robe:'#c8a040',len:'short',hat:'band',weapon:'saber',skin:1,belt:1,legs:'#3a2a20'});
 PEOPLE.bandit=chibi({robe:'#3a3a3a',len:'short',hat:'band',weapon:'saber',skin:2,legs:'#2a2020',belt:1});
+PEOPLE.jinrider=chibi({robe:'#3a3a44',len:'knee',hat:'fur',weapon:'saber',armor:'black',skin:1,belt:1,legs:'#2a2420',boots:'#1d140e'});
 PEOPLE.jinfoot=chibi({robe:'#4a4a44',len:'knee',hat:'fur',weapon:'spear',skin:1,belt:1});
 PEOPLE.woodcutter=chibi({robe:'#6b4430',len:'short',hat:'band',skin:1,belt:1,legs:'#3a2a20'});
 PEOPLE.builder0=chibi({robe:'#8a6a4a',len:'short',hat:'band',tool:'hammer',belt:1,legs:'#3a2a20',beard:'mustache'});PEOPLE.builder1=chibi({robe:'#6a7a8a',len:'short',hat:'bamboo',tool:'hammer',belt:1,skin:1,legs:'#3a3a3a'});
+PEOPLE.farmhand=chibi({robe:'#7a8a5a',len:'short',hat:'bamboo',skin:1,belt:1,legs:'#3a2a20'});PEOPLE.butcher=chibi({robe:'#e4dccb',len:'short',hat:'band',skin:1,belt:1,legs:'#4a3020',beard:'mustache'});PEOPLE.hunter=chibi({robe:'#5a6a3a',len:'short',hat:'band',skin:1,belt:1,legs:'#3a2a20'});
 PEOPLE.vendor=chibi({robe:'#c9b48a',len:'short',hat:'bamboo',pole:1,belt:1});
 PEOPLE.child=chibi({robe:'#c2412d',len:'short',style:'twin',legs:'#3a2a20'});
 

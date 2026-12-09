@@ -22,7 +22,7 @@ const IC={
 // kind -> [plaque colour, icon]: an icon name above, or a good whose item picture is shown
 export const SIGNS={teahouse:[CREAM,'cup'],den:['#2a1a10','dice'],yamen:[RED,'seal'],temple:[GOLD,'incense'],academy:['#d8e0c8','book'],exchange:[RED,'coin'],market:[CREAM,'scales'],nightmkt:['#2a1a10','lantern'],
  warehouse:[CREAM,'crate'],garrison:['#c8ccd0','spear'],escort:[RED,'flag'],wharf:['#d8e8f0','boat'],port:['#d8e8f0','ship'],mine:['#c8c0b0','pick'],
- woodcut:[CREAM,'g:logs'],quarry:[CREAM,'g:stone'],clay:[CREAM,'g:clay'],fishery:['#d8e8f0','g:fish'],hunter:[CREAM,'g:game'],ranch:[CREAM,'g:stock'],saw:[CREAM,'g:planks'],tilekiln:[CREAM,'g:tiles'],
+ woodcut:[CREAM,'g:logs'],quarry:[CREAM,'g:stone'],clay:[CREAM,'g:clay'],fishery:['#d8e8f0','g:fish'],hunter:[CREAM,'g:game'],ranch:[CREAM,'g:stock'],saw:[CREAM,'g:planks'],cartwright:[CREAM,'g:cart'],tilekiln:[CREAM,'g:tiles'],
  worm:[CREAM,'g:cocoon'],silk:[CREAM,'g:silk'],teawk:[CREAM,'g:tea'],kiln:[CREAM,'g:porcelain'],saltw:['#d8e8f0','g:salt'],brew:[CREAM,'g:wine']};
 
 // a standing signboard: pole, little tiled cap, framed plaque with the picture
