@@ -39,6 +39,7 @@ function pick(){const L=live();if(!L.length)return;const r=Math.random();const k
   else if(kfOk&&o<.75){let st=null;for(let x=18;x<40&&!st;x++)if(passable(x,24))st=[x,24];const s=st&&spawn('foreign',st,gate(kf),'Xia envoys');if(s)s.xia=1}
   else{const g=tw('mingzhou');if(g&&!g.jin&&kfOk)spawn('envoy',gate(g),gate(kf),'Goryeo envoys')}}
  else{const c=S.court;if(c&&c.f.fangla&&c.f.fangla.on){const h=tw('linan');if(h){const a=[h.x+Math.floor(Math.random()*8)-4,h.y+Math.floor(Math.random()*6)];const b=[h.x+Math.floor(Math.random()*8)-4,h.y+Math.floor(Math.random()*6)-2];spawn('rebels',a,b)}}}}
+bus.on('envoyOut',e=>{const m=spawn('envoy',gate(e.from),gate(e.to),e.label);if(m)m.spd*=.8});
 export const where=m=>{const k=Math.floor(m.i),t=m.i-k,a=m.path[k],b=m.path[Math.min(m.path.length-1,k+1)];return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,b[0]-a[0],b[1]-a[1]]};
 // dt in real seconds
 export function update(dt,hx,hy){spawnT-=dt;if(spawnT<=0&&movers.length<14){spawnT=1.5+Math.random()*2.5;pick()}

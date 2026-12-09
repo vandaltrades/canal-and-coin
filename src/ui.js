@@ -42,6 +42,7 @@ import * as FT from './fortress.js';
 import * as VE from './venture.js';
 import * as CR from './crafts.js';
 import * as HE from './heirs.js';
+import * as EN from './envoy.js';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.round(n).toLocaleString();
@@ -189,7 +190,7 @@ function jkBox(){const m=JK.monthsLeft(),seen=JK.EVENTS.filter(e=>S.jk&&S.jk[e.i
  h+=m>0?row('Until the fall of Kaifeng',Math.floor(m/12)+' yr '+(m%12)+' mo',m<24?'bad':''):row('Kaifeng',S.restored?'saved by your army':'fallen to the Jin',S.restored?'ok':'bad');
  h+=row('Your readiness',JK.readiness()+' / 100',JK.readiness()<50?'bad':'ok');if(seen.length)h+='<p class="hint">'+seen.map(e=>esc(e.t)).join('<br>')+'</p>';
  return h+(m>0?'<p class="hint">Readiness rises with defence against the Jin army, walls, influence, cash reserves, towns you hold and allies.</p>':'')}
-function realmP(){let h='<h2>The realm, '+S.y+'</h2>'+jkBox()+row('Jin threat',Math.round(S.jin)+'%',S.jin>75?'bad':'')+row('Next Jin army',jinPower())+row('Your defence',defense(),defense()<jinPower()?'bad':'ok');
+function realmP(){let h='<h2>The realm, '+S.y+'</h2>'+jkBox()+row('Jin threat',Math.round(S.jin)+'%',S.jin>75?'bad':'')+row('Next Jin army',jinPower())+row('Your defence',defense(),defense()<jinPower()?'bad':'ok');h+=`<button class="fold" data-act="fold" data-f="envoys">${ui.envoysOpen?'&#9662;':'&#9656;'} Envoy missions abroad${EN.missions().length?' ('+EN.missions().length+' under way)':''}</button>`+(ui.envoysOpen?EN.html(esc):'');
  const P=S.party;h+='<h3>Your party</h3>'+row('Hero',S.path=='wu'?25:10)+(S.hero.bonus?row('Companions',S.hero.bonus):'')+row('Yamen soldiers (x1)',P.yamen)+row('Biaoju escorts (x2)',P.biaoju)+row('Mercenaries (x3)',P.merc)+row('Army (x2)',P.army)+row('<b>Strength</b>','<b>'+strength()+'</b>');
  h+='<h3>Towns</h3>'+TOWNS.filter(t=>!t.home).map(t=>{const own=S.towns.includes(TOWNS.indexOf(t));return`<div class="row"><span>${esc(t.n)} ${own?'<small class="ok">yours</small>':t.jin?'<small class="bad">Jin</small>':''}</span><span><button class="mini" data-act="goto" data-x="${t.x}" data-y="${t.y+1}">Travel</button></span></div>`}).join('');
  h+=marketNews();h+='<h3>Your caravans</h3>'+CV.convoys().map(c=>row(esc(TOWNS.find(t=>t.id==c.to).n),(c.st=='out'?'going, ':'coming home, ')+CV.daysLeft(c)+' days')).join('')+`<p><button class="btn" data-act="cvform" ${S.visiting?'disabled':''}>Send a caravan from Qingshui</button></p>`;h+='<h3>Rumours you follow</h3>'+leadsList();{const M=TR.maps();h+='<h3>Treasure maps</h3>'+(M.length?M.map(id=>{const r=TR.RUINS.find(x=>x.id==id);return`<div class="row"><span>${esc(r.n)}</span><span><button class="mini" data-act="goto" data-x="${r.x}" data-y="${r.y}">Go</button></span></div>`}).join(''):'<p class="hint">Clear lairs and wild hills to find maps to old tombs and forts.</p>')}h+='<h3>Lairs</h3>'+LAIRS.map(L=>row(esc(L.n),S.lairs[L.id]?'<span class="ok">cleared</span>':'strength '+L.str)).join('');return h}
@@ -258,6 +259,7 @@ export function initUI(start){
   else if(a=='htake'){const p=S.people[b.dataset.p];msg=HH.take(p,b.dataset.r)}else if(a=='hdis')msg=HH.dismiss(+b.dataset.i);
   else if(a=='rival')msg=RV.move(b.dataset.m);
   else if(a=='junk')msg=SH.layJunk();
+  else if(a=='envoy')msg=EN.send(b.dataset.k);
   else if(a=='reconcile')msg=HE.reconcile(+b.dataset.i);
   else if(a=='retire'){HE.die('retirement');const en=ST.list()[0];if(en){ui.storyId=en.id;ST.open(en.id);ui.modal(en.html)}return}
   else if(a=='seekm')msg=CR.seek(bld(+b.dataset.b));
