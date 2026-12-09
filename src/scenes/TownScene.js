@@ -6,7 +6,7 @@ import {active,questTick,offerFor} from '../quests.js';
 import Phaser from 'phaser';
 import {S,bus,log} from '../state.js';
 import {B,GOODS,GN} from '../data.js';
-import {SP,BLD,BIG,ITEM,WALK,seasonOf,T,INFOLK} from '../art.js';
+import {SP,BLD,BIG,ITEM,WALK,seasonOf,T,INFOLK,bigAt} from '../art.js';
 import {W,H,at,isW,bld,blds,done,porters,gatherers,place,why,ZONES,door,builders,jobOf} from '../town.js';
 import {ensureTex,lookOf} from '../villagers.js';
 import * as GU from '../guests.js';
@@ -15,7 +15,9 @@ import {paint,sprinkle,K,vn} from '../ground.js';
 import {face} from '../chars.js';
 import Life from '../life.js';
 import * as FAM from '../family.js';
-const bk=b=>b.k=='manor'?'manor'+Math.min(3,b.l||1):b.k;
+const DEF={};const bkName=b=>b.k=='manor'?'manor'+Math.min(3,b.l||1):b.k;
+// halls built before the size change keep their footprint and get textures drawn at that size
+let SC=null;const bk=b=>{const n=bkName(b),d=B[b.k].sz||[1,1];if(b.w==d[0]&&b.h==d[1])return n;const key=n+'_'+b.w+'x'+b.h;if(SC&&!SC.textures.exists('big_'+key+'_roof')){const g=bigAt(n,b.w,b.h);if(!g)return n;SC.textures.addCanvas('big_'+key+'_in',g.inner);SC.textures.addCanvas('big_'+key+'_roof',g.roof)}return key};
 import {SIGNS,PROPS as FRONT} from '../signs.js';
 import {realmStart,realmStep,realmReady} from '../painter.js';
 
@@ -31,7 +33,7 @@ export default class TownScene extends Phaser.Scene{
   this.ring=this.add.circle(0,0,10,0,0).setStrokeStyle(1,0xfff0b4,.8).setDepth(9e5).setVisible(false);
   this.heroC=this.add.container(0,0).setDepth(10);this.heroS=this.add.image(0,0,'c_hero_'+S.path+'_down0').setOrigin(.5,1);this.heroC.add(this.heroS);this.follow=[];for(let i=0;i<4;i++){const f=this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1).setVisible(false);this.follow.push(f)}
   this.trail=[];this.hp={x:S.hero.x*T+16,y:S.hero.y*T+28};this.hpath=[];
-  this.redrawAll();this.syncAll();this.life=new Life(this);
+  SC=this;this.redrawAll();this.syncAll();this.life=new Life(this);
   this.cameras.main.startFollow(this.heroC,true,.15,.15);
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
   this.input.on('pointerdown',p=>this.down(p));this.input.on('pointermove',p=>this.move(p));this.input.on('pointerup',p=>this.up(p));
@@ -60,10 +62,10 @@ export default class TownScene extends Phaser.Scene{
   for(const z of ZONES){if(S.zones[z.id]){if(this.lairs[z.id]){this.lairs[z.id].destroy();delete this.lairs[z.id]}continue}if(!this.lairs[z.id])this.lairs[z.id]=this.add.image(z.lx*T,(z.ly+1)*T,z.k=='tiger'?'sp_lair_t':'sp_lair_b').setOrigin(0,1).setDepth((z.ly+1)*T)}}
  // ---------- buildings ----------
  texFor(b){const s=seasonOf(S.m),f=Math.floor(this.time.now/300)%3;
-  if(b.site)return'b_site'+Math.min(4,b.w);if(b.k=='house'){const m=(b.x*7+b.y*3)%2?'m':'';return'b_h'+Math.max(1,b.l)+m}
+  if(b.site)return'b_site'+Math.min(5,b.w);if(b.k=='house'){const m=(b.x*7+b.y*3)%2?'m':'';return(b.w>=3?'b_H':'b_h')+Math.max(1,b.l)+m}
   if(b.k=='paddy'){const st=s==3?'frozen':S.m>=8&&S.m<=9?'ripe':S.m>=2&&S.m<=7?'grow':'fallow';return'b_pd_'+st+s}
   if(b.k=='tea')return'b_tea'+s;if(['kiln','teawk','brew','saltw'].includes(b.k))return'b_'+b.k+(b.working?f:0);return'b_'+b.k}
- finalTex(b){if(BIG[b.k])return'big_'+bk(b)+'_roof';if(b.k=='house')return'b_h1';const s=b.site;delete b.site;const t=this.texFor(b);b.site=s;return t}
+ finalTex(b){if(BIG[b.k])return'big_'+bk(b)+'_roof';if(b.k=='house')return b.w>=3?'b_H1':'b_h1';const s=b.site;delete b.site;const t=this.texFor(b);b.site=s;return t}
  killVis(id){const v=this.vis[id];if(!v)return;for(const k in v)if(v[k]&&v[k].destroy)v[k].destroy();delete this.vis[id]}
  // walls and gates, rebuilt when the town's tier or footprint changes
  syncWalls(){const plan=wallPlan();const key=plan.key||'none';if(this.wallKey==key)return;this.wallKey=key;(this.wallImgs||[]).forEach(i=>i.destroy());this.wallImgs=[];const t=plan.t;
@@ -84,7 +86,7 @@ export default class TownScene extends Phaser.Scene{
    v.pile=this.add.container(0,0).setDepth(bottom+.2);v.sig='';if(b.k=='warehouse'&&big)v.bay=this.add.container(0,0).setDepth(bottom+1)}
   if(!b.site&&SIGNS[b.k]&&!v.sign){const by=(b.y+b.h)*T,big=BIG[b.k];v.sign=this.add.image((b.x+b.w)*T-12,by+6,'sg_'+b.k).setOrigin(.5,1).setDepth(by+6);
    (b.w>1?FRONT[b.k]||[]:[]).slice(0,1).forEach((k,i)=>{const px=b.x*T+18;v['fp'+i]=this.add.image(px,by+8,'pp_'+k).setOrigin(.5,1).setDepth(by+8)})}
-  if(v.roof&&b.k=='manor'){const t='big_'+bk(b);if(v.roof.texture.key!=t+'_roof'){v.roof.setTexture(t+'_roof');v.inner.setTexture(t+'_in')}}
+  if(v.roof&&b.k=='manor'&&!b.upg){const t='big_'+bk(b);if(v.roof.texture.key!=t+'_roof'){v.roof.setTexture(t+'_roof');v.inner.setTexture(t+'_in')}}
   if(v.img&&b.k!='yard'){const t=this.texFor(b);if(v.img.texture.key!=t)v.img.setTexture(t)}}
   if(this.season!=seasonOf(S.m))this.redrawAll();this.syncTrees()}
  // where goods sit on a building, so a porter's load can be seen leaving or arriving there
@@ -177,7 +179,7 @@ export default class TownScene extends Phaser.Scene{
   this.pileT=(this.pileT||0)-dt;const doP=this.pileT<=0;if(doP)this.pileT=.4;
   for(const b of blds()){const v=this.vis[b.id];if(!v)continue;if(v.img&&b.k!='yard'){const t=this.texFor(b);if(v.img.texture.key!=t)v.img.setTexture(t)}if(doP)this.piles(b,v)
    // a building rises from the ground as the builders work
-   const j=b.site||b.upg;if(j){const key=b.site?this.finalTex(b):b.k=='manor'?'big_manor'+b.upg.to+'_roof':'b_h'+b.upg.to+((b.x*7+b.y*3)%2?'m':'');if(!v.rise||v.rise.texture.key!=key){if(v.rise)v.rise.destroy();const big=BIG[b.k];v.rise=this.add.image(big?b.x*T-4:b.x*T+b.w*T/2,(b.y+b.h)*T+(big?2:4),key).setOrigin(big?0:.5,1).setDepth((b.y+b.h)*T+.1)}
+   const j=b.site||b.upg;if(j){const key=b.site?this.finalTex(b):b.k=='manor'?'big_'+bk({...b,l:b.upg.to})+'_roof':(b.w>=3?'b_H':'b_h')+b.upg.to+((b.x*7+b.y*3)%2?'m':'');if(!v.rise||v.rise.texture.key!=key){if(v.rise)v.rise.destroy();const big=BIG[b.k];v.rise=this.add.image(big?b.x*T-4:b.x*T+b.w*T/2,(b.y+b.h)*T+(big?2:4),key).setOrigin(big?0:.5,1).setDepth((b.y+b.h)*T+.1)}
     const h=v.rise.height,pr=Math.max(.02,j.prog);v.rise.setCrop(0,h*(1-pr),v.rise.width,h*pr);v.rise.setAlpha(b.upg?1:.95);if(b.upg&&v.img)v.img.setAlpha(1-pr)}
    else if(v.rise){v.rise.destroy();v.rise=null;if(v.img)v.img.setAlpha(1)}}
   // builders, porters and gatherers belong to your own town only

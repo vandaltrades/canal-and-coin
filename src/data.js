@@ -13,7 +13,7 @@ export const MARKETG=['fish','game','rice','tea','salt','silk','wine'];
 export const B={
  road:{n:'Road',c:3,d:'Porters and people walk on roads. Across a river or canal it becomes a stone bridge (25).'},
  canal:{n:'Canal',c:12,d:'Dig a waterway. Paddies, clay pits and wharves need water beside them.'},
- house:{n:'House',c:15,mat:{logs:3},sz:[2,2],kind:'house',d:'Home for 8, 16 or 28 people. Needs rice from a market or store within 8 tiles. Grows with tea or salt, then silk, wine and a temple.'},
+ house:{n:'House',c:15,mat:{logs:3},sz:[3,3],kind:'house',d:'Home for 8, 16 or 28 people. Needs rice from a market or store within 8 tiles. Grows with tea or salt, then silk, wine and a temple.'},
  woodcut:{n:'Woodcutter',c:25,mat:{logs:2},w:2,kind:'gather',out:'logs',rate:5,d:'Walks out to trees within 5 tiles and fells them. Stumps regrow in half a year.'},
  quarry:{n:'Quarry',c:30,mat:{logs:2},w:3,kind:'farm',out:'stone',rate:4,d:'Cuts stone. Must touch a hill or rocky ground.'},
  clay:{n:'Clay pit',c:20,mat:{logs:1},w:2,kind:'farm',out:'clay',rate:4,d:'Digs clay. Must touch a river or canal.'},
@@ -36,22 +36,22 @@ export const B={
  brew:{n:'Brewery',c:60,mat:{planks:3,tiles:2,stone:2},w:2,kind:'make',in:{rice:2,water:2},out:'wine',rate:3,d:'Brews 2 rice and 2 water into a jar of rice wine.'},
  market:{n:'Market',c:80,mat:{planks:4,tiles:3},w:2,kind:'service',r:8,d:'Porters stock it with rice, tea, salt, silk and wine. Houses within 8 tiles buy here and pay commerce tax.'},
  yard:{n:'Storage yard',c:30,mat:{logs:2},sz:[2,2],kind:'store',cap:40,d:'An open yard. Watch goods pile up here as porters bring them in.'},
- warehouse:{n:'Warehouse',c:60,mat:{planks:4,tiles:3,stone:4},sz:[3,3],kind:'store',cap:80,enter:1,d:'Stores 80 goods. Walk inside to see the stock.'},
+ warehouse:{n:'Warehouse',c:60,mat:{planks:4,tiles:3,stone:4},sz:[4,4],kind:'store',cap:80,enter:1,d:'Stores 80 goods. Walk inside to see the stock.'},
  temple:{n:'Temple',c:120,mat:{planks:4,tiles:3,stone:6},w:2,kind:'service',r:9,d:'Lifts the mood nearby. Houses need one to reach the third level.'},
  garrison:{n:'Garrison',c:90,mat:{stone:6,planks:2,tiles:2},w:3,kind:'service',d:'Barracks for yamen soldiers (+15 cap) and later an army.'},
- escort:{n:'Escort agency',c:120,mat:{planks:6,tiles:5,stone:4},sz:[3,3],kind:'service',enter:1,d:'A biaoju agency. Hire escorts here for journeys.'},
- manor:{n:'Your residence',c:150,mat:{planks:6,tiles:4,stone:2},sz:[4,3],kind:'home',enter:1,d:'Your own family home. Upgrade it into a courtyard house and then a mansion, marry, and raise children who grow up inside it.'},
- den:{n:'Gambling den',c:90,mat:{planks:5,tiles:4},sz:[3,3],kind:'service',enter:1,need:50,d:'Cricket fights and dice. A little income every month, a little trouble with the court and with residents who bet too much.'},
- teahouse:{n:'Teahouse',c:100,mat:{planks:6,tiles:5,stone:2},sz:[3,3],kind:'service',enter:1,d:'Gossip, travellers, offers and trouble. Visit each month.'},
+ escort:{n:'Escort agency',c:120,mat:{planks:6,tiles:5,stone:4},sz:[4,4],kind:'service',enter:1,d:'A biaoju agency. Hire escorts here for journeys.'},
+ manor:{n:'Your residence',c:150,mat:{planks:6,tiles:4,stone:2},sz:[5,4],kind:'home',enter:1,d:'Your own family home. Upgrade it into a courtyard house and then a mansion, marry, and raise children who grow up inside it.'},
+ den:{n:'Gambling den',c:90,mat:{planks:5,tiles:4},sz:[4,4],kind:'service',enter:1,need:50,d:'Cricket fights and dice. A little income every month, a little trouble with the court and with residents who bet too much.'},
+ teahouse:{n:'Teahouse',c:100,mat:{planks:6,tiles:5,stone:2},sz:[4,4],kind:'service',enter:1,d:'Gossip, travellers, offers and trouble. Visit each month.'},
  wharf:{n:'Canal wharf',c:100,mat:{planks:6,tiles:5},w:3,kind:'service',d:'Porters bring export goods here. A boat calls each month and buys them. Must touch a river or canal.'},
  port:{n:'Trade office',c:300,mat:{planks:8,tiles:6,stone:6},w:4,kind:'service',need:150,d:'Maritime trade office. Ships tea, silk and porcelain overseas at high prices. Must touch the sea.'},
  exchange:{n:'Exchange',c:200,mat:{planks:4,tiles:3,stone:4},w:2,kind:'service',need:250,d:'Lets you issue jiaozi paper money.'},
  academy:{n:'Academy',c:200,mat:{planks:6,tiles:5,stone:6},w:2,kind:'service',r:10,need:300,d:'Scholars bring influence at court and count as a temple.'},
- yamen:{n:'Yamen',sz:[4,3],kind:'store',cap:60,enter:1,d:'Your office and the first storehouse. Walk inside to hear petitions and hire yamen soldiers.'},
+ yamen:{n:'Yamen',sz:[5,4],kind:'store',cap:60,enter:1,d:'Your office and the first storehouse. Walk inside to hear petitions and hire yamen soldiers.'},
  bull:{n:'Clear',c:2,d:'Remove a building, road, dug canal, or fell a forest by hand.'}
 };
 export const TOOLS=['road','canal','house','manor','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','tea','mulberry','saw','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','garrison','escort','teahouse','den','wharf','port','exchange','academy','bull'];
-export const RATE=[0,.15,.3,.5],CAP=[0,8,16,28];
+export const RATE=[0,.15,.3,.5],CAP=[0,10,22,40];
 export const SEAS={rice:[0,0,.3,.6,.9,1.1,1.3,1.6,2.2,2,.6,0],tea:[0,.4,1.6,2,1.6,1,.8,.6,.4,.2,0,0]};
 export const SEASON=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'];
 export const MONTH_S=20; // seconds per month at 1x

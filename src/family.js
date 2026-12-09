@@ -35,7 +35,7 @@ export const stageOf=k=>{const a=ageOf(k);return a<3?'baby':a<12?'child':a<16?'y
 export const scaleOf=p=>{if(!p.by&&p.by!==0)return 1;const a=monthsOld(p)/12;return a<3?.5:a<16?Math.min(.95,.55+(a-3)*.032):1};
 
 function rnd(seed){let s=(seed*2654435761)>>>0||1;return()=>{s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return s/4294967296}}
-function lookFor(seed,female){let p,i=0;do{p=genPerson(seed+i*31);i++}while(p.female!=female&&i<40);const L={...p.look,elder:false,beard:null};if(female){L.len='long';if(L.style=='bald')L.style='bun';L.hat=null}return L}
+function lookFor(seed,female){let p,i=0;do{p=genPerson(seed+i*31);i++}while(p.female!=female&&i<40);const L={...p.look,elder:false,beard:null};if(p.age=='elder')L.hair=['#1d140e','#2a1a10','#33221a'][seed%3];if(female){L.len='long';if(L.style=='bald')L.style='bun';L.hat=null}return L}
 
 // the matchmaker brings three proposals each season
 export function refresh(){const F=fam();const g=rnd(S.y*97+S.m*13+(S.seed||1)+F.wives.length*7919);const ks=Object.keys(FAMS).filter(k=>k!='shen');F.cands=[];

@@ -34,7 +34,7 @@ function build(P){const[x0,y0,x1,y1]=BOX[P.size],cx=26,cy=14;
  const road=(a,b,c,d)=>{for(let y=b;y<=d;y++)for(let x=a;x<=c;x++){const t=at(x,y);if(!t||t.t=='S'||t.bi>=0)continue;if(t.t=='F'||t.t=='H'||t.t=='K'){t.t='G'}t.road=1}};
  for(let y=0;y<H;y++)for(let x=0;x<W;x++)at(x,y).wild=0;
  // street grid: ring roads round the box plus cross streets every 5 tiles
- road(x0,y0,x1,y0);road(x0,y1,x1,y1);road(x0,y0,x0,y1);road(x1,y0,x1,y1);for(let y=y0+5;y<y1;y+=5)road(x0,y,x1,y);for(let x=x0+6;x<x1;x+=6)road(x,y0,x,y1);road(cx,0,cx,H-1);road(8,cy,42,cy);
+ road(x0,y0,x1,y0);road(x0,y1,x1,y1);road(x0,y0,x0,y1);road(x1,y0,x1,y1);for(let y=y0+7;y<y1-2;y+=7)road(x0,y,x1,y);for(let x=x0+7;x<x1-2;x+=7)road(x,y0,x,y1);road(cx,0,cx,H-1);road(8,cy,42,cy);
  const put=(k,x,y)=>{const e=why(k,x,y);if(e&&!e.startsWith('Needs'))return null;S.coin=1e6;return add(k,x,y,true)};
  const near=(k,px,py,rad=6)=>{for(let r=0;r<=rad;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!=r)continue;const b=put(k,px+dx,py+dy);if(b)return b}return null};
  // the heart: markets and the city's signature trades close to the crossroads
@@ -46,7 +46,7 @@ function build(P){const[x0,y0,x1,y1]=BOX[P.size],cx=26,cy=14;
  for(let x=1;x<40;x+=2)for(const y of[21,22,26,27,28]){if(!why('paddy',x,y))put('paddy',x,y)}
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(c.t=='H'&&c.bi<0&&!c.road&&((x*7+y*3)%4==0))put('tea',x,y)}
  // homes fill the streets: denser and grander the bigger the city
- const step=P.size==1?3:2;for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){if((x+y)%step)continue;put('house',x,y)}
+ const step=P.size==1?2:1;for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){if((x+y)%step)continue;put('house',x,y)}
  for(const b of blds()){if(b.k!='house')continue;const d=Math.max(Math.abs(b.x-cx)/(x1-x0),Math.abs(b.y-cy)/(y1-y0));const r=(b.x*13+b.y*7)%10;
   b.l=P.size==3?(d<.3||r<5?3:2):P.size==2?(d<.22||r<3?3:r<8?2:1):(r<3?2:1);b.p=CAP[b.l];b.fed=true}
  for(const b of blds()){if(B[b.k].kind=='store'){for(const g of['rice','logs','planks','tiles','stone','fish','tea','salt','silk','wine','porcelain'])b.st[g]=Math.min(12,(b.st[g]||0)+10)}if(b.k=='market')b.st={rice:30,fish:20,tea:15,salt:15,silk:12,wine:12}}}

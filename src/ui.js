@@ -71,7 +71,7 @@ hud();
 function tabs(){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==ui.tab))}
 let ICON={};
 function tools(){const tr=$('#tools');tr.style.display=ui.plan&&ui.mode=='town'?'flex':'none';if(!ui.plan)return;ui.group=ui.group||'Homes';
- if(!Object.keys(ICON).length){for(const k of TOOLS){let c=BLD[k]||BLD[k+'0']||(k=='house'?BLD.h2:k=='paddy'?BLD.pd_grow0:k=='tea'?BLD.tea0:k=='kiln'?BLD.kiln0:null);if(BIG[k])c=BIG[k].roof;if(k=='yard')c=BLD.yard;
+ if(!Object.keys(ICON).length){for(const k of TOOLS){let c=BLD[k]||BLD[k+'0']||(k=='house'?BLD.H2:k=='paddy'?BLD.pd_grow0:k=='tea'?BLD.tea0:k=='kiln'?BLD.kiln0:null);if(BIG[k])c=BIG[k].roof;if(k=='yard')c=BLD.yard;
   const cv=document.createElement('canvas');cv.width=48;cv.height=48;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
   if(c){const sc=Math.min(48/c.width,48/c.height);const w=Math.round(c.width*sc),h=Math.round(c.height*sc);x.drawImage(c,0,0,c.width,c.height,(48-w)>>1,48-h,w,h)}
   else{x.fillStyle=k=='road'?'#a8845a':k=='canal'?'#4f98c4':'#c2412d';x.fillRect(8,16,32,28);x.fillStyle=k=='road'?'#bf9c70':k=='canal'?'#80c2e2':'#f4e8d0';if(k=='bull'){x.fillRect(14,28,20,4)}else x.fillRect(12,20,24,4)}ICON[k]=cv.toDataURL()}}
