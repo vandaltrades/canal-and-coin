@@ -30,7 +30,7 @@ export function genCity(id){const P=CITIES[id];const keep={town:S.town,people:S.
   return{town:S.town,people:S.people,v:CITY_V}}
  finally{S.town=keep.town;S.people=keep.people;S.coin=keep.coin;S.crew=keep.crew;S.got=keep.got;S.made=keep.made;S.zones=keep.zones}}
 
-export const CITY_V=2;
+export const CITY_V=3;
 const LANDJOBS={fertile:['mulberry','paddy'],river:['fishery','clay'],forest:['woodcut','hunter','saw'],mountain:['quarry','mine'],pasture:['ranch','ranch']};
 function build(P){const id=S.town.city0;const[x0,y0,x1,y1]=P.plan=='river'?[8,10,42,19]:P.plan=='frontier'?[12,5,40,23]:P.plan=='port'?[11,5,39,20]:BOX[P.size];const cx=26,cy=14;
  const h=[...(id||'x')].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7)>>>0;const rr=(n)=>((h>>>(n%24))+n*2654435761>>>0)%1000/1000;

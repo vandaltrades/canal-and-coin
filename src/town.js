@@ -5,7 +5,8 @@ import {rnd} from './art.js';
 import {landOf,shape,startStock,has} from './land.js';
 import * as YM from './yamen.js';
 
-export const W=48,H=36;
+export const W=72,H=54;
+const SX=W/48,SY=H/36;// the map was first laid out at 48x36; everything placed by hand scales with it
 export const DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
 export const at=(x,y)=>x>=0&&y>=0&&x<W&&y<H?S.town.t[y*W+x]:null;
 export const isW=t=>t&&(t.t=='R'||t.t=='C');
@@ -17,16 +18,19 @@ const sz=k=>B[k].sz||[1,1];
 // ---------- map ----------
 export function genTown(seed,land=landOf(seed)){const g=rnd(seed),t=[];for(let i=0;i<W*H;i++)t.push({t:'G',v:Math.floor(g()*4),bi:-1,wood:4,wild:0});
  const A=(x,y)=>t[y*W+x],coast=[];
- for(let y=0;y<H;y++){coast[y]=land&&land.inland?W+4:41+Math.round(2*Math.sin(y/5)+g()*1.2);for(let x=coast[y];x<W;x++)A(x,y).t=x<coast[y]+2?'B':'S'}
- let ry=25;for(let x=0;x<W;x++){const ny=Math.max(20,Math.min(H-4,Math.round(25+4*Math.sin(x/7)+(g()-.5)*2)));for(let y=Math.min(ry,ny);y<=Math.max(ry,ny);y++)if(A(x,y).t!='S')A(x,y).t='R';ry=ny;if(x>=coast[ry]+2)break}
- for(let y=0;y<H;y++){if(A(12,y).t=='R')break;A(12,y).t='C';A(12,y).grand=1}
+ for(let y=0;y<H;y++){coast[y]=land&&land.inland?W+4:Math.round(41*SX)+Math.round(2*Math.sin(y/5)+g()*1.2);for(let x=coast[y];x<W;x++)A(x,y).t=x<coast[y]+2?'B':'S'}
+ let ry=Math.round(25*SY);for(let x=0;x<W;x++){const ny=Math.max(Math.round(20*SY),Math.min(H-4,Math.round(25*SY+4*SY*Math.sin(x/(7*SX))+(g()-.5)*2)));for(let y=Math.min(ry,ny);y<=Math.max(ry,ny);y++)if(A(x,y).t!='S')A(x,y).t='R';ry=ny;if(x>=coast[ry]+2)break}
+ {const cx=Math.round(12*SX);for(let y=0;y<H;y++){if(A(cx,y).t=='R')break;A(cx,y).t='C';A(cx,y).grand=1}}
  const blob=(cx,cy,rad,ty,f)=>{for(let y=0;y<H;y++)for(let x=0;x<W;x++){const d=Math.hypot(x-cx,(y-cy)*1.2)+g()*1.8;if(d<rad&&A(x,y).t=='G'&&(!f||f(x,y)))A(x,y).t=ty}};
- shape(land,t,A,g,blob,W,H);
+ shape(land,t,A,g,(cx,cy,rad,ty,f)=>blob(cx*SX,cy*SY,rad*(SX+SY)/2,ty,f),W,H,SX,SY);
  // the wild hills (tigers) and the bandit woods: blocked until cleared
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=A(x,y);if(x<11&&y<11&&c.t!='C')c.wild=1;if(x<9&&y>26&&c.t!='R'&&c.t!='S')c.wild=2}
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=A(x,y);if(x<11*SX&&y<11*SY&&c.t!='C')c.wild=1;if(x<9*SX&&y>26*SY&&c.t!='R'&&c.t!='S')c.wild=2}
  return t}
-export const ZONES=[{id:1,n:'Tiger hills',k:'tiger',str:30,loot:120,lx:9,ly:9,d:'Rocky hills full of stone and old forest. A tiger hunts here.'},{id:2,n:'Bandit woods',k:'bandit',str:55,loot:250,lx:7,ly:28,d:'Thick woods where a bandit gang has its camp.'}];
+export const ZONES=[{id:1,n:'Tiger hills',k:'tiger',str:30,loot:120,lx:Math.round(9*SX),ly:Math.round(9*SY),d:'Rocky hills full of stone and old forest. A tiger hunts here.'},{id:2,n:'Bandit woods',k:'bandit',str:55,loot:250,lx:Math.round(7*SX),ly:Math.round(28*SY),d:'Thick woods where a bandit gang has its camp.'}];
 
+// old saves were laid out on a 48x36 map: keep it in the top-left corner and grow new land east and south
+export function growTown(tw){if(!tw||!tw.t||tw.t.length==W*H)return false;const ow=48,oh=Math.round(tw.t.length/48);const nt=genTown(tw.seed||1,tw.land);
+ for(let y=0;y<oh&&y<H;y++)for(let x=0;x<ow&&x<W;x++)nt[y*W+x]=tw.t[y*ow+x];if(S.zones)for(const c of nt)if(c.wild&&S.zones[c.wild])c.wild=0;tw.t=nt;tw.grown=1;return true}
 export function newTown(forced){const seed=(Math.random()*1e9)|0,land=forced||landOf(seed);S.town={t:genTown(seed,land),bl:{},nid:1,seed,land};
  const clearArea=(x,y,w,h)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const c=at(i,j);if(c&&c.t!='R'&&c.t!='C'){c.t='G';c.wild=0}}};
  clearArea(13,9,24,9);for(let j=9;j<18;j++)for(let i=13;i<37;i++){const c=at(i,j);if(c){delete c.ore;if(c.t=='R'&&i!=26)c.t='G'}}for(let x=10;x<39;x++){const c=at(x,14);c.road=1;if(!isW(c))c.t=c.t=='S'?'S':'G'}for(let y=5;y<34;y++){const c=at(26,y);if(c.t=='S')continue;c.road=1;if(!isW(c)&&c.t!='B')c.t='G'}

@@ -19,14 +19,14 @@ export const ORE_N={copper:'copper',iron:'iron',gold:'gold'};
 
 // ---------- shaping the map ----------
 // t: tiles, A(x,y) accessor, g: rng, blob(cx,cy,rad,type,filter), W,H
-export function shape(land,t,A,g,blob,W,H){const L=k=>has(land,k);
+export function shape(land,t,A,g,blob,W,H,SX=1,SY=1){const L=k=>has(land,k);
  const fm=L('forest')?(land.a=='forest'?1.9:1.45):land.a=='scarce'?.45:L('fertile')?.7:1;
  const hm=L('mountain')?(land.a=='mountain'?1.5:1.25):land.a=='scarce'?.7:L('fertile')?.65:1;
  // a second stream and a lake in river country
- if(L('river')){let x=8;for(let y=11;y<H;y++){const c=A(x,y);if(!c||c.t=='R'&&y>13)break;if(c.t=='G'||c.t=='F'||c.t=='H')c.t='R';if(g()<.35)x+=g()<.5?-1:1;x=Math.max(6,Math.min(10,x));if(y>2&&y%3==0){const c2=A(x+1,y);if(c2&&c2.t=='G')c2.t='R'}}
+ if(L('river')){let x=Math.round(8*SX);for(let y=Math.round(11*SY);y<H;y++){const c=A(x,y);if(!c||c.t=='R'&&y>13*SY)break;if(c.t=='G'||c.t=='F'||c.t=='H')c.t='R';if(g()<.35)x+=g()<.5?-1:1;x=Math.max(Math.round(6*SX),Math.min(Math.round(10*SX),x));if(y>2&&y%3==0){const c2=A(x+1,y);if(c2&&c2.t=='G')c2.t='R'}}
   blob(6,19,land.a=='river'?3.2:2.4,'R');}
  // mountain range across the north
- if(L('mountain')){for(let x=0;x<44;x++){const base=land.a=='mountain'?8:6,top=Math.min(base+2,Math.round(base+2.6*Math.sin(x/4.3)+g()*1.6))-(x>12&&x<38?1:0);for(let y=0;y<top;y++){const c=A(x,y);if(c&&c.t!='C'&&c.t!='S'&&c.t!='B')c.t=y<top-3?'K':'H'}}
+ if(L('mountain')){for(let x=0;x<Math.round(44*SX);x++){const base=Math.round((land.a=='mountain'?8:6)*SY),top=Math.min(base+2,Math.round(base+2.6*Math.sin(x/(4.3*SX))+g()*1.6))-(x>12*SX&&x<38*SX?1:0);for(let y=0;y<top;y++){const c=A(x,y);if(c&&c.t!='C'&&c.t!='S'&&c.t!='B')c.t=y<top-3?'K':'H'}}
   blob(40,20,3.2*hm,'H');blob(40,20,1.6*hm,'K')}
  blob(5,5,7*hm,'H');blob(4,4,3.5*hm,'K');blob(33,31,4*hm,'H');blob(33,31,1.6*hm,'K');blob(30,4,3*hm,'H');
  blob(22,4,4*fm,'F');blob(3,31,5*fm,'F');blob(36,10,3.5*fm,'F');blob(18,31,3*fm,'F');blob(9,13,3*fm,'F');
@@ -35,7 +35,7 @@ export function shape(land,t,A,g,blob,W,H){const L=k=>has(land,k);
  if(land.a=='scarce'){for(const c of t)if(c.t=='G'){c.poor=1;if(g()<.04)c.t='K'}}
  // meadows
  const meads=L('pasture')?[[36,21,5.5],[19,23,4],[6,22,4.5],[40,6,3.5]]:g()<.35?[[36,21,3]]:[];
- for(const[cx,cy,rad]of meads)for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=A(x,y);if(c.t=='G'&&Math.hypot(x-cx,(y-cy)*1.3)+g()*1.6<rad)c.mead=1}
+ for(const[cx0,cy0,r0]of meads){const cx=cx0*SX,cy=cy0*SY,rad=r0*(SX+SY)/2;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=A(x,y);if(c.t=='G'&&Math.hypot(x-cx,(y-cy)*1.3)+g()*1.6<rad)c.mead=1}}
  // rich soil near water
  if(L('fertile')){for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=A(x,y);if(c.t!='G')continue;let near=99;for(let j=-4;j<=4;j++)for(let i=-4;i<=4;i++){const n=A(x+i,y+j);if(n&&(n.t=='R'||n.t=='C'))near=Math.min(near,Math.hypot(i,j))}if(near<=4.2)c.rich=1}}
  // ore veins: copper and iron in the rock, gold rarely
