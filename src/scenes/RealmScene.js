@@ -10,6 +10,7 @@ import {realmStart,realmStep,realmFlush,realmReady} from '../painter.js';
 import {face,heroKey} from '../chars.js';
 import * as CV from '../convoy.js';
 import * as TF from '../traffic.js';
+import * as FT from '../fortress.js';
 import * as TR from '../ruins.js';
 
 export default class RealmScene extends Phaser.Scene{
@@ -38,6 +39,7 @@ export default class RealmScene extends Phaser.Scene{
   for(const tw of TOWNS){const im=this.add.image(tw.x*T,(tw.y+2)*T,'sp_'+tw.spr).setOrigin(0,1).setDepth((tw.y+2)*T);this.over['t'+tw.id]=im;const idx=TOWNS.indexOf(tw);if(S.towns.includes(idx)||tw.home)this.over['f'+tw.id]=this.add.image(tw.x*T+50,tw.y*T-6,'sp_flag').setOrigin(0,1).setDepth((tw.y+2)*T+1);
    this.over['n'+tw.id]=this.add.text(tw.x*T+32,(tw.y+2)*T+2,tw.n,{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:tw.jin?'#f4c0b0':'#fff',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,0).setDepth(9e5).setResolution(3)}
   for(const r of TR.ruinTiles()){this.over['r'+r.id]=this.add.image(r.x*T+16,(r.y+1)*T,'sp_ruin').setOrigin(.5,1).setDepth((r.y+1)*T).setAlpha(TR.explored(r.id)?.55:1)}
+  {const fp=FT.place();if(fp&&!FT.fort().gone){this.over.fort=this.add.image(fp[0]*T+16,(fp[1]+1)*T,'sp_fort').setOrigin(.5,1).setDepth((fp[1]+1)*T);const off=bus.on('fortGone',()=>{this.over.fort&&this.over.fort.destroy()});this.events.once('shutdown',off)}}
   for(const L of LAIRS){if(S.lairs[L.id])continue;this.over['l'+L.id]=this.add.image(L.x*T,(L.y+1)*T,L.k=='bandit'?'sp_lair_b':'sp_lair_t').setOrigin(0,1).setDepth((L.y+1)*T)}}
  update(time,delta){if(this.dead)return;if(!ui.speed&&!ui.modalOpen)return;const dt=Math.min(.1,delta/1000);if(realmStep(25))realmFlush();this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
   const k=this.keys;if(!hero.path.length&&!ui.modalOpen){const mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(mx||my){const nx=S.hero.rx+(mx||0),ny=S.hero.ry+(mx?0:my);if(passable(nx,ny)||(rat(nx,ny)&&rat(nx,ny).lair)){hero.path=[[nx,ny]];hero.k=0;this.cameras.main.startFollow(this.heroC,true,.12,.12)}}}

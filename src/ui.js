@@ -38,6 +38,7 @@ import * as CO from './court.js';
 import * as HN from './hints.js';
 import * as SH from './shipping.js';
 import * as EX from './exam.js';
+import * as FT from './fortress.js';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.round(n).toLocaleString();
@@ -124,6 +125,7 @@ function here(){if(ui.tool){const d=B[ui.tool];return`<h2>${esc(d.n)}</h2><p>${e
  const c=ui.ctx;
  if(c&&c.type=='inside')return inside(bld(c.id));
  if(c&&c.type=='town')return townP(c.tw);
+ if(c&&c.type=='fort')return FT.html(esc,row)||overview();
  if(c&&c.type=='building'){const b=bld(c.id);if(!b)return overview();const D=B[b.k];let h=`<h2>${esc(D.n)}</h2>`;
   if(b.upg)h+=row('Rebuilding with a tile roof',Math.round(b.upg.prog*100)+'%')+row('Materials',matLine(b,b.upg))+row('Builders',crewLine(b));
   if(b.site)h+=row('Building site',Math.round(b.site.prog*100)+'%')+row('Materials',matLine(b))+row('Builders',crewLine(b))+(door(b)?'':'<p class="bad">Needs a road beside it so porters can reach it.</p>');
@@ -202,6 +204,7 @@ bus.on('modal',h=>ui.modal(h));bus.on('storyNew',()=>{tabs();if(ui.tab=='story')
 bus.on('encounter',b=>battleModal(ENEMY[b.k]+' block your way',{k:b.k,str:b.str,band:b},()=>removeBand(b)));
 bus.on('raid',en=>{if(ui.mode=='town'&&!S.visiting&&!ui.modalOpen){bus.emit('raidTown',en);return}battleModal(en.n,en,()=>{},'If you do not fight, they will loot your stores.')});
 bus.on('lair',L=>{if(S.lairs[L.id])return;ui.show({type:'lair',L});battleModal(L.n,{k:L.k,str:L.str,loot:L.loot},()=>{S.lairs[L.id]=1;S.cleared++;S.rep.people+=4;log('You cleared the '+L.n+'. The highlands around it are safe to cross.');TR.gainMap('at the '+L.n);ranks();bus.emit('lairCleared')})});
+bus.on('fort',()=>{ui.show({type:'fort'});ui.toast('You reach the reed marshes')});
 bus.on('arrive',tw=>{if(tw.home){bus.emit('enterTown');return}ui.show({type:'town',tw});ui.toast('You arrive at '+tw.n)});
 bus.on('inside',b=>{ui.show(b?{type:'inside',id:b.id}:null)});
 bus.on('scene',m=>{ui.mode=m;if(m=='realm'){ui.plan=false;ui.tool=null}tools();ui.refresh()});
@@ -249,6 +252,8 @@ export function initUI(start){
   else if(a=='htake'){const p=S.people[b.dataset.p];msg=HH.take(p,b.dataset.r)}else if(a=='hdis')msg=HH.dismiss(+b.dataset.i);
   else if(a=='rival')msg=RV.move(b.dataset.m);
   else if(a=='junk')msg=SH.layJunk();
+  else if(a=='fort')msg=FT.act(b.dataset.k);
+  else if(a=='fortstorm'){battleModal(FT.FORT.n,{k:'bandit',str:Math.round(FT.fort().str),loot:0},()=>{const t=FT.storm();ui.toast(t)},'Your boats must find the channels through the reeds.');return}
   else if(a=='exam'){const e=EX.start();if(e)msg=e;else{ui.modal(EX.html(esc));return}}
   else if(a=='fold'){ui[b.dataset.f+'Open']=!ui[b.dataset.f+'Open'];ui.refresh();return}
   else if(a=='sub'){ui.sub=b.dataset.s;ui.refresh();return}
