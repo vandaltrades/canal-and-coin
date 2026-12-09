@@ -8,8 +8,8 @@ import {B,GN} from './data.js';
 export const PER=20,SHOULDER=0;// goods travel only in carts, never on the hero
 export function carts(){if(S.carts==null)S.carts=2+(S.path=='fu'?1:0)+Math.min(2,S.rank||0);return S.carts}
 export const cargoOf=()=>Object.values(S.cargo||{}).reduce((a,b)=>a+b,0);
-// a merchant's own cart always follows him, loaded or empty
-export const shown=()=>{const u=cargoOf();const min=S.path=='fu'&&carts()>0?1:0;return u<=0?min:Math.min(carts(),Math.max(1,Math.ceil(u/PER)))};
+// a merchant's own cart follows him on the road, loaded or empty; in town it only comes along with goods
+export const shown=(inTown)=>{const u=cargoOf();const min=!inTown&&S.path=='fu'&&carts()>0?1:0;return u<=0?min:Math.min(carts(),Math.max(1,Math.ceil(u/PER)))};
 // finished carts that porters carried into the stores join your train
 export function collect(){if(S.visiting)return 0;const n=total('cart');if(n>0&&takeGood('cart',n)){carts();S.carts+=n;return n}return 0}
 // a cart texture: a two-wheeled Song cart with sacks and a horse in the shafts (the horse is drawn by the scene)
