@@ -33,6 +33,9 @@ import {resetRuntime,pop,count,totals,storeCap,cost,needOf,bld,blds,porters,door
 import {strength,partyCap,armyOpen,defense,jinPower,cargoCap,cargoUsed,fight,ranks,GOALS,tnow,pickTale,resolve,TALES,PETITIONS,newGame} from './game.js';
 import {heroTown,priceAt,trade,load,MODE,priceOf,have,winTown,deed,throne,THRONE,hero,removeBand,ENEMY,realmPath,pathDays} from './realm.js';
 
+import * as ST from './story.js';
+import * as CO from './court.js';
+import * as HN from './hints.js';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.round(n).toLocaleString();
@@ -44,9 +47,9 @@ export const ui={zoom:2,tool:null,plan:false,modalOpen:false,ctx:null,tab:'here'
  tip(s,p){const e=$('#tip');if(!s){e.style.display='none';return}e.textContent=s;e.style.display='block';e.style.left=(p.x+14)+'px';e.style.top=(p.y+14)+'px'},
  setTool(k){this.tool=k;if(!k)this.tip('');tools();this.tab='here';this.refresh()},
  show(ctx){this.ctx=ctx;this.tab='here';this.refresh()},
- refresh(){top();pane();tabs()},
+ refresh(){top();pane();tabs();HN.seen[this.tab]=1;HN.render($('#hints'))},
  modal(html){$('#modal .card').innerHTML=html;$('#modal').style.display='flex';this.modalOpen=true},
- close(){$('#modal').style.display='none';$('#modal').classList.remove('full');this.modalOpen=false;this.refresh()},
+ close(){this.storyId=null;$('#modal').style.display='none';$('#modal').classList.remove('full');this.modalOpen=false;this.refresh()},
  talk(p,onEnd){const g=genPerson(p.seed),look=g.look,home=p.home?bld(p.home):null;p.met=(p.met||0)+1;const ctx={famine:S.famine,jin:S.jin,tiger:S.zones&&S.zones[1],bandit:S.zones&&S.zones[2]};
   let pend=null;const qbtn=()=>{const q=questOf(p);if(pend)return`<button class="btn red" data-talk="qyes">Accept the errand</button><button class="btn" data-talk="qno">Not now</button>`;
    if(q)return(ready(q)?`<button class="btn red" data-talk="qin">Hand over: ${esc(q.ask)}</button>`:`<button class="btn" data-talk="qwhat">About your errand</button>`)+`<button class="btn" data-talk="qdrop">Give up the errand</button>`;
@@ -72,12 +75,13 @@ function hud(){if(!S.town||!$('#hud'))return;const day=Math.min(30,Math.floor((S
 setInterval(()=>{try{hud()}catch(e){}},400);
 // ---------- top bar ----------
 function top(){if(!S.town)return;const t=totals(),P=pop();
- $('#chips').innerHTML=[['#f0c8a0',fmt(P),'people','Population'],[S.happy>60?'#4f9a52':S.happy>40?'#e0a63a':'#c2412d',Math.round(S.happy),'mood','Mood'],['#3b5590',fmt(S.inf),'influence','Influence at court'],['#9aa0a6',strength(),'strength','Your party\'s fighting strength'],['#1d1d1d',Math.round(S.jin)+'%','Jin','Jin threat: at 100% they invade']].map(([c,v,l,ti])=>`<span class="chip" title="${ti}"><img src="${CHIP[l]}" alt=""><b>${v}</b> ${l}</span>`).join('');
+ $('#chips').innerHTML=[[fmt(P),'people','Population'],[Math.round(S.happy),'mood','Mood of the people',S.happy>60?'ok':S.happy>40?'':'bad'],[fmt(S.inf),'influence','Influence at court'],[strength(),'strength','Your party\'s fighting strength']].map(([v,l,ti,cl])=>`<span class="chip ${cl||''}" title="${ti}"><img src="${CHIP[l]}" alt=""><b>${v}</b></span>`).join('')+
+  `<span class="chip jinc ${S.jin>=70?'bad':''}" title="Jin threat ${Math.round(S.jin)}%: at 100% they invade"><img src="${CHIP.Jin}" alt=""><span class="jbar"><i style="width:${Math.min(100,S.jin)}%"></i></span></span>`;
  $('#rank').textContent=PATHS[S.path].ranks[S.rank][0];$('#date').textContent=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'][S.m]+', '+S.y+(ui.mode=='realm'?' · day '+(Math.floor((S.mt||0)/MONTH_S*30)+1):'');
 hud();
  $('#planBtn').style.display=ui.mode=='town'&&!S.visiting?'':'none';$('#planBtn').classList.toggle('on',ui.plan);$('#modeBtn').textContent=ui.mode=='town'?'Travel the realm':(heroTown()&&heroTown().home?'Enter Qingshui':'Realm map');
  document.querySelectorAll('#spd button').forEach(b=>b.classList.toggle('on',+b.dataset.s==ui.speed))}
-function tabs(){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==ui.tab))}
+function tabs(){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==ui.tab));const n=S.town?ST.unread():0;const bd=$('#storyBadge');if(bd){bd.textContent=n>9?'9+':n;bd.style.display=n?'':'none'}}
 let ICON={};
 function tools(){const tr=$('#tools');tr.style.display=ui.plan&&ui.mode=='town'?'flex':'none';if(!ui.plan)return;ui.group=ui.group||'Homes';
  if(!Object.keys(ICON).length){for(const k of TOOLS){let c=BLD[k]||BLD[k+'0']||(k=='house'?BLD.H2:k=='paddy'?BLD.pd_grow0:k=='tea'?BLD.tea0:k=='kiln'?BLD.kiln0:null);if(BIG[k])c=BIG[k].roof;if(k=='yard')c=BLD.yard;
@@ -89,7 +93,11 @@ function tools(){const tr=$('#tools');tr.style.display=ui.plan&&ui.mode=='town'?
 
 // ---------- side panel ----------
 function pane(){const p=$('#pane');if(!S.town)return;if(p.contains(document.activeElement)&&document.activeElement.tagName=='SELECT')return;
- p.innerHTML=ui.tab=='here'?here():ui.tab=='stores'?storesP():ui.tab=='realm'?realmP():ui.tab=='hero'?heroP():ui.tab=='people'?peopleP():ledger()}
+ p.innerHTML=ui.tab=='here'?here():ui.tab=='stores'?storesP():ui.tab=='realm'?realmP():ui.tab=='hero'?heroP():ui.tab=='people'?peopleP():ui.tab=='story'?storyP():ledger()}
+function storyP(){const sub=ui.sub||'chron';let o=`<div class="subtabs"><button class="mini ${sub=='chron'?'on':''}" data-act="sub" data-s="chron">Chronicle</button><button class="mini ${sub=='court'?'on':''}" data-act="sub" data-s="court">Factions</button></div>`;
+ if(sub=='court')return o+CO.html(esc,row,bar);
+ const L=ST.list();if(!L.length)return o+'<p class="hint">Nothing has happened yet. Great events, envoys and the court\'s doings will be written here instead of interrupting you.</p>';
+ return o+'<p class="hint">Events land here without stopping the game. Open one to read it or answer it.</p>'+L.map(e=>`<button class="story ${e.read?'':'new'} ${e.ask&&!e.done?'ask':''}" data-act="story" data-id="${e.id}"><b>${e.title}</b><small>${esc(e.when)}${e.kind=='court'?' · envoy':''}${e.ask&&!e.done?' · <i>needs an answer</i>':!e.read?' · <i>new</i>':''}</small></button>`).join('')}
 const PORT={};const por=p=>PORT[p.seed]||(PORT[p.seed]=portrait(genPerson(p.seed).look));
 function rivalP(){const r=RV.rival();let o=`<h3>Rival house: the ${r.n} clan of ${esc(TOWNS.find(t=>t.id==r.town).n)}</h3>`+row('Head of house',r.head)+row('Standing',RV.stance(r),r.hate>45&&!r.allied?'bad':'ok');
  if(r.ruined)return o+'<p class="hint">Their wharves and shops are yours now.</p>';
@@ -186,7 +194,7 @@ function battleModal(title,en,onWin,extra=''){ui.modal(`<h2>${esc(title)}</h2>`+
  ui.onBattle=(c)=>{if(c=='fight'){const r=fight(en);if(r.win&&onWin)onWin();ui.modal(`<h2>${r.win?'Victory':'Defeat'}</h2><p>${esc(r.text)}</p><button class="btn red" data-close>Continue</button>`);if(!r.win&&ui.mode=='realm')bus.emit('sendHome')}
   else if(c=='pay'){const p=60+en.str;if(S.coin<p){ui.toast('Not enough cash');return}S.coin-=p;S.rep.outlaw+=4;onWin&&en.band&&removeBand(en.band);ui.close()}else{if(en.k=='jin')for(const g in S.cargo)S.cargo[g]=Math.floor(S.cargo[g]/2);ui.close()}}}
 bus.on('battle',o=>battleModal(o.title,o.en,o.onWin,o.extra||''));bus.on('lead',l=>R.resolve(l));bus.on('ruin',id=>TR.arrive(TR.RUINS.find(r=>r.id==id)));bus.on('leads',()=>ui.refresh&&ui.refresh());
-bus.on('modal',h=>ui.modal(h));bus.on('toast',s=>ui.toast(s));
+bus.on('modal',h=>ui.modal(h));bus.on('storyNew',()=>{tabs();if(ui.tab=='story')pane()});bus.on('toast',s=>ui.toast(s));
 bus.on('encounter',b=>battleModal(ENEMY[b.k]+' block your way',{k:b.k,str:b.str,band:b},()=>removeBand(b)));
 bus.on('raid',en=>{if(ui.mode=='town'&&!S.visiting&&!ui.modalOpen){bus.emit('raidTown',en);return}battleModal(en.n,en,()=>{},'If you do not fight, they will loot your stores.')});
 bus.on('lair',L=>{if(S.lairs[L.id])return;ui.show({type:'lair',L});battleModal(L.n,{k:L.k,str:L.str,loot:L.loot},()=>{S.lairs[L.id]=1;S.cleared++;S.rep.people+=4;log('You cleared the '+L.n+'. The highlands around it are safe to cross.');TR.gainMap('at the '+L.n);ranks();bus.emit('lairCleared')})});
@@ -198,6 +206,7 @@ bus.on('month',()=>{tools();ui.refresh()});
 // ---------- DOM wiring ----------
 export function initUI(start){
  document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ui.tab=b.dataset.t;ui.refresh()});
+ $('#hints').addEventListener('click',e=>{const b=e.target.closest('[data-hint]');if(!b)return;HN.act(b.dataset.hint);HN.render($('#hints'))});
  document.querySelectorAll('#spd button').forEach(b=>b.onclick=()=>{ui.speed=+b.dataset.s;ui.refresh()});
  $('#menuBtn').onclick=()=>ui.gameMenu();
  document.addEventListener('keydown',e=>{if(e.key!='Escape'||!S.town||$('#modal').classList.contains('full'))return;if($('#modal').style.display=='flex'){ui.close();return}ui.gameMenu()});
@@ -235,6 +244,9 @@ export function initUI(start){
   else if(a=='cfight')msg=DN.fightC(+b.dataset.i,+b.dataset.b);else if(a=='dice')msg=DN.dice(b.dataset.big=='1',+b.dataset.b);
   else if(a=='htake'){const p=S.people[b.dataset.p];msg=HH.take(p,b.dataset.r)}else if(a=='hdis')msg=HH.dismiss(+b.dataset.i);
   else if(a=='rival')msg=RV.move(b.dataset.m);
+  else if(a=='sub'){ui.sub=b.dataset.s;ui.refresh();return}
+  else if(a=='story'){const en=ST.open(b.dataset.id);if(en){ui.storyId=en.id;ui.modal(en.html)}ui.refresh();return}
+  else if(a=='cgift')msg=CO.gift(b.dataset.f);
   else if(a=='follow')msg=R.follow(TOWNS.find(t=>t.id==b.dataset.t));
   else if(a=='qboard'){const q=boardFor(tw);if(q){takeBoard(tw,q);msg='Task taken: '+q.ask}}
   else if(a=='qfin'){const q=active().find(x=>x.id==+b.dataset.q);if(q)msg=finishHere(q,tw)}
@@ -248,7 +260,7 @@ export function initUI(start){
  $('#modal').addEventListener('click',e=>{const fx=e.target.closest('[data-fx]');if(fx&&fx.dataset.fx.startsWith('d')&&['dchip','dbet','droll','dclear','dclose'].includes(fx.dataset.fx.split(':')[0])){const[a,v]=fx.dataset.fx.split(':');
   if(a=='dclose'){ui.close();return}if(a=='dchip')DT.chip(+v);if(a=='dclear')DT.clear();if(a=='dbet'){const m=DT.place(v);if(m)ui.toast(m)}
   if(a=='droll'){const cup=$('#dcup');if(cup){cup.className='dcup shake';cup.innerHTML='<span class="cup"></span>'}fx.disabled=true;setTimeout(()=>{DT.roll();ui.modal(DT.html(fmt));ui.refresh()},900);return}
-  ui.modal(DT.html(fmt));return}if(fx&&fx.dataset.fx.startsWith('jk_')){JK.choose(fx.dataset.fx.slice(3));return}if(fx&&fx.dataset.fx.startsWith('ruin')){TR.explore(fx.dataset.fx=='ruin1');return}if(fx&&fx.dataset.fx.startsWith('guest')){const v=fx.dataset.fx.slice(5);GU.choose(v=='F'?'F':+v);return}if(fx&&fx.dataset.fx.startsWith('host:')){const m=HO.host(fx.dataset.fx.slice(5));if(m)ui.toast(m);ui.modal(GU.meetHTML());ui.refresh();return}if(fx&&fx.dataset.fx=='cvsend'&&ui.cv){document.querySelectorAll('#modal input[data-g]').forEach(i=>ui.cv.cargo[i.dataset.g]=Math.max(0,Math.floor(+i.value||0)));const m=CV.send(ui.cv);ui.toast(m);if(m.startsWith('The caravan')){ui.cv.cargo={};ui.close()}return}});
+  ui.modal(DT.html(fmt));return}if(fx&&fx.dataset.fx.startsWith('jk_')){const before=ST.list()[0];if(ui.storyId)ST.answered(ui.storyId);JK.choose(fx.dataset.fx.slice(3));const nw=ST.list()[0];if(nw&&nw!==before){ui.storyId=nw.id;ST.open(nw.id);ui.modal(nw.html)}else ui.close();ui.refresh();return}if(fx&&/^court\d$/.test(fx.dataset.fx)){CO.answer(+fx.dataset.fx.slice(5));ui.modal(CO.envHTML());ui.refresh();return}if(fx&&fx.dataset.fx.startsWith('ruin')){TR.explore(fx.dataset.fx=='ruin1');return}if(fx&&fx.dataset.fx.startsWith('guest')){const v=fx.dataset.fx.slice(5);GU.choose(v=='F'?'F':+v);return}if(fx&&fx.dataset.fx.startsWith('host:')){const m=HO.host(fx.dataset.fx.slice(5));if(m)ui.toast(m);ui.modal(GU.meetHTML());ui.refresh();return}if(fx&&fx.dataset.fx=='cvsend'&&ui.cv){document.querySelectorAll('#modal input[data-g]').forEach(i=>ui.cv.cargo[i.dataset.g]=Math.max(0,Math.floor(+i.value||0)));const m=CV.send(ui.cv);ui.toast(m);if(m.startsWith('The caravan')){ui.cv.cargo={};ui.close()}return}});
  $('#modal').addEventListener('click',e=>{const tk=e.target.closest('[data-talk]');if(tk&&ui.onTalk){ui.onTalk(tk.dataset.talk);return}if(e.target.closest('[data-close]'))ui.close();const bb=e.target.closest('[data-b]');if(bb&&ui.onBattle)ui.onBattle(bb.dataset.b);if(e.target.closest('[data-new]'))ui.title(null);const pc=e.target.closest('.pc');if(pc){newGame(pc.dataset.path);ui.close();start(true)}if(e.target.closest('[data-continue]')){ui.close();start(false)}const ss=e.target.closest('[data-saveslot]');if(ss){saveSlot(+ss.dataset.saveslot);ui.toast('Saved to slot '+ss.dataset.saveslot);ui.gameMenu()}const ls=e.target.closest('[data-loadslot]');if(ls){if(!loadSlot(+ls.dataset.loadslot))ui.toast('That save could not be read');else{resetRuntime();ui.close();start(false);ui.toast('Game loaded')}}if(e.target.closest('[data-quit]')){save();ui.title({path:S.path,y:S.y})}});
  setInterval(()=>{if(!ui.modalOpen){top();if(ui.tab!='stores')pane()}},700)}
 export function chooseHTML(){return`<h2>Who are you?</h2><p>It is 1120. Emperor Huizong rules from Kaifeng, and beyond the Liao frontier the Jurchen Jin are rising. You are the new prefect of Qingshui, a river town by the sea. Pick the life you begin with. Each leads up its own ladder of ranks, and any of them can end on the Dragon Throne.</p><div class="pick">${Object.entries(PATHS).map(([k,v])=>`<button class="pc" data-path="${k}"><img src="${SP['pc_'+k].toDataURL()}" alt=""><b>${v.n}</b><span>${v.p}</span><small>${v.bonus}</small></button>`).join('')}</div>`}

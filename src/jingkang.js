@@ -13,7 +13,7 @@ export function readiness(){const d=defense(),j=jinPower();return Math.max(0,Mat
 const tw=id=>TOWNS.find(t=>t.id==id);
 export function applyFallen(){for(const id of S.fallen||[]){const t=tw(id);if(t){t.jin=1;if(id=='kaifeng'&&!t.act.includes('recapture'))t.act.push('recapture')}}if(S.linan){const t=tw('linan');t.n="Lin'an"}}
 const fall=ids=>{S.fallen=[...new Set([...(S.fallen||[]),...ids])];applyFallen();bus.emit('realmChanged')};
-const big=(t,p,btns)=>bus.emit('modal',`<h2>${t}</h2><p>${p}</p>`+(btns||'<button class="btn red" data-close>Continue</button>'));
+const big=(t,p,btns)=>bus.emit('story',`<h2>${t}</h2><p>${p}</p>`+(btns||'<button class="btn red" data-close>Continue</button>'));
 
 export const EVENTS=[
  {at:at(1120,3),id:'sea',t:'The Alliance at Sea',p:'Envoys sailed in secret to the Jurchen chief Aguda. The Song and the new Jin state will attack the Liao together and split its lands. Old men in the teahouse shake their heads.',fx:()=>{S.jin+=3}},

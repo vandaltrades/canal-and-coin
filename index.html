@@ -11,17 +11,16 @@
 </head>
 <body>
 <header id="top">
- <h1>Canal and Coin</h1>
+ <h1><span class="seal">錢</span><span class="ttl">Canal and Coin</span></h1>
  <div class="chips" id="chips"></div>
- <span id="rank" class="chip"></span><span id="date" class="chip"></span>
- <button id="musBtn" class="tb" title="Music on or off">Music</button><button id="sfxBtn" class="tb" title="Sound effects on or off">Sound</button><button id="menuBtn" class="tb" title="Save, load or quit (Esc)">Menu</button>
- <button id="planBtn" class="tb" title="Plan and build (B)">Plan</button>
- <button id="modeBtn" class="tb">Travel the realm</button>
- <div class="spd" id="spd"><button data-s="0" title="Pause (space)">II</button><button data-s="1">1x</button><button data-s="2">2x</button><button data-s="4">4x</button></div>
+ <div class="tdate"><span id="rank"></span><span id="date"></span></div>
+ <div class="tgrp"><button id="planBtn" class="tb" title="Plan and build (B)">Build</button><button id="modeBtn" class="tb">Travel the realm</button></div>
+ <div class="spd" id="spd"><button data-s="0" title="Pause (space)">II</button><button data-s="1" title="Normal speed">1x</button><button data-s="2" title="Double speed">2x</button><button data-s="4" title="Four times speed">4x</button></div>
+ <div class="tgrp icons"><button id="musBtn" class="tb ic" title="Music on or off"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 2h8v9.5a2.5 2.5 0 1 1-2-2.45V5H8v7.5a2.5 2.5 0 1 1-2-2.45z" fill="currentColor"/></svg></button><button id="sfxBtn" class="tb ic" title="Sound effects on or off"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2zM11 5.5a3.5 3.5 0 0 1 0 5l-1-1a2 2 0 0 0 0-3zM12.5 3.5a6 6 0 0 1 0 9l-1-1a4.5 4.5 0 0 0 0-7z" fill="currentColor"/></svg></button><button id="menuBtn" class="tb ic" title="Save, load or quit (Esc)"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 3h12v2H2zM2 7h12v2H2zM2 11h12v2H2z" fill="currentColor"/></svg></button></div>
 </header>
 <main>
- <div id="view"><div id="hud"><div class="hd"><div class="hd-day" id="hday"></div><div class="hd-mid"><div class="hd-dial" id="hdial"><i></i></div><div class="hd-time" id="htime"></div></div><div class="hd-yr" id="hyr"></div></div><div class="hd-coin" id="hcoin"></div></div><div id="tip"></div><div id="toast"></div><div class="zm"><button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">-</button></div></div>
- <aside><div class="tabs"><button data-t="here" class="on">Here</button><button data-t="stores">Stores</button><button data-t="realm">Realm</button><button data-t="hero">Hero</button><button data-t="people">People</button><button data-t="ledger">Ledger</button></div><div id="pane"></div></aside>
+ <div id="view"><div id="hud"><div class="hd"><div class="hd-day" id="hday"></div><div class="hd-mid"><div class="hd-dial" id="hdial"><i></i></div><div class="hd-time" id="htime"></div></div><div class="hd-yr" id="hyr"></div></div><div class="hd-coin" id="hcoin"></div></div><div id="hints" style="display:none"></div><div id="tip"></div><div id="toast"></div><div class="zm"><button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">-</button></div></div>
+ <aside><div class="tabs"><button data-t="here" class="on">Here</button><button data-t="stores">Stores</button><button data-t="realm">Realm</button><button data-t="hero">Hero</button><button data-t="people">People</button><button data-t="story" title="Chronicle: events, court news and envoys">Story<span id="storyBadge" class="badge" style="display:none"></span></button><button data-t="ledger">Ledger</button></div><div id="pane"></div></aside>
 </main>
 <nav id="tools"></nav>
 <div id="modal"><div class="card"><p>Loading the realm...</p></div></div>
