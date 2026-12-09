@@ -32,7 +32,7 @@ class Clock extends Phaser.Scene{constructor(){super('clock')}
 window.S=S;window.bus=bus;window.dbg=town;window.ui=ui;window.game=new Phaser.Game({type:Phaser.AUTO,parent:'view',pixelArt:true,roundPixels:true,backgroundColor:'#2f75a8',scale:{mode:Phaser.Scale.RESIZE,width:'100%',height:'100%'},scene:[Boot,Clock,TownScene,RealmScene],disableContextMenu:true});
 function go(scene){const g=window.game;for(const k of['town','realm'])if(g.scene.isActive(k)||g.scene.isSleeping(k))g.scene.stop(k);g.scene.start(scene)}
 function start(fresh){S.hero.mode=S.hero.mode||'town';JK.applyFallen();if(S.geo!=1120){S.geo=1120;[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}go(S.hero.mode=='realm'?'realm':'town');ui.refresh()}
-bus.on('booted',()=>{initUI(start);ui.title(load()?{path:S.path,y:S.y}:null)});
+bus.on('booted',()=>{initUI(start);if(sessionStorage.getItem('cc-autoload')){sessionStorage.removeItem('cc-autoload');if(load()){start(false);ui.toast('Game loaded');return}}ui.title(load()?{path:S.path,y:S.y}:null)});
 bus.on('leaveTown',()=>{if(ui.mode!='town')return;S.hero.mode='realm';if(S.visiting){const tw=TW.find(t=>t.id==S.visiting);goHome();[S.hero.rx,S.hero.ry]=tw.gate}else{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}save();grace();go('realm')});
 // visiting a great city: swap its map and people in, keep your own town safe in S.home
 function goHome(){if(!S.visiting)return;S.xt[S.visiting]={town:S.town,people:S.people};S.town=S.home.town;S.people=S.home.people;delete S.home;delete S.visiting}
