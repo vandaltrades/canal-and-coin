@@ -4,6 +4,7 @@ import {S,bus,log} from './state.js';
 import {fame,grow} from './quests.js';
 import {count,pop} from './town.js';
 import {ranks} from './game.js';
+import * as HO from './hosting.js';
 
 const mi=()=>S.y*12+S.m;
 const has=k=>count(k)>0;
@@ -47,6 +48,8 @@ export function monthly(){if(S.guest&&S.guest.until<mi()){const g=GUESTS.find(x=
  if(S.guest)return;S.guests=S.guests||{};const pool=GUESTS.filter(g=>!S.guests[g.id]&&g.need());if(!pool.length||Math.random()>.18+fame()/500)return;
  const g=pool[Math.floor(Math.random()*pool.length)];S.guests[g.id]=1;S.guest={id:g.id,until:mi()+2};log(`${g.n}, ${g.role.toLowerCase()}, has arrived in Qingshui.`);bus.emit('toast',`A famous guest: ${g.n} has come to Qingshui`);bus.emit('guest')}
 export function meetHTML(){const g=visiting();if(!g)return'';if(S.guest.met)return`<h2>${g.n} ${g.cn}</h2><p>${g.role}. You have already spoken. ${g.n} stays a little longer before moving on.</p><button class="btn red" data-close>Close</button>`;
- return`<h2>${g.n} ${g.cn}</h2><p><b>${g.role}.</b> ${g.d}</p><div class="btns">${g.o.map((o,i)=>`<button class="btn ${i?'':'red'}" data-fx="guest${i}">${o[0]}</button>`).join('')}</div>`}
-export function choose(i){const g=visiting();if(!g||S.guest.met)return'';const t=g.o[i][1]();if(t==null)return'You cannot afford that.';S.guest.met=1;S.guestsMet=(S.guestsMet||0)+1;log(`${g.n}: ${t}`);ranks();bus.emit('guest');
+ const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ if(!S.guest.host)return`<h2>${g.n} ${g.cn}</h2><p><b>${g.role}.</b> ${g.d}</p>`+HO.hostHTML(esc)+'<button class="btn" data-close>Later</button>';
+ const fv=HO.favour();return`<h2>${g.n} ${g.cn}</h2><p><b>${g.role}.</b> ${g.d}</p><p class="ok">Well received (${['','teahouse','wine restaurant','courtesan house'][S.guest.host]}).</p><div class="btns">${g.o.map((o,i)=>`<button class="btn ${i?'':'red'}" data-fx="guest${i}">${o[0]}</button>`).join('')}${fv?`<button class="btn red" data-fx="guestF">${fv.l}</button>`:''}</div>`}
+export function choose(i){const g=visiting();if(!g||S.guest.met)return'';let t;if(i=='F'){const fv=HO.favour();t=fv?fv.fx():null;if(t)t+=' '+(g.o[1][1]()||'')}else t=g.o[i][1]();if(t==null)return'You cannot afford that.';S.guest.met=1;S.guestsMet=(S.guestsMet||0)+1;log(`${g.n}: ${t}`);ranks();bus.emit('guest');
  bus.emit('modal',`<h2>${g.n}</h2><p>${t}</p><button class="btn red" data-close>Farewell</button>`);return t}

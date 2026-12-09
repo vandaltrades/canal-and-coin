@@ -43,6 +43,8 @@ export const B={
  garrison:{sz:[2,2],n:'Garrison',c:90,mat:{stone:6,planks:2,tiles:2},w:3,kind:'service',d:'Barracks for yamen soldiers (+15 cap) and later an army.'},
  escort:{n:'Escort agency',c:120,mat:{planks:6,tiles:5,stone:4},sz:[4,4],kind:'service',enter:1,d:'A biaoju agency. Hire escorts here for journeys.'},
  manor:{n:'Your residence',c:150,mat:{planks:6,tiles:4,stone:2},sz:[5,4],kind:'home',enter:1,d:'Your own family home. Upgrade it into a courtyard house and then a mansion, marry, and raise children who grow up inside it.'},
+ jiulou:{n:'Wine restaurant',c:160,mat:{planks:8,tiles:6,stone:2},sz:[4,4],kind:'service',enter:1,need:60,d:'A jiulou with private rooms upstairs. Sells banquets each month if the stores hold rice, fish, meat and wine. Guests feasted here grant greater favours.'},
+ qinglou:{n:'Courtesan house',c:260,mat:{planks:8,tiles:8,silk:2},sz:[4,4],kind:'service',enter:1,need:120,d:'A qinglou of singing girls, music and verse. Needs wine, tea, silk and delicacies. The highest favours come from guests entertained here, and some disapproval from the gentry.'},
  den:{n:'Gambling den',c:90,mat:{planks:5,tiles:4},sz:[4,4],kind:'service',enter:1,need:50,d:'Cricket fights and dice. A little income every month, a little trouble with the court and with residents who bet too much.'},
  teahouse:{n:'Teahouse',c:100,mat:{planks:6,tiles:5,stone:2},sz:[4,4],kind:'service',enter:1,d:'Gossip, travellers, offers and trouble. Visit each month.'},
  wharf:{sz:[2,2],n:'Canal wharf',c:100,mat:{planks:6,tiles:5},w:3,kind:'service',d:'Porters bring export goods here. A boat calls each month and buys them. Must touch a river or canal.'},
@@ -52,7 +54,7 @@ export const B={
  yamen:{n:'Yamen',sz:[5,4],kind:'store',cap:60,enter:1,d:'Your office and the first storehouse. Walk inside to hear petitions and hire yamen soldiers.'},
  bull:{n:'Clear',c:2,d:'Remove a building, road, dug canal, or fell a forest by hand.'}
 };
-export const TOOLS=['road','mpath','canal','house','manor','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','tea','mulberry','saw','cartwright','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','garrison','escort','teahouse','den','wharf','port','exchange','academy','bull'];
+export const TOOLS=['road','mpath','canal','house','manor','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','tea','mulberry','saw','cartwright','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','garrison','escort','teahouse','jiulou','qinglou','den','wharf','port','exchange','academy','bull'];
 export const RATE=[0,.15,.3,.5],CAP=[0,10,22,40];
 export const SEAS={rice:[0,0,.3,.6,.9,1.1,1.3,1.6,2.2,2,.6,0],tea:[0,.4,1.6,2,1.6,1,.8,.6,.4,.2,0,0]};
 export const SEASON=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'];

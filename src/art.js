@@ -236,10 +236,16 @@ BIG.yamen=hall('yamen',5,4,{roof:ROOF.dark,fur:(d,W,H,dx)=>{const{r,p,ci}=d;r(dx
   ci(18,40,7,'#6b4430');ci(18,40,6,'#b8342a');ci(18,40,4,'#d8564a');r(12,47,2,8,'#5a3d22');r(23,47,2,8,'#5a3d22');for(let x=W-26;x<W-8;x+=4){r(x,26,1,22,'#6b4430');p(x,25,'#c8ccd0')}r(W-28,46,22,2,'#5a3d22');
   r(10,H-26,16,10,'#8a5a32');r(10,H-26,16,2,'#a5703f')}});
 // people inside halls are full-size townsfolk placed by the town scene: [kind, x, feet y] relative to the hall
-export const INFOLK={yamen:[['soldier',60,64],['soldier',100,64]],teahouse:[['vendor',18,32],['folk0',14,50],['folk4',44,78],['folk6',54,48],['folk3',86,78]]};
+export const INFOLK={jiulou:[['vendor',20,32],['folk1',40,52],['folk5',80,52],['folk2',30,82]],qinglou:[['singer',40,30],['singer',96,34],['folk0',24,60],['folk4',70,62]],yamen:[['soldier',60,64],['soldier',100,64]],teahouse:[['vendor',18,32],['folk0',14,50],['folk4',44,78],['folk6',54,48],['folk3',86,78]]};
 BIG.teahouse=hall('teahouse',4,4,{roof:ROOF.grey,floor:'#9a7048',fur:(d,W,H,dx)=>{const{r,p}=d;for(const[x,y]of[[12,32],[54,32],[12,62],[58,64]]){r(x-2,y+3,4,4,'#6b4430');r(x+20,y+3,4,4,'#6b4430');r(x,y,22,10,'#8a5a32');r(x,y,22,2,'#a5703f');r(x+8,y+2,5,4,'#e8e0cc');p(x+13,y+3,'#e8e0cc');p(x+3,y+3,'#8fc0a6');p(x+17,y+4,'#8fc0a6')}
   r(W-30,24,26,8,'#6b4430');r(W-30,24,26,2,'#8a5a32');for(let x=W-28;x<W-8;x+=6){r(x,20,4,4,'#8a5a32');p(x+1,19,'#c2412d')}r(6,24,22,6,'#8a2420');r(22,18,4,3,'#e0a63a');
   }});
+BIG.jiulou=hall('jiulou',4,4,{roof:ROOF.dark,floor:'#8a6040',fur:(d,W,H,dx)=>{const{r,p,ci}=d;// round banquet tables with dishes, a wine counter of jars
+ for(const[x,y]of[[24,40],[62,40],[24,70],[64,70]]){ci(x,y,10,'#6b4430');ci(x,y,9,'#8a5a32');ci(x,y-1,8,'#a5703f');for(const[a,b,c]of[[-4,-2,'#e8e0cc'],[3,-3,'#d8b060'],[0,2,'#c2412d'],[-5,3,'#8fc0a6']])ci(x+a,y+b,2,c)}
+ r(W-34,22,30,8,'#6b4430');r(W-34,22,30,2,'#8a5a32');for(let x=W-32;x<W-6;x+=6){ci(x+2,19,3,'#7a4a2a');p(x+2,16,'#c2412d')}r(6,22,18,6,'#8a2420');r(10,16,10,4,'#e0a63a')}});
+BIG.qinglou=hall('qinglou',4,4,{roof:ROOF.dark,floor:'#7a4a48',fur:(d,W,H,dx)=>{const{r,p,ci}=d;// a low stage with a qin and pipa, cushions, screens and lanterns
+ r(8,20,W-16,14,'#8a2a3a');r(8,20,W-16,2,'#b84a5a');r(20,24,18,4,'#5a3a22');for(let i=0;i<5;i++)p(22+i*3,24,'#e8dcc4');ci(W-30,27,4,'#a5703f');r(W-30,22,1,5,'#5a3a22');
+ for(const[x,y]of[[18,52],[44,60],[70,52],[30,76],[60,78]]){r(x-6,y,12,6,'#c2412d');r(x-6,y,12,1,'#e0563a');r(x-2,y-6,4,4,'#e8e0cc')}for(const x of[6,W-10]){r(x,40,4,30,'#e8dcc4');r(x,40,4,1,'#a5703f')}}});
 BIG.den=hall('den',4,4,{roof:ROOF.dark,floor:'#7a5038',fur:(d,W,H,dx)=>{const{r,p,ci}=d;for(const[x,y]of[[10,34],[56,34]]){r(x,y,26,14,'#5a2a1a');r(x,y,26,2,'#7a3a24');r(x+2,y+2,22,10,'#2f6a3a');for(let i=0;i<3;i++){r(x+5+i*6,y+5,4,4,'#f0e8d8');p(x+6+i*6,y+6,'#c2412d')}}
  for(const[x,y]of[[20,64],[44,66],[66,62]]){ci(x,y,6,'#8a5a32');ci(x,y,5,'#a5703f');ci(x,y,3,'#3a2a1a');p(x-1,y,'#6a4a20');p(x+1,y-1,'#3a3a20')}r(4,24,10,8,'#c2412d');r(W-14,24,10,8,'#c2412d')}});
 BIG.warehouse=hall('warehouse',4,4,{roof:ROOF.grey,floor:'#8a7a5a',fur:(d,W,H,dx)=>{const{r}=d;for(const y of[26,50,74]){r(6,y,W-12,3,'#6b4430');r(6,y,W-12,1,'#8a5a32')}}});

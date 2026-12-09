@@ -20,7 +20,7 @@ const IC={
  lantern:({r,p,el},x,y)=>{r(x+7,y,2,3,INK);el(x+8,y+8,6,5,'#c2412d');r(x+3,y+6,10,1,'#e8603a');r(x+3,y+10,10,1,'#8a2420');r(x+6,y+3,4,1,GOLD);r(x+6,y+13,4,1,GOLD);r(x+7,y+14,2,2,GOLD)},
  pick:({r,p},x,y)=>{r(x+7,y+4,2,12,WOODL);r(x+2,y+2,12,3,'#9aa0aa');r(x+1,y+3,2,2,'#9aa0aa');r(x+13,y+3,2,2,'#9aa0aa');r(x+2,y+2,12,1,'#c8ccd0')}};
 // kind -> [plaque colour, icon]: an icon name above, or a good whose item picture is shown
-export const SIGNS={teahouse:[CREAM,'cup'],den:['#2a1a10','dice'],yamen:[RED,'seal'],temple:[GOLD,'incense'],academy:['#d8e0c8','book'],exchange:[RED,'coin'],market:[CREAM,'scales'],nightmkt:['#2a1a10','lantern'],
+export const SIGNS={teahouse:[CREAM,'cup'],jiulou:[RED,'g:wine'],qinglou:['#d8a0b0','g:silk'],den:['#2a1a10','dice'],yamen:[RED,'seal'],temple:[GOLD,'incense'],academy:['#d8e0c8','book'],exchange:[RED,'coin'],market:[CREAM,'scales'],nightmkt:['#2a1a10','lantern'],
  warehouse:[CREAM,'crate'],garrison:['#c8ccd0','spear'],escort:[RED,'flag'],wharf:['#d8e8f0','boat'],port:['#d8e8f0','ship'],mine:['#c8c0b0','pick'],
  woodcut:[CREAM,'g:logs'],quarry:[CREAM,'g:stone'],clay:[CREAM,'g:clay'],fishery:['#d8e8f0','g:fish'],hunter:[CREAM,'g:game'],ranch:[CREAM,'g:stock'],saw:[CREAM,'g:planks'],cartwright:[CREAM,'g:cart'],tilekiln:[CREAM,'g:tiles'],
  worm:[CREAM,'g:cocoon'],silk:[CREAM,'g:silk'],teawk:[CREAM,'g:tea'],kiln:[CREAM,'g:porcelain'],saltw:['#d8e8f0','g:salt'],brew:[CREAM,'g:wine']};
@@ -54,7 +54,7 @@ const PR={
  cart:d=>{const{r,ci}=d;r(4,10,22,8,WOODL);r(4,10,22,1,'#a5703f');r(6,6,6,4,'#5a5e66');r(13,5,6,5,'#8e8676');r(19,7,5,3,'#c8743a');ci(9,20,4,WOOD);ci(9,20,2,'#a5703f');ci(22,20,4,WOOD);ci(22,20,2,'#a5703f');r(26,12,6,2,WOOD)},
  hides:d=>{const{r}=d;r(2,2,28,2,WOOD);r(2,2,2,24,WOOD);r(28,2,2,24,WOOD);r(6,4,9,14,'#a8703a');r(7,5,7,12,'#c89058');r(18,4,8,12,'#8a5a32');r(19,5,6,10,'#a8703a')},
  trough:d=>{const{r}=d;r(2,14,28,6,WOODL);r(3,15,26,3,'#4f9ad8');r(4,20,2,4,WOOD);r(26,20,2,4,WOOD);r(4,8,8,6,'#d8b860');r(4,8,8,1,'#efd890')}};
-export const PROPS={teahouse:['table'],den:['dicebanner'],yamen:['drum'],temple:['incense'],academy:['stele'],exchange:['coins'],market:['stall'],
+export const PROPS={teahouse:['table'],jiulou:['jars'],den:['dicebanner'],yamen:['drum'],temple:['incense'],academy:['stele'],exchange:['coins'],market:['stall'],
  garrison:['rack'],escort:['rack'],wharf:['crates'],port:['crates'],kiln:['pots'],saw:['logs'],woodcut:['logs'],tilekiln:['tilestack'],brew:['jars'],silk:['silkrack'],worm:['silkrack'],
  teawk:['baskets'],saltw:['salt'],fishery:['net'],mine:['cart'],hunter:['hides'],ranch:['trough']};
 export function signTextures(add){for(const k in SIGNS)add('sg_'+k,board(...SIGNS[k]));for(const k in PR)add('pp_'+k,mk(32,30,PR[k],1))}
