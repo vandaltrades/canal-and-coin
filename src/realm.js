@@ -99,8 +99,9 @@ export const ENEMY={jin:'Jin riders',xia:'Western Xia raiders',bandit:'Bandits',
 
 // trade and deeds in towns
 export function priceAt(tw,g){let m=1;if(tw.pro&&tw.pro.includes(g))m=.6;else if(tw.dem&&tw.dem.includes(g))m=1.6;else if(tw.cap)m=1.25;if(S.tips&&S.tips[tw.id+':'+g]>=S.y*12+S.m)m*=1.7;if(S.slump&&S.slump[tw.id+':'+g]>=S.y*12+S.m)m*=.7;m*=MK.mult(tw.id,g)*FA.priceMult(tw.id);return Math.max(1,Math.round(BASE[g]*m*(1+.12*Math.sin(tnow()/2+tw.x))*(1+(50-S.rep.merch)/300)))}
-export function trade(tw,g,buy,n=5){if(!PA.has(tw.id))return'You need a trade contract with this town first.';if(buy){const pr=priceAt(tw,g)*n;if(S.coin<pr)return'Not enough cash';if(cargoUsed()+n>cargoCap())return'Your carts are full. Build more at a cartwright (planks and a horse).';S.coin-=pr;AU.SFX.coin();S.cargo[g]=(S.cargo[g]||0)+n;MK.impact(tw.id,g,n)}
- else{if((S.cargo[g]||0)<n)return'You are not carrying that much';const pr=Math.round(priceAt(tw,g)*.9*n*(1+lv('acumen')*.03));S.coin+=pr;AU.SFX.coin();S.cargo[g]-=n;S.traded+=pr;MK.impact(tw.id,g,-n);ranks()}return''}
+import * as VE from './venture.js';
+export function trade(tw,g,buy,n=5){if(!PA.has(tw.id))return'You need a trade contract with this town first.';if(buy){const pr=priceAt(tw,g)*n;if(S.coin<pr)return'Not enough cash';if(cargoUsed()+n>cargoCap())return'Your carts are full. Build more at a cartwright (planks and a horse).';S.coin-=pr;AU.SFX.coin();S.cargo[g]=(S.cargo[g]||0)+n;MK.impact(tw.id,g,n);VE.onBuy(g,n,pr)}
+ else{if((S.cargo[g]||0)<n)return'You are not carrying that much';const pr=Math.round(priceAt(tw,g)*.9*n*(1+lv('acumen')*.03));S.coin+=pr;AU.SFX.coin();VE.onSell(tw,g,n,pr,S.cargo[g]);S.cargo[g]-=n;S.traded+=pr;MK.impact(tw.id,g,-n);ranks()}return''}
 export function load(g,toCart,n=5){if(toCart){if(cargoUsed()+n>cargoCap())return'You cannot carry any more. Build carts at a cartwright (planks and a horse).';if(!takeGood(g,n))return'Not enough in your stores';S.cargo[g]=(S.cargo[g]||0)+n}else{if((S.cargo[g]||0)<n)return'Not carrying that much';if(!addGood(g,n))return'Your stores are full';S.cargo[g]-=n}return''}
 export const MODE={cash:{v:'Buy',u:'cash',f:1,p:'fu'},inf:{v:'Persuade',u:'influence',f:1/40,p:'wen'},tr:{v:'Seize',u:'strength',f:1/14,p:'wu'}};
 export const priceOf=(base,m)=>Math.ceil(base*MODE[m].f*(S.path==MODE[m].p?.6:1));

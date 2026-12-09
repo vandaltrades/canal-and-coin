@@ -21,6 +21,14 @@ export function newGame(path,land){reset({v:4,crew:2,path,rank:0,coin:path=='fu'
 
 export const tnow=()=>S.y*12+S.m;
 export function strength(){const P=S.party;return Math.round(relicStr()*(1+lv('valor')*.1)*((S.path=='wu'?25:10)+(S.hero.bonus||0)+P.yamen+P.biaoju*2+P.merc*3+P.army*2+horseStrength()+captainStr()+famStr()+famMil()+facStr()))}
+// a plain account of where your strength comes from, for battle reports
+export function strengthParts(){const P=S.party;const L=[['You',(S.path=='wu'?25:10)+(S.hero.bonus||0)],['Yamen soldiers',P.yamen],['Biaoju escorts',P.biaoju*2],['Mercenaries',P.merc*3],['Army',P.army*2],['Horses',horseStrength()],['Captains and kin',captainStr()+famStr()+famMil()],['Allied factions',facStr()]].filter(x=>x[1]>0);
+ const m=relicStr()*(1+lv('valor')*.1);return{L,m}}
+function explain(en,you,es,p,roll,win){const sp=strengthParts();let t=`<div class="why"><b>Why:</b> the odds were <b>${Math.round(p*100)}%</b> in your favour`;
+ t+=win?(p<.4?', so this was a lucky day: their line broke before yours did.':p<.6?', an even fight that went your way.':', and the stronger side won.'):(p>.6?', but luck turned against you.':'.');
+ t+=`<br>Your strength: ${sp.L.map(([n,v])=>`${n} ${Math.round(v)}`).join(', ')}${sp.m>1.01?`, times ${sp.m.toFixed(2)} for valour and relics`:''}.`;
+ if(es>en.str)t+=`<br>Their ${en.str} counts as ${es}: Jin and Xia horsemen ride down foot soldiers unless you field horses of your own.`;
+ t+='<br>To do better: hire escorts and mercenaries, build a garrison for an army, keep horses, and grow your valour.</div>';return t}
 export function partyCap(){return{yamen:10+15*count('garrison'),army:count('garrison')*50}}
 export function armyOpen(){return S.rank>=(S.path=='wu'?2:3)}
 export function defense(){return Math.round(strength()+count('garrison')*40+(S.wallBonus||0)+S.towns.reduce((a,i)=>a+TOWNS[i].def,0))}
@@ -31,11 +39,11 @@ export function cargoUsed(){return Object.values(S.cargo).reduce((a,v)=>a+v,0)}
 // battles: auto-resolved for now, losses spread across the party
 // Jin and Xia fight from the saddle: their horsemen count for more unless you field horses of your own
 export function cavalryEdge(en){return en&&(en.k=='jin'||en.k=='xia')?1.35-Math.min(.3,horseStrength()/150):1}
-export function fight(en){const you=strength();const es=Math.round(en.str*cavalryEdge(en));const p=Math.max(.05,Math.min(.95,.5+(you-es)/(2*Math.max(you,es))));const win=Math.random()<p;const P=S.party;
+export function fight(en){const you=strength();const es=Math.round(en.str*cavalryEdge(en));const p=Math.max(.05,Math.min(.95,.5+(you-es)/(2*Math.max(you,es))));const roll=Math.random();const win=roll<p;const P=S.party;
  const lossFrac=win?Math.min(.5,es/(you*3)):.45;let lost=0;for(const k of['biaoju','merc','army','yamen']){const l=Math.round(P[k]*lossFrac*(.6+Math.random()*.6));P[k]-=l;lost+=l}
  let text;if(win){S.wins++;const loot=en.loot||Math.round(30+en.str);S.coin+=loot;text=`Victory. Your ${you} against their ${es}${es>en.str?' (horsemen)':''}. You lost ${lost} men and took ${loot} cash in spoils.`;if(en.k=='jin'){S.jinBeaten++;S.jin=Math.max(0,S.jin-8)}if(en.k=='bandit')S.rep.outlaw-=4}
- else{const c=Math.round(Math.max(0,S.coin)*.1);S.coin-=c;for(const g in S.cargo)S.cargo[g]=Math.floor(S.cargo[g]/2);text=`Defeat. Your ${you} against their ${en.str}. You lost ${lost} men, ${c} cash and half your cargo, and fled.`}
- ranks();return{win,text}}
+ else{const c=Math.round(Math.max(0,S.coin)*.1);S.coin-=c;for(const g in S.cargo)S.cargo[g]=Math.floor(S.cargo[g]/2);text=`Defeat. Your ${you} against their ${es}. You lost ${lost} men, ${c} cash and half your cargo, and fled.`}
+ ranks();return{win,text,why:explain(en,you,es,p,roll,win)}}
 
 export function ranks(){const pa=PATHS[S.path];while(S.rank<pa.ranks.length-1&&pa.ranks[S.rank+1][1]()){S.rank++;const rw=200*S.rank;S.coin+=rw;S.rep.court+=5;const t=pa.ranks[S.rank][0];log('Promoted to '+t+'. The court grants '+rw+' cash.');bus.emit('story',`<h2>Promoted: ${t}</h2><p>${S.rank==pa.ranks.length-1?'You stand at the top of your path. Few in the realm can match you now.':'The court has taken notice of you.'} It grants ${rw} strings of cash.</p><button class="btn red" data-close>Continue</button>`)}}
 

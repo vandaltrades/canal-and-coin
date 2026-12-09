@@ -174,3 +174,11 @@ aside{background:var(--parch);margin:6px;border-radius:6px;width:340px}
 .hn-btns{display:flex;gap:6px}.hn-btns button{border:2px solid #5c2d12;border-radius:4px;background:linear-gradient(#d9893f,#b5602a);color:#fff4dc;font-weight:700;padding:2px 8px;cursor:pointer}.hn-btns button+button{background:#e9d6b4;color:#5c2d12}
 .fold{display:block;width:100%;text-align:left;margin:10px 0 4px;padding:5px 8px;border:2px solid #8a5a32;border-radius:4px;background:#efdcb8;color:#5c2d12;font:800 14px inherit;cursor:pointer}
 .exq .btn{display:block;width:100%;margin:6px 0;text-align:left}.exres{max-height:280px;overflow:auto;margin:8px 0;font-size:13px}.exres div{padding:4px 0;border-bottom:1px dashed #c9a675}.exres .ok{color:#2f6a2f}.exres .bad{color:#9a2a1a}
+#opp{position:absolute;left:10px;bottom:10px;z-index:5;width:280px;max-width:calc(100% - 80px);background:#fbf1dc;color:#3b2412;border:3px solid #5c2d12;border-radius:6px;box-shadow:0 0 0 2px #e0b070 inset,0 4px 10px rgba(0,0,0,.35);padding:7px 10px;font-size:13px}
+#opp p{margin:3px 0 5px}#opp>b{color:#8a2a1a}#opp .x{position:absolute;right:4px;top:2px;border:0;background:none;font-size:16px;cursor:pointer;color:#5c2d12}
+.qty{display:flex;gap:4px;align-items:center;margin:6px 0;font-size:13px}.qty .mini.on{background:linear-gradient(#d4503a,#a8352a);color:#fff}
+.venture table{width:100%;font-size:12px}.invest{margin:2px 0 0 16px;padding:0;font-size:12px}.invest li{margin:3px 0}
+.why{font-size:12px;background:#f3e4c4;border-left:3px solid #c08a3a;padding:6px 8px;margin:8px 0;line-height:1.4}
+#top .chip.cash{background:linear-gradient(#f0c050,#c8902a);color:#3b1a0a;border-color:#fde3a8;font-size:13px}#top .chip.cash b{color:#3b1a0a;font-size:14px}
+#top .chip.home{background:none;border:0;padding:0 2px 0 6px;font-weight:800;color:#fde3a8;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+#top .chip.away{background:rgba(58,90,138,.7);border-color:#9ab8e0}

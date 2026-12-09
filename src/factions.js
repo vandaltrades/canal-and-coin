@@ -1,3 +1,4 @@
+import * as VE from './venture.js';
 // factions.js: every town is run as much by its local powers as by its prefect. A merchant guild sets the prices,
 // a gentry clan owns the land, a sworn brotherhood runs the docks and the protection money, the yamen clerks
 // (xuli) skim every tax, and an escort bureau keeps the roads. They compete with each other month by month, and
@@ -54,7 +55,7 @@ export function monthlyHome(){for(const f of of(homeId()))effects(homeId(),f,tru
 
 // what you can do with a faction
 export function act(twid,i,what,j){const L=of(twid),f=L[i];if(!f)return'';
- if(what=='gift'){const c=Math.round(f.wealth*.2/10)*10+50;if(S.coin<c)return`A worthy gift costs ${c}.`;S.coin-=c;f.att=Math.min(100,f.att+15);f.wealth+=c/2;return`${f.leader} accepts your gift graciously. (+15 regard)`}
+ if(what=='gift'){const c=Math.round(f.wealth*.2/10)*10+50;if(S.coin<c)return`A worthy gift costs ${c}.`;S.coin-=c;VE.fee(c);f.att=Math.min(100,f.att+15);f.wealth+=c/2;return`${f.leader} accepts your gift graciously. (+15 regard)`}
  if(what=='ally'){if(f.att<50)return`${f.leader} does not trust you enough yet (regard 50 needed).`;if(f.st=='yours')return'';f.st='ally';rivalsOf(L,f).forEach(o=>o.att-=10);log(`You swear friendship with the ${f.n}.`);return`You and ${f.leader} drink to an alliance. Their rivals take note.`}
  if(what=='feud'){const need=f.power*2;if(strength()<need)return`Crushing them needs strength ${need}.`;f.st='feud';f.att=-60;f.power=Math.max(5,f.power-25);f.wealth=Math.max(50,f.wealth-300);S.coin+=150;rivalsOf(L,f).forEach(o=>o.att+=10);log(`You move against the ${f.n}.`);return`Your men raid the ${f.n}. They are weakened, and they will not forget it.`}
  if(what=='back'){const o=L[j];if(!o||o===f)return'';if(S.coin<300)return'Backing them costs 300.';S.coin-=300;f.power=Math.min(100,f.power+10);f.att=Math.min(100,f.att+8);o.power=Math.max(5,o.power-10);o.att-=15;return`Your silver flows to the ${f.n}. The ${o.n} loses ground, and suspects you.`}
