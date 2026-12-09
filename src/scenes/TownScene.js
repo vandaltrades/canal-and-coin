@@ -42,7 +42,7 @@ export default class TownScene extends Phaser.Scene{
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
   this.input.on('pointerdown',p=>this.down(p));this.input.on('pointermove',p=>this.move(p));this.input.on('pointerup',p=>this.up(p));
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
-  this.events.once('shutdown',()=>{if(this.raid){this.raid.end();this.raid.destroy();this.raid=null}});this.events.once('shutdown',()=>{if(this.caravan)this.caravan.destroy()});this.offs=[bus.on('harvest',e=>{if(this.harvest)this.harvest.play(e.b,e.g,e.at,e.dur)}),bus.on('gatherStart',e=>{if(this.harvest)this.harvest.work(e.b,e.at)}),bus.on('caravan',()=>{if(!this.caravan&&!S.visiting)this.caravan=new Caravan(this)}),bus.on('raidTown',en=>{if(!this.raid&&!S.visiting)this.raid=new Raid(this,en)}),bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e);TC.regions=[]}else this.dirty=1}),bus.on('pickup',e=>this.fly(e,1)),bus.on('drop',e=>this.fly(e,0)),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];this.events.once('shutdown',()=>{this.offs.forEach(f=>f());this.bSpr=null;this.life&&this.life.destroy();this.pSpr=[];this.gSpr={};this.props={};this.lairs={};this.vis={}});
+  this.events.once('shutdown',()=>{if(this.raid){this.raid.end();this.raid.destroy();this.raid=null}});this.events.once('shutdown',()=>{if(this.caravan)this.caravan.destroy()});this.offs=[bus.on('harvest',e=>{if(this.harvest)this.harvest.play(e.b,e.g,e.at,e.dur)}),bus.on('treeFell',e=>{const im=this.props[e.y*W+e.x];if(!im||S.visiting)return;const f=this.add.image(im.x,im.y,im.texture.key).setOrigin(.5,1).setDepth(im.depth+1);const dir=Math.random()<.5?-1:1;this.tweens.add({targets:f,angle:dir*88,duration:900,ease:'Quad.easeIn',onComplete:()=>{if(this.cameras.main.worldView.contains(f.x,f.y))AU.SFX.thud();this.tweens.add({targets:f,alpha:0,delay:500,duration:700,onComplete:()=>f.destroy()})}})}),bus.on('caravan',()=>{if(!this.caravan&&!S.visiting)this.caravan=new Caravan(this)}),bus.on('raidTown',en=>{if(!this.raid&&!S.visiting)this.raid=new Raid(this,en)}),bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e);TC.regions=[]}else this.dirty=1}),bus.on('pickup',e=>this.fly(e,1)),bus.on('drop',e=>this.fly(e,0)),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];this.events.once('shutdown',()=>{this.offs.forEach(f=>f());this.bSpr=null;this.life&&this.life.destroy();this.pSpr=[];this.gSpr={};this.props={};this.lairs={};this.vis={}});
   bus.emit('scene','town')}
  // ---------- ground ----------
  classOf(x,y){const c=at(x,y);if(!c)return K.grass;if(c.road&&!isW(c)&&c.t!='S')return K.dirt;switch(c.t){case'R':return K.water;case'C':return K.canal;case'S':return K.sea;case'B':return K.sand;case'H':case'K':{const d=this.hd?this.hd[y*W+x]:1;return d>=5?K.mtn:d>=3||c.t=='K'?K.rock:K.hill}}return c.poor?K.north:K.grass}
@@ -194,6 +194,7 @@ export default class TownScene extends Phaser.Scene{
   this.bSpr=this.bSpr||[];while(this.bSpr.length<BL.length){const c=this.add.image(0,0,'c_builder0_downi').setOrigin(.5,1);this.bSpr.push(c)}while(this.bSpr.length>BL.length)this.bSpr.pop().destroy();
   BL.forEach((w,i)=>{const s=this.bSpr[i];let key='builder'+(i%2);if(w.person){key='v'+w.person.id;ensureTex(this,key,lookOf(w.person))}const x=w.x*T+16+(i%3-1)*8,y=w.y*T+22+(i%2)*5;
    const work=w.st=='work'&&w.busy;const fr=work?{k:'c_'+key+'_'+(Math.floor(time/220+i)%2?'side0':'sidei'),flip:i%2==1}:face(key,w.dx||0,w.dy||1,w.path.length>0,time+i*80);s.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(x),Math.round(y)).setDepth(y);
+   if(work&&Math.floor(time/220+i)%2==0&&(this._ht=(this._ht||0)+dt)>.9&&this.cameras.main.worldView.contains(x,y)){this._ht=0;AU.SFX.hammer()}
    if(work&&Math.random()<dt*.8){const p=this.add.image(x+(i%2?-10:10),y-8,'l_smoke').setTint(0xc9b48a).setDepth(y+1).setScale(.5);this.tweens.add({targets:p,y:y-18,alpha:0,scale:1.2,duration:700,onComplete:()=>p.destroy()})}});
   // PO
   while(this.pSpr.length<PO.length){const c=this.add.container(0,0);const w=this.add.image(0,0,'c_porter0_down0').setOrigin(.5,1);const it=this.add.image(-10,-24,'i_logs').setOrigin(.5,1);const it2=this.add.image(10,-24,'i_logs').setOrigin(.5,1);c.add([w,it,it2]);this.pSpr.push({c,w,it,it2})}
@@ -201,9 +202,31 @@ export default class TownScene extends Phaser.Scene{
   PO.forEach((p,i)=>{const s=this.pSpr[i];const x=p.x*T+16,y=p.y*T+24;s.c.setPosition(Math.round(x),Math.round(y)).setDepth(y);const moving=p.path.length>0;const nx=p.path[0];const fr=face('porter'+(p.robe%7),nx?nx[0]-p.x:p.dir||0,nx?nx[1]-p.y:0,moving,time+i*90);s.w.setTexture(fr.k).setFlipX(fr.flip);for(const q of[s.it,s.it2]){q.setVisible(!!p.carry);if(p.carry)q.setTexture('i_'+p.carry)}});
   // woodcutters
   for(const id in this.gSpr)if(!GA[id]||!S.town.bl[id]){this.gSpr[id].c.destroy();delete this.gSpr[id]}
-  for(const id in GA){const a=GA[id];let s=this.gSpr[id];if(!s){const c=this.add.container(0,0);const gb=S.town.bl[id],gk=gb&&gb.k=='hunter'?'hunter':'woodcutter';const w=this.add.image(0,0,'c_'+gk+'_down0').setOrigin(.5,1);const it=this.add.image(8,-10,'i_'+(gb&&(gb.ore||B[gb.k].out)||'logs')).setOrigin(.5,1);c.add([w,it]);s=this.gSpr[id]={c,w,it,gk}}
-   const x=a.x*T+16,y=a.y*T+26;s.c.setPosition(Math.round(x),Math.round(y)).setDepth(y+2);s.it.setVisible(!!a.carry);s.c.setVisible(a.st!='idle');{const fr=face(s.gk||'woodcutter',a.dir||1,0,a.st!='work',time);s.w.setTexture(fr.k).setFlipX(fr.flip)}s.w.y=a.st=='work'?-(Math.floor(time/250)%2)*2:0}
+  for(const id in GA){const a=GA[id];let s=this.gSpr[id];if(!s){const c=this.add.container(0,0);const gb=S.town.bl[id],gk=gb&&gb.k=='hunter'?'hunter':'woodcutter';const w=this.add.image(0,0,'c_'+gk+'_down0').setOrigin(.5,1);const it=this.add.image(8,-10,'i_'+(gb&&(gb.ore||B[gb.k].out)||'logs')).setOrigin(.5,1);const tl=this.add.graphics();c.add([w,tl,it]);s=this.gSpr[id]={c,w,it,gk,tl,kind:gb&&gb.k,ph:0}}
+   const work=a.st=='work';const side=work?(s.side||(s.side=Math.random()<.5?-1:1)):0;if(!work)s.side=0;
+   // at work the man stands beside the tree or rock and faces it
+   const x=a.x*T+16+side*14,y=a.y*T+26+(work?4:0);s.c.setPosition(Math.round(x),Math.round(y)).setDepth(y+2);s.it.setVisible(!!a.carry);s.c.setVisible(a.st!='idle');
+   if(!work){const fr=face(s.gk||'woodcutter',a.dir||1,0,true,time);s.w.setTexture(fr.k).setFlipX(fr.flip);s.w.y=0;s.tl.clear()}
+   else{const dir=-side;s.w.setTexture('c_'+(s.gk||'woodcutter')+'_sidei').setFlipX(dir<0);this.choreAnim(s,dir,time,a)}}
   this.famUpdate(dt,time);this.life.update(dt,time);this.cartUpdate(time)}
+ // one swing of an axe, pick or bow every ~0.8s: wind up, strike, and the tree shakes or chips fly
+ choreAnim(s,dir,time,a){const g=s.tl;g.clear();const k=s.kind;const cyc=k=='hunter'?2200:820,f=(time%cyc)/cyc;
+  if(k=='hunter'){// draw, hold, loose
+   const pull=f<.5?f*2:f<.7?1:0;const bx=dir*8,by=-24;g.lineStyle(1,0x6b4a2a).beginPath();g.arc(bx,by,7,dir>0?-1.3:Math.PI-1.3,dir>0?1.3:Math.PI+1.3);g.strokePath();
+   g.lineStyle(1,0xe8e0c8).lineBetween(bx+dir*Math.cos(1.3)*7*-.1,by-6,bx-dir*4*pull,by).lineBetween(bx-dir*4*pull,by,bx,by+6);if(pull>0)g.lineStyle(1,0xc8a070).lineBetween(bx-dir*4*pull,by,bx+dir*10,by);
+   if(f>=.7&&s.ph<.7){const ar=this.add.rectangle(s.c.x+dir*14,s.c.y-24,8,1,0xe8e0c8).setDepth(s.c.y+3);this.tweens.add({targets:ar,x:ar.x+dir*90,y:ar.y+6,alpha:0,duration:500,onComplete:()=>ar.destroy()});if(this.cameras.main.worldView.contains(s.c.x,s.c.y))AU.SFX.bow()}
+   s.ph=f;s.w.y=0;return}
+  // swing curve: slow raise, fast strike
+  const ang=f<.65?-1.9+f/.65*0.6:f<.8?-1.3+(f-.65)/.15*2.3:1-(f-.8)/.2*.4;s.w.y=f>.65&&f<.85?1:0;
+  const hx=dir*5,hy=-22,len=12,ex=hx+Math.cos(ang)*dir*len,ey=hy+Math.sin(ang)*len;g.lineStyle(2,0x6b4a2a).lineBetween(hx,hy,ex,ey);
+  const px=-Math.sin(ang)*dir,py=Math.cos(ang);// perpendicular to the handle
+  if(k=='quarry'){g.lineStyle(2,0x9aa0a8).lineBetween(ex-px*5,ey-py*5,ex+px*5,ey+py*5);g.fillStyle(0xc8ccd0).fillRect(ex+px*5-1,ey+py*5-1,2,2)}
+  else{g.fillStyle(0x9aa0a8).fillTriangle(ex,ey,ex+px*5+Math.cos(ang)*dir*2,ey+py*5+Math.sin(ang)*2,ex+px*5-Math.cos(ang)*dir*3,ey+py*5-Math.sin(ang)*3);g.fillStyle(0xd8dce0).fillRect(ex+px*5-1,ey+py*5-1,2,2)}
+  if(f>=.8&&s.ph<.8){// the blow lands
+   const tx=a.tx*T+16,ty=a.ty*T+22;const vis=this.cameras.main.worldView.contains(tx,ty);const im=this.props[a.ty*W+a.tx];
+   if(im&&k!='quarry'){const ox=im.x;this.tweens.add({targets:im,x:ox+dir*1.5,duration:50,yoyo:true,repeat:1,onComplete:()=>im.setX(ox)})}
+   if(vis&&this.harvest){this.harvest.bits(tx-dir*6,ty-8,k=='quarry'?'pick_ax':'dig',k=='quarry'?'stone':'logs');if(k=='quarry')AU.SFX.pick();else AU.SFX.chop()}}
+  s.ph=f}
  // digging a rare seam by hand: four seconds of pick work, shown with a bar; walking off stops it
  digDo(t,c,hx,hy){const T2=T;const bg=this.add.rectangle(this.hp.x,this.hp.y-60,30,5,0x000000,.55).setDepth(9e5),bar=this.add.rectangle(this.hp.x-14,this.hp.y-60,0,3,0xe0a63a).setOrigin(0,.5).setDepth(9e5+1);
   const tool=this.add.graphics().setDepth(9e5);const sx=this.hp.x,sy=this.hp.y;let k=0;ui.toast(`You start digging for ${GN[c.rare.g].toLowerCase()}...`);

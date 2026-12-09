@@ -11,7 +11,7 @@ export const MENU=[
  {k:'mutton',n:'Braised mutton',d:'The dish the court loved most, stewed with pepper and wine.',in:{stock:1,wine:1},serve:8,p:9},
  {k:'venison',n:'Grilled venison skewers',d:'Game from the hills, salted and charred over coals.',in:{game:1,salt:1},serve:8,p:7},
  {k:'wine',n:'Warm rice wine',d:'Poured from a pewter flagon set in hot water.',in:{wine:1},serve:10,p:3}];
-const on=()=>{S.tea=S.tea||{menu:{diancha:1,buns:1},last:null};return S.tea};
+const on=()=>{S.tea=S.tea||{menu:{buns:1},last:null};return S.tea};
 export const toggle=k=>{const t=on();t.menu[k]=t.menu[k]?0:1;return''};
 const has=it=>Object.entries(it.in).every(([g,n])=>total(g)>=n);
 // once a month, at home: guests by population and mood, spread over the dishes on the menu

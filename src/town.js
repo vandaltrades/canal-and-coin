@@ -146,7 +146,7 @@ function gatherUpdate(b,dt,staff){let a=gatherers[b.id];if(!a)a=gatherers[b.id]=
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(!c||!ok(c)||c.wild||c.bi>=0||c.res||c.rare)continue;const d=Math.abs(x-b.x)+Math.abs(y-b.y)+(f!='tree'?Math.random()*3:0);if(d<bd){bd=d;best=[x,y]}}
   if(!best){a.none=1;return}a.none=0;at(best[0],best[1]).res=1;a.tx=best[0];a.ty=best[1];a.st='out'}
  else if(a.st=='out'||a.st=='back'){const tx=a.st=='out'?a.tx:b.x,ty=a.st=='out'?a.ty:b.y;const dx=tx-a.x,dy=ty-a.y,d=Math.hypot(dx,dy);if(d<spd*dt){a.x=tx;a.y=ty;if(a.st=='out'){a.st='work';a.t=Math.max(6,MONTH_S/B[b.k].rate-2*bd(a,b)/spd);bus.emit('gatherStart',{b,at:[a.tx,a.ty]})}else{a.st='idle';a.carry=0;b.out++;const og=outOf(b);S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}else{a.x+=dx/d*spd*dt;a.y+=dy/d*spd*dt;a.dir=dx<0?-1:1}}
- else if(a.st=='work'){a.t-=dt*Math.max(.25,staff);if(a.t<=0){const c=at(a.tx,a.ty);c.res=0;if((B[b.k].find||'tree')=='tree'){c.wood=(c.wood??4)-1;if(c.wood<=0){c.t='G';c.stump=10;c.wood=4;bus.emit('ground',{trees:1})}}bus.emit('harvest',{b,g:outOf(b),at:[a.tx,a.ty]});a.st='back';a.carry=1}}}
+ else if(a.st=='work'){a.t-=dt*Math.max(.25,staff);if(a.t<=0){const c=at(a.tx,a.ty);c.res=0;if((B[b.k].find||'tree')=='tree'){c.wood=(c.wood??4)-1;if(c.wood<=0){bus.emit('treeFell',{x:a.tx,y:a.ty});c.t='G';c.stump=10;c.wood=4;bus.emit('ground',{trees:1})}}bus.emit('harvest',{b,g:outOf(b),at:[a.tx,a.ty]});a.st='back';a.carry=1}}}
 const bd=(a,b)=>Math.hypot(a.tx-b.x,a.ty-b.y);
 
 // ---------- builders: hired people who walk to sites and raise them once materials are in ----------
