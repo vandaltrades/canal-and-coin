@@ -92,7 +92,7 @@ export default class TownScene extends Phaser.Scene{
  // where goods sit on a building, so a porter's load can be seen leaving or arriving there
  spot(b){const v=this.vis[b.id],bx=b.x*T,by=(b.y+b.h)*T;if(b.k=='warehouse'&&v&&v.bay)return[bx+18,by-8];if(b.k=='yard')return[bx+28,b.y*T+30];if(b.site||b.upg)return[bx+b.w*T/2,by-12];if(B[b.k].out&&!BIG[b.k])return[bx+24,by-12];return[bx+b.w*T/2,by-6]}
  fly(e,take){if(S.visiting||!e.b||!this.vis[e.b.id])return;const[sx,sy]=this.spot(e.b),px=e.x*T+16,py=e.y*T+12;const from=take?[sx,sy]:[px,py],to=take?[px,py]:[sx,sy];
-  const ic=this.add.image(from[0],from[1],'i_'+e.g).setDepth(9000).setScale(1.5);this.tweens.add({targets:ic,x:to[0],y:to[1],duration:420,ease:'Quad.easeInOut',onUpdate:tw=>{ic.y-=Math.sin(tw.progress*Math.PI)*1.2},onComplete:()=>ic.destroy()});
+  const ic=this.add.image(from[0],from[1],'i_'+e.g).setDepth(9000).setScale(1.25);this.tweens.add({targets:ic,x:to[0],y:to[1],duration:420,ease:'Quad.easeInOut',onUpdate:tw=>{ic.y-=Math.sin(tw.progress*Math.PI)*1.2},onComplete:()=>ic.destroy()});
   const tx=this.add.text(sx,sy-10,(take?'-1 ':'+1 ')+(GN[e.g]||e.g),{fontFamily:'monospace',fontSize:'9px',color:take?'#ffd8a0':'#d8ffc0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,1).setDepth(9001).setResolution(2);
   this.tweens.add({targets:tx,y:sy-26,alpha:0,duration:1100,delay:150,onComplete:()=>tx.destroy()})}
  // your wives and children live in the residence: they wander its rooms and the children grow with the years
@@ -105,13 +105,13 @@ export default class TownScene extends Phaser.Scene{
   for(const id in this.famS)if(!seen[id]){this.famS[id].img.destroy();delete this.famS[id]}}
  piles(b,v){const st=B[b.k].kind=='store'?b.st:b.site?b.site.have:(b.k=='market'||b.k=='wharf'||b.k=='port')?b.st:null;const sig=JSON.stringify([st,b.out,b.inv]);if(sig==v.sig)return;v.sig=sig;v.pile.removeAll(true);
   const icon=(g,x,y)=>v.pile.add(this.add.image(x,y,'i_'+g).setOrigin(0));
-  if(b.k=='yard'){let slot=0;for(const g of GOODS){const n=st[g]||0;if(!n)continue;const sx=b.x*T+6+(slot%4)*14,sy=b.y*T+30+Math.floor(slot/4)*24;const show=Math.min(n,10);for(let i=0;i<show;i++){const row=Math.floor(i/4),col=i%4-(row*.5);icon(g,sx+col*3,sy-row*5+(i%4)*0)}slot++;if(slot>=8)break}return}
-  if(v.bay){v.bay.removeAll(true);const top=GOODS.filter(g=>(st[g]||0)>0).sort((a,c)=>st[c]-st[a]).slice(0,3);top.forEach((g,ci)=>{for(let i=0;i<Math.min(st[g],6);i++)v.bay.add(this.add.image(b.x*T+6+ci*12+(i%2)*4,(b.y+b.h)*T-10-Math.floor(i/2)*6,'i_'+g).setOrigin(0))})}
-  if(BIG[b.k]&&st){let slot=0;for(const g of GOODS){const n=st[g]||0;if(!n)continue;const shelf=Math.floor(slot/6),sx=b.x*T+8+(slot%6)*14,sy=b.y*T+18+shelf*24;for(let i=0;i<Math.min(n,6);i++)icon(g,sx+(i%3)*3,sy-Math.floor(i/3)*5);slot++}return}
+  if(b.k=='yard'){let slot=0;for(const g of GOODS){const n=st[g]||0;if(!n)continue;const sx=b.x*T+4+(slot%4)*15,sy=b.y*T+28+Math.floor(slot/4)*24;const show=Math.min(n,8);for(let i=0;i<show;i++){const row=Math.floor(i/3),col=i%3-(row*.5);icon(g,sx+col*2,sy-row*6)}slot++;if(slot>=8)break}return}
+  if(v.bay){v.bay.removeAll(true);const top=GOODS.filter(g=>(st[g]||0)>0).sort((a,c)=>st[c]-st[a]).slice(0,3);top.forEach((g,ci)=>{for(let i=0;i<Math.min(st[g],6);i++)v.bay.add(this.add.image(b.x*T+6+ci*15+(i%2)*5,(b.y+b.h)*T-14-Math.floor(i/2)*7,'i_'+g).setOrigin(0))})}
+  if(BIG[b.k]&&st){let slot=0;for(const g of GOODS){const n=st[g]||0;if(!n)continue;const per=Math.max(4,Math.floor((b.w*T-12)/18)),shelf=Math.floor(slot/per),sx=b.x*T+8+(slot%per)*18,sy=b.y*T+16+shelf*24;for(let i=0;i<Math.min(n,6);i++)icon(g,sx+(i%3)*2,sy-Math.floor(i/3)*6);slot++}return}
   const bx=b.x*T,by=(b.y+b.h)*T;
-  if(B[b.k].out&&b.out>0)for(let i=0;i<Math.min(4,b.out);i++)icon(B[b.k].out,bx+22+(i%2)*4,by-10-Math.floor(i/2)*5);
-  if(b.inv)Object.entries(b.inv).forEach(([g,n],j)=>{for(let i=0;i<Math.min(3,n);i++)icon(g,bx+1+j*8,by-9-i*4)});
-  if(st)Object.entries(st).filter(([,n])=>n>0).forEach(([g,n],j)=>{for(let i=0;i<Math.min(3,n);i++)icon(g,bx+2+(j%4)*7,by-12-Math.floor(j/4)*9-i*3)})}
+  if(B[b.k].out&&b.out>0)for(let i=0;i<Math.min(4,b.out);i++)icon(B[b.k].out,bx+20+(i%2)*6,by-14-Math.floor(i/2)*6);
+  if(b.inv)Object.entries(b.inv).forEach(([g,n],j)=>{for(let i=0;i<Math.min(3,n);i++)icon(g,bx+1+j*12,by-13-i*4)});
+  if(st)Object.entries(st).filter(([,n])=>n>0).forEach(([g,n],j)=>{for(let i=0;i<Math.min(3,n);i++)icon(g,bx+2+(j%4)*12,by-15-Math.floor(j/4)*12-i*3)})}
  // ---------- walking ----------
  walkable(x,y,fx,fy){const c=at(x,y);if(!c||c.wild)return false;if(c.bi>=0){const b=bld(c.bi);if(!B[b.k].enter||b.site)return false;const f=at(fx,fy);const dx=b.x+Math.floor(b.w/2),dy=b.y+b.h-1;if(!f||f.bi!=b.id)return x==dx&&y==dy&&fy==y+1}
   const f=at(fx,fy);if(f&&f.bi>=0&&c.bi!=f.bi&&B[bld(f.bi).k].enter){const b=bld(f.bi);if(!(fx==b.x+Math.floor(b.w/2)&&fy==b.y+b.h-1&&y==fy+1))return false}
