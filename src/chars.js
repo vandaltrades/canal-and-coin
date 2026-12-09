@@ -25,9 +25,11 @@ export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],
   r(15,14,1,hem-14,rbd);if(len!='short')r(16,21,1,hem-21,rbd);r(8,15,1,hem-16,rbl);r(7,hem-1,10,1,rbd);r(8,14,8,1,rbl);
   if(len=='long'&&!side&&st){p(st>0?7:16,hem-1,rbl)}
   if(o.beizi&&!back){const bz=o.beizi;r(7,15,2,hem-16,bz);r(15,15,2,hem-16,bz);r(9,15,1,hem-16,shade(bz,.6));r(14,15,1,hem-16,shade(bz,.6))}
-  if(!back&&!side){if(o.round){r(10,14,4,1,tr);p(10,15,tr);p(13,15,tr)}else{p(10,14,tr);p(11,15,tr);p(12,16,tr);p(13,15,tr);p(14,14,tr)}}
+  if(o.lapel=='left'&&!back&&!side){for(let i=0;i<5;i++)p(14-i,14+i,tr);r(8,14,1,1,tr)}
+  if(o.fur&&!back){r(7,hem-2,10,2,o.fur);r(8,14,8,1,o.fur);if(!side){r(7,14,1,6,o.fur);r(16,14,1,6,o.fur)}}
+  if(!back&&!side&&o.lapel!='left'){if(o.round){r(10,14,4,1,tr);p(10,15,tr);p(13,15,tr)}else{p(10,14,tr);p(11,15,tr);p(12,16,tr);p(13,15,tr);p(14,14,tr)}}
   if(o.belt||o.round){r(8,21,8,1,o.beltc||'#2a1a10');if(len!='short')r(7,21,1,1,o.beltc||'#2a1a10');if(o.jade&&!back){p(10,22,'#7fc8a0');p(10,23,'#5aa880')}if(o.purse){r(13,22,2,3,'#8a5a32');p(13,22,'#e0a63a')}}
-  if(o.armor){const AC={gold:['#e0b040','#a07818','#fff0a0'],leather:['#8a5a32','#5a3a22','#b07848'],black:['#4a4a56','#26262e','#e0a63a']}[o.armor]||['#9aa2aa','#6a7078','#c8ccd0'];const s1=AC[0],s2=AC[1],s3=AC[2];for(let yy=14;yy<22;yy+=2)for(let xx=8;xx<16;xx+=2){p(xx+(yy%4?1:0),yy,s1);p(xx+(yy%4?1:0),yy+1,s2)}r(8,14,8,1,s3);
+  if(o.armor){const AC={iron:['#5a6068','#2e3238','#9aa0a8'],gold:['#e0b040','#a07818','#fff0a0'],leather:['#8a5a32','#5a3a22','#b07848'],black:['#4a4a56','#26262e','#e0a63a']}[o.armor]||['#9aa2aa','#6a7078','#c8ccd0'];const s1=AC[0],s2=AC[1],s3=AC[2];for(let yy=14;yy<22;yy+=2)for(let xx=8;xx<16;xx+=2){p(xx+(yy%4?1:0),yy,s1);p(xx+(yy%4?1:0),yy+1,s2)}r(8,14,8,1,s3);
    r(6,14,3,3,s2);r(15,14,3,3,s2);r(6,14,3,1,s3);r(15,14,3,1,s3);r(8,22,8,1,'#5a3a22');r(8,23,8,3,shade(rb,.9));for(let xx=8;xx<16;xx+=2)p(xx,24,s1)}
   if(o.armor&&o.skirt&&!side){const AC={gold:['#e0b040','#a07818'],black:['#4a4a56','#26262e']}[o.armor]||['#9aa2aa','#6a7078'];for(let yy=26;yy<hem-1;yy+=2)for(let xx=7;xx<17;xx+=2){p(xx+(yy%4?1:0),yy,AC[0]);p(xx+(yy%4?1:0),yy+1,AC[1])}r(11,26,2,hem-27,shade(rb,.85))}
   // chest mirror (huxin jing) and beast-head shoulder guards (tunshou), a knotted silk scarf at the throat
@@ -37,11 +39,15 @@ export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],
   if(side){const ax=11+st*-2;r(ax,15,3,7,rbd);r(ax,15,1,7,rb);r(ax,22,3,2,sk)}else{const al=-st,ar=st;r(6,15+al,2,7,o.armor&&o.armor!='leather'?(o.armor=='gold'?'#a07818':'#6a7078'):rb);r(16,15+ar,2,7,o.armor&&o.armor!='leather'?(o.armor=='gold'?'#806010':'#5a6068'):rbd);r(6,22+al,2,2,sk);r(16,22+ar,2,2,skd)}
   if(o.pads){const pc=o.pads,pd=shade(pc,.6);if(side){r(10,14,4,3,pc);p(13,15,pd)}else if(!back){r(5,14,3,3,pc);r(16,14,3,3,pc);p(6,15,pd);p(17,15,pd);p(5,16,'#ffffff');p(18,16,'#ffffff')}else{r(5,14,3,3,pc);r(16,14,3,3,pc)}}
   // ---- head ----
-  const fs=o.face||'round',bald=o.style=='bald';
+  const fs=o.face||'round',bald=o.style=='bald'||o.style=='jurchen'||o.style=='tangut';
   r(10,13,4,1,skd);
   if(fs=='long'){r(8,3,8,10,sk);r(7,5,10,6,sk)}else if(fs=='wide'){r(7,4,10,9,sk);r(6,6,12,5,sk)}else{r(8,4,8,9,sk);r(7,5,10,7,sk)}r(15,5,1,7,skd);r(9,12,6,1,skd);
   if(bald){r(8,2,8,3,sk);r(9,2,3,1,shade(sk,1.08));if(!back){r(7,5,1,3,hr);r(16,5,1,3,hr)}else r(7,6,10,3,hr)}
   else{r(7,2,10,3,hr);r(8,1,8,1,hr);r(9,2,4,1,hrl);if(back){r(7,2,10,10,hr);r(9,3,3,1,hrl)}else if(side){r(7,2,6,9,hr);r(7,7,2,5,hr)}else{r(7,4,1,5,hr);r(16,4,1,5,hr);if(o.fringe=='side'){r(8,4,5,2,hr)}else if(o.fringe=='part'){r(8,4,3,1,hr);r(13,4,3,1,hr)}else r(9,5,3,1,hr)}}
+  if(o.style=='jurchen'){// shaved crown; the rest braided: a braid behind each ear and a queue at the back
+   if(back){r(11,4,2,12,hr);p(11,15,'#c2412d');p(12,15,'#c2412d')}else if(side){r(9,6,2,9,hr);p(9,14,'#c2412d')}else{r(6,6,1,8,hr);r(17,6,1,8,hr);p(6,13,'#c2412d');p(17,13,'#c2412d')}}
+  if(o.style=='tangut'){// Tangut tufa: crown shaved, a fringe left across the brow and down the temples
+   if(!back){r(8,4,8,1,hr);r(7,4,1,4,hr);r(16,4,1,4,hr);if(!side)p(12,5,hr)}else r(7,7,10,2,hr)}
   if(o.style=='bun'||o.style=='top'){r(10,-1,4,3,hr);p(11,-1,hrl);if(o.style=='bun'){p(14,0,o.pin||'#e0a63a');p(15,-1,o.pin||'#e0a63a')}}
   if(o.style=='twin'){r(5,2,3,3,hr);r(16,2,3,3,hr);p(6,2,hrl);p(17,2,hrl);p(7,5,o.pin||'#c2412d');p(16,5,o.pin||'#c2412d')}
   if(o.style=='long'&&!side){r(6,5,1,11,hr);r(17,5,1,11,hr);if(back)r(8,10,8,7,hr)}else if(o.style=='long'&&side)r(7,7,3,10,hr);
@@ -70,6 +76,8 @@ export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],
    for(let yy=4;yy<12;yy+=2){if(back){r(7,yy,10,1,s2);r(7,yy+1,10,1,s1)}else{r(6,yy,2,1,s2);r(16,yy,2,1,s2);r(6,yy+1,2,1,s1);r(16,yy+1,2,1,s1)}}}
   if(h=='bamboo'){r(2,3,20,2,'#d8c38a');r(4,2,16,1,'#e8d49a');r(7,0,10,2,'#e8d49a');r(10,-1,4,1,'#f0e0b0');r(2,4,20,1,'#a89060');for(let x=4;x<21;x+=3)p(x,2,'#c0a870')}
   if(h=='band'){r(7,4,10,1,'#c2412d');if(back)r(11,5,1,4,'#c2412d');else p(6,5,'#c2412d')}
+  if(h=='jinhelm'){r(7,-1,10,5,'#5a5a64');r(8,-1,8,1,'#8a8a94');r(9,0,2,1,'#a8a8b0');r(11,-5,2,4,'#3a3a44');p(11,-6,'#c2412d');p(12,-6,'#c2412d');p(12,-7,'#e0563a');if(!back){r(6,3,2,7,'#4a4a56');r(16,3,2,7,'#4a4a56');for(let y=4;y<10;y+=2){p(6,y,'#7a7a84');p(17,y,'#7a7a84')}}else r(7,3,10,7,'#4a4a56')}
+  if(h=='felt'){r(9,-4,6,2,'#ece4d0');r(8,-2,8,3,'#ece4d0');r(9,-4,2,1,'#ffffff');r(6,1,12,2,'#d8ccb0');r(6,2,12,1,'#b8aa90');r(8,0,8,1,'#a8352a')}
   if(h=='turban'){r(6,-2,12,6,'#f0ece0');r(7,-1,10,1,'#d8d0c0');r(6,1,12,1,'#d8d0c0');r(6,3,12,1,'#c8c0b0');r(11,-3,2,2,'#c8a040')}
   if(h=='fur'){r(6,-1,12,5,'#8a6a48');r(7,-1,10,1,'#a88a68');for(let x=7;x<17;x+=2)p(x,3,'#6a4a30');r(5,3,2,6,'#8a6a48');r(17,3,2,6,'#8a6a48');if(back)r(11,4,2,10,'#2a1a10')}
   // ---- carried things ----
@@ -102,8 +110,13 @@ PEOPLE.hero_fu=chibi({robe:'#7a5a3a',beizi:'#a8823a',len:'knee',hat:'soft',purse
 PEOPLE.soldier=chibi({robe:'#a8352a',len:'knee',hat:'helm',weapon:'spear',armor:1,legs:'#4a2a20'});
 PEOPLE.escort=chibi({robe:'#c8a040',len:'short',hat:'band',weapon:'saber',skin:1,belt:1,legs:'#3a2a20'});
 PEOPLE.bandit=chibi({robe:'#3a3a3a',len:'short',hat:'band',weapon:'saber',skin:2,legs:'#2a2020',belt:1});
-PEOPLE.jinrider=chibi({robe:'#3a3a44',len:'knee',hat:'fur',weapon:'saber',armor:'black',skin:1,belt:1,legs:'#2a2420',boots:'#1d140e'});
-PEOPLE.jinfoot=chibi({robe:'#4a4a44',len:'knee',hat:'fur',weapon:'spear',skin:1,belt:1});
+// the Jin (Jurchen): shaved crowns and braids, left-lapelled robes trimmed with fur; the heavy horse in iron lamellar
+PEOPLE.jinrider=chibi({robe:'#3a3a44',len:'knee',style:'jurchen',hat:'jinhelm',weapon:'saber',armor:'iron',lapel:'left',skin:1,belt:1,legs:'#2a2420',boots:'#1d140e',beard:'mustache'});
+PEOPLE.jinchief=chibi({robe:'#6a2a2a',len:'long',style:'jurchen',hat:'fur',armor:'gold',lapel:'left',fur:'#c8b088',skin:1,belt:1,legs:'#2a2420',boots:'#1d140e',beard:'full'});
+// the Western Xia (Tangut): tufa hair with a fringe, white felt hats, light horsemen and crossbowmen
+PEOPLE.xiarider=chibi({robe:'#e4dccb',trim:'#a8352a',len:'knee',style:'tangut',hat:'felt',weapon:'saber',armor:'leather',lapel:'left',skin:1,belt:1,beltc:'#a8352a',legs:'#5a3a22',boots:'#3a2418'});
+PEOPLE.xiafoot=chibi({robe:'#8a6a48',trim:'#e4dccb',len:'short',style:'tangut',weapon:'spear',lapel:'left',skin:2,belt:1,legs:'#4a3020',boots:'#3a2418'});
+PEOPLE.jinfoot=chibi({robe:'#4a4a44',len:'knee',style:'jurchen',weapon:'spear',lapel:'left',fur:'#a88a68',skin:1,belt:1,boots:'#1d140e'});
 PEOPLE.woodcutter=chibi({robe:'#6b4430',len:'short',hat:'band',skin:1,belt:1,legs:'#3a2a20'});
 PEOPLE.builder0=chibi({robe:'#8a6a4a',len:'short',hat:'band',tool:'hammer',belt:1,legs:'#3a2a20',beard:'mustache'});PEOPLE.builder1=chibi({robe:'#6a7a8a',len:'short',hat:'bamboo',tool:'hammer',belt:1,skin:1,legs:'#3a3a3a'});
 PEOPLE.farmhand=chibi({robe:'#7a8a5a',len:'short',hat:'bamboo',skin:1,belt:1,legs:'#3a2a20'});PEOPLE.butcher=chibi({robe:'#e4dccb',len:'short',hat:'band',skin:1,belt:1,legs:'#4a3020',beard:'mustache'});PEOPLE.hunter=chibi({robe:'#5a6a3a',len:'short',hat:'band',skin:1,belt:1,legs:'#3a2a20'});
