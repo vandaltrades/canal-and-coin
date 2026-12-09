@@ -84,7 +84,7 @@ export function why(k,x,y){if(S.visiting)return'You can only build in your own t
  const fake={x,y,w,h};
  if(k=='paddy'||k=='clay'||k=='wharf'||k=='lotus'){if(!adjT(fake,isW))return'Must touch a river or canal'}
  if(k=='saltw'||k=='port'){if(!adjT(fake,c=>c.t=='S'))return'Must touch the sea'}
- if(k=='fishery'&&!adjT(fake,c=>isW(c)||c.t=='S'))return'Must touch a river, canal or the sea';
+ if(k=='fishery'&&!adjT(fake,c=>isW(c)||c.t=='S'))return'Must touch a river, canal or the sea';if(k=='boatyard'&&!adjT(fake,c=>isW(c)||c.t=='S'))return'A boatyard must touch a river, canal or the sea';
  if(k=='mine'&&!oreBeside(fake))return'Must touch an ore vein (glinting rock)';
  if(k=='quarry'&&!adjT(fake,c=>(c.t=='H'||c.t=='K')&&!c.wild))return'Must touch a hill or rocky ground';
  const price=k=='road'&&isW(at(x,y))?Math.round(25*(1+S.infl)):cost(k);if(S.coin<price)return'Not enough cash ('+price+')';return''}

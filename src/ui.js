@@ -36,6 +36,7 @@ import {heroTown,priceAt,trade,load,MODE,priceOf,have,winTown,deed,throne,THRONE
 import * as ST from './story.js';
 import * as CO from './court.js';
 import * as HN from './hints.js';
+import * as SH from './shipping.js';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.round(n).toLocaleString();
@@ -137,7 +138,7 @@ function overview(){const P=pop();if(ui.mode=='realm'){const tw=heroTown();retur
  if(S.visiting){const tw=TOWNS.find(t=>t.id==S.visiting);return townP(tw).replace('</p>','</p>'+row('People',fmt(P))+'<p class="hint">Walk its streets, talk to its people and take their errands. The market and notice board are below. Walk off the edge of the map to return to the road.</p>')}
  return`<h2>Qingshui</h2>`+(GU.visiting()&&!S.visiting?`<div class="card2"><b>&#9733; ${esc(GU.visiting().n)}</b>, ${esc(GU.visiting().role.toLowerCase())}, is staying in town.${S.guest.met?'':` <button class="mini" data-act="guest">Meet</button>`}</div>`:'')+row('People',fmt(P))+row('Porters',porters.length+' (want '+porterTarget()+')')+row('Builders',crewSize()+(crewSize()<3?' (talk to villagers to hire more)':''))+row('Workers filled',Math.round((S.staff??1)*100)+'%',(S.staff??1)<1?'bad':'ok')+row('Mood',Math.round(S.happy))+row('Storage',Object.values(totals()).reduce((a,v)=>a+v,0)+' / '+storeCap())+(S.petition!=null?'<p class="ok">A petition waits at the yamen.</p>':'')+(S.tale!==tnow()?'<p class="ok">Something is stirring at the teahouse.</p>':'')+(S.town&&S.town.land?row('Land',landName(S.town.land)):'')+row('Walls',WALLS[wallTier()]+(wallTier()<3?' <small>(grows at '+[60,250,600][wallTier()]+' people)</small>':''))+'<p class="hint">Walk with WASD or click the map. Press Plan to build. Walk through a hall\'s door to go inside.</p>'+FA.html(FA.homeId(),esc,bar)}
 function stockList(st){const e=Object.entries(st||{}).filter(([,n])=>n>0);return e.length?'<h3>Stock</h3>'+e.map(([g,n])=>row(GN[g],n)).join(''):'<p>Empty.</p>'}
-function inside(b){if(!b)return overview();if(b.k=='den')return DN.denHTML(esc,row);if(b.k=='jiulou'||b.k=='qinglou')return HO.venueHTML(b.k,esc,row)+(b.k=='jiulou'?RS.html(esc,row,!S.visiting):'')+(GU.visiting()&&!S.guest.met&&!S.visiting?`<p><button class="btn red" data-act="guest">Receive ${esc(GU.visiting().n)} here</button></p>`:'');if(b.k=='manor')return FAM.manorHTML(esc,row,bar);const cap=partyCap();
+function inside(b){if(!b)return overview();if(b.k=='boatyard'&&!S.visiting)return`<h2>Boatyard</h2><p>The smell of tung oil and fresh-cut camphor. Shipwrights caulk a hull with lime and hemp.</p>`+SH.html(esc);if(b.k=='den')return DN.denHTML(esc,row);if(b.k=='jiulou'||b.k=='qinglou')return HO.venueHTML(b.k,esc,row)+(b.k=='jiulou'?RS.html(esc,row,!S.visiting):'')+(GU.visiting()&&!S.guest.met&&!S.visiting?`<p><button class="btn red" data-act="guest">Receive ${esc(GU.visiting().n)} here</button></p>`:'');if(b.k=='manor')return FAM.manorHTML(esc,row,bar);const cap=partyCap();
  if(S.visiting&&(b.k=='yamen'||b.k=='warehouse'||b.k=='escort')){const tw=TOWNS.find(t=>t.id==S.visiting);return`<h2>${esc(B[b.k].n)} of ${esc(tw.n)}</h2><p>${b.k=='yamen'?'Clerks of the prefecture hurry past with petitions. The prefect here is not you, not yet.':b.k=='escort'?'The escort masters of '+esc(tw.n)+' size you up. Hire escorts at the notice board in the realm panel.':'Bales and jars stacked to the rafters. This city is rich.'}</p>`}
  if(b.k=='yamen'){let h='<h2>The yamen hall</h2><p>Clerks bow as you enter. Ledgers are stacked high on your desk.</p>';
   if(S.petition!=null){const pt=PETITIONS[S.petition];h+=`<div class="card2"><h3>${esc(pt.t)}</h3><p>${esc(pt.q)}</p>${pt.o.map((o,i)=>`<button class="btn" data-act="pet" data-o="${i}">${esc(o[0])}</button>`).join(' ')}</div>`}else h+='<p>No petitions today.</p>';
@@ -244,6 +245,7 @@ export function initUI(start){
   else if(a=='cfight')msg=DN.fightC(+b.dataset.i,+b.dataset.b);else if(a=='dice')msg=DN.dice(b.dataset.big=='1',+b.dataset.b);
   else if(a=='htake'){const p=S.people[b.dataset.p];msg=HH.take(p,b.dataset.r)}else if(a=='hdis')msg=HH.dismiss(+b.dataset.i);
   else if(a=='rival')msg=RV.move(b.dataset.m);
+  else if(a=='junk')msg=SH.layJunk();
   else if(a=='sub'){ui.sub=b.dataset.s;ui.refresh();return}
   else if(a=='story'){const en=ST.open(b.dataset.id);if(en){ui.storyId=en.id;ui.modal(en.html)}ui.refresh();return}
   else if(a=='cgift')msg=CO.gift(b.dataset.f);
@@ -256,7 +258,7 @@ export function initUI(start){
   else if(a=='print'){S.coin+=300;S.notes+=300;S.infl+=.01}else if(a=='redeem'){S.coin-=315;S.notes-=300;S.infl=Math.max(0,S.infl-.01)}
   else if(a=='reset'){ui.modal('<h2>Start over?</h2><p>Your current game will be lost.</p><div class="btns"><button class="btn red" data-new>Start a new game</button><button class="btn" data-close>Cancel</button></div>');return}
   save();ui.toast(msg);ui.refresh()});
- $('#modal').addEventListener('change',e=>{const t=e.target;if(t.dataset.dw){DT.chip(+t.value);ui.modal(DT.html(fmt));return}if(!ui.cv)return;if(t.dataset.cv=='to'){ui.cv.to=t.value;ui.cv.route='road';ui.modal(CV.formHTML(ui.cv))}else if(t.name=='route')ui.cv.route=t.value;else if(t.name=='esc')ui.cv.escort=t.value;else if(t.dataset.g)ui.cv.cargo[t.dataset.g]=Math.max(0,Math.floor(+t.value||0))});
+ $('#modal').addEventListener('change',e=>{const t=e.target;if(t.dataset.dw){DT.chip(+t.value);ui.modal(DT.html(fmt));return}if(!ui.cv)return;if(t.dataset.cv=='to'){ui.cv.to=t.value;ui.cv.route='road';ui.modal(CV.formHTML(ui.cv))}else if(t.dataset.cv=='boat'){ui.cv.boat=t.value;ui.modal(CV.formHTML(ui.cv))}else if(t.name=='route')ui.cv.route=t.value;else if(t.name=='esc')ui.cv.escort=t.value;else if(t.dataset.g)ui.cv.cargo[t.dataset.g]=Math.max(0,Math.floor(+t.value||0))});
  $('#modal').addEventListener('click',e=>{const fx=e.target.closest('[data-fx]');if(fx&&fx.dataset.fx.startsWith('d')&&['dchip','dbet','droll','dclear','dclose'].includes(fx.dataset.fx.split(':')[0])){const[a,v]=fx.dataset.fx.split(':');
   if(a=='dclose'){ui.close();return}if(a=='dchip')DT.chip(+v);if(a=='dclear')DT.clear();if(a=='dbet'){const m=DT.place(v);if(m)ui.toast(m)}
   if(a=='droll'){const cup=$('#dcup');if(cup){cup.className='dcup shake';cup.innerHTML='<span class="cup"></span>'}fx.disabled=true;setTimeout(()=>{DT.roll();ui.modal(DT.html(fmt));ui.refresh()},900);return}

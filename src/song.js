@@ -305,6 +305,10 @@ BLD.mulberry=mk(48,48,d=>{const{r,p}=d;for(let k=0;k<3;k++){const x=8+k*15;d.el(
 for(const n of[1,2,3,4,5]){const w=n*32;BLD['site'+n]=mk(w,40,d=>{const{r,p}=d;r(2,10,w-4,28,'#b8a27a');for(let x=4;x<w-4;x+=6)p(x,20+(x%4),'#a08a62');r(4,32,w-8,4,C.stone);r(4,32,w-8,1,C.stoneL);
  for(const x of[2,w-4]){r(x,6,2,30,C.wood);p(x,5,C.woodL)}r(2,8,w-2,1,'#d8c38a');r(2,34,w-2,1,'#d8c38a');for(let x=8;x<w-8;x+=10)r(x,14,1,18,'rgba(107,68,48,.5)')},1)}
 // tile kiln: a beehive kiln of brick, stacks of grey tiles drying and fired
+// boatyard: a barge hull on trestles, ribs showing, an adze-man's sawhorse and a pot of tung oil
+BLD.boatyard=shop({bw:24,thatch:1,props:(d,W,H)=>{const{r,p}=d;r(26,H-9,3,6,'#6b4430');r(48,H-9,3,6,'#6b4430');
+ r(22,H-16,32,6,'#8a5a32');r(24,H-10,28,2,'#6b4430');r(22,H-16,32,1,'#b5844f');for(let x=25;x<52;x+=4)r(x,H-21,1,6,'#a5703f');r(20,H-18,3,3,'#8a5a32');r(53,H-18,3,3,'#8a5a32');
+ r(4,H-10,12,2,'#a5703f');r(5,H-8,1,5,'#6b4430');r(14,H-8,1,5,'#6b4430');d.el(10,H-4,4,3,'#3a2418');p(9,H-5,'#c9a046');planks(d,2,H-4)}});
 BLD.cartwright=shop({bw:24,props:(d,W,H)=>{const{r,p}=d;// a cart on blocks with one wheel off, spare wheels against the wall
  const wheel=(x,y,rd)=>{d.ci(x,y,rd,'#5a3a22');d.ci(x,y,rd-2,'#a5703f');d.ci(x,y,rd-3,'#00000000');for(let a=0;a<4;a++){const dx=Math.round(Math.cos(a*.785)*(rd-1)),dy=Math.round(Math.sin(a*.785)*(rd-1));p(x+dx,y+dy,'#6b4430');p(x-dx,y-dy,'#6b4430')}p(x,y,'#3a2418')};
  r(28,H-20,22,5,'#a5703f');r(28,H-20,22,1,'#c8a070');r(28,H-15,22,1,'#6b4430');r(48,H-18,10,2,'#8a5a32');r(30,H-14,3,6,'#7a5a3a');r(44,H-14,3,6,'#7a5a3a');
