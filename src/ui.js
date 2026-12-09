@@ -110,7 +110,7 @@ const dbgBooks=()=>EX.books();
 let oppLast='';function opp(){const el=$('#opp');if(!el||!S.town)return;const h=ui.oppOff?'':VE.oppHTML(esc);if(h==oppLast)return;oppLast=h;el.innerHTML=h?h+'<button class="x" data-opp="off" title="Hide">&times;</button>':'';el.style.display=h?'block':'none'}
 function duelOpen(){if(!MA.startDuel()){ui.toast('No challenge is waiting.');return}ui.modal(MA.html(esc));let busy=0,done=0;
  const loop=now=>{const cv=$('#duelcv');const D=MA.duel();if(!cv||!D||!ui.modalOpen)return;MA.draw(cv,now);
-  if(D.done&&!done){done=1;D.result=MA.finish();ui.modal(MA.html(esc));ui.refresh()}else if(!D.busy&&!D.done&&!D.wait){D.wait=now+500}if(D.wait&&now>D.wait&&!D.busy&&!D.done){D.wait=0;MA.exchange(MA.autoMove());ui.modal(MA.html(esc))}busy=D.busy;requestAnimationFrame(loop)};requestAnimationFrame(loop)}
+  if(D.done&&!done){done=1;D.result=MA.finish();ui.modal(MA.html(esc));ui.refresh()}else if(!D.busy&&!D.done&&!D.wait){D.wait=now+500}if(D.wait&&now>D.wait&&!D.busy&&!D.done){D.wait=0;MA.exchange(MA.autoMove());const lg=$('.duellog');if(lg)lg.innerHTML=MA.logHTML(esc)}busy=D.busy;requestAnimationFrame(loop)};requestAnimationFrame(loop)}
 const PORT={};const por=p=>PORT[p.seed]||(PORT[p.seed]=portrait(genPerson(p.seed).look));
 function rivalP(){const r=RV.rival();let o=`<h3>Rival house: the ${r.n} clan of ${esc(TOWNS.find(t=>t.id==r.town).n)}</h3>`+row('Head of house',r.head)+row('Standing',RV.stance(r),r.hate>45&&!r.allied?'bad':'ok');
  if(r.ruined)return o+'<p class="hint">Their wharves and shops are yours now.</p>';
