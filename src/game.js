@@ -1,3 +1,4 @@
+import {eqPow} from './crafts.js';
 import {facStr} from './factions.js';
 import {famStr,famMil} from './family.js';
 import {captainStr} from './household.js';
@@ -20,9 +21,9 @@ export function newGame(path,land){reset({v:4,crew:2,path,rank:0,coin:path=='fu'
  newTown(land);log('You arrive in Qingshui as a '+PATHS[path].n.toLowerCase()+' and its new prefect. The Jurchen Jin are rising beyond the Liao.');log('The land here: '+landName(S.town.land)+'. '+LANDS[S.town.land.a].d);save()}
 
 export const tnow=()=>S.y*12+S.m;
-export function strength(){const P=S.party;return Math.round(relicStr()*(1+lv('valor')*.1)*((S.path=='wu'?25:10)+(S.hero.bonus||0)+P.yamen+P.biaoju*2+P.merc*3+P.army*2+horseStrength()+captainStr()+famStr()+famMil()+facStr()))}
+export function strength(){const P=S.party;return Math.round(relicStr()*(1+lv('valor')*.1)*((S.path=='wu'?25:10)+(S.hero.bonus||0)+eqPow()+P.yamen+P.biaoju*2+P.merc*3+P.army*2+horseStrength()+captainStr()+famStr()+famMil()+facStr()))}
 // a plain account of where your strength comes from, for battle reports
-export function strengthParts(){const P=S.party;const L=[['You',(S.path=='wu'?25:10)+(S.hero.bonus||0)],['Yamen soldiers',P.yamen],['Biaoju escorts',P.biaoju*2],['Mercenaries',P.merc*3],['Army',P.army*2],['Horses',horseStrength()],['Captains and kin',captainStr()+famStr()+famMil()],['Allied factions',facStr()]].filter(x=>x[1]>0);
+export function strengthParts(){const P=S.party;const L=[['You',(S.path=='wu'?25:10)+(S.hero.bonus||0)],['Your weapon',eqPow()],['Yamen soldiers',P.yamen],['Biaoju escorts',P.biaoju*2],['Mercenaries',P.merc*3],['Army',P.army*2],['Horses',horseStrength()],['Captains and kin',captainStr()+famStr()+famMil()],['Allied factions',facStr()]].filter(x=>x[1]>0);
  const m=relicStr()*(1+lv('valor')*.1);return{L,m}}
 function explain(en,you,es,p,roll,win){const sp=strengthParts();let t=`<div class="why"><b>Why:</b> the odds were <b>${Math.round(p*100)}%</b> in your favour`;
  t+=win?(p<.4?', so this was a lucky day: their line broke before yours did.':p<.6?', an even fight that went your way.':', and the stronger side won.'):(p>.6?', but luck turned against you.':'.');

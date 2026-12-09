@@ -60,3 +60,4 @@ import * as FTM from './fortress.js';window.FT=FTM;bus.on('month',FTM.monthly);
 import {growTown} from './town.js';
 import * as VEN from './venture.js';window.VE=VEN;bus.on('month',VEN.monthly);
 bus.on('leaveTown',()=>{if(S.deal)S.deal.left=1});
+import * as CRM from './crafts.js';window.CR=CRM;

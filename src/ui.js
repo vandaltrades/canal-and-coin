@@ -40,6 +40,7 @@ import * as SH from './shipping.js';
 import * as EX from './exam.js';
 import * as FT from './fortress.js';
 import * as VE from './venture.js';
+import * as CR from './crafts.js';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.round(n).toLocaleString();
@@ -111,7 +112,7 @@ function rivalP(){const r=RV.rival();let o=`<h3>Rival house: the ${r.n} clan of 
  if(!r.allied){o+=Object.entries(RV.MOVES).map(([k,m])=>`<div class="row"><span>${esc(m.n)}<br><small>${esc(m.d)}</small></span><span><button class="mini" data-act="rival" data-m="${k}" ${m.ok()?'':'disabled'}>Do it</button></span></div>`).join('');
   o+='<p class="hint">For a marriage alliance you need:</p>'+RV.MARRY.map(([n,d,f])=>`<div class="goal ${f()?'done':''}">${f()?'&#10003;':'&#9675;'} ${esc(d)}</div>`).join('')}
  if(r.log.length)o+='<p class="hint">'+r.log.map(esc).join('<br>')+'</p>';return o}
-function heroP(){const h=hstat(),f=fame(),pa=PATHS[S.path];let o=`<h2>${esc(pa.ranks[S.rank][0])}</h2><p class="tk-meta">${esc(title())}. Renown ${f}.</p>`;
+function heroP(){const h=hstat(),f=fame(),pa=PATHS[S.path];let o=`<h2>${esc(pa.ranks[S.rank][0])}</h2><p class="tk-meta">${esc(title())}. Renown ${f}.</p>`+CR.invHTML(esc);
  o+='<h3>Virtues</h3>'+Object.entries(STATS).map(([k,st])=>{const x=h[k]||0,L=lvl(x),nx=10*(L+1)*(L+1),pv=10*L*L;return`<div class="virt"><b>${st.cn}</b> ${st.n} <span class="lvl">Lv ${L}</span>${bar(Math.round((x-pv)/(nx-pv)*100),'#c2412d')}<small>${st.d}</small></div>`}).join('');
  const q=active();o+='<h3>Errands and tasks</h3>'+(q.length?q.map(x=>`<div class="goal ${ready(x)?'done':''}">${ready(x)?'&#10003;':'&#9675;'} ${esc(x.ask)} <small>for ${esc(x.gname)}${ready(x)&&x.kind!='supply'&&x.kind!='bandit'&&x.kind!='parcel'?', go back to them':''}</small></div>`).join(''):'<p class="hint">Villagers with a red ! above their heads need help. Notice boards in other towns post tasks too.</p>');
  o+=FAM.summary(esc)+HH.houseHTML(esc,bar);o+=rivalP();if((S.relics||[]).length)o+='<h3>Relics</h3>'+S.relics.map(k=>`<p><b>${esc(TR.RELICS[k].n)}</b><br><small>${esc(TR.RELICS[k].d)}</small></p>`).join('');
@@ -135,7 +136,7 @@ function here(){if(ui.tool){const d=B[ui.tool];return`<h2>${esc(d.n)}</h2><p>${e
    if(b.k=='house'){h+=row('Level',b.l||1)+row('Residents',b.p+' / '+CAP[b.l||1])+(b.fed===false?'<p class="bad">No rice reached this house last month.</p>':'')}
    if(D.w)h+=row('Staffing',Math.round((S.staff??1)*100)+'%',(S.staff??1)<1?'bad':'ok');
    if(D.in)h+=row('Inputs waiting',Object.keys(D.in).map(g=>`${GN[g]} ${b.inv[g]||0}`).join(', '))+(b.working?'':'<p class="bad">Waiting for porters to bring '+Object.keys(D.in).map(g=>GN[g].toLowerCase()).join(' and ')+'.</p>');
-   if(D.out)h+=row('Ready to carry',`${b.out} ${GN[D.out]}`);if(D.kind=='store'||b.k=='market'||b.k=='wharf'||b.k=='port')h+=stockList(b.st);if(D.enter)h+='<p class="hint">Walk through the door to go inside.</p>'}
+   if(D.out)h+=row('Ready to carry',`${b.out} ${GN[D.out]}`);if(D.kind=='make'&&!S.visiting)h+=CR.masterHTML(b,esc);if(D.kind=='store'||b.k=='market'||b.k=='wharf'||b.k=='port')h+=stockList(b.st);if(D.enter)h+='<p class="hint">Walk through the door to go inside.</p>'}
   return h+`<p>${esc(D.d)}</p>`}
  if(c&&c.type=='zone'){const z=c.z;if(S.zones[z.id])return overview();return`<h2>${esc(z.n)}</h2><p>${esc(z.d)}</p>`+row('Enemy strength',z.str)+row('Your strength',strength(),strength()<z.str?'bad':'ok')+`<p><button class="btn red" data-act="zone" data-z="${z.id}">Clear the wilds</button></p><p class="hint">Hire yamen soldiers at the yamen, or escorts at an escort agency, to grow stronger.</p>`}
  if(c&&c.type=='lair'){const L=c.L;return`<h2>${esc(L.n)}</h2>`+row('Enemy strength',L.str)+row('Your strength',strength(),strength()<L.str?'bad':'ok')+row('Spoils','about '+L.loot)+`<p><button class="btn red" data-act="lair" data-l="${L.id}">Attack</button></p><p>Clearing it opens the highlands around it.</p>`}
@@ -256,6 +257,8 @@ export function initUI(start){
   else if(a=='htake'){const p=S.people[b.dataset.p];msg=HH.take(p,b.dataset.r)}else if(a=='hdis')msg=HH.dismiss(+b.dataset.i);
   else if(a=='rival')msg=RV.move(b.dataset.m);
   else if(a=='junk')msg=SH.layJunk();
+  else if(a=='seekm')msg=CR.seek(bld(+b.dataset.b));
+  else if(a=='equip')msg=CR.equip(b.dataset.i);
   else if(a=='fort')msg=FT.act(b.dataset.k);
   else if(a=='fortstorm'){battleModal(FT.FORT.n,{k:'bandit',str:Math.round(FT.fort().str),loot:0},()=>{const t=FT.storm();ui.toast(t)},'Your boats must find the channels through the reeds.');return}
   else if(a=='exam'){const e=EX.start();if(e)msg=e;else{ui.modal(EX.html(esc));return}}

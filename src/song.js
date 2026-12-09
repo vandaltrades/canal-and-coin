@@ -305,6 +305,10 @@ BLD.mulberry=mk(48,48,d=>{const{r,p}=d;for(let k=0;k<3;k++){const x=8+k*15;d.el(
 for(const n of[1,2,3,4,5]){const w=n*32;BLD['site'+n]=mk(w,40,d=>{const{r,p}=d;r(2,10,w-4,28,'#b8a27a');for(let x=4;x<w-4;x+=6)p(x,20+(x%4),'#a08a62');r(4,32,w-8,4,C.stone);r(4,32,w-8,1,C.stoneL);
  for(const x of[2,w-4]){r(x,6,2,30,C.wood);p(x,5,C.woodL)}r(2,8,w-2,1,'#d8c38a');r(2,34,w-2,1,'#d8c38a');for(let x=8;x<w-8;x+=10)r(x,14,1,18,'rgba(107,68,48,.5)')},1)}
 // tile kiln: a beehive kiln of brick, stacks of grey tiles drying and fired
+// smithy: a glowing forge with bellows, an anvil, a rack of blades and a water trough
+BLD.smithy=shop({bw:22,props:(d,W,H)=>{const{r,p}=d;r(6,H-16,12,10,'#6a5a4a');r(6,H-16,12,1,'#8a7a6a');r(9,H-14,6,4,'#2a1a10');r(10,H-13,4,2,'#f08a3a');p(11,H-13,'#ffd060');
+ r(20,H-10,8,3,'#5a5e66');r(22,H-7,4,4,'#3a3a3a');r(19,H-11,3,1,'#7a7e86');for(let x=34;x<52;x+=4){r(x,H-24,1,14,'#9aa0aa');p(x,H-25,'#d8dce4');r(x-1,H-11,3,1,'#6b4430')}r(32,H-24,22,1,'#6b4430');
+ r(52,H-8,8,5,'#6b4430');r(53,H-7,6,2,'#5a8ab0')}});
 // paper mill: a pulp vat, sheets drying on a wall rack, a bundle of bamboo
 BLD.papermill=shop({bw:24,thatch:1,props:(d,W,H)=>{const{r,p}=d;d.el(14,H-8,8,4,'#6b4430');d.el(14,H-9,7,3,'#c8d8c8');r(6,H-14,1,10,'#6b4430');r(22,H-14,1,10,'#6b4430');
  for(let x=30;x<54;x+=6){r(x,H-22,5,7,'#f4ecd8');r(x,H-22,5,1,'#d8ccb0')}r(29,H-23,26,1,'#6b4430');for(let i=0;i<4;i++)r(56+i*2-8,H-12,1,9,'#7a9a4a')}});
