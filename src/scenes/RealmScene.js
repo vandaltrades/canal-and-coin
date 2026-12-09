@@ -9,6 +9,7 @@ import {ui} from '../ui.js';
 import {realmStart,realmStep,realmFlush,realmReady} from '../painter.js';
 import {face,heroKey} from '../chars.js';
 import * as CV from '../convoy.js';
+import * as TF from '../traffic.js';
 import * as TR from '../ruins.js';
 
 export default class RealmScene extends Phaser.Scene{
@@ -45,6 +46,17 @@ export default class RealmScene extends Phaser.Scene{
   {this.cvSpr=this.cvSpr||new Map();const live=new Set();for(const c of (S.convoys||[])){live.add(c.id);let s=this.cvSpr.get(c.id);if(!s){s={m:this.add.image(0,0,'c_horsemerch_down0').setOrigin(.5,1),h:this.add.image(0,0,'l_horse0').setOrigin(.5,1),f:this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'9px',color:'#fff',backgroundColor:'rgba(122,40,24,.85)',padding:{x:2,y:1}}).setOrigin(.5,1).setResolution(3)};this.cvSpr.set(c.id,s)}
     const[x,y,dx,dy]=CV.where(c),px=x*T+16,py=y*T+28;if(c.water){s.m.setVisible(false);s.h.setTexture(c.boat=='junk'?'sp_junk':'sp_boat').setScale(c.boat=='junk'?1:1.6).setFlipX(dx<0).setPosition(px,py+Math.sin(time/300+c.id)*1.5).setDepth(py);s.f.setText(c.st=='out'?'to '+TOWNS.find(t=>t.id==c.to).n:'home').setPosition(px,py-(c.boat=='junk'?38:26)).setDepth(9e5);continue}const fr=face('horsemerch',dx||1,dy,true,time);s.m.setTexture(fr.k).setFlipX(fr.flip).setPosition(px+(dx<0?6:-6),py).setDepth(py+1);s.h.setTexture('l_horse'+(Math.floor(time/250)%2)).setFlipX(dx<0).setPosition(px+(dx<0?-8:8),py).setDepth(py);s.f.setText(c.st=='out'?'to '+TOWNS.find(t=>t.id==c.to).n:'home').setPosition(px,py-40).setDepth(9e5)}
    for(const[id,s]of this.cvSpr)if(!live.has(id)){s.m.destroy();s.h.destroy();s.f.destroy();this.cvSpr.delete(id)}}
+  {// traffic between towns
+   const[hx2,hy2]=heroPos();if(ui.speed&&!ui.modalOpen)TF.update(dt*Math.min(2,ui.speed),hx2,hy2);this.tfSpr=this.tfSpr||new Map();const seen=new Set();
+   for(const m of TF.movers){seen.add(m.id);let g=this.tfSpr.get(m.id);const K=TF.KIND[m.k];
+    if(!g){g={ppl:K.who.map(k=>this.add.image(0,0,'c_'+k+'_down0').setOrigin(.5,1)),hs:K.who.map((k,i)=>K.horse.includes(i)?this.add.image(0,0,'l_horse0').setOrigin(.5,1).setTint(m.k=='foreign'?(m.xia?0xe8d8b8:0x8a909c):0xffffff):null),cart:K.cart?this.add.image(0,0,'l_cart').setOrigin(.5,1):null,
+      f:m.label?this.add.text(0,0,m.label,{fontFamily:'Nunito',fontSize:'9px',color:'#fff',backgroundColor:K.col+'d0',padding:{x:2,y:1}}).setOrigin(.5,1).setResolution(3):null};
+     if(m.k=='foreign')g.ppl.forEach(p=>p.setData('k',m.xia?'xiarider':'jinrider'));this.tfSpr.set(m.id,g)}
+    const[x,y,dx,dy]=TF.where(m);const L=Math.hypot(dx,dy)||1;g.ppl.forEach((p,i)=>{const k=p.getData('k')||K.who[i];const px=(x-dx/L*i*.45)*T+16,py=(y-dy/L*i*.45)*T+28;const fr=face(k,dx||1,dy,!m.robbed,time+i*80+m.id*37);
+     const mounted=!!g.hs[i];p.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(px),Math.round(py)-(mounted?9:0)).setDepth(py+1).setAlpha(m.robbed?.5:1);if(mounted)g.hs[i].setPosition(Math.round(px),Math.round(py)+4).setFlipX(dx<0).setDepth(py).setTexture('l_horse'+(m.robbed?0:Math.floor(time/220)%2))});
+    if(g.cart){const px=(x-dx/L*.9)*T+16,py=(y-dy/L*.9)*T+30;g.cart.setPosition(px,py).setFlipX(dx<0).setDepth(py)}
+    if(g.f){g.f.setPosition(x*T+16,y*T-16).setDepth(9e5-1).setText(m.robbed?'Robbed!':m.label)}}
+   for(const[id,g]of this.tfSpr)if(!seen.has(id)){g.ppl.forEach(p=>p.destroy());g.hs.forEach(h=>h&&h.destroy());g.cart&&g.cart.destroy();g.f&&g.f.destroy();this.tfSpr.delete(id)}}
   if(!hero.path.length)this.dest.setVisible(false);
   const[hx,hy]=heroPos();const px=hx*T+16,py=hy*T+28;this.heroC.setPosition(Math.round(px),Math.round(py)).setDepth(py+70);if(!this.train){this.train=new CT.Train(this);this.events.once('shutdown',()=>{this.train=null})}this.train.sync(CT.shown());this.train.update(px,py,time,hero.path.length>0);{const m=S.jinMarch;if(m&&!this.jinC){this.jinC=[0,1,2,3,4,5].map(i=>this.add.image(0,0,i<4?'c_jinrider_down0':'c_jinfoot_down0').setOrigin(.5,1));this.jinH=[0,1,2,3].map(()=>this.add.image(0,0,'l_horse0').setOrigin(.5,1).setTint(0x8a909c));this.jinF=this.add.text(0,0,'Jin army',{fontFamily:'monospace',fontSize:'11px',color:'#fff',backgroundColor:'#2a1a1acc',padding:{x:3,y:1}}).setOrigin(.5,1)}
  if(!m&&this.jinC){this.jinC.forEach(c=>c.destroy());this.jinH.forEach(c=>c.destroy());this.jinF.destroy();this.jinC=null}

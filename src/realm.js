@@ -83,13 +83,17 @@ export function bandsUpdate(dt){spawnT-=dt;graceT-=dt;if(spawnT<=0){spawnT=3;
   const n=k=>bands.filter(b=>b.k==k).length;const spot=f=>{for(let i=0;i<50;i++){const x=Math.floor(Math.random()*RW),y=Math.floor(Math.random()*RH);if(passable(x,y)&&!rat(x,y).town&&f(x,y)&&Math.hypot(x-S.hero.rx,y-S.hero.ry)>8)return[x,y]}return null};
   if(n('jin')<wantJin){const s=spot((x,y)=>y<6);if(s)bands.push({k:'jin',x:s[0],y:s[1],tx:s[0],ty:s[1],t:0,str:50+S.inv*25+(S.y-1120)*5,area:y=>y<(S.jin>70?24:12)})}
   if(n('xia')<2){const s=spot((x,y)=>x<24&&y>14&&y<34&&!rat(x,y).realm);if(s)bands.push({k:'xia',x:s[0],y:s[1],tx:s[0],ty:s[1],t:0,str:40+(S.y-1120)*4,area:(y,x)=>x<26&&y>12&&y<36})}
-  if(n('bandit')<wantB){const s=spot((x,y)=>y>12&&rat(x,y).road&&!rat(x,y).realm);if(s)bands.push({k:'bandit',x:s[0],y:s[1],tx:s[0],ty:s[1],t:0,str:20+Math.floor(Math.random()*25)+(S.y-1120)*3,area:y=>y>12})}
+  if(n('bandit')<wantB+openLairs()){// bandits haunt the roads under the mountains and around camps nobody has broken
+   const s=spot((x,y)=>y>12&&!rat(x,y).realm&&nearHills(x,y)&&(rat(x,y).road||Math.random()<.4));if(s){const cx=s[0],cy=s[1];bands.push({k:'bandit',x:cx,y:cy,tx:cx,ty:cy,t:0,cx,cy,str:20+Math.floor(Math.random()*25)+(S.y-1120)*3,area:(y,x)=>y>12&&Math.hypot(x-cx,y-cy)<6})}}
   if(n('wolf')+n('tiger')<wantA){const s=spot((x,y)=>{const c=rat(x,y);return !c.realm&&(c.t=='F'||c.t=='H'||c.t=='m')});if(s)bands.push({k:Math.random()<.5?'wolf':'tiger',x:s[0],y:s[1],tx:s[0],ty:s[1],t:0,str:15+Math.floor(Math.random()*20),area:y=>y>6})}}
  const[hx,hy]=heroPos();
  for(const b of bands){b.t+=dt*(b.k=='jin'||b.k=='xia'?1.6:1.1);if(b.t>=1){b.t=0;b.x=b.tx;b.y=b.ty;let opts=[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy])=>passable(b.x+dx,b.y+dy)&&!rat(b.x+dx,b.y+dy).town&&b.area(b.y+dy,b.x+dx));
    const chase=Math.hypot(hx-b.x,hy-b.y)<6&&b.k!='wolf';if(chase&&opts.length){opts.sort((p,q)=>Math.hypot(b.x+p[0]-hx,b.y+p[1]-hy)-Math.hypot(b.x+q[0]-hx,b.y+q[1]-hy));opts=[opts[0]]}
    if(opts.length){const[dx,dy]=opts[Math.floor(Math.random()*opts.length)];b.tx=b.x+dx;b.ty=b.y+dy;b.dir=dx<0?-1:dx>0?1:b.dir}}
   const bx=b.x+(b.tx-b.x)*b.t,by=b.y+(b.ty-b.y)*b.t;if(graceT<=0&&Math.hypot(bx-hx,by-hy)<.7){graceT=4;hero.path=[];bus.emit('encounter',b);break}}}
+const nearHills=(x,y)=>{for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const c=rat(x+dx,y+dy);if(c&&(c.t=='M'||c.t=='m'||c.t=='H'))return true}return false};
+const openLairs=()=>Math.min(3,Math.floor(LAIRS.filter(L=>!(S.lairs||{})[L.id]).length/2));
+export const bandList=()=>bands;
 export function removeBand(b){const i=bands.indexOf(b);if(i>=0)bands.splice(i,1);graceT=4}
 export const ENEMY={jin:'Jin riders',xia:'Western Xia raiders',bandit:'Bandits',wolf:'A wolf pack',tiger:'A man-eating tiger'};
 
