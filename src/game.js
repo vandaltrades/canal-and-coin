@@ -29,9 +29,11 @@ export function cargoCap(){return CT.SHOULDER+CT.carts()*CT.PER+(S.path=='fu'?10
 export function cargoUsed(){return Object.values(S.cargo).reduce((a,v)=>a+v,0)}
 
 // battles: auto-resolved for now, losses spread across the party
-export function fight(en){const you=strength();const p=Math.max(.05,Math.min(.95,.5+(you-en.str)/(2*Math.max(you,en.str))));const win=Math.random()<p;const P=S.party;
- const lossFrac=win?Math.min(.5,en.str/(you*3)):.45;let lost=0;for(const k of['biaoju','merc','army','yamen']){const l=Math.round(P[k]*lossFrac*(.6+Math.random()*.6));P[k]-=l;lost+=l}
- let text;if(win){S.wins++;const loot=en.loot||Math.round(30+en.str);S.coin+=loot;text=`Victory. Your ${you} against their ${en.str}. You lost ${lost} men and took ${loot} cash in spoils.`;if(en.k=='jin'){S.jinBeaten++;S.jin=Math.max(0,S.jin-8)}if(en.k=='bandit')S.rep.outlaw-=4}
+// Jin and Xia fight from the saddle: their horsemen count for more unless you field horses of your own
+export function cavalryEdge(en){return en&&(en.k=='jin'||en.k=='xia')?1.35-Math.min(.3,horseStrength()/150):1}
+export function fight(en){const you=strength();const es=Math.round(en.str*cavalryEdge(en));const p=Math.max(.05,Math.min(.95,.5+(you-es)/(2*Math.max(you,es))));const win=Math.random()<p;const P=S.party;
+ const lossFrac=win?Math.min(.5,es/(you*3)):.45;let lost=0;for(const k of['biaoju','merc','army','yamen']){const l=Math.round(P[k]*lossFrac*(.6+Math.random()*.6));P[k]-=l;lost+=l}
+ let text;if(win){S.wins++;const loot=en.loot||Math.round(30+en.str);S.coin+=loot;text=`Victory. Your ${you} against their ${es}${es>en.str?' (horsemen)':''}. You lost ${lost} men and took ${loot} cash in spoils.`;if(en.k=='jin'){S.jinBeaten++;S.jin=Math.max(0,S.jin-8)}if(en.k=='bandit')S.rep.outlaw-=4}
  else{const c=Math.round(Math.max(0,S.coin)*.1);S.coin-=c;for(const g in S.cargo)S.cargo[g]=Math.floor(S.cargo[g]/2);text=`Defeat. Your ${you} against their ${en.str}. You lost ${lost} men, ${c} cash and half your cargo, and fled.`}
  ranks();return{win,text}}
 
