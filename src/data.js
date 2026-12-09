@@ -1,12 +1,12 @@
 import {S} from './state.js';
-import {pop,count,addGood,takeGood} from './town.js';
+import {pop,count,addGood,takeGood,totals} from './town.js';
 import {RW,RH,P as GP} from './geo.js';
 const at=(lon,lat)=>{const[x,y]=GP(lon,lat);return{x:Math.round(x-1),y:Math.round(y-1)}};
 // data.js: goods, buildings, paths, towns, encounters
 export const UPG={2:{planks:2,tiles:4},3:{planks:3,tiles:6,stone:2}};
-export const GOODS=['logs','stone','clay','water','rice','leaves','mulb','cocoon','planks','tiles','tea','silk','porcelain','salt','wine','arom','fish','game','stock','copper','iron','gold','horse','jade','silver','herbs','cart','barge','wheat','soy','greens','lotus','pepper'];
-export const GN={wheat:'Wheat',soy:'Soybeans',greens:'Greens',lotus:'Lotus root',pepper:'Sichuan pepper',cart:'Carts',barge:'Barges',logs:'Logs',stone:'Stone',clay:'Clay',water:'Water',rice:'Rice',leaves:'Tea leaves',mulb:'Mulberry leaves',cocoon:'Cocoons',planks:'Planks',tiles:'Roof tiles',tea:'Tea bricks',silk:'Silk',porcelain:'Porcelain',salt:'Salt',wine:'Rice wine',arom:'Aromatics',fish:'Fish',game:'Venison',stock:'Livestock',copper:'Copper ore',iron:'Iron ore',gold:'Gold',horse:'Horses',jade:'Raw jade',silver:'Silver ore',herbs:'Mountain herbs'};
-export const BASE={wheat:5,soy:5,greens:3,lotus:7,pepper:12,cart:140,barge:260,logs:3,stone:4,clay:3,water:1,rice:6,leaves:5,mulb:3,cocoon:10,planks:7,tiles:6,tea:22,silk:45,porcelain:55,salt:16,wine:26,arom:60,fish:4,game:7,stock:20,copper:14,iron:10,gold:90,horse:40,jade:130,silver:70,herbs:55};
+export const GOODS=['logs','stone','clay','water','rice','leaves','mulb','cocoon','planks','tiles','tea','silk','porcelain','salt','wine','arom','fish','game','stock','copper','iron','gold','horse','jade','silver','herbs','cart','barge','paper','books','wheat','soy','greens','lotus','pepper'];
+export const GN={wheat:'Wheat',soy:'Soybeans',greens:'Greens',lotus:'Lotus root',pepper:'Sichuan pepper',cart:'Carts',barge:'Barges',paper:'Paper',books:'Books',logs:'Logs',stone:'Stone',clay:'Clay',water:'Water',rice:'Rice',leaves:'Tea leaves',mulb:'Mulberry leaves',cocoon:'Cocoons',planks:'Planks',tiles:'Roof tiles',tea:'Tea bricks',silk:'Silk',porcelain:'Porcelain',salt:'Salt',wine:'Rice wine',arom:'Aromatics',fish:'Fish',game:'Venison',stock:'Livestock',copper:'Copper ore',iron:'Iron ore',gold:'Gold',horse:'Horses',jade:'Raw jade',silver:'Silver ore',herbs:'Mountain herbs'};
+export const BASE={wheat:5,soy:5,greens:3,lotus:7,pepper:12,cart:140,barge:260,paper:6,books:30,logs:3,stone:4,clay:3,water:1,rice:6,leaves:5,mulb:3,cocoon:10,planks:7,tiles:6,tea:22,silk:45,porcelain:55,salt:16,wine:26,arom:60,fish:4,game:7,stock:20,copper:14,iron:10,gold:90,horse:40,jade:130,silver:70,herbs:55};
 export const EXPORTS=['fish','game','stock','copper','iron','gold','rice','tea','silk','porcelain','salt','wine','planks'];
 export const MARKETG=['fish','game','rice','tea','salt','silk','wine'];
 // kind: road, house, gather (walks out), farm (works on site), make (refines), store, service
@@ -30,6 +30,8 @@ export const B={
  fishery:{sz:[2,2],n:'Fishery',c:20,mat:{logs:2},w:2,kind:'farm',out:'fish',rate:4,d:'Nets and cormorant boats. Must touch a river, canal or the sea. Fish feeds houses when rice runs short.'},
  hunter:{sz:[2,2],n:"Hunter's lodge",c:25,mat:{logs:2},w:1,kind:'gather',find:'woods',out:'game',rate:3,d:'Can stand anywhere. The hunter ventures out to the woods anywhere in town, stalks deer and boar and brings back the kill. Venison feeds houses too.'},
  boatyard:{sz:[2,2],n:'Boatyard',c:90,mat:{logs:4,planks:4},w:3,kind:'make',in:{planks:6,logs:3},out:'barge',rate:.6,d:'Shipwrights build flat canal barges from planks and logs, and can be paid to lay down a seagoing junk. Must touch a river, canal or the sea. Barges and junks carry caravans by water.'},
+ papermill:{sz:[2,2],n:'Paper mill',c:50,mat:{logs:3,planks:2},w:2,kind:'make',in:{logs:2,water:2},out:'paper',rate:3,d:'Bark and bamboo are pulped in vats and pressed into sheets. Paper feeds the printing house.'},
+ printer:{sz:[2,2],n:'Printing house',c:80,mat:{planks:4,tiles:2},w:2,kind:'make',in:{paper:4,planks:1},out:'books',rate:1.5,d:'Carvers cut pages into pear-wood blocks and printers brush them onto paper. Books let scholars study: the scholar path needs them to rise, and the palace examination needs five.'},
  cartwright:{sz:[2,2],n:'Cartwright',c:60,mat:{logs:3,planks:2},w:2,kind:'make',in:{planks:3,horse:1},out:'cart',rate:1,d:'Builds two-wheeled horse carts from planks and a horse. Each cart lets you haul 20 more loads on the road.'},
  ranch:{n:'Pasture',c:30,mat:{logs:3},sz:[2,2],w:2,kind:'farm',out:'stock',rate:2,d:'Oxen and sheep. Best on open meadow (flowered grass). Livestock sells well to horse traders.'},
  mine:{sz:[2,2],n:'Mine',c:60,mat:{logs:3,stone:2},w:3,kind:'farm',out:'copper',rate:2,d:'Digs the ore vein it touches: copper, iron, or rarely gold. Can sit on a hillside. Look for glinting rock.'},
@@ -60,7 +62,7 @@ export const B={
  yamen:{n:'Yamen',sz:[5,4],kind:'store',cap:60,enter:1,d:'Your office and the first storehouse. Walk inside to hear petitions and hire yamen soldiers.'},
  bull:{n:'Clear',c:2,d:'Remove a building, road, dug canal, or fell a forest by hand.'}
 };
-export const TOOLS=['road','mpath','canal','house','manor','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry','saw','cartwright','boatyard','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','garrison','escort','teahouse','jiulou','qinglou','den','wharf','port','exchange','academy','bull'];
+export const TOOLS=['road','mpath','canal','house','manor','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry','saw','cartwright','boatyard','papermill','printer','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','garrison','escort','teahouse','jiulou','qinglou','den','wharf','port','exchange','academy','bull'];
 export const RATE=[0,.15,.3,.5],CAP=[0,10,22,40];
 export const SEAS={wheat:[0,0,.2,.6,1.4,2.4,1.2,.2,0,0,0,0],soy:[0,0,0,0,.3,.6,.9,1.4,2,1.6,.4,0],lotus:[0,0,0,0,.2,.6,1.4,2,2,1.2,.2,0],pepper:[0,0,0,0,0,.3,.8,1.4,2.2,1.6,.4,0],rice:[0,0,.3,.6,.9,1.1,1.3,1.6,2.2,2,.6,0],tea:[0,.4,1.6,2,1.6,1,.8,.6,.4,.2,0,0]};
 export const SEASON=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'];
@@ -68,8 +70,8 @@ export const MONTH_S=80; // seconds per month at 1x (4x button = old pace)
 
 export const PATHS={
  wen:{n:'Scholar',p:'Wen guan, the civil official path',bonus:'House tax +20%, mood +5, double influence, academy at 150 people.',ranks:[
-  ['Jinshi graduate',()=>true,''],['County magistrate',()=>pop()>=80&&S.happy>=50,'80 people and mood 50'],['Prefect',()=>pop()>=200&&count('temple')>0&&S.rep.court>=55,'200 people, a temple, court favour 55'],
-  ['Vice minister',()=>pop()>=400&&count('academy')>0&&S.rep.court>=65,'400 people, an academy, court favour 65'],['Grand councillor',()=>pop()>=700&&S.happy>=65&&S.rep.court>=80,'700 people, mood 65, court favour 80']]},
+  ['Provincial graduate',()=>true,''],['County magistrate',()=>pop()>=80&&S.happy>=50&&S.exam&&S.exam.passed&&totals().books>=5,'pass the palace examination in Kaifeng, 80 people, mood 50, 5 books'],['Prefect',()=>pop()>=200&&count('temple')>0&&S.rep.court>=55&&totals().books>=15,'200 people, a temple, court favour 55, 15 books'],
+  ['Vice minister',()=>pop()>=400&&count('academy')>0&&S.rep.court>=65&&totals().books>=30,'400 people, an academy, court favour 65, 30 books'],['Grand councillor',()=>pop()>=700&&S.happy>=65&&S.rep.court>=80&&totals().books>=50,'700 people, mood 65, court favour 80, 50 books']]},
  wu:{n:'Soldier',p:'Wu guan, the military official path',bonus:'Hero fights like 25 men, garrisons cost half, the army unlocks a rank earlier.',ranks:[
   ['Militia captain',()=>true,''],['Commandant',()=>count('garrison')>=1&&S.wins>=1,'a garrison and 1 battle won'],['Garrison commander',()=>S.wins>=4&&S.cleared>=1,'4 battles won and a lair cleared'],
   ['Military governor',()=>S.wins>=8&&S.cleared>=3&&pop()>=300,'8 wins, 3 lairs cleared, 300 people'],['Grand marshal',()=>S.wins>=14&&S.jinBeaten>=1,'14 wins and a Jin army beaten']]},
