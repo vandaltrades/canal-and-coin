@@ -56,7 +56,7 @@ export default class TownScene extends Phaser.Scene{
    if(c.t=='F'){key=c.t=='F'&&(r<.35||c.wild==1)?'pr_pine'+s+(r<.17?0:1):'pr_tree'+s+Math.floor(r*3);ox=8+Math.floor(hsh(x,y,2)*16);oy=T-2+Math.floor(hsh(x,y,3)*6)}
    else if(c.stump)key='pr_stump';
    else if(c.bi<0&&c.ore&&r<.6){key='pr_ore_'+c.ore;ox=6+Math.floor(hsh(x,y,2)*20);oy=T-4}
-   else if(c.bi<0&&!c.road&&!isW(c)&&c.t!='S'){if(c.mead&&c.t=='G'&&r<.3){key='pr_flower'+Math.floor(hsh(x,y,4)*3);ox=6+Math.floor(hsh(x,y,2)*20);oy=8+Math.floor(hsh(x,y,3)*22)}else if((c.t=='G')&&r<.045)key='pr_bush'+s+Math.floor(hsh(x,y,4)*3);else if((c.t=='H'||c.t=='K')&&r<.04)key='pr_rock'+(r<.02?0:1);else if(c.t=='B'&&r<.05)key='pr_rock1'}
+   else if(c.bi<0&&!c.road&&!isW(c)&&c.t!='S'){if(c.mead&&c.t=='G'&&r<.3){key='pr_flower'+Math.floor(hsh(x,y,4)*3);ox=6+Math.floor(hsh(x,y,2)*20);oy=8+Math.floor(hsh(x,y,3)*22)}else if((c.t=='G')&&r<.045)key='pr_bush'+s+Math.floor(hsh(x,y,4)*3);else if((c.t=='H'||c.t=='K')&&r<(c.t=='K'?.12:.05))key='pr_rock'+(r<.03?0:1);else if(c.t=='B'&&r<.05)key='pr_rock1'}
    let im=this.props[i];if(!key){if(im){im.destroy();delete this.props[i]}continue}
    if(!im){im=this.props[i]=this.add.image(x*T+ox,y*T+oy,key).setOrigin(.5,1).setDepth(y*T+oy)}else if(im.texture.key!=key)im.setTexture(key);im.setTint(c.wild?0x8890a0:0xffffff)}
   for(const z of ZONES){if(S.zones[z.id]){if(this.lairs[z.id]){this.lairs[z.id].destroy();delete this.lairs[z.id]}continue}if(!this.lairs[z.id])this.lairs[z.id]=this.add.image(z.lx*T,(z.ly+1)*T,z.k=='tiger'?'sp_lair_t':'sp_lair_b').setOrigin(0,1).setDepth((z.ly+1)*T)}}

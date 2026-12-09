@@ -54,9 +54,14 @@ export function startStock(land){const st={logs:16,planks:6,stone:6,rice:40};let
 function mk(w,h,f){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
  const r=(a,b,cw,ch,col)=>{x.fillStyle=col;x.fillRect(a,b,cw,ch)},p=(a,b,col)=>r(a,b,1,1,col),el=(cx,cy,rx,ry,col)=>{x.fillStyle=col;x.beginPath();x.ellipse(cx,cy,Math.max(.5,rx),Math.max(.5,ry),0,0,7);x.fill()};f({r,p,el,x});return c}
 const ORE_C={copper:['#c8743a','#f0a868','#8a4a22'],iron:['#5a5e66','#9aa0aa','#34373d'],gold:['#e0b030','#fff0a0','#a07818']};
-for(const ore in ORE_C){const[c,l,d]=ORE_C[ore];PROPS['ore_'+ore]=mk(26,18,({r,p,el})=>{el(13,15,11,3,'rgba(0,0,0,.25)');
- el(10,11,8,6,'#8e8676');el(17,12,7,5,'#7a7468');el(9,9,6,4,'#a8a090');r(5,7,6,1,'#c8c0b0');
- for(const[x,y]of[[7,10],[11,8],[15,12],[19,11],[12,13],[9,12]]){r(x,y,2,2,c);p(x,y,l)}p(16,10,d);p(6,13,d);p(20,9,'#ffffff')})}
+// ore outcrops: a faceted boulder split by veins of the metal, with a few loose nuggets at its foot
+for(const ore in ORE_C){const[c,l,d]=ORE_C[ore];PROPS['ore_'+ore]=mk(32,26,({r,p,el})=>{el(16,23,14,3,'rgba(0,0,0,.28)');
+ el(14,15,11,8,'#5f594f');el(13,13,10,7,'#7f786a');el(12,11,8,5,'#9a9282');el(10,9,5,3,'#b4ac9c');r(7,8,4,1,'#d0c8b8');el(24,18,6,5,'#6a6458');el(23,16,5,4,'#8a8274');p(21,14,'#b0a898');
+ r(4,17,20,1,'#4f4a42');r(14,7,1,6,'#5f594f');
+ // the vein: a jagged seam with bright crystals
+ const vein=[[6,15],[8,14],[10,13],[12,13],[14,12],[16,11],[18,12],[20,13],[22,15],[24,16]];for(const[x,y]of vein){r(x,y,2,2,c);p(x,y,l)}for(const[x,y]of[[9,11],[17,15],[13,16],[25,14]]){p(x,y,c);p(x+1,y,d)}
+ p(15,10,'#ffffff');p(23,14,'#ffffff');if(ore=='gold'){p(11,12,'#ffffff');p(19,11,'#fff8d0')}
+ for(const[x,y]of[[4,21],[27,22],[22,22]]){r(x,y,2,2,d);p(x,y,c)}p(8,22,'#8a8274');p(17,23,'#8a8274')})}
 const FL=['#e8d860','#f0f0f0','#d87aa8','#a88ad8'];
 for(let i=0;i<3;i++)PROPS['flower'+i]=mk(14,8,({r,p})=>{for(let k=0;k<5;k++){const x=1+((k*5+i*3)%12),y=2+((k*3+i)%5);r(x,y+1,1,2,'#3f7a3a');p(x,y,FL[(k+i)%4])}});
 // animals: two walk frames each, facing right

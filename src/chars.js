@@ -102,7 +102,13 @@ export function pineTree(season,v){const g=rnd(v*131+season*7+3);return mk(48,96
   for(let k=0;k<5;k++)p(24-Math.round(w*.8)+Math.floor(g()*w),y-3,P[0]);if(season==3){r(24-Math.round(w*.6),y-10,Math.round(w*.7),1,'#ffffff');p(24-Math.round(w*.3),y-11,'#ffffff')}}
  r(23,6,2,4,P[1])},1)}
 export function bush(season,v){const g=rnd(v*53+season);const P=LEAVES[season];return mk(40,32,d=>{d.el(20,28,16,3,'rgba(0,0,0,.25)');for(const[x,y,rr]of[[13,20,8],[27,20,8],[20,15,9]])clump(d,x,y,rr,P,g);if(v%2&&season<2)for(let i=0;i<6;i++)d.p(8+Math.floor(g()*24),10+Math.floor(g()*12),v%4==1?'#f7a8c0':'#ffffff')},1)}
-export function rockProp(v){const g=rnd(v*71);return mk(32,24,({r,p,el})=>{el(16,21,13,3,'rgba(0,0,0,.25)');el(14,14,10,7,'#6f685c');el(13,12,9,6,'#8e8676');el(11,10,6,4,'#aaa292');p(8,9,'#d0c8b8');p(9,9,'#d0c8b8');el(24,17,6,4,'#6f685c');el(23,15,5,3,'#9a9282');p(21,13,'#c8c0b0');for(let i=0;i<4;i++)p(6+Math.floor(g()*18),17,'#5a8a4a')},1)}
+// boulders: lit top facets, shaded flanks, a crack, a cap of moss and grass at the foot
+export function rockProp(v){return mk(36,28,({r,p,el})=>{el(18,25,15,3,'rgba(0,0,0,.26)');
+ if(v==0){el(16,17,12,9,'#5f594f');el(15,15,11,8,'#7f786a');el(14,13,9,6,'#9a9282');el(12,10,6,4,'#b4ac9c');r(9,8,5,1,'#d0c8b8');p(14,9,'#d8d0c0');
+  r(18,10,1,4,'#4f4a42');p(19,14,'#4f4a42');p(19,15,'#4f4a42');r(20,16,1,3,'#4f4a42');el(27,20,6,5,'#6a6458');el(26,18,5,4,'#8a8274');p(24,16,'#b0a898');
+  el(10,9,4,2,'#5a8a4a');p(8,9,'#7aa860');p(12,8,'#7aa860');r(4,23,3,1,'#5a9a48');p(5,22,'#7ac05a');r(29,24,3,1,'#5a9a48');p(30,23,'#7ac05a')}
+ else{el(14,19,10,7,'#625c52');el(13,17,9,6,'#857e70');el(12,15,7,4,'#a29a8a');r(9,13,4,1,'#c8c0b0');el(25,21,7,5,'#5f594f');el(24,19,6,4,'#7f786a');el(23,17,4,2,'#9a9282');p(21,16,'#c8c0b0');
+  r(15,15,1,3,'#4f4a42');p(16,18,'#4f4a42');for(const[x,y]of[[5,24],[31,23],[9,25]])p(x,y,'#8a8274');r(19,24,3,1,'#5a9a48');p(20,23,'#7ac05a')}},1)}
 export function stump(){return mk(32,24,({r,p,el})=>{el(16,20,9,3,'rgba(0,0,0,.25)');r(10,10,12,9,'#6b4430');r(18,10,4,9,'#4a2f22');el(16,10,6,2,'#c8a070');el(16,10,3,1,'#a07848');p(15,10,'#8a6040');r(7,17,4,2,'#6b4430');r(21,17,5,2,'#4a2f22')},1)}
 export const PROPS={};for(let s=0;s<4;s++){for(let v=0;v<3;v++){PROPS['tree'+s+v]=bigTree(s,v);PROPS['bush'+s+v]=bush(s,v)}for(let v=0;v<2;v++)PROPS['pine'+s+v]=pineTree(s,v)}
 for(let v=0;v<2;v++)PROPS['rock'+v]=rockProp(v);PROPS.stump=stump();

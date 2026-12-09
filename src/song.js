@@ -250,12 +250,12 @@ function shopH(m){return mk(104,128,d=>{const{r,p}=d;shadow(d,52,124,46,4);const
  crate(d,2,112,7,6);r(95,112,7,7,'#6b4430');r(95,112,7,1,C.red)},1)}
 BLD.H3=shopH(0);BLD.H3m=shopH(1);BLD.H1m=BLD.H1;
 // ---------- workshops and civic buildings: a Song building plus the yard props that say what happens there ----------
-function shop(o){return mk(o.w||52,o.h||64,d=>{const{r,p}=d;const W=o.w||52,H=o.h||64;shadow(d,W/2,H-3,W/2-3,3);
+function shop(o){const W=(o.w||52)+18,H=(o.h||64)+10;return mk(W,H,d=>{const{r,p}=d;shadow(d,W/2,H-3,W/2-3,3);
  if(o.under)o.under(d,W,H);
- const bx=o.bx??4,bw=o.bw??30,by=o.by??(H-30),bh=o.bh??22;if(bw>0){wall(d,bx,by,bw,bh,{c:o.wallC,mid:bw>24});
+ const bx=o.bx??4,bw=o.bw!=null?(o.bw?o.bw+12:0):42,by=o.by??(H-36),bh=o.bh??28;if(bw>0){wall(d,bx,by,bw,bh,{c:o.wallC,mid:bw>24});
   if(o.open){r(bx+3,by+5,bw-6,bh-8,'#3a2a1c');o.open(d,bx+3,by+5,bw-6,bh-8)}else{zwin(d,bx+4,by+6,7,7);door(d,bx+bw-12,by+7,8,bh-7,o.doorC||'#7a5233')}
-  if(o.thatch)thatchRoof(d,bx-4,by-18,bw+8,19);else roof(d,bx-4,by-18,bw+8,19,{type:o.xs?'xieshan':'gable',lift:3})}
- if(o.props)o.props(d,W,H)},1)}
+  if(o.thatch)thatchRoof(d,bx-4,by-22,bw+8,23);else roof(d,bx-4,by-22,bw+8,23,{type:o.xs?'xieshan':'gable',lift:3});if(!o.open)zwin(d,bx+16,by+6,7,7);plinth(d,bx-1,by+bh-2,bw+2)}
+ if(o.props){d.X.save();d.X.translate(18,0);o.props(d,W-18,H);d.X.restore()}},1)}
 const logs=(d,x,y,n=3)=>{const{r,p}=d;for(let k=0;k<n;k++)for(let j=0;j<n-k;j++){const lx=x+j*6+k*3,ly=y-k*4;d.ci(lx+2,ly+2,2,'#8a5a32');p(lx+2,ly+2,'#c8a070');p(lx+1,ly+1,'#a5703f')}};
 const planks=(d,x,y)=>{const{r}=d;for(let k=0;k<4;k++){r(x,y-k*2,16,2,k%2?'#c8a070':'#b08858');r(x,y-k*2+1,16,1,'#8a6a40')}};
 const jar=(d,x,y,c='#6b4430')=>{const{r,p}=d;r(x+1,y,6,1,'#2a1a10');r(x,y+1,8,7,c);r(x+1,y+8,6,1,shade2(c));p(x+2,y+2,'#c89a70');r(x+1,y,6,1,'#c2412d')};
