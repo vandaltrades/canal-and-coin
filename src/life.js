@@ -35,7 +35,7 @@ export default class Life{
  roads(){if(this.roadsAt>0&&this.t-this.roadsAt<8)return this.rd;this.roadsAt=this.t;this.rd=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(at(x,y).road)this.rd.push([x,y]);
   this.poi=[];for(const b of blds()){if(!done(b))continue;const d=door(b);if(!d)continue;const w=b.k=='market'||b.k=='teahouse'?4:b.k=='house'?1:2;for(let i=0;i<w;i++)this.poi.push({d,b})}return this.rd}
  // the cast: every resident of a finished house, plus a few visitors passing through
- cast(){const res=residents(blds().filter(b=>b.k=='house'&&done(b)));const nv=Math.max(4,10-Math.floor(res.length/2));const vis=[];for(let i=0;i<nv;i++)vis.push(visitor(i));return res.concat(vis)}
+ cast(){const res=residents(blds().filter(b=>b.k=='house'&&done(b)));const nv=Math.max(4,10-Math.floor(res.length/2))+Math.min(10,Math.round((S.diners||0)/6));const vis=[];for(let i=0;i<nv;i++)vis.push(visitor(i));return res.concat(vis)}
  spawn(person){const rd=this.roads();if(!rd.length)return null;let start=null;const h=person.home&&bld(person.home);if(h){const d=door(h);if(d)start=d}if(!start)start=rnd(rd);
   const key='v'+person.id;ensureTex(this.sc,key,lookOf(person));const[x,y]=start;const img=this.sc.add.image(x*T+16,y*T+22,'c_'+key+'_downi').setOrigin(.5,1);
   return{person,key,x:x*T+16,y:y*T+22,tile:[x,y],path:[],wait:Math.random()*2,img,spd:32+Math.random()*18,lane:(Math.random()-.5)*14,bub:null,bt:0,vx:0,vy:0,walkT:Math.random()*999,inside:0}}

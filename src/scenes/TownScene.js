@@ -27,7 +27,7 @@ import {realmStart,realmStep,realmReady} from '../painter.js';
 
 // painted town canvas survives trips to the realm; edits made while away are queued
 const TC={ref:null,key:-1,regions:[]};bus.on('ground',e=>{if(e&&e.x!=null)TC.regions.push(e)});
-const DRAG={road:1,canal:1,house:1,paddy:1,tea:1,mulberry:1,bull:1};
+const DRAG={road:1,canal:1,house:1,paddy:1,wheat:1,soy:1,greens:1,lotus:1,pepper:1,tea:1,mulberry:1,bull:1};
 export default class TownScene extends Phaser.Scene{
  constructor(){super('town')}
  create(){this.dead=0;this.events.once('shutdown',()=>{this.dead=1});this.leaving=0;this.ground=this.textures.exists('tground')?this.textures.get('tground'):this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};this.famS={};

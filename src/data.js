@@ -4,9 +4,9 @@ import {RW,RH,P as GP} from './geo.js';
 const at=(lon,lat)=>{const[x,y]=GP(lon,lat);return{x:Math.round(x-1),y:Math.round(y-1)}};
 // data.js: goods, buildings, paths, towns, encounters
 export const UPG={2:{planks:2,tiles:4},3:{planks:3,tiles:6,stone:2}};
-export const GOODS=['logs','stone','clay','water','rice','leaves','mulb','cocoon','planks','tiles','tea','silk','porcelain','salt','wine','arom','fish','game','stock','copper','iron','gold','horse','jade','silver','herbs','cart'];
-export const GN={cart:'Carts',logs:'Logs',stone:'Stone',clay:'Clay',water:'Water',rice:'Rice',leaves:'Tea leaves',mulb:'Mulberry leaves',cocoon:'Cocoons',planks:'Planks',tiles:'Roof tiles',tea:'Tea bricks',silk:'Silk',porcelain:'Porcelain',salt:'Salt',wine:'Rice wine',arom:'Aromatics',fish:'Fish',game:'Venison',stock:'Livestock',copper:'Copper ore',iron:'Iron ore',gold:'Gold',horse:'Horses',jade:'Raw jade',silver:'Silver ore',herbs:'Mountain herbs'};
-export const BASE={cart:140,logs:3,stone:4,clay:3,water:1,rice:6,leaves:5,mulb:3,cocoon:10,planks:7,tiles:6,tea:22,silk:45,porcelain:55,salt:16,wine:26,arom:60,fish:4,game:7,stock:20,copper:14,iron:10,gold:90,horse:40,jade:130,silver:70,herbs:55};
+export const GOODS=['logs','stone','clay','water','rice','leaves','mulb','cocoon','planks','tiles','tea','silk','porcelain','salt','wine','arom','fish','game','stock','copper','iron','gold','horse','jade','silver','herbs','cart','wheat','soy','greens','lotus','pepper'];
+export const GN={wheat:'Wheat',soy:'Soybeans',greens:'Greens',lotus:'Lotus root',pepper:'Sichuan pepper',cart:'Carts',logs:'Logs',stone:'Stone',clay:'Clay',water:'Water',rice:'Rice',leaves:'Tea leaves',mulb:'Mulberry leaves',cocoon:'Cocoons',planks:'Planks',tiles:'Roof tiles',tea:'Tea bricks',silk:'Silk',porcelain:'Porcelain',salt:'Salt',wine:'Rice wine',arom:'Aromatics',fish:'Fish',game:'Venison',stock:'Livestock',copper:'Copper ore',iron:'Iron ore',gold:'Gold',horse:'Horses',jade:'Raw jade',silver:'Silver ore',herbs:'Mountain herbs'};
+export const BASE={wheat:5,soy:5,greens:3,lotus:7,pepper:12,cart:140,logs:3,stone:4,clay:3,water:1,rice:6,leaves:5,mulb:3,cocoon:10,planks:7,tiles:6,tea:22,silk:45,porcelain:55,salt:16,wine:26,arom:60,fish:4,game:7,stock:20,copper:14,iron:10,gold:90,horse:40,jade:130,silver:70,herbs:55};
 export const EXPORTS=['fish','game','stock','copper','iron','gold','rice','tea','silk','porcelain','salt','wine','planks'];
 export const MARKETG=['fish','game','rice','tea','salt','silk','wine'];
 // kind: road, house, gather (walks out), farm (works on site), make (refines), store, service
@@ -20,10 +20,15 @@ export const B={
  clay:{sz:[2,2],n:'Clay pit',c:20,mat:{logs:1},w:2,kind:'farm',out:'clay',rate:4,d:'Digs clay. Must touch a river or canal.'},
  well:{n:'Well',c:20,mat:{stone:2},w:1,kind:'farm',out:'water',rate:6,d:'Draws water for the brewery.'},
  paddy:{n:'Rice paddy',c:20,w:2,kind:'farm',out:'rice',rate:3,seas:'rice',d:'Grows rice, ripest in autumn. Must touch a river or canal.'},
+ wheat:{n:'Wheat field',c:15,w:1,kind:'farm',out:'wheat',rate:3,seas:'wheat',d:'Winter wheat, cut in early summer. Flour for noodles, dumplings and steamed cakes.'},
+ soy:{n:'Soybean field',c:15,w:1,kind:'farm',out:'soy',rate:3,seas:'soy',d:'Soybeans for tofu and sauce. Harvested in autumn.'},
+ greens:{n:'Vegetable plot',c:10,w:1,kind:'farm',out:'greens',rate:4,d:'Cabbage, mustard greens and scallions, picked all year.'},
+ lotus:{n:'Lotus pond',c:25,w:1,kind:'farm',out:'lotus',rate:2,seas:'lotus',d:'Lotus root dug in late summer and autumn. Must touch a river or canal.'},
+ pepper:{n:'Sichuan pepper grove',c:30,w:1,kind:'farm',out:'pepper',rate:2,seas:'pepper',d:'Prickly ash bushes whose husks numb the tongue. Picked in autumn. Grows best on hills.'},
  tea:{n:'Tea terrace',c:25,w:2,kind:'farm',out:'leaves',rate:3,seas:'tea',d:'Tea leaves are picked in spring. Only on hills.'},
  mulberry:{n:'Mulberry grove',c:25,w:1,kind:'farm',out:'mulb',rate:4,d:'Leaves to feed silkworms.'},
  fishery:{sz:[2,2],n:'Fishery',c:20,mat:{logs:2},w:2,kind:'farm',out:'fish',rate:4,d:'Nets and cormorant boats. Must touch a river, canal or the sea. Fish feeds houses when rice runs short.'},
- hunter:{sz:[2,2],n:"Hunter's lodge",c:25,mat:{logs:2},w:1,kind:'gather',find:'woods',out:'game',rate:3,d:'Hunts deer and boar in the forest within 4 tiles. More forest, more game. Venison feeds houses too.'},
+ hunter:{sz:[2,2],n:"Hunter's lodge",c:25,mat:{logs:2},w:1,kind:'gather',find:'woods',out:'game',rate:3,d:'Can stand anywhere. The hunter ventures out to the woods anywhere in town, stalks deer and boar and brings back the kill. Venison feeds houses too.'},
  cartwright:{sz:[2,2],n:'Cartwright',c:60,mat:{logs:3,planks:2},w:2,kind:'make',in:{planks:3,horse:1},out:'cart',rate:1,d:'Builds two-wheeled horse carts from planks and a horse. Each cart lets you haul 20 more loads on the road.'},
  ranch:{n:'Pasture',c:30,mat:{logs:3},sz:[2,2],w:2,kind:'farm',out:'stock',rate:2,d:'Oxen and sheep. Best on open meadow (flowered grass). Livestock sells well to horse traders.'},
  mine:{sz:[2,2],n:'Mine',c:60,mat:{logs:3,stone:2},w:3,kind:'farm',out:'copper',rate:2,d:'Digs the ore vein it touches: copper, iron, or rarely gold. Can sit on a hillside. Look for glinting rock.'},
@@ -54,9 +59,9 @@ export const B={
  yamen:{n:'Yamen',sz:[5,4],kind:'store',cap:60,enter:1,d:'Your office and the first storehouse. Walk inside to hear petitions and hire yamen soldiers.'},
  bull:{n:'Clear',c:2,d:'Remove a building, road, dug canal, or fell a forest by hand.'}
 };
-export const TOOLS=['road','mpath','canal','house','manor','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','tea','mulberry','saw','cartwright','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','garrison','escort','teahouse','jiulou','qinglou','den','wharf','port','exchange','academy','bull'];
+export const TOOLS=['road','mpath','canal','house','manor','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry','saw','cartwright','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','garrison','escort','teahouse','jiulou','qinglou','den','wharf','port','exchange','academy','bull'];
 export const RATE=[0,.15,.3,.5],CAP=[0,10,22,40];
-export const SEAS={rice:[0,0,.3,.6,.9,1.1,1.3,1.6,2.2,2,.6,0],tea:[0,.4,1.6,2,1.6,1,.8,.6,.4,.2,0,0]};
+export const SEAS={wheat:[0,0,.2,.6,1.4,2.4,1.2,.2,0,0,0,0],soy:[0,0,0,0,.3,.6,.9,1.4,2,1.6,.4,0],lotus:[0,0,0,0,.2,.6,1.4,2,2,1.2,.2,0],pepper:[0,0,0,0,0,.3,.8,1.4,2.2,1.6,.4,0],rice:[0,0,.3,.6,.9,1.1,1.3,1.6,2.2,2,.6,0],tea:[0,.4,1.6,2,1.6,1,.8,.6,.4,.2,0,0]};
 export const SEASON=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'];
 export const MONTH_S=80; // seconds per month at 1x (4x button = old pace)
 

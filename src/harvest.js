@@ -14,6 +14,7 @@ export default class Harvest{
  // a gatherer at work on a tree or rock: blows, chips and sounds until the job is done
  work(b,at){const sc=this.sc;if(S.visiting)return;const x=at[0]*T+16,y=at[1]*T+24;const g=B_OUT(b);let n=0;const ev=sc.time.addEvent({delay:650,loop:true,callback:()=>{if(++n>14||!S.town.bl[b.id]){ev.remove();return}const cam=sc.cameras.main.worldView;if(cam.contains(x,y)){harvestSfx(g);this.bits(x,y-4,g=='stone'?'pick_ax':'dig',g)}}})}
  play(b,g,spot,dur){const sc=this.sc;if(S.visiting)return;
+  if(spot&&g=='game'){const cam=sc.cameras.main.worldView;if(cam.contains(spot[0]*T,spot[1]*T))return this.hunt({x:spot[0],y:spot[1]-1,w:1,h:1},g);return}
   if(spot){const cam=sc.cameras.main.worldView;const x=spot[0]*T+16,y=spot[1]*T+24;if(cam.contains(x,y))harvestSfx(g);this.bits(x,y,g=='stone'?'pick_ax':'dig',g);const ic=sc.add.image(x,y-20,'i_'+g).setDepth(9000);sc.tweens.add({targets:ic,y:y-40,alpha:0,duration:900,onComplete:()=>ic.destroy()});return}
   if(!sc.vis||!sc.vis[b.id])return;harvestSfx(g);if(this.live.length>8)return;const k=KIND[g]||'pick_ax';
   const cx=(b.x+Math.random()*b.w)*T,cy=(b.y+.4+Math.random()*(b.h-.4))*T+20;

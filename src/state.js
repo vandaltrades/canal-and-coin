@@ -10,7 +10,7 @@ const SEAS=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summ
 export function slotMeta(i){try{const m=JSON.parse(localStorage.getItem(KEY+'-slot'+i+'-meta'));return m||null}catch(e){return null}}
 export function saveSlot(i,info){try{localStorage.setItem(KEY+'-slot'+i,JSON.stringify(S));localStorage.setItem(KEY+'-slot'+i+'-meta',JSON.stringify({path:S.path,y:S.y,when:SEAS[S.m]+' '+S.y,coin:Math.floor(S.coin),saved:Date.now(),...info}));save();return true}catch(e){return false}}
 // loading copies the slot over the autosave and reloads the page, so every system starts clean from it
-export function loadSlot(i){try{const raw=localStorage.getItem(KEY+'-slot'+i);if(!raw)return false;const s=JSON.parse(raw);if(!s||!s.town||s.v!=4)return false;localStorage.setItem(KEY,raw);sessionStorage.setItem('cc-autoload','1');location.reload();return true}catch(e){return false}}
+export function loadSlot(i){try{const raw=localStorage.getItem(KEY+'-slot'+i);if(!raw)return false;const s=JSON.parse(raw);if(!s||!s.town||s.v!=4)return false;localStorage.setItem(KEY,raw);return load()}catch(e){return false}}
 export function deleteSlot(i){localStorage.removeItem(KEY+'-slot'+i);localStorage.removeItem(KEY+'-slot'+i+'-meta')}
 export function log(s){const M=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'];S.log.unshift(M[S.m]+' '+S.y+': '+s);S.log.length=Math.min(S.log.length,60)}
 export const bus={};// simple events: bus.on(name,fn), bus.emit(name,...)

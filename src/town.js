@@ -82,11 +82,10 @@ export function why(k,x,y){if(S.visiting)return'You can only build in your own t
   else if(k=='canal'){if(c.road)return'There is a road here';if(c.t!='G'&&c.t!='B')return'Dig canals in open ground'}
   else{if(c.road)return'There is a road here';if(k=='mine'&&c.t=='H'){}else if(k=='tea'){if(c.t!='H')return'Tea grows only on hills'}else if(c.t!='G'&&c.t!='B')return c.t=='H'?'Hills are for tea and quarries':c.t=='F'?'Clear the forest first':c.t=='K'?'Rocky ground: build a quarry beside it':'Needs dry ground'}}
  const fake={x,y,w,h};
- if(k=='paddy'||k=='clay'||k=='wharf'){if(!adjT(fake,isW))return'Must touch a river or canal'}
+ if(k=='paddy'||k=='clay'||k=='wharf'||k=='lotus'){if(!adjT(fake,isW))return'Must touch a river or canal'}
  if(k=='saltw'||k=='port'){if(!adjT(fake,c=>c.t=='S'))return'Must touch the sea'}
  if(k=='fishery'&&!adjT(fake,c=>isW(c)||c.t=='S'))return'Must touch a river, canal or the sea';
  if(k=='mine'&&!oreBeside(fake))return'Must touch an ore vein (glinting rock)';
- if(k=='hunter'){let n=0;for(let j=y-4;j<=y+4;j++)for(let i=x-4;i<=x+4;i++){const c=at(i,j);if(c&&c.t=='F')n++}if(n<4)return'Needs forest within 4 tiles'}
  if(k=='quarry'&&!adjT(fake,c=>(c.t=='H'||c.t=='K')&&!c.wild))return'Must touch a hill or rocky ground';
  const price=k=='road'&&isW(at(x,y))?Math.round(25*(1+S.infl)):cost(k);if(S.coin<price)return'Not enough cash ('+price+')';return''}
 export function place(k,x,y){const e=why(k,x,y);if(e)return e;const c=at(x,y);
@@ -152,6 +151,8 @@ const bd=(a,b)=>Math.hypot(a.tx-b.x,a.ty-b.y);
 
 // ---------- builders: hired people who walk to sites and raise them once materials are in ----------
 export const builders=[];
+// a save loaded in place (no page reload): forget the walkers of the previous game
+export function resetRuntime(){porters.length=0;builders.length=0;for(const k in gatherers)delete gatherers[k]}
 export const crewSize=()=>(S.crew??2)+YM.corveeCrew()+Object.values(S.people||{}).filter(p=>p.hired=='builder').length;
 const ready=b=>{const j=b.site||b.upg;return j&&Object.keys(j.need).every(g=>(j.have[g]||0)>=j.need[g])};
 export const jobOf=b=>b.site||b.upg;
