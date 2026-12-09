@@ -12,12 +12,14 @@ const shade=(c,f)=>{const n=parseInt(c.slice(1),16);const ch=k=>Math.max(0,Math.
 //     armor, beizi:color, belt, pole, weapon:'spear'|'saber'|'staff', fan, purse, jade, basket}
 export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],hr=o.hair||'#2a1a10',hrl=shade(hr,1.7),rb=o.robe,rbd=shade(rb,.7),rbl=shade(rb,1.2),tr=o.trim||shade(rb,.55),lg=o.legs||'#3a2a20',len=o.len||'knee';
  // Slim proportions: about 1.3 tiles tall, head under a third of the height, narrow shoulders, long legs.
- const draw=(dir,f)=>mk(32,50,(D)=>{const X=4,Y=5;const st=f=='i'?0:[1,0,-1,0][f],oy=f=='i'||f%2==0?0:-1,side=dir=='side',back=dir=='up';
-  const r=(x,y,w,h,c)=>D.r(x+X,y+oy+Y,w,h,c),p=(x,y,c)=>D.p(x+X,y+oy+Y,c),rl=(x,y,w,h,c)=>D.r(x+X,y+Y,w,h,c),pl=(x,y,c)=>D.p(x+X,y+Y,c);D.el(16,41+Y,6,2,'rgba(0,0,0,.26)');
+ const draw=(dir,f)=>mk(32,50,(D)=>{const X=4,Y=8;const st=f=='i'?0:[1,0,-1,0][f],oy=f=='i'||f%2==0?0:-1,side=dir=='side',back=dir=='up';
+  const r=(x,y,w,h,c)=>D.r(x+X,y+oy+Y,w,h,c),p=(x,y,c)=>D.p(x+X,y+oy+Y,c),rl=(x,y,w,h,c)=>D.r(x+X,y+Y,w,h,c),pl=(x,y,c)=>D.p(x+X,y+Y,c);D.el(16,38+Y,6,2,'rgba(0,0,0,.26)');
   // ---- legs and feet (not bobbing) ----
-  const hem=len=='long'?36:len=='knee'?31:26;const shoe='#1d140e',lgd=shade(lg,.75);
-  if(side){const a=10+st*2,b=12-st*2;if(hem<36){rl(b,hem,2,40-hem,lgd);rl(a,hem,2,40-hem,lg)}rl(a,40,3,1,shoe);rl(b,40,3,1,shoe);rl(a,39,2,1,shoe);rl(b,39,2,1,shoe)}
-  else{const la=st>0?1:0,ra=st<0?1:0;if(hem<36){rl(9,hem,2,40-hem-la,lg);rl(13,hem,2,40-hem-ra,lg);rl(10,hem,1,40-hem-la,lgd);rl(14,hem,1,40-hem-ra,lgd)}rl(9,40-la,2,1,shoe);rl(13,40-ra,2,1,shoe);rl(9,39-la,2,1,shoe);rl(13,39-ra,2,1,shoe)}
+  const hem=len=='long'?35:len=='knee'?30:26;const shoe=o.boots||'#1d140e',lgd=shade(lg,.75);
+  if(side){const a=10+st*2,b=12-st*2;rl(b,hem-1,2,37-hem,lgd);rl(a,hem-1,2,37-hem,lg);rl(a,37,3,1,shoe);rl(b,37,3,1,shoe);rl(a,36,2,1,shoe);rl(b,36,2,1,shoe);if(o.boots){rl(a,34,2,2,shoe);rl(b,34,2,2,shoe)}}
+  else{const la=st>0?1:0,ra=st<0?1:0;rl(9,hem-1,2,37-hem-la,lg);rl(13,hem-1,2,37-hem-ra,lg);rl(10,hem-1,1,37-hem-la,lgd);rl(14,hem-1,1,37-hem-ra,lgd);rl(9,37-la,2,1,shoe);rl(13,37-ra,2,1,shoe);rl(9,36-la,2,1,shoe);rl(13,36-ra,2,1,shoe);if(o.boots){rl(9,34-la,2,2,shoe);rl(13,34-ra,2,2,shoe)}}
+  // ---- cape (behind) ----
+  if(o.cape){const cp=o.cape,cpd=shade(cp,.7);if(back){r(6,14,12,hem-12,cp);r(6,14,12,1,shade(cp,1.2));r(16,14,2,hem-12,cpd)}else if(side){r(7,14,3,hem-13,cpd)}else{r(6,14,2,hem-14,cpd);r(16,14,2,hem-14,cpd);r(6,hem-1,2,1,shade(cp,.5));r(16,hem-1,2,1,shade(cp,.5))}}
   // ---- robe / jacket body ----
   r(8,14,8,hem-14,rb);if(len!='short')r(7,21,10,hem-21,rb);if(len=='long'){r(6,29,12,hem-29,rb);r(6,hem-1,12,1,rbd)}
   r(15,14,1,hem-14,rbd);if(len!='short')r(16,21,1,hem-21,rbd);r(8,15,1,hem-16,rbl);r(7,hem-1,10,1,rbd);r(8,14,8,1,rbl);
@@ -25,10 +27,10 @@ export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],
   if(o.beizi&&!back){const bz=o.beizi;r(7,15,2,hem-16,bz);r(15,15,2,hem-16,bz);r(9,15,1,hem-16,shade(bz,.6));r(14,15,1,hem-16,shade(bz,.6))}
   if(!back&&!side){if(o.round){r(10,14,4,1,tr);p(10,15,tr);p(13,15,tr)}else{p(10,14,tr);p(11,15,tr);p(12,16,tr);p(13,15,tr);p(14,14,tr)}}
   if(o.belt||o.round){r(8,21,8,1,o.beltc||'#2a1a10');if(len!='short')r(7,21,1,1,o.beltc||'#2a1a10');if(o.jade&&!back){p(10,22,'#7fc8a0');p(10,23,'#5aa880')}if(o.purse){r(13,22,2,3,'#8a5a32');p(13,22,'#e0a63a')}}
-  if(o.armor){const s1='#9aa2aa',s2='#6a7078',s3='#c8ccd0';for(let yy=14;yy<22;yy+=2)for(let xx=8;xx<16;xx+=2){p(xx+(yy%4?1:0),yy,s1);p(xx+(yy%4?1:0),yy+1,s2)}r(8,14,8,1,s3);
+  if(o.armor){const G=o.armor=='gold',s1=G?'#e0b040':o.armor=='leather'?'#8a5a32':'#9aa2aa',s2=G?'#a07818':o.armor=='leather'?'#5a3a22':'#6a7078',s3=G?'#fff0a0':o.armor=='leather'?'#b07848':'#c8ccd0';for(let yy=14;yy<22;yy+=2)for(let xx=8;xx<16;xx+=2){p(xx+(yy%4?1:0),yy,s1);p(xx+(yy%4?1:0),yy+1,s2)}r(8,14,8,1,s3);
    r(6,14,3,3,s2);r(15,14,3,3,s2);r(6,14,3,1,s3);r(15,14,3,1,s3);r(8,22,8,1,'#5a3a22');r(8,23,8,3,shade(rb,.9));for(let xx=8;xx<16;xx+=2)p(xx,24,s1)}
   // ---- arms (swing opposite the legs) ----
-  if(side){const ax=11+st*-2;r(ax,15,3,7,rbd);r(ax,15,1,7,rb);r(ax,22,3,2,sk)}else{const al=-st,ar=st;r(6,15+al,2,7,o.armor?'#6a7078':rb);r(16,15+ar,2,7,o.armor?'#5a6068':rbd);r(6,22+al,2,2,sk);r(16,22+ar,2,2,skd)}
+  if(side){const ax=11+st*-2;r(ax,15,3,7,rbd);r(ax,15,1,7,rb);r(ax,22,3,2,sk)}else{const al=-st,ar=st;r(6,15+al,2,7,o.armor&&o.armor!='leather'?(o.armor=='gold'?'#a07818':'#6a7078'):rb);r(16,15+ar,2,7,o.armor&&o.armor!='leather'?(o.armor=='gold'?'#806010':'#5a6068'):rbd);r(6,22+al,2,2,sk);r(16,22+ar,2,2,skd)}
   // ---- head ----
   const fs=o.face||'round',bald=o.style=='bald';
   r(10,13,4,1,skd);
@@ -56,15 +58,17 @@ export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],
   if(h=='jin'){r(7,0,10,5,'#2f3a4a');r(8,-1,8,1,'#2f3a4a');r(7,4,10,1,'#1f2a3a');if(back)r(11,5,2,5,'#2f3a4a')}
   if(h=='helm'){const s1='#9aa2aa',s2='#6a7078';r(7,-1,10,5,s1);r(8,-2,8,1,'#c8ccd0');r(7,3,10,1,s2);r(11,-5,2,3,'#c2412d');p(10,-4,'#c2412d');
    for(let yy=4;yy<12;yy+=2){if(back){r(7,yy,10,1,s2);r(7,yy+1,10,1,s1)}else{r(6,yy,2,1,s2);r(16,yy,2,1,s2);r(6,yy+1,2,1,s1);r(16,yy+1,2,1,s1)}}}
+  if(h=='helmg'||h=='helmw'){const s1='#e0b040',s2='#a07818';r(7,-1,10,5,s1);r(8,-2,8,1,'#fff0a0');r(7,3,10,1,s2);r(11,-7,2,6,'#c2412d');p(10,-6,'#e0563a');p(13,-5,'#a8301f');p(11,-8,'#e0563a');if(h=='helmw'&&!back){r(3,-1,4,1,s1);r(2,-2,3,1,s1);p(1,-3,'#fff0a0');r(17,-1,4,1,s1);r(19,-2,3,1,s1);p(22,-3,'#fff0a0')}
+   for(let yy=4;yy<12;yy+=2){if(back){r(7,yy,10,1,s2);r(7,yy+1,10,1,s1)}else{r(6,yy,2,1,s2);r(16,yy,2,1,s2);r(6,yy+1,2,1,s1);r(16,yy+1,2,1,s1)}}}
   if(h=='bamboo'){r(2,3,20,2,'#d8c38a');r(4,2,16,1,'#e8d49a');r(7,0,10,2,'#e8d49a');r(10,-1,4,1,'#f0e0b0');r(2,4,20,1,'#a89060');for(let x=4;x<21;x+=3)p(x,2,'#c0a870')}
   if(h=='band'){r(7,4,10,1,'#c2412d');if(back)r(11,5,1,4,'#c2412d');else p(6,5,'#c2412d')}
   if(h=='fur'){r(6,-1,12,5,'#8a6a48');r(7,-1,10,1,'#a88a68');for(let x=7;x<17;x+=2)p(x,3,'#6a4a30');r(5,3,2,6,'#8a6a48');r(17,3,2,6,'#8a6a48');if(back)r(11,4,2,10,'#2a1a10')}
   // ---- carried things ----
   if(o.pole){r(-2,14,28,1,'#8a5a32');r(-2,15,5,5,'#a5703f');r(21,15,5,5,'#a5703f');r(-2,15,5,1,'#c8a070');r(21,15,5,1,'#c8a070');r(0,13,1,2,'#6b4430');r(23,13,1,2,'#6b4430')}
   if(o.basket&&!back){r(2,20,4,4,'#c9a860');r(2,20,4,1,'#e2c682');p(3,19,'#8a6a40')}
-  if(o.weapon=='spear'){r(20,-1,1,41,'#6b4430');r(19,-4,3,3,'#c8ccd0');p(20,-5,'#e8ecf0');r(19,-1,3,2,'#c2412d')}
+  if(o.weapon=='spear'){r(20,-1,1,38,'#6b4430');r(19,-4,3,3,'#c8ccd0');p(20,-5,'#e8ecf0');r(19,-1,3,2,'#c2412d')}
   if(o.tool=='hammer'){r(19,15+(st>0?-2:0),1,9,'#8a5a32');r(18,14+(st>0?-2:0),3,2,'#6a7078')}
-  if(o.weapon=='saber'){r(19,15,1,12,'#c8ccd0');r(18,25,3,1,'#6b4430')}if(o.weapon=='staff')r(20,2,1,38,'#8a5a32');
+  if(o.weapon=='saber'){r(19,15,1,12,'#c8ccd0');r(18,25,3,1,'#6b4430')}if(o.weapon=='staff')r(20,2,1,35,'#8a5a32');if(o.sheath&&!back){r(side?7:5,21,1,9,'#2a1a10');p(side?7:5,20,'#e0a63a');r(side?6:4,22,3,1,'#c8a050')}if(o.baton&&!back){r(side?15:17,17,1,6,'#e0a63a');p(side?15:17,16,'#fff0a0');p(side?15:17,23,'#c2412d')}if(o.sash&&!back&&!side){p(9,15,o.sash);p(10,16,o.sash);p(11,17,o.sash);p(12,18,o.sash);p(13,19,o.sash);p(14,20,o.sash)}
   if(o.fan&&!back){r(17,19+(-st>0?1:0),4,3,'#f4ecd0');p(18,20,'#3b5590');p(20,21,'#8a5a32')}
   if(o.abacus&&!back){r(1,18,5,4,'#6b4430');r(2,19,3,2,'#3a2a1c');p(2,19,'#e0a63a');p(4,20,'#e0a63a')}},1);
  for(const dir of['down','up','side']){for(let f=0;f<4;f++)F[dir+f]=draw(dir,f);F[dir+'i']=draw(dir,'i')}return F}
@@ -75,7 +79,16 @@ const FOLK=[{robe:'#d8ccb0',legs:'#5a4a3a',len:'short',hat:'bamboo',belt:1},{rob
  {robe:'#e8dcc4',beizi:'#b8463a',len:'long',style:'twin',hair:'#3a2418',skin:1},{robe:'#8a6a4a',len:'knee',hat:'soft',belt:1},{robe:'#a89a7a',len:'short',hat:'band',skin:2,legs:'#4a3a2a',belt:1},{robe:'#5f7f8a',len:'knee',hat:'jin',round:1}];
 FOLK.forEach((o,i)=>{PEOPLE['folk'+i]=chibi(o);PEOPLE['porter'+i]=chibi({...o,len:'short',beizi:null,pole:1,hat:i%2?'bamboo':'band',style:'top',belt:1})});
 PEOPLE.hero_wen=chibi({robe:'#4a6a9a',round:1,len:'long',hat:'futou',fan:1,jade:1,beltc:'#2a1a10'});// scholar-official: round-collar robe, winged futou
-PEOPLE.hero_wu=chibi({robe:'#a8352a',len:'knee',hat:'helm',weapon:'spear',armor:1,skin:1,legs:'#4a2a20'});// lamellar over a red padded robe
+PEOPLE.hero_wu=chibi({robe:'#a8352a',len:'knee',hat:'jin',sheath:1,armor:'leather',skin:1,legs:'#4a2a20',boots:'#2a1a10'});
+// the soldier hero's dress follows his rank: from militia captain in a leather jerkin to grand marshal in gilt armour and a phoenix-winged helm
+export const WU_LOOKS=[
+ {robe:'#a8352a',len:'knee',hat:'jin',sheath:1,armor:'leather',skin:1,legs:'#4a2a20',boots:'#2a1a10',sash:'#e0a63a'},// militia captain
+ {robe:'#a8352a',len:'knee',hat:'soft',sheath:1,armor:1,skin:1,legs:'#4a2a20',boots:'#2a1a10',cape:'#7a2420'},// commandant
+ {robe:'#a8352a',len:'knee',hat:'helm',sheath:1,armor:1,skin:1,legs:'#3a2418',boots:'#1d140e',cape:'#b8342a',baton:1},// garrison commander
+ {robe:'#5a3a7a',len:'knee',hat:'helmg',sheath:1,armor:'gold',skin:1,legs:'#2a1a20',boots:'#1d140e',cape:'#b8342a',baton:1},// military governor
+ {robe:'#5a3a7a',len:'long',hat:'helmw',sheath:1,armor:'gold',skin:1,legs:'#2a1a20',boots:'#1d140e',cape:'#1d1d2a',baton:1,beard:'mustache'}];// grand marshal
+WU_LOOKS.forEach((o,i)=>{PEOPLE['hero_wu'+i]=chibi(o)});
+export const heroKey=S=>S.path=='wu'?'hero_wu'+Math.max(0,Math.min(4,S.rank||0)):'hero_'+S.path;
 PEOPLE.hero_fu=chibi({robe:'#7a5a3a',beizi:'#a8823a',len:'knee',hat:'soft',purse:1,abacus:1,belt:1,legs:'#3a2a20'});// merchant: soft-tailed cap, purse, abacus
 PEOPLE.soldier=chibi({robe:'#a8352a',len:'knee',hat:'helm',weapon:'spear',armor:1,legs:'#4a2a20'});
 PEOPLE.escort=chibi({robe:'#c8a040',len:'short',hat:'band',weapon:'saber',skin:1,belt:1,legs:'#3a2a20'});

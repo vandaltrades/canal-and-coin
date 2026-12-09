@@ -6,7 +6,7 @@ import {SP,seasonOf,T} from '../art.js';
 import {RT,rat,passable,realmPath,pathDays,hero,heroPos,bands,cleared,blockedWhy} from '../realm.js';
 import {ui} from '../ui.js';
 import {realmStart,realmStep,realmFlush,realmReady} from '../painter.js';
-import {face} from '../chars.js';
+import {face,heroKey} from '../chars.js';
 import * as CV from '../convoy.js';
 import * as TR from '../ruins.js';
 
@@ -14,7 +14,7 @@ export default class RealmScene extends Phaser.Scene{
  constructor(){super('realm')}
  create(){this.dead=0;this.events.once('shutdown',()=>{this.dead=1});this.ground=realmStart(this.textures);realmStep(350);realmFlush();this.wf=0;this.season=-1;this.over={};this.bandSpr=new Map();
   this.waterL=this.add.tileSprite(0,0,RW*T,RH*T,'water').setOrigin(0).setDepth(-2);this.add.image(0,0,'rground').setOrigin(0).setDepth(0);this.cameras.main.setBounds(0,0,RW*T,RH*T);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
-  this.heroC=this.add.container(0,0);this.heroS=this.add.image(0,0,'c_hero_'+S.path+'_down0').setOrigin(.5,1);this.heroC.add(this.heroS);this.follow=[];for(let i=0;i<3;i++)this.follow.push(this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1).setVisible(false));
+  this.heroC=this.add.container(0,0);this.heroS=this.add.image(0,0,'c_'+heroKey(S)+'_down0').setOrigin(.5,1);this.heroC.add(this.heroS);this.follow=[];for(let i=0;i<3;i++)this.follow.push(this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1).setVisible(false));
   this.dest=this.add.rectangle(0,0,T,T).setStrokeStyle(2,0xe0a63a).setOrigin(0).setDepth(9e5).setVisible(false);
   this.label=this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'11px',color:'#fff',backgroundColor:'rgba(43,27,20,.85)',padding:{x:4,y:2}}).setDepth(9e5+1).setVisible(false).setResolution(3);
   this.redraw();this.cameras.main.startFollow(this.heroC,true,.12,.12);
@@ -45,7 +45,7 @@ export default class RealmScene extends Phaser.Scene{
     const[x,y,dx,dy]=CV.where(c),px=x*T+16,py=y*T+28;const fr=face('horsemerch',dx||1,dy,true,time);s.m.setTexture(fr.k).setFlipX(fr.flip).setPosition(px+(dx<0?6:-6),py).setDepth(py+1);s.h.setTexture('l_horse'+(Math.floor(time/250)%2)).setFlipX(dx<0).setPosition(px+(dx<0?-8:8),py).setDepth(py);s.f.setText(c.st=='out'?'to '+TOWNS.find(t=>t.id==c.to).n:'home').setPosition(px,py-40).setDepth(9e5)}
    for(const[id,s]of this.cvSpr)if(!live.has(id)){s.m.destroy();s.h.destroy();s.f.destroy();this.cvSpr.delete(id)}}
   if(!hero.path.length)this.dest.setVisible(false);
-  const[hx,hy]=heroPos();const px=hx*T+16,py=hy*T+28;this.heroC.setPosition(Math.round(px),Math.round(py)).setDepth(py+70);{const nx=hero.path[0];const fr=face('hero_'+S.path,nx?nx[0]-S.hero.rx:0,nx?nx[1]-S.hero.ry:1,hero.path.length>0,time);this.heroS.setTexture(fr.k).setFlipX(fr.flip)}
+  const[hx,hy]=heroPos();const px=hx*T+16,py=hy*T+28;this.heroC.setPosition(Math.round(px),Math.round(py)).setDepth(py+70);{const nx=hero.path[0];const fr=face(heroKey(S),nx?nx[0]-S.hero.rx:0,nx?nx[1]-S.hero.ry:1,hero.path.length>0,time);this.heroS.setTexture(fr.k).setFlipX(fr.flip)}
   const nf=Math.min(3,Math.ceil((S.party.yamen+S.party.biaoju+S.party.merc+S.party.army)/12));this.follow.forEach((f,i)=>{f.setVisible(i<nf);f.setPosition(Math.round(px-(i+1)*9*(hero.dir||1)),Math.round(py-2+(i%2)*4)).setDepth(py);{const fr=face('soldier',hero.dir||1,0,hero.path.length>0,time+i*70);f.setTexture(fr.k).setFlipX(fr.flip)}});
   for(const[b,s]of this.bandSpr)if(!bands.includes(b)){s.destroy();this.bandSpr.delete(b)}
   for(const b of bands){let s=this.bandSpr.get(b);if(!s){s=this.add.image(0,0,'sp_'+b.k).setOrigin(.5,1);this.bandSpr.set(b,s)}const ppl={jin:'jinfoot',bandit:'bandit'}[b.k];if(ppl){const fr=face(ppl,b.tx-b.x||1,b.ty-b.y,true,time);s.setTexture(fr.k).setFlipX(fr.flip)}const x=(b.x+(b.tx-b.x)*b.t)*T+16,y=(b.y+(b.ty-b.y)*b.t)*T+28;s.setPosition(Math.round(x),Math.round(y)).setDepth(y);if(!ppl)s.setFlipX((b.dir||1)<0)}}
