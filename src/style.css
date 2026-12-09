@@ -183,3 +183,5 @@ aside{background:var(--parch);margin:6px;border-radius:6px;width:340px}
 #top .chip.home{background:none;border:0;padding:0 2px 0 6px;font-weight:800;color:#fde3a8;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
 #top .chip.away{background:rgba(58,90,138,.7);border-color:#9ab8e0}
 .stars{color:#c08a1a;letter-spacing:1px}.item.eq{background:#f6e3b0;border-radius:4px;padding:2px 4px}
+#duelcv{display:block;width:720px;max-width:100%;height:auto;image-rendering:pixelated;border:3px solid #5c2d12;border-radius:4px;margin:6px auto}
+.duelbtns{justify-content:center}.duellog{font-size:12px;opacity:.85;min-height:60px}.duellog div:first-child{font-weight:700;opacity:1}

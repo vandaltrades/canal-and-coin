@@ -305,6 +305,9 @@ BLD.mulberry=mk(48,48,d=>{const{r,p}=d;for(let k=0;k<3;k++){const x=8+k*15;d.el(
 for(const n of[1,2,3,4,5]){const w=n*32;BLD['site'+n]=mk(w,40,d=>{const{r,p}=d;r(2,10,w-4,28,'#b8a27a');for(let x=4;x<w-4;x+=6)p(x,20+(x%4),'#a08a62');r(4,32,w-8,4,C.stone);r(4,32,w-8,1,C.stoneL);
  for(const x of[2,w-4]){r(x,6,2,30,C.wood);p(x,5,C.woodL)}r(2,8,w-2,1,'#d8c38a');r(2,34,w-2,1,'#d8c38a');for(let x=8;x<w-8;x+=10)r(x,14,1,18,'rgba(107,68,48,.5)')},1)}
 // tile kiln: a beehive kiln of brick, stacks of grey tiles drying and fired
+// martial hall: wooden dummy, weapon rack, a drum on a stand
+BLD.wuguan=shop({bw:22,props:(d,W,H)=>{const{r,p}=d;r(10,H-24,3,20,'#8a5a32');r(6,H-20,11,2,'#a5703f');r(7,H-14,9,2,'#a5703f');d.el(11,H-26,3,3,'#8a5a32');
+ for(let x=30;x<46;x+=4){r(x,H-26,1,20,'#7a5230');p(x,H-27,'#d8dce4')}r(28,H-24,20,1,'#6b4430');r(28,H-10,20,1,'#6b4430');d.el(55,H-14,6,6,'#8a2a1a');d.el(55,H-14,4,4,'#e8d8b0');r(52,H-8,1,6,'#6b4430');r(58,H-8,1,6,'#6b4430')}});
 // clan temple: a small hall with ancestral tablets on an altar, incense smoke and paper lanterns
 BLD.clanhall=shop({bw:20,props:(d,W,H)=>{const{r,p}=d;r(20,H-14,24,8,'#8a2a1a');r(20,H-14,24,1,'#b8443a');for(let x=23;x<42;x+=4){r(x,H-20,2,6,'#2a1a10');p(x,H-21,'#e0b040')}d.el(32,H-5,4,2,'#6b4430');r(31,H-12,1,6,'#d8d0c0');p(31,H-14,'#c8c0b0');p(32,H-16,'#c8c0b0');
  for(const x of[8,56]){d.el(x,H-26,3,4,'#d8443a');p(x,H-27,'#f8a070');r(x,H-30,1,2,'#3a2418')}}});
