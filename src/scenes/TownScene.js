@@ -5,7 +5,7 @@ import {wallPlan,WALLS} from '../town.js';
 import {active,questTick,offerFor} from '../quests.js';
 import Phaser from 'phaser';
 import {S,bus,log} from '../state.js';
-import {B,GOODS} from '../data.js';
+import {B,GOODS,GN} from '../data.js';
 import {SP,BLD,BIG,ITEM,WALK,seasonOf,T,INFOLK} from '../art.js';
 import {W,H,at,isW,bld,blds,done,porters,gatherers,place,why,ZONES,door,builders,jobOf} from '../town.js';
 import {ensureTex,lookOf} from '../villagers.js';
@@ -14,6 +14,8 @@ import {ui} from '../ui.js';
 import {paint,sprinkle,K,vn} from '../ground.js';
 import {face} from '../chars.js';
 import Life from '../life.js';
+import * as FAM from '../family.js';
+const bk=b=>b.k=='manor'?'manor'+Math.min(3,b.l||1):b.k;
 import {SIGNS,PROPS as FRONT} from '../signs.js';
 import {realmStart,realmStep,realmReady} from '../painter.js';
 
@@ -22,7 +24,7 @@ const TC={ref:null,key:-1,regions:[]};bus.on('ground',e=>{if(e&&e.x!=null)TC.reg
 const DRAG={road:1,canal:1,house:1,paddy:1,tea:1,mulberry:1,bull:1};
 export default class TownScene extends Phaser.Scene{
  constructor(){super('town')}
- create(){this.dead=0;this.events.once('shutdown',()=>{this.dead=1});this.leaving=0;this.ground=this.textures.exists('tground')?this.textures.get('tground'):this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};
+ create(){this.dead=0;this.events.once('shutdown',()=>{this.dead=1});this.leaving=0;this.ground=this.textures.exists('tground')?this.textures.get('tground'):this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};this.famS={};
   this.cameras.main.setBounds(-64,-64,W*T+128,H*T+128);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
   this.waterL=this.add.tileSprite(0,0,W*T,H*T,'water').setOrigin(0).setDepth(-2);this.add.image(0,0,'tground').setOrigin(0).setDepth(0);this.props={};this.lastMv=[0,1];
   this.hl=this.add.rectangle(0,0,T,T,0xfff0b4,.35).setOrigin(0).setDepth(9e5).setVisible(false);
@@ -34,7 +36,7 @@ export default class TownScene extends Phaser.Scene{
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
   this.input.on('pointerdown',p=>this.down(p));this.input.on('pointermove',p=>this.move(p));this.input.on('pointerup',p=>this.up(p));
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
-  this.events.once('shutdown',()=>{if(this.raid){this.raid.end();this.raid.destroy();this.raid=null}});this.events.once('shutdown',()=>{if(this.caravan)this.caravan.destroy()});this.offs=[bus.on('caravan',()=>{if(!this.caravan&&!S.visiting)this.caravan=new Caravan(this)}),bus.on('raidTown',en=>{if(!this.raid&&!S.visiting)this.raid=new Raid(this,en)}),bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e);TC.regions=[]}else this.dirty=1}),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];this.events.once('shutdown',()=>{this.offs.forEach(f=>f());this.bSpr=null;this.life&&this.life.destroy();this.pSpr=[];this.gSpr={};this.props={};this.lairs={};this.vis={}});
+  this.events.once('shutdown',()=>{if(this.raid){this.raid.end();this.raid.destroy();this.raid=null}});this.events.once('shutdown',()=>{if(this.caravan)this.caravan.destroy()});this.offs=[bus.on('caravan',()=>{if(!this.caravan&&!S.visiting)this.caravan=new Caravan(this)}),bus.on('raidTown',en=>{if(!this.raid&&!S.visiting)this.raid=new Raid(this,en)}),bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e);TC.regions=[]}else this.dirty=1}),bus.on('pickup',e=>this.fly(e,1)),bus.on('drop',e=>this.fly(e,0)),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];this.events.once('shutdown',()=>{this.offs.forEach(f=>f());this.bSpr=null;this.life&&this.life.destroy();this.pSpr=[];this.gSpr={};this.props={};this.lairs={};this.vis={}});
   bus.emit('scene','town')}
  // ---------- ground ----------
  classOf(x,y){const c=at(x,y);if(!c)return K.grass;if(c.road&&!isW(c)&&c.t!='S')return K.dirt;switch(c.t){case'R':return K.water;case'C':return K.canal;case'S':return K.sea;case'B':return K.sand;case'H':case'K':{const d=this.hd?this.hd[y*W+x]:1;return d>=5?K.mtn:d>=3||c.t=='K'?K.rock:K.hill}}return c.poor?K.north:K.grass}
@@ -61,7 +63,7 @@ export default class TownScene extends Phaser.Scene{
   if(b.site)return'b_site'+Math.min(4,b.w);if(b.k=='house'){const m=(b.x*7+b.y*3)%2?'m':'';return'b_h'+Math.max(1,b.l)+m}
   if(b.k=='paddy'){const st=s==3?'frozen':S.m>=8&&S.m<=9?'ripe':S.m>=2&&S.m<=7?'grow':'fallow';return'b_pd_'+st+s}
   if(b.k=='tea')return'b_tea'+s;if(['kiln','teawk','brew','saltw'].includes(b.k))return'b_'+b.k+(b.working?f:0);return'b_'+b.k}
- finalTex(b){if(BIG[b.k])return'big_'+b.k+'_roof';if(b.k=='house')return'b_h1';const s=b.site;delete b.site;const t=this.texFor(b);b.site=s;return t}
+ finalTex(b){if(BIG[b.k])return'big_'+bk(b)+'_roof';if(b.k=='house')return'b_h1';const s=b.site;delete b.site;const t=this.texFor(b);b.site=s;return t}
  killVis(id){const v=this.vis[id];if(!v)return;for(const k in v)if(v[k]&&v[k].destroy)v[k].destroy();delete this.vis[id]}
  // walls and gates, rebuilt when the town's tier or footprint changes
  syncWalls(){const plan=wallPlan();const key=plan.key||'none';if(this.wallKey==key)return;this.wallKey=key;(this.wallImgs||[]).forEach(i=>i.destroy());this.wallImgs=[];const t=plan.t;
@@ -76,17 +78,33 @@ export default class TownScene extends Phaser.Scene{
  syncAll(){for(const id in this.vis)if(!S.town.bl[id])this.killVis(id);for(const b of blds()){let v=this.vis[b.id];const big=BIG[b.k]&&!b.site;
   if(v&&v.big!==!!big){this.killVis(b.id);v=null}
   if(!v){v=this.vis[b.id]={big:!!big};const bottom=(b.y+b.h)*T;
-   if(big){v.inner=this.add.image(b.x*T,b.y*T,'big_'+b.k+'_in').setOrigin(0).setDepth(1);(INFOLK[b.k]||[]).forEach(([k,fx,fy],i)=>{const fr=face(k,i%2?-1:1,1,false,0);v['in'+i]=this.add.image(b.x*T+fx,b.y*T+fy,fr.k).setOrigin(.5,1).setFlipX(fr.flip).setDepth(b.y*T+fy).setAlpha(0)});v.roof=this.add.image(b.x*T-4,bottom+2,'big_'+b.k+'_roof').setOrigin(0,1).setDepth(bottom+.5)}
+   if(big){v.inner=this.add.image(b.x*T,b.y*T,'big_'+bk(b)+'_in').setOrigin(0).setDepth(1);(INFOLK[b.k]||[]).forEach(([k,fx,fy],i)=>{const fr=face(k,i%2?-1:1,1,false,0);v['in'+i]=this.add.image(b.x*T+fx,b.y*T+fy,fr.k).setOrigin(.5,1).setFlipX(fr.flip).setDepth(b.y*T+fy).setAlpha(0)});v.roof=this.add.image(b.x*T-4,bottom+2,'big_'+bk(b)+'_roof').setOrigin(0,1).setDepth(bottom+.5)}
    else if(b.k=='yard'){v.img=this.add.image(b.x*T,bottom,'b_yard').setOrigin(0,1).setDepth(b.y*T+20)}
    else v.img=this.add.image(b.x*T+b.w*T/2,bottom+(BLD[this.texFor(b).slice(2)]&&BLD[this.texFor(b).slice(2)].height>56?4:0),this.texFor(b)).setOrigin(.5,1).setDepth(bottom);
-   v.pile=this.add.container(0,0).setDepth(bottom+.2);v.sig=''}
+   v.pile=this.add.container(0,0).setDepth(bottom+.2);v.sig='';if(b.k=='warehouse'&&big)v.bay=this.add.container(0,0).setDepth(bottom+1)}
   if(!b.site&&SIGNS[b.k]&&!v.sign){const by=(b.y+b.h)*T,big=BIG[b.k];v.sign=this.add.image((b.x+b.w)*T-12,by+6,'sg_'+b.k).setOrigin(.5,1).setDepth(by+6);
    (b.w>1?FRONT[b.k]||[]:[]).slice(0,1).forEach((k,i)=>{const px=b.x*T+18;v['fp'+i]=this.add.image(px,by+8,'pp_'+k).setOrigin(.5,1).setDepth(by+8)})}
+  if(v.roof&&b.k=='manor'){const t='big_'+bk(b);if(v.roof.texture.key!=t+'_roof'){v.roof.setTexture(t+'_roof');v.inner.setTexture(t+'_in')}}
   if(v.img&&b.k!='yard'){const t=this.texFor(b);if(v.img.texture.key!=t)v.img.setTexture(t)}}
   if(this.season!=seasonOf(S.m))this.redrawAll();this.syncTrees()}
+ // where goods sit on a building, so a porter's load can be seen leaving or arriving there
+ spot(b){const v=this.vis[b.id],bx=b.x*T,by=(b.y+b.h)*T;if(b.k=='warehouse'&&v&&v.bay)return[bx+18,by-8];if(b.k=='yard')return[bx+28,b.y*T+30];if(b.site||b.upg)return[bx+b.w*T/2,by-12];if(B[b.k].out&&!BIG[b.k])return[bx+24,by-12];return[bx+b.w*T/2,by-6]}
+ fly(e,take){if(S.visiting||!e.b||!this.vis[e.b.id])return;const[sx,sy]=this.spot(e.b),px=e.x*T+16,py=e.y*T+12;const from=take?[sx,sy]:[px,py],to=take?[px,py]:[sx,sy];
+  const ic=this.add.image(from[0],from[1],'i_'+e.g).setDepth(9000).setScale(1.5);this.tweens.add({targets:ic,x:to[0],y:to[1],duration:420,ease:'Quad.easeInOut',onUpdate:tw=>{ic.y-=Math.sin(tw.progress*Math.PI)*1.2},onComplete:()=>ic.destroy()});
+  const tx=this.add.text(sx,sy-10,(take?'-1 ':'+1 ')+(GN[e.g]||e.g),{fontFamily:'monospace',fontSize:'9px',color:take?'#ffd8a0':'#d8ffc0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,1).setDepth(9001).setResolution(2);
+  this.tweens.add({targets:tx,y:sy-26,alpha:0,duration:1100,delay:150,onComplete:()=>tx.destroy()})}
+ // your wives and children live in the residence: they wander its rooms and the children grow with the years
+ famUpdate(dt,time){this.famS=this.famS||{};const m=S.visiting?null:blds().find(b=>b.k=='manor'&&!b.site);const v=m&&this.vis[m.id];const mem=v&&v.inner?FAM.members():[];const seen={};
+  for(const p of mem){seen[p.id]=1;let s=this.famS[p.id];if(!s){ensureTex(this,p.key,p.look);s=this.famS[p.id]={img:this.add.image(0,0,'c_'+p.key+'_downi').setOrigin(.5,1),x:20+Math.random()*80,y:40+Math.random()*40,tx:0,ty:0,wait:Math.random()*2}}
+   const W=m.w*T,H=m.h*T,baby=p.by!=null&&FAM.stageOf(p)=='baby';let moving=false,dx=0,dy=1;
+   if(baby){const mo=this.famS[p.mother];if(mo){s.x=mo.x+8;s.y=mo.y+2}}
+   else if(s.wait>0)s.wait-=dt;else{if(!s.tx){s.tx=14+Math.random()*(W-28);s.ty=36+Math.random()*(H-44)}const ex=s.tx-s.x,ey=s.ty-s.y,d=Math.hypot(ex,ey),sp=(p.by!=null?20:13)*dt;if(d<=sp){s.x=s.tx;s.y=s.ty;s.tx=0;s.wait=1+Math.random()*4}else{s.x+=ex/d*sp;s.y+=ey/d*sp;moving=true;dx=ex;dy=ey}}
+   const fr=face(p.key,dx,dy,moving,time);s.img.setTexture(fr.k).setFlipX(fr.flip).setScale(FAM.scaleOf(p)).setPosition(Math.round(m.x*T+s.x),Math.round(m.y*T+s.y)).setDepth(m.y*T+s.y).setAlpha(v.inner.alpha)}
+  for(const id in this.famS)if(!seen[id]){this.famS[id].img.destroy();delete this.famS[id]}}
  piles(b,v){const st=B[b.k].kind=='store'?b.st:b.site?b.site.have:(b.k=='market'||b.k=='wharf'||b.k=='port')?b.st:null;const sig=JSON.stringify([st,b.out,b.inv]);if(sig==v.sig)return;v.sig=sig;v.pile.removeAll(true);
   const icon=(g,x,y)=>v.pile.add(this.add.image(x,y,'i_'+g).setOrigin(0));
   if(b.k=='yard'){let slot=0;for(const g of GOODS){const n=st[g]||0;if(!n)continue;const sx=b.x*T+6+(slot%4)*14,sy=b.y*T+30+Math.floor(slot/4)*24;const show=Math.min(n,10);for(let i=0;i<show;i++){const row=Math.floor(i/4),col=i%4-(row*.5);icon(g,sx+col*3,sy-row*5+(i%4)*0)}slot++;if(slot>=8)break}return}
+  if(v.bay){v.bay.removeAll(true);const top=GOODS.filter(g=>(st[g]||0)>0).sort((a,c)=>st[c]-st[a]).slice(0,3);top.forEach((g,ci)=>{for(let i=0;i<Math.min(st[g],6);i++)v.bay.add(this.add.image(b.x*T+6+ci*12+(i%2)*4,(b.y+b.h)*T-10-Math.floor(i/2)*6,'i_'+g).setOrigin(0))})}
   if(BIG[b.k]&&st){let slot=0;for(const g of GOODS){const n=st[g]||0;if(!n)continue;const shelf=Math.floor(slot/6),sx=b.x*T+8+(slot%6)*14,sy=b.y*T+18+shelf*24;for(let i=0;i<Math.min(n,6);i++)icon(g,sx+(i%3)*3,sy-Math.floor(i/3)*5);slot++}return}
   const bx=b.x*T,by=(b.y+b.h)*T;
   if(B[b.k].out&&b.out>0)for(let i=0;i<Math.min(4,b.out);i++)icon(B[b.k].out,bx+22+(i%2)*4,by-10-Math.floor(i/2)*5);
@@ -159,7 +177,7 @@ export default class TownScene extends Phaser.Scene{
   this.pileT=(this.pileT||0)-dt;const doP=this.pileT<=0;if(doP)this.pileT=.4;
   for(const b of blds()){const v=this.vis[b.id];if(!v)continue;if(v.img&&b.k!='yard'){const t=this.texFor(b);if(v.img.texture.key!=t)v.img.setTexture(t)}if(doP)this.piles(b,v)
    // a building rises from the ground as the builders work
-   const j=b.site||b.upg;if(j){const key=b.site?this.finalTex(b):'b_h'+b.upg.to+((b.x*7+b.y*3)%2?'m':'');if(!v.rise||v.rise.texture.key!=key){if(v.rise)v.rise.destroy();const big=BIG[b.k];v.rise=this.add.image(big?b.x*T-4:b.x*T+b.w*T/2,(b.y+b.h)*T+(big?2:4),key).setOrigin(big?0:.5,1).setDepth((b.y+b.h)*T+.1)}
+   const j=b.site||b.upg;if(j){const key=b.site?this.finalTex(b):b.k=='manor'?'big_manor'+b.upg.to+'_roof':'b_h'+b.upg.to+((b.x*7+b.y*3)%2?'m':'');if(!v.rise||v.rise.texture.key!=key){if(v.rise)v.rise.destroy();const big=BIG[b.k];v.rise=this.add.image(big?b.x*T-4:b.x*T+b.w*T/2,(b.y+b.h)*T+(big?2:4),key).setOrigin(big?0:.5,1).setDepth((b.y+b.h)*T+.1)}
     const h=v.rise.height,pr=Math.max(.02,j.prog);v.rise.setCrop(0,h*(1-pr),v.rise.width,h*pr);v.rise.setAlpha(b.upg?1:.95);if(b.upg&&v.img)v.img.setAlpha(1-pr)}
    else if(v.rise){v.rise.destroy();v.rise=null;if(v.img)v.img.setAlpha(1)}}
   // builders, porters and gatherers belong to your own town only
@@ -176,7 +194,7 @@ export default class TownScene extends Phaser.Scene{
   for(const id in this.gSpr)if(!GA[id]||!S.town.bl[id]){this.gSpr[id].c.destroy();delete this.gSpr[id]}
   for(const id in GA){const a=GA[id];let s=this.gSpr[id];if(!s){const c=this.add.container(0,0);const w=this.add.image(0,0,'c_woodcutter_down0').setOrigin(.5,1);const it=this.add.image(8,-10,'i_logs').setOrigin(.5,1);c.add([w,it]);s=this.gSpr[id]={c,w,it}}
    const x=a.x*T+16,y=a.y*T+26;s.c.setPosition(Math.round(x),Math.round(y)).setDepth(y+2);s.it.setVisible(!!a.carry);s.c.setVisible(a.st!='idle');{const fr=face('woodcutter',a.dir||1,0,a.st!='work',time);s.w.setTexture(fr.k).setFlipX(fr.flip)}s.w.y=a.st=='work'?-(Math.floor(time/250)%2)*2:0}
-  this.life.update(dt,time)}
+  this.famUpdate(dt,time);this.life.update(dt,time)}
  folkUpdate(dt,time){const want=Math.min(30,Math.floor(blds().reduce((a,b)=>a+(b.k=='house'?b.p:0),0)/12));const roads=[];if(this.folk.length<want){for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(at(x,y).road)roads.push([x,y])}
   while(this.folk.length<want&&roads.length){const[x,y]=roads[Math.floor(Math.random()*roads.length)];this.folk.push({x,y,tx:x,ty:y,k:1,r:Math.floor(Math.random()*7),img:this.add.image(0,0,'c_folk0_down0').setOrigin(.5,1)})}
   while(this.folk.length>want)this.folk.pop().img.destroy();

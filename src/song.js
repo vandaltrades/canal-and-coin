@@ -123,6 +123,12 @@ songHall('teahouse',3,3,{double:1,wall:'#f2e2c0',wallS:'#d8c49c',P:{b:'#7a5a3e',
 songHall('den',3,3,{wall:'#6a2a22',wallS:'#4a1c16',P:{b:'#2c2a2e',d:'#161418',l:'#46424a',h:'#5a5560'},extra:(d,W,HT,dx,fy)=>{const{r,p,ci}=d;for(const x of[14,W-12]){r(x,fy-2,1,4,C.woodD);ci(x,fy+5,4,'#c2412d');r(x-3,fy+4,7,2,'#e0563a');p(x,fy+9,C.gold)}r(dx-12,fy-12,24,8,'#2a1a10');r(dx-11,fy-11,22,6,'#c2412d');r(dx-6,fy-10,3,3,'#f0e8d8');r(dx+3,fy-10,3,3,'#f0e8d8')}});
 songHall('warehouse',3,3,{type:'gable',wall:'#9a7650',wallS:'#7a5a3a',P:{b:'#5d6873',d:'#3a424b',l:'#8592a0',h:'#9aa6b4'}});
 songHall('escort',3,3,{wall:'#e8dcc0',P:{b:'#5a6a5a',d:'#364036',l:'#7a8a76',h:'#98a892'},extra:(d,W,HT,dx,fy)=>{const{r}=d;r(W,6,2,HT-24,C.woodD);r(W-10,8,10,13,C.gold);r(W-8,11,6,1,C.red);r(W-8,14,6,1,C.red);r(W-8,17,6,1,C.red)}});
+// your residence: thatched house, tiled courtyard home, double-eaved mansion with a gilded name board
+songHall('manor1',4,3,{type:'gable',wall:'#e2d2b0',wallS:'#c8b48c',P:{b:C.thatch,d:C.thatchD,l:C.thatchL,h:'#f0d488'},extra:(d,W,HT,dx,fy)=>{const{r}=d;r(dx-28,HT-12,10,10,'#8a5a32');r(dx-28,HT-12,10,2,'#a5703f');r(dx+20,HT-8,8,6,C.reedD)}});
+songHall('manor2',4,3,{wall:'#f4ecd8',P:{b:'#56606a',d:'#333a42',l:'#7c8894',h:'#9aa6b2'},extra:(d,W,HT,dx,fy)=>{const{r}=d;r(dx-14,fy-6,28,8,C.woodD);r(dx-13,fy-5,26,6,C.red);r(dx-8,fy-4,16,1,C.gold);r(dx-8,fy-2,16,1,C.gold);for(const x of[10,W-8]){r(x,HT-12,8,8,'#3b5590');d.ci(x+4,HT-15,5,'#3f8a46')}}});
+songHall('manor3',4,3,{double:1,wall:'#f6f0e0',P:{b:'#353d48',d:'#1c2128',l:'#56606e',h:'#748090'},extra:(d,W,HT,dx,fy)=>{const{r,p}=d;r(dx-16,fy-8,32,10,'#1d1d1d');r(dx-15,fy-7,30,8,'#2a2a2a');for(let x=dx-11;x<dx+11;x+=5)r(x,fy-5,3,4,C.gold);
+ for(const sx of[dx-34,dx+26]){r(sx,HT-10,8,8,C.stone);r(sx+1,HT-14,6,6,C.stoneL);p(sx+2,HT-12,'#2a1a10');r(sx,HT-3,8,2,C.stoneD)}for(const x of[4,W-2]){r(x,8,2,HT-30,C.woodD);d.ci(x+1,10,3,'#c2412d')}}});
+BIG.manor=BIG.manor1;
 function fx2(W){return W}
 
 BLD.yard=mk(64,72,d=>{const{r,p}=d;r(1,10,62,61,'#b9a47a');for(let y=12;y<70;y+=6)for(let x=2+(y%12?3:0);x<62;x+=7){r(x,y,6,5,'#c9b48a');r(x,y,6,1,'#d8c49c');p(x+5,y+4,'#a8936a')}

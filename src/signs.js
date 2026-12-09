@@ -54,7 +54,7 @@ const PR={
  cart:d=>{const{r,ci}=d;r(4,10,22,8,WOODL);r(4,10,22,1,'#a5703f');r(6,6,6,4,'#5a5e66');r(13,5,6,5,'#8e8676');r(19,7,5,3,'#c8743a');ci(9,20,4,WOOD);ci(9,20,2,'#a5703f');ci(22,20,4,WOOD);ci(22,20,2,'#a5703f');r(26,12,6,2,WOOD)},
  hides:d=>{const{r}=d;r(2,2,28,2,WOOD);r(2,2,2,24,WOOD);r(28,2,2,24,WOOD);r(6,4,9,14,'#a8703a');r(7,5,7,12,'#c89058');r(18,4,8,12,'#8a5a32');r(19,5,6,10,'#a8703a')},
  trough:d=>{const{r}=d;r(2,14,28,6,WOODL);r(3,15,26,3,'#4f9ad8');r(4,20,2,4,WOOD);r(26,20,2,4,WOOD);r(4,8,8,6,'#d8b860');r(4,8,8,1,'#efd890')}};
-export const PROPS={teahouse:['table'],den:['dicebanner'],yamen:['drum'],temple:['incense'],academy:['stele'],exchange:['coins'],market:['stall'],warehouse:['crates'],
+export const PROPS={teahouse:['table'],den:['dicebanner'],yamen:['drum'],temple:['incense'],academy:['stele'],exchange:['coins'],market:['stall'],
  garrison:['rack'],escort:['rack'],wharf:['crates'],port:['crates'],kiln:['pots'],saw:['logs'],woodcut:['logs'],tilekiln:['tilestack'],brew:['jars'],silk:['silkrack'],worm:['silkrack'],
  teawk:['baskets'],saltw:['salt'],fishery:['net'],mine:['cart'],hunter:['hides'],ranch:['trough']};
 export function signTextures(add){for(const k in SIGNS)add('sg_'+k,board(...SIGNS[k]));for(const k in PR)add('pp_'+k,mk(32,30,PR[k],1))}

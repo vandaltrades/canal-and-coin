@@ -71,6 +71,7 @@ export const needOf=k=>{let n=B[k].need||0;if(k=='academy'&&S.path=='wen')n=150;
 export function why(k,x,y){if(S.visiting)return'You can only build in your own town';const[w,h]=sz(k);
  if(k=='bull'){const c=at(x,y);if(!c)return'Off the map';if(c.wild)return'The wilds must be cleared first';const b=c.bi>=0?bld(c.bi):null;if(b&&b.k=='yamen')return'You cannot tear down your own yamen';if(!b&&!c.road&&c.t!='F'&&!(c.t=='C'&&!c.grand))return'Nothing to clear';return S.coin<cost(k)?'Not enough cash':''}
  if(needOf(k)&&pop()<needOf(k))return'Needs '+needOf(k)+' people';
+ if(k=='manor'&&blds().some(b=>b.k=='manor'))return'You already have a residence. Upgrade it from inside';
  for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const c=at(i,j);if(!c)return'Off the map';if(c.wild)return'The wilds must be cleared first';if(c.bi>=0)return'Something is built here';
   if(k=='road'){if(c.road)return'Already a road';if(c.t=='S')return'Cannot pave the sea';if(c.t=='F')return'Clear the forest first'}
   else if(k=='canal'){if(c.road)return'There is a road here';if(c.t!='G'&&c.t!='B')return'Dig canals in open ground'}
@@ -121,10 +122,10 @@ function assign(p){const d0={x:p.x,y:p.y};
 function start(p,src,dst,g){const a=[Math.round(p.x),Math.round(p.y)],sd=door(src),dd=door(dst);const p1=roadPath(a,sd);if(!p1)return false;if(!roadPath(sd,dd))return false;
  src.res[g]=(src.res[g]||0)+1;dst.inc[g]=(dst.inc[g]||0)+1;p.job={src:src.id,dst:dst.id,g,stage:0};p.path=p1;return true}
 function arrive(p){const j=p.job,s=bld(j.src),d=bld(j.dst);
- if(j.stage==0){if(!s||!d){cancel(p);return}s.res[j.g]--;if(B[s.k].kind=='store'){if((s.st[j.g]||0)<=0){d.inc[j.g]--;p.job=null;return}s.st[j.g]--}else{if(s.out<=0){d.inc[j.g]--;p.job=null;return}s.out--}p.carry=j.g;j.stage=1;p.path=roadPath(door(s),door(d))||[];if(!p.path.length){cancel(p)}return}
+ if(j.stage==0){if(!s||!d){cancel(p);return}s.res[j.g]--;if(B[s.k].kind=='store'){if((s.st[j.g]||0)<=0){d.inc[j.g]--;p.job=null;return}s.st[j.g]--}else{if(s.out<=0){d.inc[j.g]--;p.job=null;return}s.out--}p.carry=j.g;j.stage=1;p.load=.6;bus.emit('pickup',{b:s,g:j.g,x:p.x,y:p.y});p.path=roadPath(door(s),door(d))||[];if(!p.path.length){cancel(p)}return}
  if(!d){addGood(j.g,1);p.job=null;p.carry=null;return}d.inc[j.g]--;
  if(d.site)d.site.have[j.g]=(d.site.have[j.g]||0)+1;else if(d.upg&&d.upg.need[j.g])d.upg.have[j.g]=(d.upg.have[j.g]||0)+1;else if(B[d.k].kind=='make')d.inv[j.g]=(d.inv[j.g]||0)+1;else d.st[j.g]=(d.st[j.g]||0)+1;
- p.carry=null;p.job=null;bus.emit('delivered',d)}
+ p.carry=null;p.job=null;p.load=.4;bus.emit('drop',{b:d,g:j.g,x:p.x,y:p.y});bus.emit('delivered',d)}
 function movePorter(p,dt){const spd=(2.4+(S.porterPay?0.6:0))*dt;let left=spd;while(left>0&&p.path.length){const[tx,ty]=p.path[0];const dx=tx-p.x,dy=ty-p.y,dd=Math.hypot(dx,dy);if(dd<=left){p.x=tx;p.y=ty;p.path.shift();left-=dd}else{p.x+=dx/dd*left;p.y+=dy/dd*left;left=0}p.dir=dx<0?-1:dx>0?1:p.dir}
  if(!p.path.length&&p.job)arrive(p)}
 
@@ -160,14 +161,14 @@ let syncT=0,assignT=0;
 export function update(dt){if(!S.town)return;const staff=S.staff??1;syncBuilders();for(const w of builders)builderUpdate(w,dt);
  for(const b of blds()){const D=B[b.k];
   if(b.site){const s=b.site;if(s.prog>=1){delete b.site;b.prog=0;log('Finished building: '+D.n+'.');bus.emit('finished',b)}continue}
-  if(b.upg&&b.upg.prog>=1){b.l=b.upg.to;delete b.upg;log('A house was rebuilt with a tile roof.');bus.emit('finished',b)}
+  if(b.upg&&b.upg.prog>=1){b.l=b.upg.to;delete b.upg;log(b.k=='manor'?'Your residence has been rebuilt and enlarged.':'A house was rebuilt with a tile roof.');bus.emit('finished',b)}
   if(!D.w||!door(b))continue;
   if(D.kind=='farm'){const sf=D.seas?SEAS[D.seas][S.m]:1;if(b.mul==null)b.mul=mulOf(b);const og=outOf(b);if(b.out<4)b.prog+=dt*D.rate/MONTH_S*staff*sf*b.mul;if(b.prog>=1){b.prog-=1;b.out++;S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}
   else if(D.kind=='gather')gatherUpdate(b,dt,staff);
   else if(D.kind=='make'){const ok=Object.keys(D.in).every(g=>(b.inv[g]||0)>=D.in[g]);b.working=ok&&b.out<4;if(b.working){b.prog+=dt*D.rate/MONTH_S*staff;if(b.prog>=1){b.prog=0;for(const g in D.in)b.inv[g]-=D.in[g];b.out+=D.n_out||1;S.made[D.out]=1}}}}
  syncT-=dt;if(syncT<=0){syncT=1;syncPorters()}
  assignT-=dt;const doAssign=assignT<=0;if(doAssign)assignT=.3;
- for(const p of porters){if(p.job||p.path.length)movePorter(p,dt);else if(doAssign){if(!assign(p)){p.wait-=.3;if(p.wait<=0){p.wait=2+Math.random()*3;const d=homeDoor();if(d&&Math.random()<.5){const r=roadPath([Math.round(p.x),Math.round(p.y)],d);if(r)p.path=r.slice(0,8)}}}}}}
+ for(const p of porters){if(p.load>0){p.load-=dt;continue}if(p.job||p.path.length)movePorter(p,dt);else if(doAssign){if(!assign(p)){p.wait-=.3;if(p.wait<=0){p.wait=2+Math.random()*3;const d=homeDoor();if(d&&Math.random()<.5){const r=roadPath([Math.round(p.x),Math.round(p.y)],d);if(r)p.path=r.slice(0,8)}}}}}}
 
 // ---------- the monthly reckoning ----------
 export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:0,trade:0,up:0,trib:0,imp:0,towns:0,sold:{}};const P=pop();

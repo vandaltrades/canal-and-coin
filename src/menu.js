@@ -55,4 +55,4 @@ export const CHIP={cash:ic(r=>{r(2,1,8,10,'#2b1b14');r(1,2,10,8,'#2b1b14');r(3,2
  Jin:ic(r=>{r(2,0,1,12,'#2b1b14');r(3,1,7,6,'#1d1d1d');r(4,2,5,4,'#8a6a48');r(5,3,3,2,'#1d1d1d')})};
 
 // ---- build tray groups ----
-export const GROUPS=[['Paths',['road','canal','bull']],['Homes',['house']],['Gather',['woodcut','quarry','clay','well','mine']],['Food',['paddy','fishery','hunter','ranch']],['Farms',['tea','mulberry']],['Workshops',['saw','tilekiln','worm','silk','teawk','kiln','saltw','brew']],['Trade',['market','nightmkt','yard','warehouse','wharf','port','exchange']],['Civic',['temple','garrison','escort','teahouse','den','academy']]];
+export const GROUPS=[['Paths',['road','canal','bull']],['Homes',['house','manor']],['Gather',['woodcut','quarry','clay','well','mine']],['Food',['paddy','fishery','hunter','ranch']],['Farms',['tea','mulberry']],['Workshops',['saw','tilekiln','worm','silk','teawk','kiln','saltw','brew']],['Trade',['market','nightmkt','yard','warehouse','wharf','port','exchange']],['Civic',['temple','garrison','escort','teahouse','den','academy']]];

@@ -1,3 +1,4 @@
+import * as FAM from './family.js';
 // ui.js: the HTML layer around the map: top bar, side panel, tool tray, dialogs
 import {S,bus,save,log} from './state.js';
 import * as R from './rumours.js';
@@ -80,7 +81,7 @@ function rivalP(){const r=RV.rival();let o=`<h3>Rival house: the ${r.n} clan of 
 function heroP(){const h=hstat(),f=fame(),pa=PATHS[S.path];let o=`<h2>${esc(pa.ranks[S.rank][0])}</h2><p class="tk-meta">${esc(title())}. Renown ${f}.</p>`;
  o+='<h3>Virtues</h3>'+Object.entries(STATS).map(([k,st])=>{const x=h[k]||0,L=lvl(x),nx=10*(L+1)*(L+1),pv=10*L*L;return`<div class="virt"><b>${st.cn}</b> ${st.n} <span class="lvl">Lv ${L}</span>${bar(Math.round((x-pv)/(nx-pv)*100),'#c2412d')}<small>${st.d}</small></div>`}).join('');
  const q=active();o+='<h3>Errands and tasks</h3>'+(q.length?q.map(x=>`<div class="goal ${ready(x)?'done':''}">${ready(x)?'&#10003;':'&#9675;'} ${esc(x.ask)} <small>for ${esc(x.gname)}${ready(x)&&x.kind!='supply'&&x.kind!='bandit'&&x.kind!='parcel'?', go back to them':''}</small></div>`).join(''):'<p class="hint">Villagers with a red ! above their heads need help. Notice boards in other towns post tasks too.</p>');
- o+=HH.houseHTML(esc,bar);o+=rivalP();if((S.relics||[]).length)o+='<h3>Relics</h3>'+S.relics.map(k=>`<p><b>${esc(TR.RELICS[k].n)}</b><br><small>${esc(TR.RELICS[k].d)}</small></p>`).join('');
+ o+=FAM.summary(esc)+HH.houseHTML(esc,bar);o+=rivalP();if((S.relics||[]).length)o+='<h3>Relics</h3>'+S.relics.map(k=>`<p><b>${esc(TR.RELICS[k].n)}</b><br><small>${esc(TR.RELICS[k].d)}</small></p>`).join('');
  const n=ACH.filter(a=>S.ach&&S.ach[a[0]]).length;o+=`<h3>Deeds (${n} of ${ACH.length})</h3><div class="deeds">`+ACH.map(([id,t,d,,pts])=>{const on=S.ach&&S.ach[id];return`<div class="deed ${on?'on':''}" title="${esc(d)}"><b>${on?'&#9733;':'&#9734;'} ${esc(t)}</b><small>${esc(d)} (+${pts})</small></div>`}).join('')+'</div>';
  return o}
 function peopleP(){const ps=Object.values(S.people||{});let o=`<h2>Residents</h2><p class="hint">${ps.length} people you know of. Click a villager in town to talk.</p>`;
@@ -109,7 +110,7 @@ function overview(){const P=pop();if(ui.mode=='realm'){const tw=heroTown();retur
  if(S.visiting){const tw=TOWNS.find(t=>t.id==S.visiting);return townP(tw).replace('</p>','</p>'+row('People',fmt(P))+'<p class="hint">Walk its streets, talk to its people and take their errands. The market and notice board are below. Walk off the edge of the map to return to the road.</p>')}
  return`<h2>Qingshui</h2>`+(GU.visiting()&&!S.visiting?`<div class="card2"><b>&#9733; ${esc(GU.visiting().n)}</b>, ${esc(GU.visiting().role.toLowerCase())}, is staying in town.${S.guest.met?'':` <button class="mini" data-act="guest">Meet</button>`}</div>`:'')+row('People',fmt(P))+row('Porters',porters.length+' (want '+porterTarget()+')')+row('Builders',crewSize()+(crewSize()<3?' (talk to villagers to hire more)':''))+row('Workers filled',Math.round((S.staff??1)*100)+'%',(S.staff??1)<1?'bad':'ok')+row('Mood',Math.round(S.happy))+row('Storage',Object.values(totals()).reduce((a,v)=>a+v,0)+' / '+storeCap())+(S.petition!=null?'<p class="ok">A petition waits at the yamen.</p>':'')+(S.tale!==tnow()?'<p class="ok">Something is stirring at the teahouse.</p>':'')+(S.town&&S.town.land?row('Land',landName(S.town.land)):'')+row('Walls',WALLS[wallTier()]+(wallTier()<3?' <small>(grows at '+[60,250,600][wallTier()]+' people)</small>':''))+'<p class="hint">Walk with WASD or click the map. Press Plan to build. Walk through a hall\'s door to go inside.</p>'}
 function stockList(st){const e=Object.entries(st||{}).filter(([,n])=>n>0);return e.length?'<h3>Stock</h3>'+e.map(([g,n])=>row(GN[g],n)).join(''):'<p>Empty.</p>'}
-function inside(b){if(!b)return overview();if(b.k=='den')return DN.denHTML(esc,row);const cap=partyCap();
+function inside(b){if(!b)return overview();if(b.k=='den')return DN.denHTML(esc,row);if(b.k=='manor')return FAM.manorHTML(esc,row,bar);const cap=partyCap();
  if(S.visiting&&(b.k=='yamen'||b.k=='warehouse'||b.k=='escort')){const tw=TOWNS.find(t=>t.id==S.visiting);return`<h2>${esc(B[b.k].n)} of ${esc(tw.n)}</h2><p>${b.k=='yamen'?'Clerks of the prefecture hurry past with petitions. The prefect here is not you, not yet.':b.k=='escort'?'The escort masters of '+esc(tw.n)+' size you up. Hire escorts at the notice board in the realm panel.':'Bales and jars stacked to the rafters. This city is rich.'}</p>`}
  if(b.k=='yamen'){let h='<h2>The yamen hall</h2><p>Clerks bow as you enter. Ledgers are stacked high on your desk.</p>';
   if(S.petition!=null){const pt=PETITIONS[S.petition];h+=`<div class="card2"><h3>${esc(pt.t)}</h3><p>${esc(pt.q)}</p>${pt.o.map((o,i)=>`<button class="btn" data-act="pet" data-o="${i}">${esc(o[0])}</button>`).join(' ')}</div>`}else h+='<p>No petitions today.</p>';
@@ -198,6 +199,7 @@ export function initUI(start){
   else if(a=='cvform'){ui.cv=ui.cv||{route:'road',escort:'guards',cargo:{}};ui.modal(CV.formHTML(ui.cv));return}
   else if(a=='guest'){ui.modal(GU.meetHTML());return}
   else if(a=='sec'||a=='seco'||a=='debt'||a=='mediate'){const p=S.people[b.dataset.p];if(p)msg=a=='sec'?SE.reveal(p):a=='seco'?SE.act(p,+b.dataset.o):a=='debt'?SE.payDebt(p):SE.mediate(p)}
+  else if(a=='mupg')msg=FAM.upgrade();else if(a=='mgift')msg=FAM.gift();else if(a=='wed')msg=FAM.wed(+b.dataset.i,b.dataset.r);else if(a=='ktrain')msg=FAM.train(b.dataset.k,b.dataset.t);else if(a=='kpost')msg=FAM.appoint(b.dataset.k);else if(a=='kwed')msg=FAM.marryOut(b.dataset.k);
   else if(a=='dtable'){DT.table().last=null;ui.modal(DT.html(fmt));return}
   else if(a=='cbuy')msg=DN.buy(+b.dataset.i);else if(a=='ccatch')msg=DN.catchOne();else if(a=='crel')msg=DN.release(+b.dataset.i);
   else if(a=='cfight')msg=DN.fightC(+b.dataset.i,+b.dataset.b);else if(a=='dice')msg=DN.dice(b.dataset.big=='1',+b.dataset.b);

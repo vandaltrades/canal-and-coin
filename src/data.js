@@ -40,6 +40,7 @@ export const B={
  temple:{n:'Temple',c:120,mat:{planks:4,tiles:3,stone:6},w:2,kind:'service',r:9,d:'Lifts the mood nearby. Houses need one to reach the third level.'},
  garrison:{n:'Garrison',c:90,mat:{stone:6,planks:2,tiles:2},w:3,kind:'service',d:'Barracks for yamen soldiers (+15 cap) and later an army.'},
  escort:{n:'Escort agency',c:120,mat:{planks:6,tiles:5,stone:4},sz:[3,3],kind:'service',enter:1,d:'A biaoju agency. Hire escorts here for journeys.'},
+ manor:{n:'Your residence',c:150,mat:{planks:6,tiles:4,stone:2},sz:[4,3],kind:'home',enter:1,d:'Your own family home. Upgrade it into a courtyard house and then a mansion, marry, and raise children who grow up inside it.'},
  den:{n:'Gambling den',c:90,mat:{planks:5,tiles:4},sz:[3,3],kind:'service',enter:1,need:50,d:'Cricket fights and dice. A little income every month, a little trouble with the court and with residents who bet too much.'},
  teahouse:{n:'Teahouse',c:100,mat:{planks:6,tiles:5,stone:2},sz:[3,3],kind:'service',enter:1,d:'Gossip, travellers, offers and trouble. Visit each month.'},
  wharf:{n:'Canal wharf',c:100,mat:{planks:6,tiles:5},w:3,kind:'service',d:'Porters bring export goods here. A boat calls each month and buys them. Must touch a river or canal.'},
@@ -49,7 +50,7 @@ export const B={
  yamen:{n:'Yamen',sz:[4,3],kind:'store',cap:60,enter:1,d:'Your office and the first storehouse. Walk inside to hear petitions and hire yamen soldiers.'},
  bull:{n:'Clear',c:2,d:'Remove a building, road, dug canal, or fell a forest by hand.'}
 };
-export const TOOLS=['road','canal','house','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','tea','mulberry','saw','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','garrison','escort','teahouse','den','wharf','port','exchange','academy','bull'];
+export const TOOLS=['road','canal','house','manor','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','tea','mulberry','saw','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','garrison','escort','teahouse','den','wharf','port','exchange','academy','bull'];
 export const RATE=[0,.15,.3,.5],CAP=[0,8,16,28];
 export const SEAS={rice:[0,0,.3,.6,.9,1.1,1.3,1.6,2.2,2,.6,0],tea:[0,.4,1.6,2,1.6,1,.8,.6,.4,.2,0,0]};
 export const SEASON=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'];

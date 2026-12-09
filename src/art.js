@@ -228,6 +228,22 @@ BIG.den=hall('den',3,3,{roof:ROOF.dark,floor:'#7a5038',fur:(d,W,H,dx)=>{const{r,
  for(const[x,y]of[[20,64],[44,66],[66,62]]){ci(x,y,6,'#8a5a32');ci(x,y,5,'#a5703f');ci(x,y,3,'#3a2a1a');p(x-1,y,'#6a4a20');p(x+1,y-1,'#3a3a20')}r(4,24,10,8,'#c2412d');r(W-14,24,10,8,'#c2412d')}});
 BIG.warehouse=hall('warehouse',3,3,{roof:ROOF.grey,floor:'#8a7a5a',fur:(d,W,H,dx)=>{const{r}=d;for(const y of[26,50,74]){r(6,y,W-12,3,'#6b4430');r(6,y,W-12,1,'#8a5a32')}}});
 BIG.escort=hall('escort',3,3,{roof:ROOF.grey,floor:'#9a8a6a',sign:(d,W,HT)=>{const{r}=d;r(W-4,4,2,30,'#5a3d22');r(W-14,6,10,12,'#e0a63a');r(W-12,9,6,1,'#c2412d');r(W-12,12,6,1,'#c2412d')},fur:(d,W,H,dx)=>{const{r,p}=d;r(30,4,12,14,'#e0a63a');r(33,7,6,1,'#c2412d');r(33,10,6,1,'#c2412d');r(33,13,6,1,'#c2412d');for(let x=8;x<28;x+=4){r(x,24,1,26,'#6b4430');p(x,23,'#c8ccd0')}r(6,48,24,2,'#5a3d22');r(W-24,34,4,22,'#8a5a32');r(W-30,38,16,3,'#8a5a32');r(W-26,30,8,6,'#d8c38a');r(36,56,24,10,'#8a5a32');r(36,56,24,2,'#a5703f');r(40,58,8,5,'#efe6c8');d.X.drawImage(WALK.sold0,62,40)}});
+// your own residence, three grades: a modest house, a tiled courtyard home, a grand mansion with garden
+const bedF=(d,x,y,c)=>{const{r}=d;r(x,y,26,16,'#6b4430');r(x+1,y+1,24,12,c);r(x+1,y+1,24,3,'#efe3c0');r(x+2,y+4,9,4,'#f4ecd0')};
+const tableF=(d,x,y)=>{const{r,p}=d;r(x,y,20,10,'#8a5a32');r(x,y,20,2,'#a5703f');r(x+2,y+10,2,4,'#5a3d22');r(x+16,y+10,2,4,'#5a3d22');p(x+6,y+3,'#e8e0cc');p(x+12,y+3,'#8fc0a6');r(x-6,y+4,4,4,'#6b4430');r(x+22,y+4,4,4,'#6b4430')};
+const stoveF=(d,x,y)=>{const{r,p}=d;r(x,y,18,12,'#9a8a7a');r(x,y,18,2,'#b8a898');r(x+5,y+5,8,5,'#2a1a10');p(x+8,y+7,'#e0563a');p(x+9,y+8,'#e8a03a');d.ci(x+9,y-1,4,'#3a3a3a')};
+const altarF=(d,x,y)=>{const{r,p}=d;r(x,y,30,9,'#7a2420');r(x,y,30,2,'#a8352a');for(let i=0;i<4;i++){r(x+4+i*6,y-8,4,8,'#3a2418');r(x+5+i*6,y-7,2,5,'#e0a63a')}r(x+13,y+2,4,3,'#c8a050');p(x+14,y-10,'#d0d0d0')};
+const scrollF=(d,x,y,c)=>{const{r,p}=d;r(x,y,10,16,'#f1e6c8');r(x,y,10,1,'#6b4430');r(x,y+15,10,1,'#6b4430');r(x+2,y+5,6,6,c);p(x+3,y+4,'#2a1a10')};
+const deskF=(d,x,y)=>{const{r,p}=d;r(x,y,24,9,'#5a2a1a');r(x,y,24,2,'#7a3a24');r(x+3,y+2,8,4,'#f1e6c8');p(x+15,y+3,'#1d1d1d');r(x+18,y+1,3,5,'#3b5590');r(x+20,y+1,2,5,'#8a2420')};
+const screenF=(d,x,y)=>{const{r,p}=d;for(let i=0;i<4;i++){r(x+i*9,y,8,22,'#5a2a1a');r(x+i*9+1,y+1,6,20,'#efe3c0');r(x+i*9+2,y+12,4,3,'#7a9a7a');p(x+i*9+3,y+10,'#5a7a8a')}};
+const plantF=(d,x,y)=>{const{r,ci}=d;r(x,y+6,8,6,'#3b5590');r(x,y+6,8,1,'#6a85c0');ci(x+4,y+2,4,'#3f8a46');ci(x+2,y+4,2,'#5aa85a')};
+const pondF=(d,x,y)=>{const{r,el,p}=d;el(x+16,y+10,17,10,'#8a8070');el(x+16,y+10,15,8,'#4f8ab8');el(x+12,y+8,4,2,'#7ab0d8');p(x+20,y+12,'#e8603a');p(x+21,y+12,'#e8603a');p(x+10,y+13,'#f0e8d8');el(x+26,y+6,3,2,'#3f8a46')};
+const rugF=(d,x,y,w,h)=>{const{r}=d;r(x,y,w,h,'#8a2420');r(x+2,y+2,w-4,h-4,'#a8352a');r(x+4,y+4,w-8,h-8,'#c8a050');r(x+5,y+5,w-10,h-10,'#a8352a')};
+const qinF=(d,x,y)=>{const{r,p}=d;r(x,y,22,4,'#3a2418');r(x+1,y+1,20,1,'#c8a050');for(let i=3;i<20;i+=4)p(x+i,y,'#e0a63a')};
+BIG.manor1=hall('manor1',4,3,{roof:ROOF.thatch,floor:'#9a7650',fur:(d,W,H,dx)=>{bedF(d,6,26,'#5a7a9a');tableF(d,52,50);stoveF(d,W-24,26);d.r(8,H-24,16,10,'#8a5a32');d.r(8,H-24,16,2,'#a5703f');plantF(d,40,26)}});
+BIG.manor2=hall('manor2',4,3,{roof:ROOF.grey,floor:'#a5784a',fur:(d,W,H,dx)=>{bedF(d,6,26,'#3b5590');d.r(5,24,28,2,'#8a2420');altarF(d,50,30);scrollF(d,40,4,'#5a8a6a');scrollF(d,86,4,'#8a6a9a');tableF(d,52,56);deskF(d,W-30,30);plantF(d,W-14,64);plantF(d,8,H-22);rugF(d,40,48,46,30);tableF(d,52,56)}});
+BIG.manor3=hall('manor3',4,3,{roof:ROOF.dark,floor:'#7a4a30',fur:(d,W,H,dx)=>{rugF(d,34,44,56,36);bedF(d,6,26,'#8a2420');d.r(5,24,28,2,'#e0a63a');altarF(d,50,28);scrollF(d,38,4,'#5a8a6a');scrollF(d,90,4,'#8a6a9a');screenF(d,W-38,26);tableF(d,54,54);deskF(d,6,52);qinF(d,8,H-18);pondF(d,W-38,H-26);plantF(d,W-12,52);plantF(d,30,26);for(const x of[34,92])d.r(x,22,3,H-30,'#a8352a')}});
+BIG.manor=BIG.manor1;
 BLD.yard=mk(64,72,d=>{const{r,p}=d;r(1,10,62,61,'#c9b48a');d.X.globalAlpha=1;for(let x=1;x<64;x+=6)p(x,40+(x%5),'#b8a274');for(let x=0;x<64;x+=4){r(x,4,2,8,'#8a5a32');p(x,4,'#a5703f')}r(0,8,64,1,'#6b4430');r(0,10,2,60,'#8a5a32');r(62,10,2,60,'#8a5a32')},1);
 
 export{T,OUT,SP,BLD,ITEM,WALK,ROBES,BIG,seasonOf,mk,rnd,GP};
