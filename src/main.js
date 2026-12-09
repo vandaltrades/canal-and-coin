@@ -15,6 +15,11 @@ import {update as econ} from './town.js';
 import * as town from './town.js';
 import {monthTick,jinTick,invasion} from './game.js';window.INV=invasion;
 import * as TH from './teahouse.js';
+import * as AU from './audio.js';window.AU=AU;
+setTimeout(()=>{const mb=document.getElementById('musBtn'),sb=document.getElementById('sfxBtn');if(!mb)return;const paint=()=>{mb.classList.toggle('off',!AU.A.on.music);sb.classList.toggle('off',!AU.A.on.sfx)};paint();mb.onclick=()=>{AU.unlock();AU.setPref('music',!AU.A.on.music);paint()};sb.onclick=()=>{AU.unlock();AU.setPref('sfx',!AU.A.on.sfx);paint()}},0);
+{const go=()=>{AU.unlock();removeEventListener('pointerdown',go);removeEventListener('keydown',go)};addEventListener('pointerdown',go);addEventListener('keydown',go)}
+bus.on('month',()=>{if([2,5,8,11].includes(S.m))AU.SFX.gong()});bus.on('finished',()=>AU.SFX.hammer());
+addEventListener('click',e=>{if(e.target.closest('button'))AU.SFX.click()},true);
 import * as HO from './hosting.js';window.HO=HO;
 import * as CT from './carts.js';window.CT=CT;bus.on('monthHome',()=>CT.collect());
 import {genRealm,walk,bandsUpdate,rat,passable,grace} from './realm.js';

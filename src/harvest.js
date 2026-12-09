@@ -3,20 +3,25 @@
 // ox or sheep out of the herd and slaughters it, hunters loose an arrow at a deer, fishermen haul a net, and
 // quarrymen and miners swing picks in a spray of chips. Then the load (its goods icon) rises from the spot.
 import {T} from './art.js';
+import {B} from './data.js';
+const B_OUT=b=>b.ore||B[b.k].out;
 import {S} from './state.js';
+import {harvestSfx,SFX} from './audio.js';
 const KIND={rice:'reap',leaves:'pick',mulb:'pick',stock:'slaughter',game:'hunt',fish:'net',stone:'pick_ax',clay:'dig',copper:'pick_ax',iron:'pick_ax',gold:'pick_ax',water:'draw'};
 const WHO={reap:'farmhand',pick:'farmhand',slaughter:'butcher',hunt:'hunter',net:'farmhand',pick_ax:'woodcutter',dig:'woodcutter',draw:'farmhand'};
 export default class Harvest{
  constructor(sc){this.sc=sc;this.live=[]}
- play(b,g,spot){const sc=this.sc;if(S.visiting)return;
-  if(spot){const x=spot[0]*T+16,y=spot[1]*T+24;this.bits(x,y,g=='stone'?'pick_ax':'dig',g);const ic=sc.add.image(x,y-20,'i_'+g).setDepth(9000);sc.tweens.add({targets:ic,y:y-40,alpha:0,duration:900,onComplete:()=>ic.destroy()});return}
-  if(!sc.vis||!sc.vis[b.id])return;if(this.live.length>8)return;const k=KIND[g]||'pick_ax';
+ // a gatherer at work on a tree or rock: blows, chips and sounds until the job is done
+ work(b,at){const sc=this.sc;if(S.visiting)return;const x=at[0]*T+16,y=at[1]*T+24;const g=B_OUT(b);let n=0;const ev=sc.time.addEvent({delay:650,loop:true,callback:()=>{if(++n>14||!S.town.bl[b.id]){ev.remove();return}const cam=sc.cameras.main.worldView;if(cam.contains(x,y)){harvestSfx(g);this.bits(x,y-4,g=='stone'?'pick_ax':'dig',g)}}})}
+ play(b,g,spot,dur){const sc=this.sc;if(S.visiting)return;
+  if(spot){const cam=sc.cameras.main.worldView;const x=spot[0]*T+16,y=spot[1]*T+24;if(cam.contains(x,y))harvestSfx(g);this.bits(x,y,g=='stone'?'pick_ax':'dig',g);const ic=sc.add.image(x,y-20,'i_'+g).setDepth(9000);sc.tweens.add({targets:ic,y:y-40,alpha:0,duration:900,onComplete:()=>ic.destroy()});return}
+  if(!sc.vis||!sc.vis[b.id])return;harvestSfx(g);if(this.live.length>8)return;const k=KIND[g]||'pick_ax';
   const cx=(b.x+Math.random()*b.w)*T,cy=(b.y+.4+Math.random()*(b.h-.4))*T+20;
   if(k=='slaughter')return this.slaughter(b,g);if(k=='hunt')return this.hunt(b,g);
   const man=sc.add.image(cx,cy,'c_'+WHO[k]+'_side0').setOrigin(.5,1).setDepth(cy+1).setAlpha(0);const flip=Math.random()<.5;man.setFlipX(flip);const dir=flip?-1:1;
   const tool=sc.add.graphics().setDepth(cy+2);const job={parts:[man,tool],t:0};this.live.push(job);
   sc.tweens.add({targets:man,alpha:1,duration:250});
-  const swings=k=='net'?1:3;let n=0;
+  const swings=k=='net'?Math.max(2,Math.round((dur||2)/1.3)):Math.max(3,Math.round((dur||1.5)/.55));let n=0;
   const drawTool=a=>{tool.clear();const hx=cx+dir*6,hy=cy-18;const ex=hx+Math.cos(a)*dir*11,ey=hy+Math.sin(a)*11;
    if(k=='reap'){tool.lineStyle(2,0x6b4a2a).lineBetween(hx,hy,ex,ey);tool.lineStyle(2,0xd8dce0).beginPath();tool.arc(ex+dir*-2,ey,4,dir>0?-1.6:1.6-Math.PI,dir>0?1:Math.PI-1);tool.strokePath()}
    else if(k=='pick'){tool.fillStyle(0x6a8a3a).fillCircle(hx+dir*4,hy+2,3)}
@@ -24,7 +29,7 @@ export default class Harvest{
    else if(k=='net'){tool.lineStyle(1,0xd8c8a0,.9);const r=4+a*6;tool.strokeCircle(cx+dir*18,cy-4,r);tool.lineBetween(hx,hy,cx+dir*18,cy-4)}
    else{tool.lineStyle(2,0x6b4a2a).lineBetween(hx,hy,ex,ey);tool.lineStyle(2,0x9aa0a8).lineBetween(ex-4,ey-dir*0,ex+4,ey+2)}};
   const swing=()=>{if(n>=swings){return this.finish(job,cx,cy-20,g)}n++;const o={a:-1.4};
-   sc.tweens.add({targets:o,a:k=='net'?2:.9,duration:k=='net'?700:260,ease:'Quad.easeIn',onUpdate:()=>drawTool(o.a),onComplete:()=>{this.bits(cx+dir*14,cy-4,k,g);sc.time.delayedCall(180,swing)}})};
+   sc.tweens.add({targets:o,a:k=='net'?2:.9,duration:k=='net'?700:260,ease:'Quad.easeIn',onUpdate:()=>drawTool(o.a),onComplete:()=>{this.bits(cx+dir*14,cy-4,k,g);if(n>1&&n%2==0&&sc.cameras.main.worldView.contains(cx,cy))harvestSfx(g);if(k=='reap'||k=='pick'){man.x+=dir*3;tool.x+=dir*3}sc.time.delayedCall(k=='net'?500:300,swing)}})};
   sc.time.delayedCall(260,swing)}
  // flying chaff, leaves, chips or splashes where the tool lands
  bits(x,y,k,g){const sc=this.sc;const col=k=='reap'?[0xe8c860,0xb8a040,0x8aa040]:k=='pick'?[0x5a9a3a,0x8cc466]:k=='net'?[0xa8d8f0,0xffffff]:k=='dig'?[0x9a6a4a,0x7a5038]:[0xb0b0a8,0xe0dcd0,0x8a8478];
@@ -39,7 +44,7 @@ export default class Harvest{
   const tx=e?e.x:(b.x+1)*T,ty=e?e.y:(b.y+b.h)*T+12;const dir=Math.random()<.5?-1:1;const man=sc.add.image(tx-dir*40,ty,'c_butcher_side0').setOrigin(.5,1).setFlipX(dir<0).setDepth(ty+1);
   const cl=sc.add.graphics().setDepth(ty+3);const job={parts:[man,cl]};this.live.push(job);if(e){e.dead=1}
   sc.tweens.add({targets:man,x:tx-dir*14,duration:900,onUpdate:()=>{const f=Math.floor(sc.time.now/110)%4;man.setTexture('c_butcher_side'+f)},onComplete:()=>{man.setTexture('c_butcher_sidei');let n=0;
-   const chop=()=>{if(n>=2)return fall();n++;const o={a:-1.6};sc.tweens.add({targets:o,a:.6,duration:220,ease:'Quad.easeIn',onUpdate:()=>{cl.clear();const hx=man.x+dir*6,hy=ty-20,ex=hx+Math.cos(o.a)*dir*9,ey=hy+Math.sin(o.a)*9;cl.lineStyle(2,0x5a3a20).lineBetween(hx,hy,ex,ey);cl.fillStyle(0xc8ccd0).fillRect(ex-2,ey-3,5,4)},
+   const chop=()=>{if(n>=4)return fall();n++;SFX.thud();const o={a:-1.6};sc.tweens.add({targets:o,a:.6,duration:220,ease:'Quad.easeIn',onUpdate:()=>{cl.clear();const hx=man.x+dir*6,hy=ty-20,ex=hx+Math.cos(o.a)*dir*9,ey=hy+Math.sin(o.a)*9;cl.lineStyle(2,0x5a3a20).lineBetween(hx,hy,ex,ey);cl.fillStyle(0xc8ccd0).fillRect(ex-2,ey-3,5,4)},
     onComplete:()=>{if(e){sc.tweens.add({targets:e.img,x:e.img.x+dir*2,duration:60,yoyo:true});e.img.setTint(0xffb0a0)}this.bits(tx,ty-6,'dig',g);sc.time.delayedCall(260,chop)}})};
    const fall=()=>{cl.clear();if(e){sc.tweens.add({targets:e.img,angle:dir*90,y:e.img.y-2,duration:300,ease:'Quad.easeIn',onComplete:()=>{sc.tweens.add({targets:[e.img,man],x:'+='+dir*-30,alpha:0,delay:500,duration:900,onComplete:()=>{
      e.img.setAngle(0).clearTint();e.x=e.hx;e.y=e.hy;e.img.setPosition(e.hx,e.hy);sc.time.delayedCall(6000,()=>{e.dead=0;sc.tweens.add({targets:e.img,alpha:1,duration:800})})}})}})}

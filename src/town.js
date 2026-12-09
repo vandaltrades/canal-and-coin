@@ -32,6 +32,8 @@ export function newTown(forced){const seed=(Math.random()*1e9)|0,land=forced||la
  clearArea(13,9,24,9);for(let j=9;j<18;j++)for(let i=13;i<37;i++){const c=at(i,j);if(c){delete c.ore;if(c.t=='R'&&i!=26)c.t='G'}}for(let x=10;x<39;x++){const c=at(x,14);c.road=1;if(!isW(c))c.t=c.t=='S'?'S':'G'}for(let y=5;y<34;y++){const c=at(26,y);if(c.t=='S')continue;c.road=1;if(!isW(c)&&c.t!='B')c.t='G'}
  add('yamen',20,10,true);add('teahouse',27,10,true);for(const x of[13,16,19]){const h=add('house',x,15,true);h.l=1;h.p=6}add('yard',22,15,true);
  S.town.rs=1;seedRare(4);const ym=S.town.bl[1];const ss=startStock(land);ym.st=ss.st;S.coin+=ss.coin}
+// seconds of visible work before a field, pen, pit or mine load is ready to carry
+export const HARVEST_S=7;
 export const outOf=b=>b.ore||B[b.k].out;
 const FOOD=['rice','fish','game'];
 // how well a farm does on this spot: rich soil, nearby forest, open meadow, the vein it taps
@@ -144,7 +146,7 @@ function gatherUpdate(b,dt,staff){let a=gatherers[b.id];if(!a)a=gatherers[b.id]=
  if(a.st=='idle'){if(b.out>=4)return;const f=B[b.k].find||'tree';const ok=c=>f=='tree'?c.t=='F':f=='rock'?(c.t=='K'||c.rock||c.t=='H'&&c.bi<0&&!c.road&&!c.mpath):c.t=='F';let best=null,bd=1e9;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(!c||!ok(c)||c.wild||c.bi>=0||c.res||c.rare)continue;const d=Math.abs(x-b.x)+Math.abs(y-b.y)+(f!='tree'?Math.random()*3:0);if(d<bd){bd=d;best=[x,y]}}
   if(!best){a.none=1;return}a.none=0;at(best[0],best[1]).res=1;a.tx=best[0];a.ty=best[1];a.st='out'}
- else if(a.st=='out'||a.st=='back'){const tx=a.st=='out'?a.tx:b.x,ty=a.st=='out'?a.ty:b.y;const dx=tx-a.x,dy=ty-a.y,d=Math.hypot(dx,dy);if(d<spd*dt){a.x=tx;a.y=ty;if(a.st=='out'){a.st='work';a.t=Math.max(2,MONTH_S/B[b.k].rate-2*bd(a,b)/spd)}else{a.st='idle';a.carry=0;b.out++;const og=outOf(b);S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}else{a.x+=dx/d*spd*dt;a.y+=dy/d*spd*dt;a.dir=dx<0?-1:1}}
+ else if(a.st=='out'||a.st=='back'){const tx=a.st=='out'?a.tx:b.x,ty=a.st=='out'?a.ty:b.y;const dx=tx-a.x,dy=ty-a.y,d=Math.hypot(dx,dy);if(d<spd*dt){a.x=tx;a.y=ty;if(a.st=='out'){a.st='work';a.t=Math.max(6,MONTH_S/B[b.k].rate-2*bd(a,b)/spd);bus.emit('gatherStart',{b,at:[a.tx,a.ty]})}else{a.st='idle';a.carry=0;b.out++;const og=outOf(b);S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}else{a.x+=dx/d*spd*dt;a.y+=dy/d*spd*dt;a.dir=dx<0?-1:1}}
  else if(a.st=='work'){a.t-=dt*Math.max(.25,staff);if(a.t<=0){const c=at(a.tx,a.ty);c.res=0;if((B[b.k].find||'tree')=='tree'){c.wood=(c.wood??4)-1;if(c.wood<=0){c.t='G';c.stump=10;c.wood=4;bus.emit('ground',{trees:1})}}bus.emit('harvest',{b,g:outOf(b),at:[a.tx,a.ty]});a.st='back';a.carry=1}}}
 const bd=(a,b)=>Math.hypot(a.tx-b.x,a.ty-b.y);
 
@@ -174,7 +176,7 @@ export function update(dt){if(!S.town)return;const staff=S.staff??1;syncBuilders
   if(b.site){const s=b.site;if(s.prog>=1){delete b.site;b.prog=0;log('Finished building: '+D.n+'.');bus.emit('finished',b)}continue}
   if(b.upg&&b.upg.prog>=1){b.l=b.upg.to;delete b.upg;log(b.k=='manor'?'Your residence has been rebuilt and enlarged.':'A house was rebuilt with a tile roof.');bus.emit('finished',b)}
   if(!D.w||!door(b))continue;
-  if(D.kind=='farm'){const sf=D.seas?SEAS[D.seas][S.m]:1;if(b.mul==null)b.mul=mulOf(b);const og=outOf(b);if(b.out<4)b.prog+=dt*D.rate/MONTH_S*staff*sf*b.mul;if(b.prog>=1){b.prog-=1;b.out++;S.made[og]=1;bus.emit('harvest',{b,g:og});S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}
+  if(D.kind=='farm'){const sf=D.seas?SEAS[D.seas][S.m]:1;if(b.mul==null)b.mul=mulOf(b);const og=outOf(b);if(b.out<4)b.prog+=dt*D.rate/MONTH_S*staff*sf*b.mul;if(b.work>0){b.work-=dt;if(b.work<=0){b.work=0;b.out++;S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}else if(b.prog>=1){b.prog-=1;b.work=HARVEST_S;bus.emit('harvest',{b,g:og,dur:HARVEST_S})}}
   else if(D.kind=='gather')gatherUpdate(b,dt,staff);
   else if(D.kind=='make'){const ok=Object.keys(D.in).every(g=>(b.inv[g]||0)>=D.in[g]);b.working=ok&&b.out<4;if(b.working){b.prog+=dt*D.rate/MONTH_S*staff;if(b.prog>=1){b.prog=0;for(const g in D.in)b.inv[g]-=D.in[g];b.out+=D.n_out||1;S.made[D.out]=1}}}}
  syncT-=dt;if(syncT<=0){syncT=1;syncPorters()}

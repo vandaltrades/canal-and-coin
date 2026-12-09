@@ -1,3 +1,4 @@
+import * as AU from '../audio.js';
 import Harvest from '../harvest.js';
 import * as CT from '../carts.js';
 // TownScene: draws your town and lets you walk it, enter halls, and plan buildings
@@ -41,7 +42,7 @@ export default class TownScene extends Phaser.Scene{
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
   this.input.on('pointerdown',p=>this.down(p));this.input.on('pointermove',p=>this.move(p));this.input.on('pointerup',p=>this.up(p));
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
-  this.events.once('shutdown',()=>{if(this.raid){this.raid.end();this.raid.destroy();this.raid=null}});this.events.once('shutdown',()=>{if(this.caravan)this.caravan.destroy()});this.offs=[bus.on('harvest',e=>{if(this.harvest)this.harvest.play(e.b,e.g,e.at)}),bus.on('caravan',()=>{if(!this.caravan&&!S.visiting)this.caravan=new Caravan(this)}),bus.on('raidTown',en=>{if(!this.raid&&!S.visiting)this.raid=new Raid(this,en)}),bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e);TC.regions=[]}else this.dirty=1}),bus.on('pickup',e=>this.fly(e,1)),bus.on('drop',e=>this.fly(e,0)),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];this.events.once('shutdown',()=>{this.offs.forEach(f=>f());this.bSpr=null;this.life&&this.life.destroy();this.pSpr=[];this.gSpr={};this.props={};this.lairs={};this.vis={}});
+  this.events.once('shutdown',()=>{if(this.raid){this.raid.end();this.raid.destroy();this.raid=null}});this.events.once('shutdown',()=>{if(this.caravan)this.caravan.destroy()});this.offs=[bus.on('harvest',e=>{if(this.harvest)this.harvest.play(e.b,e.g,e.at,e.dur)}),bus.on('gatherStart',e=>{if(this.harvest)this.harvest.work(e.b,e.at)}),bus.on('caravan',()=>{if(!this.caravan&&!S.visiting)this.caravan=new Caravan(this)}),bus.on('raidTown',en=>{if(!this.raid&&!S.visiting)this.raid=new Raid(this,en)}),bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e);TC.regions=[]}else this.dirty=1}),bus.on('pickup',e=>this.fly(e,1)),bus.on('drop',e=>this.fly(e,0)),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];this.events.once('shutdown',()=>{this.offs.forEach(f=>f());this.bSpr=null;this.life&&this.life.destroy();this.pSpr=[];this.gSpr={};this.props={};this.lairs={};this.vis={}});
   bus.emit('scene','town')}
  // ---------- ground ----------
  classOf(x,y){const c=at(x,y);if(!c)return K.grass;if(c.road&&!isW(c)&&c.t!='S')return K.dirt;switch(c.t){case'R':return K.water;case'C':return K.canal;case'S':return K.sea;case'B':return K.sand;case'H':case'K':{const d=this.hd?this.hd[y*W+x]:1;return d>=5?K.mtn:d>=3||c.t=='K'?K.rock:K.hill}}return c.poor?K.north:K.grass}
@@ -76,7 +77,7 @@ export default class TownScene extends Phaser.Scene{
   if(!S.visiting&&t>(S.town.wt||0)){log('Qingshui raises a '+WALLS[t].toLowerCase()+'.');bus.emit('toast',WALLS[t]+' raised')}S.town.wt=t;
   for(const it of plan.items){const k=it.k=='gate'?'b_gate'+t:it.k=='tower'?'b_tower'+t:'b_wall'+t+it.k;const bottom=(it.y+1)*T+(it.k=='gate'||it.k=='tower'?2:0);const im=this.add.image(it.x*T+16,bottom,k).setOrigin(.5,1).setDepth(bottom-(it.k=='v'?16:0));this.wallImgs.push(im)}}
  // dusk falls: the town darkens, lanterns glow over doors, markets and the night market
- nightUpdate(dt,time){tickDay(dt*(ui.speed||1));const n=nightF();if(!this.nightR){this.nightR=this.add.rectangle(0,0,6000,4000,0x0a1238,0).setOrigin(0).setScrollFactor(0).setDepth(8e5);this.glowT=0;this.glows=[]}
+ nightUpdate(dt,time){tickDay(dt*(ui.speed||1));const n=nightF();AU.setNight(n>.5);if(n<.3&&Math.random()<dt/14)AU.SFX.bird();if(!this.nightR){this.nightR=this.add.rectangle(0,0,6000,4000,0x0a1238,0).setOrigin(0).setScrollFactor(0).setDepth(8e5);this.glowT=0;this.glows=[]}
   this.nightR.setFillStyle(0x0a1238,n*.55);this.glowT-=dt;if(this.glowT<=0){this.glowT=3;this.glows.forEach(g=>g.destroy());this.glows=[];if(n>0){for(const b of blds()){if(b.site)continue;const pts=[];const cx=(b.x+b.w/2)*T,by=(b.y+b.h)*T;
    if(b.k=='house'&&b.l>=2)pts.push([cx,by-18,.7]);else if(b.k=='nightmkt')for(let i=0;i<6;i++)pts.push([b.x*T+8+i*10,by-46+(i%2)*10,1]);else if(['market','teahouse','yamen','temple','exchange','escort'].includes(b.k))pts.push([cx-12,by-20,.9],[cx+12,by-20,.9]);
    for(const[x,y,s]of pts)this.glows.push(this.add.image(x,y,'fx_glow').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(s))}}}
@@ -160,7 +161,7 @@ export default class TownScene extends Phaser.Scene{
   const t=this.tile(p),c=at(t.x,t.y);if(!c)return;
   if(c.wild){const z=ZONES.find(z=>z.id==c.wild);ui.show({type:'zone',z});return}
   if(c.rare){const hx=Math.floor(this.hp.x/T),hy=Math.floor((this.hp.y-4)/T);if(Math.max(Math.abs(hx-t.x),Math.abs(hy-t.y))>1){ui.toast(`${GN[c.rare.g]} glints up there. Cut a mountain path to reach it.`);return}
-   if(!town.addGood(c.rare.g,1)){ui.toast('Your stores are full');return}this.fly({b:{id:-1,x:t.x,y:t.y,w:1,h:1,k:'rare'},g:c.rare.g,x:hx,y:hy,force:1},1);ui.toast(`You dig out ${GN[c.rare.g].toLowerCase()}.`);S.got=S.got||{};S.got[c.rare.g]=(S.got[c.rare.g]||0)+1;if(--c.rare.n<=0){delete c.rare;ui.toast('The seam is worked out.')}this.syncTrees();return}
+   if(this.digging)return;this.digDo(t,c,hx,hy);return}
   if(c.bi>=0){const b=bld(c.bi);ui.show({type:'building',id:b.id});if(BIG[b.k]&&!b.site){const dx=b.x+Math.floor(b.w/2),dy=b.y+b.h;const path=this.pathTo(dx,dy);if(path){this.hpath=path.concat([[dx,dy-1],[dx,dy-2]].filter(([x,y])=>at(x,y)&&at(x,y).bi==b.id))}}return}
   const path=this.pathTo(t.x,t.y);if(path){this.hpath=path;this.cameras.main.startFollow(this.heroC,true,.15,.15)}ui.show({type:'tile',x:t.x,y:t.y})}
  // walk up to a villager and speak with them
@@ -203,6 +204,15 @@ export default class TownScene extends Phaser.Scene{
   for(const id in GA){const a=GA[id];let s=this.gSpr[id];if(!s){const c=this.add.container(0,0);const gb=S.town.bl[id],gk=gb&&gb.k=='hunter'?'hunter':'woodcutter';const w=this.add.image(0,0,'c_'+gk+'_down0').setOrigin(.5,1);const it=this.add.image(8,-10,'i_'+(gb&&(gb.ore||B[gb.k].out)||'logs')).setOrigin(.5,1);c.add([w,it]);s=this.gSpr[id]={c,w,it,gk}}
    const x=a.x*T+16,y=a.y*T+26;s.c.setPosition(Math.round(x),Math.round(y)).setDepth(y+2);s.it.setVisible(!!a.carry);s.c.setVisible(a.st!='idle');{const fr=face(s.gk||'woodcutter',a.dir||1,0,a.st!='work',time);s.w.setTexture(fr.k).setFlipX(fr.flip)}s.w.y=a.st=='work'?-(Math.floor(time/250)%2)*2:0}
   this.famUpdate(dt,time);this.life.update(dt,time);this.cartUpdate(time)}
+ // digging a rare seam by hand: four seconds of pick work, shown with a bar; walking off stops it
+ digDo(t,c,hx,hy){const T2=T;const bg=this.add.rectangle(this.hp.x,this.hp.y-60,30,5,0x000000,.55).setDepth(9e5),bar=this.add.rectangle(this.hp.x-14,this.hp.y-60,0,3,0xe0a63a).setOrigin(0,.5).setDepth(9e5+1);
+  const tool=this.add.graphics().setDepth(9e5);const sx=this.hp.x,sy=this.hp.y;let k=0;ui.toast(`You start digging for ${GN[c.rare.g].toLowerCase()}...`);
+  const D=4000,t0=this.time.now;this.digging=this.time.addEvent({delay:100,loop:true,callback:()=>{const f=(this.time.now-t0)/D;
+   if(Math.hypot(this.hp.x-sx,this.hp.y-sy)>12){end();ui.toast('You stop digging.');return}
+   bar.width=28*Math.min(1,f);const a=Math.sin(this.time.now/90)*1.2;tool.clear();const dir=t.x*T2+16<this.hp.x?-1:1;const hx2=this.hp.x+dir*6,hy2=this.hp.y-20;tool.lineStyle(2,0x6b4a2a).lineBetween(hx2,hy2,hx2+Math.cos(a)*dir*11,hy2+Math.sin(a)*11);tool.lineStyle(2,0x9aa0a8).lineBetween(hx2+Math.cos(a)*dir*11-3,hy2+Math.sin(a)*11-2,hx2+Math.cos(a)*dir*11+3,hy2+Math.sin(a)*11+2);
+   if(++k%4==0){AU.SFX.pick();this.harvest&&this.harvest.bits(t.x*T2+16,t.y*T2+24,'pick_ax',c.rare.g)}
+   if(f>=1){end();if(!c.rare)return;if(!town.addGood(c.rare.g,1)){ui.toast('Your stores are full');return}this.fly({b:{id:-1,x:t.x,y:t.y,w:1,h:1,k:'rare'},g:c.rare.g,x:hx,y:hy,force:1},1);ui.toast(`You dig out ${GN[c.rare.g].toLowerCase()}.`);S.got=S.got||{};S.got[c.rare.g]=(S.got[c.rare.g]||0)+1;if(--c.rare.n<=0){delete c.rare;ui.toast('The seam is worked out.')}this.syncTrees()}}});
+  const end=()=>{if(this.digging){this.digging.remove();this.digging=null}bg.destroy();bar.destroy();tool.destroy()}}
  cartUpdate(time){if(!this.train){this.train=new CT.Train(this);this.cartT=time+1500;this.arrived=CT.cargoOf()>0;this.events.once('shutdown',()=>{this.train=null})}if(this.unloading)return;
   if((this.arrived||S.unloadNow)&&!S.visiting&&CT.cargoOf()>0&&this.train.mem.length&&time>this.cartT){this.unloading=1;this.arrived=false;S.unloadNow=0;this.train.unload(dst=>{if(!dst){this.unloading=0;return}let moved=0;for(const g in S.cargo){while(S.cargo[g]>0&&town.addGood(g,1)){S.cargo[g]--;moved++;if(moved<=12)this.time.delayedCall(moved*120,()=>this.fly({b:dst,g,x:dst.x,y:dst.y+dst.h,force:1},0))}if(!S.cargo[g])delete S.cargo[g]}ui.toast(moved?`Your carts unload ${moved} loads into the ${B[dst.k].n.toLowerCase()}.`:'Your stores are full. The carts wait.');this.time.delayedCall(4000,()=>{this.unloading=0;this.cartT=this.time.now+8000});ui.refresh()});return}
   if(time%500<20&&!S.visiting)CT.collect();this.train.sync(CT.shown());this.train.update(this.hp.x,this.hp.y,time,this.hpath.length>0||!!this.moving)}

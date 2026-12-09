@@ -142,3 +142,4 @@ aside{background:var(--parch);margin:6px;border-radius:6px;width:340px}
 .pact{background:#fbeccb;border:1px solid #c79a5a;border-radius:6px;padding:8px 10px;margin:6px 0}.pact p{margin:4px 0}
 .menu-t{display:flex;flex-direction:column;gap:6px}.dish{border:1px solid #d8b878;border-radius:6px;padding:6px 8px;background:#fbf0d6}.dish.on{border-color:#a8352a;background:#fde8cf}
 .dish-h{display:flex;justify-content:space-between;gap:8px}.dish-h span{color:#8a5a32;font-size:12px;white-space:nowrap}.dish p{margin:3px 0;font-size:12px}.dish small{display:block;margin-bottom:4px}
+.tb.off{opacity:.55;text-decoration:line-through}

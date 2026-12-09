@@ -1,3 +1,4 @@
+import {SFX} from './audio.js';
 // raid.js: bandits come in person. They march in from the edge of the map, go for your stores and houses,
 // cut down anyone they catch, and run off with what they carry. Villagers flee indoors; yamen soldiers and
 // escorts pour out of the yamen; the hero fights anyone who comes within reach.
@@ -25,12 +26,12 @@ export class Raid{
   for(let i=0;i<ns;i++)this.spawn('soldier',gx+(i%5-2)*14,gy+Math.floor(i/5)*12,{hp:40,dmg:7,spd:52,side:1,per:5,pool:'yamen'});
   for(let i=0;i<ne;i++)this.spawn('escort',gx+(i%3-1)*14,gy+20+Math.floor(i/3)*12,{hp:55,dmg:10,spd:56,side:1,per:5,pool:'biaoju'});
   for(let i=0;i<na;i++)this.spawn('soldier',gx+(i%4-1.5)*14,gy+40+Math.floor(i/4)*12,{hp:50,dmg:9,spd:50,side:1,per:10,pool:'army'});
-  sc.life&&sc.life.panic();if(this.jin){log(`The Jin are here! Their column comes down the ${dir} road. Drums beat from the walls.`);bus.emit('toast','The Jin attack! Lead your men.')}else{log(`Bandits come down the ${dir} road. The people flee indoors.`);bus.emit('toast',`Bandits raid from the ${dir}! Fight them off.`)}}
+  sc.life&&sc.life.panic();SFX.drum(this.jin?5:3);if(this.jin){log(`The Jin are here! Their column comes down the ${dir} road. Drums beat from the walls.`);bus.emit('toast','The Jin attack! Lead your men.')}else{log(`Bandits come down the ${dir} road. The people flee indoors.`);bus.emit('toast',`Bandits raid from the ${dir}! Fight them off.`)}}
  spawn(k,x,y,o){const img=this.sc.add.image(x,y,'c_'+k+'_downi').setOrigin(.5,1);const bar=this.sc.add.rectangle(x,y-48,18,3,o.side?0x4f9a52:0xc2412d).setOrigin(.5).setDepth(9e5);
   this.units.push({k,x,y,img,bar,hp:o.hp,max:o.hp,dmg:o.dmg,spd:o.spd,side:o.side||0,cd:Math.random()*.6,carry:0,state:'in',per:o.per,pool:o.pool,tx:x,ty:y})}
  foes(u){return this.units.filter(v=>v.hp>0&&v.side!=u.side)}
  nearest(u,list){let b=null,bd=1e9;for(const v of list){const d=Math.hypot(v.x-u.x,v.y-u.y);if(d<bd){bd=d;b=v}}return[b,bd]}
- hit(v,dmg,from){v.hp-=dmg;v.img.setTintFill(0xffffff);this.sc.time.delayedCall(80,()=>v.img&&v.img.active&&v.img.clearTint());const s=this.sc.add.image((v.x+from.x)/2,v.y-18,'fx_slash').setDepth(9e5).setFlipX(from.x>v.x);this.sc.tweens.add({targets:s,alpha:0,duration:220,onComplete:()=>s.destroy()});
+ hit(v,dmg,from){v.hp-=dmg;SFX.clash();v.img.setTintFill(0xffffff);this.sc.time.delayedCall(80,()=>v.img&&v.img.active&&v.img.clearTint());const s=this.sc.add.image((v.x+from.x)/2,v.y-18,'fx_slash').setDepth(9e5).setFlipX(from.x>v.x);this.sc.tweens.add({targets:s,alpha:0,duration:220,onComplete:()=>s.destroy()});
   if(v.hp<=0){v.bar.destroy();this.sc.tweens.add({targets:v.img,angle:v.x<from.x?-90:90,alpha:.0,y:v.y+4,duration:900,delay:300,onComplete:()=>v.img.destroy()});
    if(v.side==0){this.kills++;if(v.carry)for(const g in v.loot||{})this.stolen[g]=(this.stolen[g]||0)-v.loot[g]}else{this.lost++;if(v.pool)S.party[v.pool]=Math.max(0,S.party[v.pool]-v.per)}}}
  target(u){// bandits go for the richest building: stores first, then houses

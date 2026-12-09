@@ -12,6 +12,7 @@ import {newTown,monthly,pop,count,totals,takeGood,addGood,blds} from './town.js'
 import {ZONES} from './town.js';
 import * as YM from './yamen.js';
 import * as CT from './carts.js';
+import * as AU from './audio.js';
 
 export function newGame(path,land){reset({v:4,crew:2,path,rank:0,coin:path=='fu'?1200:800,happy:60,tax:.1,infl:0,inf:0,jin:10,inv:0,towns:[],m:2,y:1120,price:{...BASE},
  exp:{tea:true,silk:true,porcelain:true,salt:true,wine:true},keep:10,imp:false,notes:0,log:[],goals:{},made:{},rep:{people:50,court:50,merch:50,outlaw:30},
@@ -54,7 +55,7 @@ export function monthTick(){let away=null;if(S.visiting){away={town:S.town,peopl
 // the Jin do not appear out of nowhere: scouts are sighted, then the army marches down from the north (visible on
 // the realm map) and, if you are home, storms the town in person. If you are away it is decided without you.
 export function invasion(){if(S.jinMarch)return;const j=jinPower();S.jinMarch={t:MONTH_S*.6,T:MONTH_S*.6,str:j};S.jin=Math.min(S.jin,95);
- log(`Jin scouts are sighted on the Huai. An army of about ${j} rides south for Qingshui.`);bus.emit('modal',`<h2>The Jin are coming</h2><p>Riders bring word: a Jin army of about ${j} has crossed the Huai and rides south. They will reach Qingshui in about ${Math.round(.6*30)} days. Your defence stands at ${defense()}.</p><p>Hurry home if you are away. If you are in the town when they arrive, you can fight at the head of your men.</p><button class="btn red" data-close>To arms</button>`)}
+ AU.SFX.drum(4);log(`Jin scouts are sighted on the Huai. An army of about ${j} rides south for Qingshui.`);bus.emit('modal',`<h2>The Jin are coming</h2><p>Riders bring word: a Jin army of about ${j} has crossed the Huai and rides south. They will reach Qingshui in about ${Math.round(.6*30)} days. Your defence stands at ${defense()}.</p><p>Hurry home if you are away. If you are in the town when they arrive, you can fight at the head of your men.</p><button class="btn red" data-close>To arms</button>`)}
 export function jinTick(dt,atHome){const m=S.jinMarch;if(!m)return;m.t-=dt;if(m.t>0)return;
  if(atHome){if(!m.fighting){m.fighting=1;bus.emit('raidTown',{k:'jin',str:m.str,n:'The Jin storm Qingshui'})}return}
  delete S.jinMarch;resolveInvasion(null,true)}
