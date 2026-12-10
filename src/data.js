@@ -4,11 +4,11 @@ import {RW,RH,P as GP} from './geo.js';
 const at=(lon,lat)=>{const[x,y]=GP(lon,lat);return{x:Math.round(x-1),y:Math.round(y-1)}};
 // data.js: goods, buildings, paths, towns, encounters
 export const UPG={2:{planks:2,tiles:4},3:{planks:3,tiles:6,stone:2}};
-export const GOODS=['logs','stone','clay','water','rice','leaves','mulb','cocoon','planks','tiles','tea','silk','porcelain','salt','wine','arom','fish','game','stock','copper','iron','gold','horse','jade','silver','herbs','cart','barge','paper','books','arms','wheat','soy','greens','lotus','pepper','hide'];
-export const GN={hide:'Hides and furs',wheat:'Wheat',soy:'Soybeans',greens:'Greens',lotus:'Lotus root',pepper:'Sichuan pepper',cart:'Carts',barge:'Barges',paper:'Paper',books:'Books',arms:'Weapons',logs:'Logs',stone:'Stone',clay:'Clay',water:'Water',rice:'Rice',leaves:'Tea leaves',mulb:'Mulberry leaves',cocoon:'Cocoons',planks:'Planks',tiles:'Roof tiles',tea:'Tea bricks',silk:'Silk',porcelain:'Porcelain',salt:'Salt',wine:'Rice wine',arom:'Aromatics',fish:'Fish',game:'Game meat',stock:'Livestock',copper:'Copper ore',iron:'Iron ore',gold:'Gold',horse:'Horses',jade:'Raw jade',silver:'Silver ore',herbs:'Mountain herbs'};
-export const BASE={hide:14,wheat:5,soy:5,greens:3,lotus:7,pepper:12,cart:140,barge:260,paper:6,books:30,arms:24,logs:3,stone:4,clay:3,water:1,rice:6,leaves:5,mulb:3,cocoon:10,planks:7,tiles:6,tea:22,silk:45,porcelain:55,salt:16,wine:26,arom:60,fish:4,game:7,stock:20,copper:14,iron:10,gold:90,horse:40,jade:130,silver:70,herbs:55};
+export const GOODS=['logs','stone','clay','water','rice','leaves','mulb','cocoon','planks','tiles','tea','silk','porcelain','salt','wine','arom','fish','game','stock','copper','iron','gold','horse','jade','silver','herbs','cart','barge','paper','books','arms','wheat','soy','greens','lotus','pepper','hide','flour','buns'];
+export const GN={flour:'Wheat flour',buns:'Steamed buns',hide:'Hides and furs',wheat:'Wheat',soy:'Soybeans',greens:'Greens',lotus:'Lotus root',pepper:'Sichuan pepper',cart:'Carts',barge:'Barges',paper:'Paper',books:'Books',arms:'Weapons',logs:'Logs',stone:'Stone',clay:'Clay',water:'Water',rice:'Rice',leaves:'Tea leaves',mulb:'Mulberry leaves',cocoon:'Cocoons',planks:'Planks',tiles:'Roof tiles',tea:'Tea bricks',silk:'Silk',porcelain:'Porcelain',salt:'Salt',wine:'Rice wine',arom:'Aromatics',fish:'Fish',game:'Game meat',stock:'Livestock',copper:'Copper ore',iron:'Iron ore',gold:'Gold',horse:'Horses',jade:'Raw jade',silver:'Silver ore',herbs:'Mountain herbs'};
+export const BASE={flour:9,buns:14,hide:14,wheat:5,soy:5,greens:3,lotus:7,pepper:12,cart:140,barge:260,paper:6,books:30,arms:24,logs:3,stone:4,clay:3,water:1,rice:6,leaves:5,mulb:3,cocoon:10,planks:7,tiles:6,tea:22,silk:45,porcelain:55,salt:16,wine:26,arom:60,fish:4,game:7,stock:20,copper:14,iron:10,gold:90,horse:40,jade:130,silver:70,herbs:55};
 export const EXPORTS=['fish','game','hide','stock','copper','iron','gold','rice','tea','silk','porcelain','salt','wine','planks'];
-export const MARKETG=['fish','game','rice','tea','salt','silk','wine'];
+export const MARKETG=['buns','fish','game','rice','tea','salt','silk','wine'];
 // kind: road, house, gather (walks out), farm (works on site), make (refines), store, service
 export const B={
  mpath:{n:'Mountain path',c:25,mat:{stone:2,logs:1},d:'Cut steps and a trail through hills or rocky ground so people can cross. Hills and rock cannot be walked until a path is cleared.'},
@@ -37,6 +37,8 @@ export const B={
  ranch:{n:'Pasture',c:30,mat:{logs:3},sz:[2,2],w:2,kind:'farm',out:'stock',rate:2,d:'Oxen and sheep. Best on open meadow (flowered grass). Livestock sells well to horse traders.'},
  mine:{sz:[2,2],n:'Mine',c:60,mat:{logs:3,stone:2},w:3,kind:'farm',out:'copper',rate:2,d:'Digs the ore vein it touches: copper, iron, or rarely gold. Can sit on a hillside. Look for glinting rock.'},
  nightmkt:{n:'Night market',c:90,mat:{planks:4,tiles:2},sz:[2,2],w:2,kind:'service',need:120,d:'Lantern-lit stalls that open at dusk, as in Kaifeng. Adds commerce every month and lifts the mood. Horse merchants trade here.'},
+ mill:{sz:[2,2],n:'Flour mill',c:45,mat:{logs:3,stone:3},w:1,kind:'make',in:{wheat:2},out:'flour',rate:4,d:'Grinds 2 wheat into a sack of flour between stone millstones.'},
+ bunshop:{sz:[2,2],n:'Bun shop',c:50,mat:{planks:3,tiles:2},w:2,kind:'make',in:{flour:1,logs:1},out:'buns',n_out:2,rate:4,d:'Steams 1 sack of flour into 2 baskets of mantou and baozi over a log fire. Buns feed houses and cheer them.'},
  saw:{sz:[2,2],n:'Sawmill',c:50,mat:{logs:3,stone:2},w:2,kind:'make',in:{logs:1},out:'planks',n_out:2,rate:4,d:'Saws 1 log into 2 planks.'},
  tilekiln:{sz:[2,2],n:'Tile kiln',c:40,mat:{logs:2,stone:2},w:2,kind:'make',in:{clay:1,logs:1},out:'tiles',rate:4,n_out:2,d:'Fires clay into grey roof tiles. Tile roofs let houses grow past thatch.'},
  worm:{sz:[2,2],n:'Silkworm house',c:50,mat:{planks:3,tiles:2},w:2,kind:'make',in:{mulb:2},out:'cocoon',rate:3,d:'Silkworms eat 2 mulberry baskets and spin a cocoon.'},
@@ -46,6 +48,7 @@ export const B={
  saltw:{sz:[2,2],n:'Salt works',c:50,mat:{stone:2,logs:2},w:2,kind:'make',in:{logs:1},out:'salt',rate:3,d:'Boils sea brine over a log fire. Must touch the sea. Salt is a state monopoly.'},
  brew:{sz:[2,2],n:'Brewery',c:60,mat:{planks:3,tiles:2,stone:2},w:2,kind:'make',in:{rice:2,water:2},out:'wine',rate:3,d:'Brews 2 rice and 2 water into a jar of rice wine.'},
  market:{sz:[2,2],n:'Market',c:80,mat:{planks:4,tiles:3},w:2,kind:'service',r:8,d:'Porters stock it with rice, tea, salt, silk and wine. Houses within 8 tiles buy here and pay commerce tax.'},
+ shopf:{n:'Your shop',c:70,mat:{planks:4,tiles:2},sz:[2,2],w:1,kind:'service',d:'Your own shopfront with its own shelves, apart from the village stores. Sell food and finished goods to villagers at prices you set.'},
  yard:{n:'Storage yard',c:30,mat:{logs:2},sz:[2,2],kind:'store',cap:40,d:'An open yard. Watch goods pile up here as porters bring them in.'},
  warehouse:{n:'Warehouse',c:60,mat:{planks:4,tiles:3,stone:4},sz:[4,4],kind:'store',cap:80,enter:1,d:'Stores 80 goods. Walk inside to see the stock.'},
  wuguan:{sz:[2,2],n:'Martial hall',c:120,mat:{planks:5,stone:4},w:1,kind:'service',r:5,enter:0,d:'Found a martial arts school here. Its disciples guard your caravans and its champion answers rival schools in duels.'},
@@ -65,7 +68,7 @@ export const B={
  yamen:{n:'Yamen',sz:[5,4],kind:'store',cap:60,enter:1,d:'Your office and the first storehouse. Walk inside to hear petitions and hire yamen soldiers.'},
  bull:{n:'Clear',c:2,d:'Remove a building, road, dug canal, or fell a forest by hand.'}
 };
-export const TOOLS=['road','mpath','canal','house','manor','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry','saw','cartwright','boatyard','smithy','papermill','printer','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','clanhall','wuguan','garrison','escort','teahouse','jiulou','qinglou','den','wharf','port','exchange','academy','bull'];
+export const TOOLS=['mill','bunshop','shopf','road','mpath','canal','house','manor','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry','saw','cartwright','boatyard','smithy','papermill','printer','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','clanhall','wuguan','garrison','escort','teahouse','jiulou','qinglou','den','wharf','port','exchange','academy','bull'];
 export const RATE=[0,.15,.3,.5],CAP=[0,10,22,40];
 export const SEAS={wheat:[0,0,.2,.6,1.4,2.4,1.2,.2,0,0,0,0],soy:[0,0,0,0,.3,.6,.9,1.4,2,1.6,.4,0],lotus:[0,0,0,0,.2,.6,1.4,2,2,1.2,.2,0],pepper:[0,0,0,0,0,.3,.8,1.4,2.2,1.6,.4,0],rice:[0,0,.3,.6,.9,1.1,1.3,1.6,2.2,2,.6,0],tea:[0,.4,1.6,2,1.6,1,.8,.6,.4,.2,0,0]};
 export const SEASON=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'];

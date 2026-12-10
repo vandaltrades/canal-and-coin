@@ -40,7 +40,7 @@ export function newTown(forced){const seed=(Math.random()*1e9)|0,land=forced||la
 export const HARVEST_S=7;
 export const outOf=b=>b.ore||B[b.k].out;
 // staples houses eat: rice first, then whatever else the stores hold (wheat, beans, fish, game, lotus, greens)
-export const FOOD=['rice','wheat','fish','game','soy','lotus','greens'];
+export const FOOD=['rice','buns','wheat','fish','game','soy','lotus','greens'];
 // how well a farm does on this spot: rich soil, nearby forest, open meadow, the vein it taps
 export function mulOf(b){const land=S.town.land,k=b.k;const cells=[];for(let j=b.y-1;j<=b.y+b.h;j++)for(let i=b.x-1;i<=b.x+b.w;i++){const c=at(i,j);if(c)cells.push(c)}
  const foot=[];for(let j=b.y;j<b.y+b.h;j++)for(let i=b.x;i<b.x+b.w;i++)foot.push(at(i,j));

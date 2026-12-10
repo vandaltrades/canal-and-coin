@@ -7,6 +7,8 @@ import * as PA from './pacts.js';
 import * as TN from './town.js';
 import * as OP from './outposts.js';
 import * as GD from './guide.js';
+import * as SF from './shopfront.js';
+import * as AU2 from './auction.js';
 import * as YM from './yamen.js';
 import * as FA from './factions.js';
 import * as FAM from './family.js';
@@ -144,7 +146,7 @@ function here(){if(ui.tool){const d=B[ui.tool];return`<h2>${esc(d.n)}</h2><p>${e
  if(c&&c.type=='town')return townP(c.tw);
  if(c&&c.type=='fort')return FT.html(esc,row)||overview();
  if(c&&c.type=='site')return OP.html(c.id,esc,row);
- if(c&&c.type=='building'){const b=bld(c.id);if(!b)return overview();const D=B[b.k];let h=`<h2>${esc(D.n)}</h2>`;
+ if(c&&c.type=='building'){const b=bld(c.id);if(!b)return overview();const D=B[b.k];if(b.k=='shopf'&&!b.site&&!S.visiting)return SF.html(b,esc,row);let h=`<h2>${esc(D.n)}</h2>`;
   if(b.upg)h+=row('Rebuilding with a tile roof',Math.round(b.upg.prog*100)+'%')+row('Materials',matLine(b,b.upg))+row('Builders',crewLine(b));
   if(b.site)h+=row('Building site',Math.round(b.site.prog*100)+'%')+row('Materials',matLine(b))+row('Builders',crewLine(b))+`<p><button class="mini ${b.prio?'on':''}" data-act="prio" data-id="${b.id}">${b.prio?'&#9733; Priority (click to clear)':'Make this a priority'}</button> <small class="hint">${b.site||b.upg?'Builders and porters go here first.':'Workers fill this first; porters supply it first.'}</small></p>`+(door(b)?'':'<p class="bad">Needs a road beside it so porters can reach it.</p>');
   else{if(!door(b)&&b.k!='road')h+='<p class="bad">Needs a road beside it.</p>';
@@ -189,7 +191,7 @@ function townP(tw){const idx=TOWNS.indexOf(tw);let h=`<h2>${esc(tw.n)}</h2><p>${
  if(tw.id=='kaifeng'&&!tw.jin){h+=`<div class="card2"><h3>The palace examination</h3>`+(EX.open()?`<p>The examination hall is open this spring. Ten questions on the Song and the classics: six right passes, ten makes you zhuangyuan.</p><button class="btn red" data-act="exam" ${(dbgBooks()<EX.BOOKS)?'disabled':''}>Sit the examination${dbgBooks()<EX.BOOKS?` (needs ${EX.BOOKS} books in your stores)`:''}</button>`:`<p>Held every three years. The next is in the spring (2nd to 4th month) of ${EX.next()}. Keep ${EX.BOOKS} books in your stores to sit it.</p>`)+(S.exam?`<p class="hint">Your best: ${S.exam.best} of 10${S.zhuangyuan?', zhuangyuan':S.exam.passed?', jinshi':''}.</p>`:'')+'</div>'}
  if(CITIES[tw.id]&&!S.visiting)h+=`<p><button class="btn red" data-act="city">Walk into ${esc(tw.n)}</button></p>`;
  if(tw.jin){return h+'<p class="bad">Jin banners fly over the walls.</p>'+(tw.act.includes('recapture')?`<p><button class="btn red" data-act="deed" data-a="recapture">Storm the walls (strength ${S.path=='wu'?700:1000})</button></p>`:'')}
- const pk=PA.has(tw.id);const Q=ui.qty||5;h+=VE.ventureHTML(tw,esc)+'<h3>Market</h3>'+PA.html(tw,esc)+(pk?`<div class="qty">Quantity ${[1,5,10,20,'Max'].map(v=>`<button class="mini ${v==Q?'on':''}" data-act="qty" data-v="${v}">${v}</button>`).join('')}</div>`:'')+'<table><tr><th>Good</th><th>Price</th><th>Carried</th><th></th></tr>'+GOODS.filter(g=>!['water','clay','mulb','leaves','cocoon'].includes(g)).sort((a,c)=>pk?(PA.allows(tw.id,c)-PA.allows(tw.id,a)):0).map(g=>`<tr><td>${gName(g,GN[g])}${tw.pro&&tw.pro.includes(g)?' <small class="ok">cheap</small>':tw.dem&&tw.dem.includes(g)?' <small class="bad">wanted</small>':''}${R.tipAt(tw.id,g)?' <small class="bad">dear this season</small>':''}${RV.slumpAt(tw.id,g)?' <small class="ok">glutted</small>':''}</td><td>${priceAt(tw,g)}</td><td>${S.cargo[g]||0}</td><td>${pk&&!PA.allows(tw.id,g)?'<small class="hint">not in contract</small>':pk?`<button class="mini" data-act="buy" data-g="${g}">Buy</button><button class="mini" data-act="sell" data-g="${g}" ${(S.cargo[g]||0)>=1?'':'disabled'}>Sell</button>`:''}</td></tr>`).join('')+'</table>'+row('Cargo',cargoUsed()+' / '+cargoCap());
+ const pk=PA.has(tw.id);const Q=ui.qty||5;h+=VE.ventureHTML(tw,esc)+AU2.html(tw,esc)+'<h3>Market</h3>'+PA.html(tw,esc)+(pk?`<div class="qty">Quantity ${[1,5,10,20,'Max'].map(v=>`<button class="mini ${v==Q?'on':''}" data-act="qty" data-v="${v}">${v}</button>`).join('')}</div>`:'')+'<table><tr><th>Good</th><th>Price</th><th>Carried</th><th></th></tr>'+GOODS.filter(g=>!['water','clay','mulb','leaves','cocoon'].includes(g)).sort((a,c)=>pk?(PA.allows(tw.id,c)-PA.allows(tw.id,a)):0).map(g=>`<tr><td>${gName(g,GN[g])}${tw.pro&&tw.pro.includes(g)?' <small class="ok">cheap</small>':tw.dem&&tw.dem.includes(g)?' <small class="bad">wanted</small>':''}${R.tipAt(tw.id,g)?' <small class="bad">dear this season</small>':''}${RV.slumpAt(tw.id,g)?' <small class="ok">glutted</small>':''}</td><td>${priceAt(tw,g)}</td><td>${S.cargo[g]||0}</td><td>${pk&&!PA.allows(tw.id,g)?'<small class="hint">not in contract</small>':pk?`<button class="mini" data-act="buy" data-g="${g}">Buy</button><button class="mini" data-act="sell" data-g="${g}" ${(S.cargo[g]||0)>=1?'':'disabled'}>Sell</button>`:''}</td></tr>`).join('')+'</table>'+row('Cargo',cargoUsed()+' / '+cargoCap());
  h+=rumourBox(tw);h+=powersFold(tw.id);
  {const hq=qHere(tw),bq=boardFor(tw);if(hq.length||bq){h+='<h3>Notice board</h3>';for(const q of hq)h+=`<p>${esc(q.ask)}<br><button class="btn red" data-act="qfin" data-q="${q.id}">${q.kind=='letter'||q.kind=='parcel'?'Deliver it':'Report and hand over'}</button></p>`;
   if(bq)h+=`<p>${esc(bq.text)}<br><small>${esc(bq.ask)} Reward: ${bq.rw.coin} cash, ${STATS[bq.rw.stat].n} +${bq.rw.xp}.</small><br><button class="btn" data-act="qboard">Take the task</button></p>`}}
@@ -276,6 +278,12 @@ export function initUI(start){
   else if(a=='siteg')msg=OP.addGuard(+b.dataset.s,+b.dataset.n);
   else if(a=='sitefort')msg=OP.stockade(+b.dataset.s)||'The stockade goes up.';
   else if(a=='prio'){TN.togglePrio(+b.dataset.id);const x=bld(+b.dataset.id);msg=x&&x.prio?'Priority set: '+B[x.k].n+' comes first.':'Priority cleared.'}
+  else if(a=='shst')msg=SF.stock(+b.dataset.id,b.dataset.g,b.dataset.n);
+  else if(a=='shun')msg=SF.unstock(+b.dataset.id,b.dataset.g);
+  else if(a=='shpx')msg=SF.setPrice(+b.dataset.id,b.dataset.g,b.dataset.p);
+  else if(a=='auc')msg=AU2.consign(tw,b.dataset.t,b.dataset.id,b.dataset.r)||'Consigned. It goes under the hammer next month.';
+  else if(a=='pawn')msg=AU2.pawn(tw,b.dataset.t,b.dataset.id);
+  else if(a=='redeem')msg=AU2.redeem(+b.dataset.i);
   else if(a=='ldoff'){S.tradeLoad={};msg='Unpacked. Lead the carts to a store to unload.'}
   else if(a=='unloadc'){S.unloadNow=1;msg='The carts roll to your stores.'}
   else if(a=='tmenu')msg=TH.toggle(b.dataset.k);

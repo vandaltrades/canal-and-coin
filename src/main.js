@@ -60,7 +60,7 @@ import * as SH from './shipping.js';window.SH=SH;bus.on('monthHome',SH.collect);
 import * as EXM from './exam.js';window.EX=EXM;
 import * as FTM from './fortress.js';window.FT=FTM;bus.on('month',FTM.monthly);
 import {growTown} from './town.js';
-import * as VEN from './venture.js';window.VE=VEN;import * as PAM from './pacts.js';window.PA=PAM;import * as FXM from './fightfx.js';window.FX=FXM;import * as OPM from './outposts.js';window.OP=OPM;bus.on('monthHome',OPM.monthly);bus.on('month',VEN.monthly);
+import * as VEN from './venture.js';window.VE=VEN;import * as PAM from './pacts.js';window.PA=PAM;import * as FXM from './fightfx.js';window.FX=FXM;import * as OPM from './outposts.js';window.OP=OPM;bus.on('monthHome',OPM.monthly);import * as SFM from './shopfront.js';bus.on('monthHome',SFM.monthly);import * as AUM from './auction.js';bus.on('month',AUM.monthly);window.AUM=AUM;bus.on('month',VEN.monthly);
 bus.on('leaveTown',()=>{if(S.deal)S.deal.left=1});
 import * as CRM from './crafts.js';window.CR=CRM;
 import * as HEM from './heirs.js';window.HE=HEM;bus.on('month',HEM.monthly);
