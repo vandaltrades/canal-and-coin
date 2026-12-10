@@ -11,8 +11,8 @@ export const EXPORTS=['fish','game','hide','stock','copper','iron','gold','rice'
 export const MARKETG=['buns','fish','game','rice','tea','salt','silk','wine'];
 // kind: road, house, gather (walks out), farm (works on site), make (refines), store, service
 export const B={
- mpath:{n:'Mountain path',c:25,mat:{stone:2,logs:1},d:'Cut steps and a trail through hills or rocky ground so people can cross. Hills and rock cannot be walked until a path is cleared.'},
- road:{n:'Road',c:3,d:'Porters and people walk on roads. Across a river or canal it becomes a stone bridge (25).'},
+ mpath:{n:'Mountain path',c:8,mat:{stone:1},d:'Cut steps and a trail through hills or rocky ground so people can cross. Hills and rock cannot be walked until a path is cleared.'},
+ road:{n:'Road',c:1,d:'A dirt road: free in your first year, then 1 cash a tile. Across a river or canal it becomes a stone bridge (12).'},
  canal:{n:'Canal',c:12,d:'Dig a waterway. Paddies, clay pits and wharves need water beside them.'},
  house:{n:'House',c:15,mat:{logs:3},sz:[3,3],kind:'house',d:'Home for 8, 16 or 28 people. Needs rice from a market or store within 8 tiles. Grows with tea or salt, then silk, wine and a temple.'},
  woodcut:{sz:[2,2],n:'Woodcutter',c:25,mat:{logs:2},w:2,kind:'gather',out:'logs',rate:5,d:'Woodcutters walk anywhere in town to the nearest tree and fell it. Stumps slowly grow back as saplings, then trees, over about a year.'},

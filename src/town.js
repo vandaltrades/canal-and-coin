@@ -89,10 +89,10 @@ export function door(b){if(b.k=='road')return null;const cands=[];const dx=b.x+M
 export function cover(x,y,keys,rr){for(const b of blds()){if(!keys.includes(b.k)||!done(b))continue;const r=rr||B[b.k].r||8;const cx=b.x+b.w/2-.5,cy=b.y+b.h/2-.5;if((cx-x)**2+(cy-y)**2<=r*r)return b}return null}
 
 // ---------- placement rules ----------
-export const cost=k=>Math.round(B[k].c*(k=='garrison'&&S.path=='wu'?.5:1)*(1+S.infl));
+export const cost=k=>k=='road'?(early()>=.5?0:1):Math.round(B[k].c*(k=='garrison'&&S.path=='wu'?.5:1)*(1+S.infl));// Alvin: roads cheap (dirt is free early)
 export const needOf=k=>{let n=B[k].need||0;if(k=='academy'&&S.path=='wen')n=150;if(k=='port'&&S.path=='fu')n=80;return n};
 export function why(k,x,y){if(S.visiting)return'You can only build in your own town';const[w,h]=sz(k);
- if(k=='mpath'&&(total('stone')<2||total('logs')<1))return'Needs 2 stone and 1 log in your stores';
+ if(k=='mpath'&&total('stone')<1)return'Needs 1 stone in your stores';
  if(k=='bull'){const c=at(x,y);if(!c)return'Off the map';if(c.wild)return'The wilds must be cleared first';const b=c.bi>=0?bld(c.bi):null;if(b&&b.k=='yamen')return'You cannot tear down your own yamen';if(!b&&!c.road&&c.t!='F'&&!(c.t=='C'&&!c.grand))return'Nothing to clear';return S.coin<cost(k)?'Not enough cash':''}
  if(needOf(k)&&pop()<needOf(k))return'Needs '+needOf(k)+' people';
  if(k=='manor'&&blds().some(b=>b.k=='manor'))return'You already have a residence. Upgrade it from inside';
@@ -107,12 +107,12 @@ export function why(k,x,y){if(S.visiting)return'You can only build in your own t
  if(k=='fishery'&&!adjT(fake,c=>isW(c)||c.t=='S'))return'Must touch a river, canal or the sea';if(k=='boatyard'&&!adjT(fake,c=>isW(c)||c.t=='S'))return'A boatyard must touch a river, canal or the sea';
  if(k=='mine'&&!oreBeside(fake))return'Must touch an ore vein (glinting rock)';
  if(k=='quarry'&&!adjT(fake,c=>(c.t=='H'||c.t=='K')&&!c.wild))return'Must touch a hill or rocky ground';
- const price=k=='road'&&isW(at(x,y))?Math.round(25*(1+S.infl)):cost(k);if(S.coin<price)return'Not enough cash ('+price+')';return''}
+ const price=k=='road'&&isW(at(x,y))?Math.round(12*(1+S.infl)):cost(k);if(S.coin<price)return'Not enough cash ('+price+')';return''}
 export function place(k,x,y){const e=why(k,x,y);if(e)return e;const c=at(x,y);
  if(k=='bull'){S.coin-=cost(k);if(c.bi>=0)remove(bld(c.bi));else if(c.road){c.road=0;bus.emit('ground',{x,y})}else if(c.t=='F'){c.t='G';addGood('logs',2);bus.emit('ground',{x,y})}else if(c.t=='C'){c.t='G';bus.emit('ground',{x,y})}return''}
  if(k=='canal'){c.t='C';S.coin-=cost(k);bus.emit('ground',{x,y});return''}
- if(k=='mpath'){S.coin-=cost(k);takeGood('stone',2);takeGood('logs',1);c.road=1;c.mpath=1;bus.emit('ground',{x,y});return''}
- if(k=='road'){S.coin-=isW(c)?Math.round(25*(1+S.infl)):cost(k);c.road=1;bus.emit('ground',{x,y});return''}
+ if(k=='mpath'){S.coin-=cost(k);takeGood('stone',1);c.road=1;c.mpath=1;bus.emit('ground',{x,y});return''}
+ if(k=='road'){S.coin-=isW(c)?Math.round(12*(1+S.infl)):cost(k);c.road=1;bus.emit('ground',{x,y});return''}
  S.coin-=cost(k);const nb=add(k,x,y);if(k=='mine')nb.ore=oreBeside({x,y,w:nb.w,h:nb.h});return''}
 
 // ---------- roads and paths ----------
