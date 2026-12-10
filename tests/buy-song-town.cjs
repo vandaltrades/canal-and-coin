@@ -1,0 +1,11 @@
+const {chromium}=require('playwright');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1400,height:900}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+const U='http://localhost:4173/';
+await p.goto(U);await p.waitForTimeout(1200);await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1800);
+await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForTimeout(2500);
+await p.evaluate(()=>bus.emit('leaveTown'));await p.waitForTimeout(1500);
+console.log(await p.evaluate(()=>{S.coin=20000;S.y=1124;const out=[];const tw=TOWNS.find(t=>t.id=='wuzhen');[S.hero.rx,S.hero.ry]=[tw.x,tw.y];ui.show({type:'town',tw});out.push(document.querySelector('.ownbox').innerText.replace(/\n/g,' | '));document.querySelector('.ownbox [data-m="cash"]').click();out.push('towns '+JSON.stringify(S.towns)+' coin '+S.coin);
+ ui.show({type:'town',tw:TOWNS.find(t=>t.id=='linan')});out.push((document.querySelector('.ownbox')||{}).innerText);ui.show({type:'town',tw:TOWNS.find(t=>t.id=='kaifeng')});out.push('kaifeng box: '+!!document.querySelector('.ownbox'));
+ ui.show({type:'ecity',id:'yanjing'});out.push('jin buy: '+/Buy the city/.test(document.querySelector('#pane').innerText));return out.join('\n')}));
+const st=await p.evaluate(()=>JSON.stringify(Object.values(S.town.bl).filter(b=>b.k=='yamen').map(b=>b.st.silk||0)));await p.evaluate(()=>MT());console.log('silk',st,await p.evaluate(()=>JSON.stringify(Object.values(S.town.bl).filter(b=>['yamen','warehouse','yard'].includes(b.k)).map(b=>b.st.silk||0))));
+console.log(errs.slice(0,3));await b.close()})();
