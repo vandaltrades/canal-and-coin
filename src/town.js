@@ -249,6 +249,8 @@ export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:
   h.fed=fed;rep.tax+=h.p*RATE[h.l]*(S.tax/.1)*(S.path=='wen'?1.2:1)}
  if(rep.left){const W={famine:'of famine: most of the town went hungry',mood:'the town is deeply unhappy'};const n=Object.values(rep.left).reduce((a,b)=>a+b,0);rep.leftTxt=`${n} people left: `+Object.entries(rep.left).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${v} because ${W[k]}`).join('; ')+'.';if(n>=3){log(rep.leftTxt);bus.emit('toast','Population fell: '+W[Object.entries(rep.left).sort((a,b)=>b[1]-a[1])[0][0]])}}
  S.refugees=refugees;{let hp=0,tp=0;for(const h of blds())if(h.k=='house'&&h.p>0){tp+=h.p;if(h.fed===false)hp+=h.p}S.hungry=tp?hp/tp:0;S.famine=S.hungry>.2}
+ // Alvin: every finished market earns at least 50 cash a month in stall rents, on top of what it sells
+ rep.mkBase=0;for(const b of blds())if(b.k=='market'&&done(b)){rep.com+=50;rep.mkBase+=50}
  // boats and ships buy what porters brought to the wharves
  for(const b of blds()){if((b.k!='wharf'&&b.k!='port')||b.site)continue;for(const g in b.st){const n=b.st[g];if(n<=0)continue;const pr=(S.price[g]??BASE[g])*(b.k=='port'?1.4*(S.fleet&&S.fleet.junk>0?1.3:1):(g=='salt'?1.5:.8))*(S.path=='fu'?1.15:1)*(1+(S.rep.merch-50)/250);rep.trade+=n*pr;rep.sold[g]=(rep.sold[g]||0)+n;S.price[g]=Math.max(BASE[g]*.5,S.price[g]-BASE[g]*n*.01);b.st[g]=0}b.ship=1}
  if(S.imp&&count('port')){const n=4*count('port'),pr=S.price.arom*.7;if(S.coin>n*pr&&addGood('arom',n))rep.imp=n*pr}
