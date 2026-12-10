@@ -221,7 +221,11 @@ function battleModal(title,en,onWin,extra=''){const P=S.party;
    ui.modal(`<h2>${r.win?'Victory':'Defeat'}</h2><p>${esc(r.text)}</p>${r.win&&en.after?`<p class="ok"><b>What changes:</b> ${esc(en.after)}</p>`:''}${r.why||''}${nx?`<p class="hint"><b>Next:</b> ${esc(nx.t)}. ${esc(nx.d)}</p>`:''}<button class="btn red" data-close>Continue</button>`);if(!r.win&&ui.mode=='realm')bus.emit('sendHome')}
   else if(c=='pay'){const p=60+en.str;if(S.coin<p){ui.toast('Not enough cash');return}S.coin-=p;S.rep.outlaw+=4;onWin&&en.band&&removeBand(en.band);ui.close()}else{if(en.k=='jin')for(const g in S.cargo)S.cargo[g]=Math.floor(S.cargo[g]/2);ui.close()}}}
 bus.on('battle',o=>battleModal(o.title,o.en,o.onWin,o.extra||''));bus.on('lead',l=>R.resolve(l));bus.on('ruin',id=>TR.arrive(TR.RUINS.find(r=>r.id==id)));bus.on('leads',()=>ui.refresh&&ui.refresh());
-bus.on('modal',h=>ui.modal(h));bus.on('storyNew',()=>{tabs();if(ui.tab=='story')pane()});bus.on('toast',s=>ui.toast(s));
+bus.on('modal',h=>ui.modal(h));bus.on('cartClick',()=>{if(!ui.modalOpen&&!ui.tool)ui.modal(CT.cartHTML())});
+document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-cu]');if(!c)return;const v=c.dataset.cu;
+ if(v=='all'){S.unloadG=null;S.unloadNow=1;ui.close();ui.toast('The carts roll to your nearest store.');return}
+ const[k,g]=v.split(':');if(k=='g'){S.unloadG=g;S.unloadNow=1;ui.close();ui.toast('The carts roll to your nearest store with the '+GN[g].toLowerCase()+'.');return}
+ if(k=='k'){S.tradeLoad=S.tradeLoad||{};if(Math.min(S.tradeLoad[g]||0,S.cargo[g]||0)>0)delete S.tradeLoad[g];else S.tradeLoad[g]=S.cargo[g]||0;ui.modal(CT.cartHTML())}});bus.on('storyNew',()=>{tabs();if(ui.tab=='story')pane()});bus.on('toast',s=>ui.toast(s));
 bus.on('encounter',b=>battleModal(ENEMY[b.k]+' block your way',{k:b.k,str:b.str,band:b},()=>removeBand(b)));
 bus.on('raid',en=>{if(ui.mode=='town'&&!S.visiting&&!ui.modalOpen){bus.emit('raidTown',en);return}battleModal(en.n,en,()=>{},'If you do not fight, they will loot your stores.')});
 bus.on('lair',L=>{if(S.lairs[L.id])return;ui.show({type:'lair',L});battleModal(L.n,{k:L.k,str:L.str,loot:L.loot,after:`The highlands around the ${L.n.toLowerCase()} are safe to cross. Caravans and envoys on nearby roads are no longer robbed, and the treasure maps of the area open up.`},()=>{S.lairs[L.id]=1;S.cleared++;S.rep.people+=4;log('You cleared the '+L.n+'. The highlands around it are safe to cross.');TR.gainMap('at the '+L.n);ranks();bus.emit('lairCleared')})});

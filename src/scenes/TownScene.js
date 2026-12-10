@@ -255,7 +255,7 @@ export default class TownScene extends Phaser.Scene{
   if(time%500<20&&!S.visiting)CT.collect();this.train.sync(this.unloading||S.unloadNow||CT.cargoOf()>0?CT.shown(true):0);this.train.update(this.hp.x,this.hp.y,time,this.hpath.length>0||!!this.moving)}
  // move cargo into one store (anywhere when any=1); goods promised on the merchant's first venture stay aboard
  unloadInto(dst,any){let moved=0;const keep=S.deal&&!S.deal.done?S.deal.g:null;const hx=Math.floor(this.hp.x/T),hy=Math.floor(this.hp.y/T);
-  const tl=any?{}:(S.tradeLoad||{});if(any)S.tradeLoad={};for(const g in S.cargo){if(g==keep)continue;while(S.cargo[g]>Math.min(tl[g]||0,S.cargo[g])){let ok=false;const room=B[dst.k].cap-Object.values(dst.st).reduce((a,n)=>a+n,0);if(room>0){dst.st[g]=(dst.st[g]||0)+1;ok=true}else if(any)ok=town.addGood(g,1);if(!ok)break;S.cargo[g]--;moved++;
+  const only=any?S.unloadG:null;if(any)S.unloadG=null;const tl=any?{}:(S.tradeLoad||{});if(any){if(only){if(S.tradeLoad)delete S.tradeLoad[only]}else S.tradeLoad={}}for(const g in S.cargo){if(g==keep||only&&g!=only)continue;while(S.cargo[g]>Math.min(tl[g]||0,S.cargo[g])){let ok=false;const room=B[dst.k].cap-Object.values(dst.st).reduce((a,n)=>a+n,0);if(room>0){dst.st[g]=(dst.st[g]||0)+1;ok=true}else if(any)ok=town.addGood(g,1);if(!ok)break;S.cargo[g]--;moved++;
     if(moved<=14){const gg=g;this.time.delayedCall(moved*140,()=>this.fly({b:dst,g:gg,x:hx,y:hy,force:1},0))}}if(!S.cargo[g])delete S.cargo[g]}
   return moved}
  folkUpdate(dt,time){const want=Math.min(30,Math.floor(blds().reduce((a,b)=>a+(b.k=='house'?b.p:0),0)/12));const roads=[];if(this.folk.length<want){for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(at(x,y).road)roads.push([x,y])}

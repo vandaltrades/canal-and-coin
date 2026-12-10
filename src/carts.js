@@ -18,9 +18,14 @@ export function cartTex(add){const c=document.createElement('canvas');c.width=40
  r(30,15,10,2,'#8a5a32');x.fillStyle='#4a2f22';x.beginPath();x.arc(16,22,7,0,7);x.fill();x.fillStyle='#a5703f';x.beginPath();x.arc(16,22,5,0,7);x.fill();x.fillStyle='#4a2f22';x.beginPath();x.arc(16,22,2,0,7);x.fill();
  r(15,16,2,12,'#6b4430');r(10,21,12,2,'#6b4430');add('l_cart',c)}
 // a little procession that trails a leader: used by both scenes
+// clicking a cart that follows you: what it carries, with unload and keep-for-trade choices
+export function cartHTML(){const c=Object.entries(S.cargo||{}).filter(([,n])=>n>0);const tl=S.tradeLoad||{};const home=!S.visiting;
+ return`<h2>Your carts</h2><p>${carts()} carts, ${cargoOf()} of ${carts()*PER} loads used.</p>`+(c.length?'<table class="ld">'+c.map(([g,n])=>{const kept=Math.min(tl[g]||0,n)>0;const deal=S.deal&&!S.deal.done&&S.deal.g==g;
+  return`<tr><td>${GN[g]}</td><td>${n}</td><td>${deal?'<i>promised to a buyer</i>':home?`<button class="mini" data-cu="g:${g}">Unload</button><button class="mini ${kept?'on':''}" data-cu="k:${g}">${kept?'Kept for trade':'Keep for trade'}</button>`:''}</td></tr>`}).join('')+'</table>':'<p>The carts are empty.</p>')
+ +(home&&c.length?'<p><button class="btn" data-cu="all">Unload everything at the nearest store</button></p>':!home?'<p class="hint">Sell cargo at the market of a town where you hold a trade contract. At home the carts can unload into your stores.</p>':'')+'<p><button class="btn" data-close>Close</button></p>'}
 export class Train{
  constructor(sc){this.sc=sc;this.trail=[];this.mem=[]}
- sync(n){const sc=this.sc;while(this.mem.length<n){const h=sc.add.image(0,0,'l_horse0').setOrigin(.5,1),c=sc.add.image(0,0,'l_cart').setOrigin(.5,1);this.mem.push({h,c})}
+ sync(n){const sc=this.sc;while(this.mem.length<n){const h=sc.add.image(0,0,'l_horse0').setOrigin(.5,1),c=sc.add.image(0,0,'l_cart').setOrigin(.5,1);for(const o of[h,c])o.setInteractive({useHandCursor:true}).on('pointerdown',()=>bus.emit('cartClick'));this.mem.push({h,c})}
   while(this.mem.length>n){const m=this.mem.pop();m.h.destroy();m.c.destroy()}}
  update(px,py,time,moving){const t=this.trail;const last=t[t.length-1];if(!last||Math.hypot(last[0]-px,last[1]-py)>2)t.push([px,py]);if(t.length>400)t.shift();
   this.mem.forEach((m,i)=>{const back=18+i*20;const k=Math.max(0,t.length-1-back);const[x,y]=t[k]||[px,py];const[x2,y2]=t[Math.max(0,k-3)]||[x,y];const dir=(x-x2)<0?-1:1;
