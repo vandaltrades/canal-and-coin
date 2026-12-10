@@ -15,7 +15,7 @@ import * as TR from '../ruins.js';
 
 export default class RealmScene extends Phaser.Scene{
  constructor(){super('realm')}
- create(){this.dead=0;this.events.once('shutdown',()=>{this.dead=1});this.ground=realmStart(this.textures);realmStep(350);realmFlush();this.wf=0;this.season=-1;this.over={};this.bandSpr=new Map();
+ create(){this.dead=0;this.cvSpr=null;this.tfSpr=null;this.events.once('shutdown',()=>{this.dead=1});this.ground=realmStart(this.textures);realmStep(350);realmFlush();this.wf=0;this.season=-1;this.over={};this.bandSpr=new Map();
   this.waterL=this.add.tileSprite(0,0,RW*T,RH*T,'water').setOrigin(0).setDepth(-2);this.add.image(0,0,'rground').setOrigin(0).setDepth(0);this.cameras.main.setBounds(0,0,RW*T,RH*T);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
   this.heroC=this.add.container(0,0);this.heroS=this.add.image(0,0,'c_'+heroKey(S)+'_down0').setOrigin(.5,1);this.heroC.add(this.heroS);this.follow=[];for(let i=0;i<3;i++)this.follow.push(this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1).setVisible(false));
   this.dest=this.add.rectangle(0,0,T,T).setStrokeStyle(2,0xe0a63a).setOrigin(0).setDepth(9e5).setVisible(false);

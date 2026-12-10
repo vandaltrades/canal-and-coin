@@ -44,6 +44,7 @@ import * as CR from './crafts.js';
 import * as HE from './heirs.js';
 import * as EN from './envoy.js';
 import * as MA from './martial.js';
+import * as WL from './wildlife.js';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.round(n).toLocaleString();
@@ -144,7 +145,7 @@ function here(){if(ui.tool){const d=B[ui.tool];return`<h2>${esc(d.n)}</h2><p>${e
    if(D.in)h+=row('Inputs waiting',Object.keys(D.in).map(g=>`${GN[g]} ${b.inv[g]||0}`).join(', '))+(b.working?'':'<p class="bad">Waiting for porters to bring '+Object.keys(D.in).map(g=>GN[g].toLowerCase()).join(' and ')+'.</p>');
    if(D.out)h+=row('Ready to carry',`${b.out} ${GN[D.out]}`);if(D.kind=='make'&&!S.visiting)h+=CR.masterHTML(b,esc);if(D.kind=='store'||b.k=='market'||b.k=='wharf'||b.k=='port')h+=stockList(b.st);if(D.enter)h+='<p class="hint">Walk through the door to go inside.</p>'}
   return h+`<p>${esc(D.d)}</p>`}
- if(c&&c.type=='zone'){const z=c.z;if(S.zones[z.id])return overview();return`<h2>${esc(z.n)}</h2><p>${esc(z.d)}</p>`+row('Enemy strength',z.str)+row('Your strength',strength(),strength()<z.str?'bad':'ok')+`<p><button class="btn red" data-act="zone" data-z="${z.id}">Clear the wilds</button></p><p class="hint">Hire yamen soldiers at the yamen, or escorts at an escort agency, to grow stronger.</p>`}
+ if(c&&c.type=='zone'){const z=c.z;if(S.zones[z.id])return overview();const L=WL.alive(z.id);const cnt={};for(const b of L)cnt[WL.KINDS[b.k].n]=(cnt[WL.KINDS[b.k].n]||0)+1;return`<h2>${esc(z.n)}</h2><p>${esc(z.d)}</p>`+row('Still out there',Object.entries(cnt).map(([n,k])=>k+' '+n+(k>1?(n.endsWith('f')?'':'s'):'')).join(', ')||'none')+row('Bounty when cleared',z.loot+' cash')+`<p class="hint">The beasts prowl the slopes and attack anyone who comes close. Build a mountain path into the hills, walk in and fight: you strike anything in reach, and your yamen soldiers (${S.party.yamen||0}) come with you. Kill every one to clear the area.</p>`}
  if(c&&c.type=='lair'){const L=c.L;return`<h2>${esc(L.n)}</h2>`+row('Enemy strength',L.str)+row('Your strength',strength(),strength()<L.str?'bad':'ok')+row('Spoils','about '+L.loot)+`<p><button class="btn red" data-act="lair" data-l="${L.id}">Attack</button></p><p>Clearing it opens the highlands around it.</p>`}
  return overview()}
 function overview(){const P=pop();if(ui.mode=='realm'){const tw=heroTown();return`<h2>On the road</h2>`+row('Party strength',strength())+row('Cargo',cargoUsed()+' / '+cargoCap())+Object.entries(S.cargo).filter(([,n])=>n>0).map(([g,n])=>row(GN[g],n)).join('')+'<p class="hint">Click a place on the map to travel there, or use WASD. Towns trade, hire and scheme. Lairs hold spoils, and danger.</p>'}
