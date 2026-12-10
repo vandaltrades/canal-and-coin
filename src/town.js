@@ -233,22 +233,22 @@ export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:
  let refugees=S.refugees||0;const E=early();
  // early on the prefecture sends relief grain when the town runs short
  if(E>0){const t=totals(),fd=FOOD.reduce((a,g)=>a+(t[g]||0),0);if(fd<Math.max(6,pop()/4)){const n=Math.round(8+pop()/5);if(addGood('rice',n)){log(`The prefecture sent ${n} sacks of relief grain to help the new town through a lean month.`);bus.emit('toast','Relief grain arrived from the prefecture')}}}
- for(const h of blds()){if(h.k!='house'||h.site)continue;const cx=h.x,cy=h.y;const road=!!door(h);const mk=cover(cx,cy,['market']);const st=cover(cx,cy,['yamen','warehouse','yard'],8);const tm=cover(cx,cy,['temple','academy']);
-  const take=(g,amt)=>{h.acc=h.acc||{};h.acc[g]=(h.acc[g]||0)+amt;let ok=true;while(h.acc[g]>=1){let src=null;if(mk&&(mk.st[g]||0)>0)src=mk;else if(FOOD.includes(g)&&st&&(st.st[g]||0)>0)src=st;if(!src){ok=false;h.acc[g]=Math.min(h.acc[g],1.5);break}src.st[g]--;h.acc[g]-=1;if(src===mk)rep.com+=BASE[g]*.5*(S.tax/.1)*(S.feeCut>0?.5:1)}return ok};
-  if(h.l==0)h.l=1;const fg=FOOD.find(g=>(mk&&(mk.st[g]||0)>0)||(st&&(st.st[g]||0)>0))||'rice';const fed=h.p==0||take(fg,[0,.5,.75,1][h.l]);let want=1;
+ for(const h of blds()){if(h.k!='house'||h.site)continue;const cx=h.x,cy=h.y;const road=!!door(h);const mk=cover(cx,cy,['market']);const sts=blds().filter(b=>['yamen','warehouse','yard'].includes(b.k)&&done(b)&&((b.x+b.w/2-.5)-cx)**2+((b.y+b.h/2-.5)-cy)**2<=144),st=sts[0]||null,stG=g=>sts.find(b=>(b.st[g]||0)>0);const tm=cover(cx,cy,['temple','academy']);
+  const take=(g,amt)=>{h.acc=h.acc||{};h.acc[g]=(h.acc[g]||0)+amt;let ok=true;while(h.acc[g]>=1){let src=null;if(mk&&(mk.st[g]||0)>0)src=mk;else if(FOOD.includes(g)&&stG(g))src=stG(g);if(!src){ok=false;h.acc[g]=Math.min(h.acc[g],1.5);break}src.st[g]--;h.acc[g]-=1;if(src===mk)rep.com+=BASE[g]*.5*(S.tax/.1)*(S.feeCut>0?.5:1)}return ok};
+  if(h.l==0)h.l=1;const fg=FOOD.find(g=>(mk&&(mk.st[g]||0)>0)||stG(g))||'rice';const fed=h.p==0||take(fg,[0,.5,.75,1][h.l]);let want=1;
   if(fed&&mk&&((mk.st.tea||0)>0||(mk.st.salt||0)>0)){want=2;take((mk.st.tea||0)>=(mk.st.salt||0)?'tea':'salt',.25)}
   if(want==2&&tm&&mk&&(mk.st.silk||0)>0&&(mk.st.wine||0)>0&&h.l>=2){want=3;take('silk',.25);take('wine',.25)}
   if(!road)want=1;if(want>h.l){if(!h.upg&&UPG[h.l+1])h.upg={to:h.l+1,need:{...UPG[h.l+1]},have:{},prog:0}}else if(want<h.l&&!h.upg)h.l--;
   const p0=h.p;h.why=!road?'road':!fed?(mk||st?'food':'reach'):S.happy<45-15*E?'mood':null;
   // Alvin: people only leave in a real famine (most of the town went hungry last month) or widespread unhappiness.
   // An unfed, roadless or shrunken house simply stops growing.
-  const famine=(S.hungry||0)>=.4;
+  const famine=(S.starve||0)>=.4;// a real famine: the stores in reach were empty for most of the town
   if(!fed){if(famine)h.p=Math.max(0,h.p-Math.ceil(h.p*.15*(1-.65*E)))}else if(!road){}else if(S.happy>=45-15*E&&h.p<CAP[h.l]){const add=Math.max(1,Math.ceil((CAP[h.l]-h.p)*.3));h.p+=add;const r=Math.min(refugees,CAP[h.l]-h.p);h.p+=Math.max(0,r);refugees-=Math.max(0,r)}
   else if(S.happy<35-15*E)h.p=Math.max(0,h.p-Math.max(1,Math.ceil(h.p*.1)));
   if(h.p<p0){const k=!fed?'famine':'mood';rep.left=rep.left||{};rep.left[k]=(rep.left[k]||0)+p0-h.p}
   h.fed=fed;rep.tax+=h.p*RATE[h.l]*(S.tax/.1)*(S.path=='wen'?1.2:1)}
  if(rep.left){const W={famine:'of famine: most of the town went hungry',mood:'the town is deeply unhappy'};const n=Object.values(rep.left).reduce((a,b)=>a+b,0);rep.leftTxt=`${n} people left: `+Object.entries(rep.left).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${v} because ${W[k]}`).join('; ')+'.';if(n>=3){log(rep.leftTxt);bus.emit('toast','Population fell: '+W[Object.entries(rep.left).sort((a,b)=>b[1]-a[1])[0][0]])}}
- S.refugees=refugees;{let hp=0,tp=0;for(const h of blds())if(h.k=='house'&&h.p>0){tp+=h.p;if(h.fed===false)hp+=h.p}S.hungry=tp?hp/tp:0;S.famine=S.hungry>.2}
+ S.refugees=refugees;{let hp=0,tp=0;for(const h of blds())if(h.k=='house'&&h.p>0){tp+=h.p;if(h.fed===false)hp+=h.p}S.hungry=tp?hp/tp:0;let sp=0;for(const h of blds())if(h.k=='house'&&h.p>0&&h.fed===false&&h.why=='food')sp+=h.p;S.starve=tp?sp/tp:0;S.famine=S.starve>=.4}
  // Alvin: every finished market earns at least 50 cash a month in stall rents, on top of what it sells
  rep.mkBase=0;for(const b of blds())if(b.k=='market'&&done(b)){rep.com+=50;rep.mkBase+=50}
  // boats and ships buy what porters brought to the wharves
