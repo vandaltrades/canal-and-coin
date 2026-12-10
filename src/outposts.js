@@ -82,7 +82,7 @@ export function tex(add){
 // draw sites on the realm map (called from RealmScene.redraw)
 // Alvin: resource sites must stand out on the realm map. A coloured badge says who holds it (red bandits, amber beasts,
 // green yours, pale free), the resource icon sits on top, with a short label under it. Clicking it walks there.
-export const HOLD={bandit:[0xc2412d,'Held by bandits'],beast:[0xd08a2a,'Wild beasts roam it'],own:[0x3f9a4a,'Yours'],free:[0xe8dcc0,'Unclaimed']};
+export const HOLD={bandit:[0xc2412d,'Held by bandits'],beast:[0xd08a2a,'Wild beasts roam it'],own:[0x3f9a4a,'Yours'],free:[0x4a8ac8,'Unclaimed: yours to claim']};
 export const holder=s=>s.own?'own':s.occ?(s.occ.k=='bandit'?'bandit':'beast'):'free';
 const SHORT={copper:'Copper',iron:'Iron',timber:'Timber',salt:'Salt',fish:'Fish',herbs:'Herbs',horses:'Horses',tea:'Tea'};
 export function draw(sc,T,over){for(const s of sites()){const y=(s.y+1)*T,x=s.x*T+16;const h=HOLD[holder(s)];
