@@ -130,7 +130,13 @@ export function rareMonthly(){if(S.visiting)return;if(!S.town.rs){S.town.rs=1;se
 export const porters=[];export const gatherers={};
 const ROBEN=7;
 export function porterTarget(){return Math.min(40,3+Math.floor(pop()/12))}
-function homeDoor(){const y=blds().find(b=>b.k=='yamen');return y?door(y):null}
+// where builders and porters muster. Alvin lost all his builders when the yamen's front door had no road tile right
+// below it (door() was null, so none were ever created). Fall back to any road touching the yamen, then a store's
+// door, then the nearest road tile in town, so the crew always exists.
+function homeDoor(){const y=blds().find(b=>b.k=='yamen');if(y){const d=door(y);if(d)return d}
+ if(y)for(let j=y.y-1;j<=y.y+y.h;j++)for(let i=y.x-1;i<=y.x+y.w;i++){const c=at(i,j);if(c&&c.road)return[i,j]}
+ for(const b of blds())if(['warehouse','yard','market'].includes(b.k)&&!b.site){const d=door(b);if(d)return d}
+ const cx=y?y.x:W>>1,cy=y?y.y:H>>1;let best=null,bd=1e9;for(let j=0;j<H;j++)for(let i=0;i<W;i++){const c=at(i,j);if(c&&c.road){const dd=Math.abs(i-cx)+Math.abs(j-cy);if(dd<bd){bd=dd;best=[i,j]}}}return best}
 function syncPorters(){const want=porterTarget(),d=homeDoor();if(!d)return;while(porters.length<want)porters.push({x:d[0],y:d[1],path:[],job:null,carry:null,robe:porters.length%ROBEN,wait:Math.random()});while(porters.length>want){const p=porters.pop();if(p.job)cancel(p)}}
 function cancel(p){const j=p.job;if(!j)return;const s=bld(j.src),d=bld(j.dst);if(!p.carry&&s)s.res[j.g]=(s.res[j.g]||1)-1;if(d)d.inc[j.g]=(d.inc[j.g]||1)-1;if(p.carry&&!d)addGood(p.carry,1);p.job=null;p.carry=null;p.path=[]}
 const avail=(b,g)=>B[b.k].kind=='store'?(b.st[g]||0)-(b.res[g]||0):(outOf(b)==g?b.out-(b.res[g]||0):0);
