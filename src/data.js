@@ -72,7 +72,8 @@ export const TOOLS=['mill','bunshop','shopf','road','mpath','canal','house','man
 export const RATE=[0,.15,.3,.5],CAP=[0,10,22,40];
 export const SEAS={wheat:[0,0,.2,.6,1.4,2.4,1.2,.2,0,0,0,0],soy:[0,0,0,0,.3,.6,.9,1.4,2,1.6,.4,0],lotus:[0,0,0,0,.2,.6,1.4,2,2,1.2,.2,0],pepper:[0,0,0,0,0,.3,.8,1.4,2.2,1.6,.4,0],rice:[0,0,.3,.6,.9,1.1,1.3,1.6,2.2,2,.6,0],tea:[0,.4,1.6,2,1.6,1,.8,.6,.4,.2,0,0]};
 export const SEASON=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'];
-export const MONTH_S=80; // seconds per month at 1x (4x button = old pace)
+export const MONTH_S=160; // seconds per month at 1x (Alvin: slower again, Dec 10)
+export const PROD_S=80; // workshops, farms and gatherers keep their old pace per second, so a longer month makes more
 
 export const PATHS={
  wen:{n:'Scholar',p:'Wen guan, the civil official path',bonus:'House tax +20%, mood +5, double influence, academy at 150 people.',ranks:[

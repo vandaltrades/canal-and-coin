@@ -208,7 +208,10 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
    // a building rises from the ground as the builders work
    const j=b.site||b.upg;if(j){const key=b.site?this.finalTex(b):b.k=='manor'?'big_'+bk({...b,l:b.upg.to})+'_roof':(b.w>=3?'b_H':'b_h')+b.upg.to+((b.x*7+b.y*3)%2?'m':'');if(!v.rise||v.rise.texture.key!=key){if(v.rise)v.rise.destroy();const big=BIG[b.k];v.rise=this.add.image(big?b.x*T-4:b.x*T+b.w*T/2,(b.y+b.h)*T+(big?2:4),key).setOrigin(big?0:.5,1).setDepth((b.y+b.h)*T+.1)}
     const h=v.rise.height,pr=Math.max(.02,j.prog);v.rise.setCrop(0,h*(1-pr),v.rise.width,h*pr);v.rise.setAlpha(b.upg?1:.95);if(b.upg&&v.img)v.img.setAlpha(1-pr)}
-   else if(v.rise){v.rise.destroy();v.rise=null;if(v.img)v.img.setAlpha(1)}}
+   else if(v.rise){v.rise.destroy();v.rise=null;if(v.img)v.img.setAlpha(1)}
+   // a gold priority pennant bobs over a building you put first
+   if(b.prio&&!S.visiting){if(!v.star){v.star=this.add.text(0,0,'\u2605',{fontFamily:'serif',fontSize:'18px',color:'#ffd24a',stroke:'#5a2a08',strokeThickness:4}).setOrigin(.5,1).setDepth(9e5-1)}const top=b.site?(b.y+b.h)*T-(v.rise?Math.max(30,v.rise.height*Math.max(.02,b.site.prog))+4:34):v.img?v.img.getBounds().top+2:b.y*T;v.star.setPosition((b.x+b.w/2)*T,top-4+Math.sin(time/300)*3).setVisible(true)}
+   else if(v.star){v.star.destroy();v.star=null}}
   // builders, porters and gatherers belong to your own town only
   const BL=S.visiting?[]:builders,PO=S.visiting?[]:porters,GA=S.visiting?{}:gatherers;
   this.bSpr=this.bSpr||[];while(this.bSpr.length<BL.length){const c=this.add.image(0,0,'c_builder0_downi').setOrigin(.5,1);this.bSpr.push(c)}while(this.bSpr.length>BL.length)this.bSpr.pop().destroy();
@@ -217,9 +220,9 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
    if(work&&Math.floor(time/220+i)%2==0&&(this._ht=(this._ht||0)+dt)>.9&&this.cameras.main.worldView.contains(x,y)){this._ht=0;AU.SFX.hammer()}
    if(work&&Math.random()<dt*.8){const p=this.add.image(x+(i%2?-10:10),y-8,'l_smoke').setTint(0xc9b48a).setDepth(y+1).setScale(.5);this.tweens.add({targets:p,y:y-18,alpha:0,scale:1.2,duration:700,onComplete:()=>p.destroy()})}});
   // PO
-  while(this.pSpr.length<PO.length){const c=this.add.container(0,0);const w=this.add.image(0,0,'c_porter0_down0').setOrigin(.5,1);const it=this.add.image(-10,-24,'i_logs').setOrigin(.5,1);const it2=this.add.image(10,-24,'i_logs').setOrigin(.5,1);c.add([w,it,it2]);this.pSpr.push({c,w,it,it2})}
+  while(this.pSpr.length<PO.length){const c=this.add.container(0,0);const w=this.add.image(0,0,'c_porter0_down0').setOrigin(.5,1);const it=this.add.image(-10,-24,'i_logs').setOrigin(.5,1);const it2=this.add.image(10,-24,'i_logs').setOrigin(.5,1);const pm=this.add.text(0,-50,'\u2605',{fontFamily:'serif',fontSize:'11px',color:'#ffd24a',stroke:'#5a2a08',strokeThickness:3}).setOrigin(.5,1).setVisible(false);c.add([w,it,it2,pm]);this.pSpr.push({c,w,it,it2,pm})}
   while(this.pSpr.length>PO.length)this.pSpr.pop().c.destroy();
-  PO.forEach((p,i)=>{const s=this.pSpr[i];const x=p.x*T+16,y=p.y*T+24;s.c.setPosition(Math.round(x),Math.round(y)).setDepth(y);const moving=p.path.length>0;const nx=p.path[0];const fr=face('porter'+(p.robe%7),nx?nx[0]-p.x:p.dir||0,nx?nx[1]-p.y:0,moving,time+i*90);s.w.setTexture(fr.k).setFlipX(fr.flip);
+  PO.forEach((p,i)=>{const s=this.pSpr[i];const x=p.x*T+16,y=p.y*T+24;s.c.setPosition(Math.round(x),Math.round(y)).setDepth(y);const pd=p.job&&S.town.bl[p.job.dst];s.pm.setVisible(!!(pd&&pd.prio));const moving=p.path.length>0;const nx=p.path[0];const fr=face('porter'+(p.robe%7),nx?nx[0]-p.x:p.dir||0,nx?nx[1]-p.y:0,moving,time+i*90);s.w.setTexture(fr.k).setFlipX(fr.flip);
    if(p.act&&p.load>0){// bend to the goods, lift them onto the pole (or set them down) and straighten
     const ph=1-p.load/p.act.T;const bend=ph<.5?ph/.5:1-(ph-.5)/.5;const sd=p.act.dx;s.w.setTexture('c_porter'+(p.robe%7)+'_sidei').setFlipX(sd<0).setScale(1,1-.14*bend).setY(0);
     const up=p.act.k=='pick'?Math.max(0,(ph-.35)/.65):1-Math.max(0,(ph-.2)/.6);s.it.setVisible(true).setTexture('i_'+p.act.g).setPosition(sd*(12-6*up),-2-22*up);s.it2.setVisible(p.act.k=='pick'?up>.95:up>.95);s.it2.setTexture('i_'+p.act.g)}

@@ -1,6 +1,6 @@
 // town.js: your town's map, buildings, and the physical economy (gatherers, workshops, porters, stores)
 import {S,log,bus} from './state.js';
-import {B,GOODS,BASE,RATE,CAP,SEAS,MONTH_S,MARKETG,EXPORTS,TALES,PETITIONS,UPG} from './data.js';
+import {B,GOODS,BASE,RATE,CAP,SEAS,MONTH_S,PROD_S,MARKETG,EXPORTS,TALES,PETITIONS,UPG} from './data.js';
 import {rnd} from './art.js';
 import {landOf,shape,startStock,has} from './land.js';
 import * as YM from './yamen.js';
@@ -124,7 +124,7 @@ function needs(){const out=[];
  for(const b of blds()){const D=B[b.k];if(!door(b))continue;
   if(b.site){for(const g in b.site.need){const lack=b.site.need[g]-(b.site.have[g]||0)-(b.inc[g]||0);if(lack>0)out.push({dst:b,g,pr:0})}continue}
   if(b.upg){for(const g in b.upg.need){const lack=b.upg.need[g]-(b.upg.have[g]||0)-(b.inc[g]||0);if(lack>0)out.push({dst:b,g,pr:2,fromStore:1})}}
-  if(D.kind=='make')for(const g in D.in){if((b.inv[g]||0)+(b.inc[g]||0)<D.in[g]*2)out.push({dst:b,g,pr:1})}
+  if(D.kind=='make')for(const g in D.in){if((b.inv[g]||0)+(b.inc[g]||0)<D.in[g]*(b.prio?4:2))out.push({dst:b,g,pr:1})}
   if(b.k=='market')for(const g of MARKETG)if((b.st[g]||0)+(b.inc[g]||0)<5)out.push({dst:b,g,pr:3,fromStore:1});
   if(b.k=='wharf'||b.k=='port'){const list=b.k=='port'?['tea','silk','porcelain']:EXPORTS;const n=used(b);if(n<10)for(const g of list)if(S.exp[g]&&total(g)>S.keep)out.push({dst:b,g,pr:4,fromStore:1})}}
  return out.sort((a,b)=>((b.dst.prio?1:0)-(a.dst.prio?1:0))||a.pr-b.pr)}
@@ -150,7 +150,7 @@ function gatherUpdate(b,dt,staff){let a=gatherers[b.id];if(!a)a=gatherers[b.id]=
  if(a.st=='idle'){if(b.out>=4)return;const f=B[b.k].find||'tree';const ok=c=>f=='tree'?c.t=='F':f=='rock'?(c.t=='K'||c.rock||c.t=='H'&&c.bi<0&&!c.road&&!c.mpath):c.t=='F';let best=null,bd=1e9;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(!c||!ok(c)||c.wild||c.bi>=0||c.res||c.rare)continue;const d=Math.abs(x-b.x)+Math.abs(y-b.y)+(f!='tree'?Math.random()*3:0);if(d<bd){bd=d;best=[x,y]}}
   if(!best){a.none=1;return}a.none=0;at(best[0],best[1]).res=1;a.tx=best[0];a.ty=best[1];a.st='out'}
- else if(a.st=='out'||a.st=='back'){const tx=a.st=='out'?a.tx:b.x,ty=a.st=='out'?a.ty:b.y;const dx=tx-a.x,dy=ty-a.y,d=Math.hypot(dx,dy);if(d<spd*dt){a.x=tx;a.y=ty;if(a.st=='out'){a.st='work';a.t=Math.max(6,MONTH_S/B[b.k].rate-2*bd(a,b)/spd);bus.emit('gatherStart',{b,at:[a.tx,a.ty]})}else{a.st='idle';a.carry=0;b.out++;const og=outOf(b);S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}else{a.x+=dx/d*spd*dt;a.y+=dy/d*spd*dt;a.dir=dx<0?-1:1}}
+ else if(a.st=='out'||a.st=='back'){const tx=a.st=='out'?a.tx:b.x,ty=a.st=='out'?a.ty:b.y;const dx=tx-a.x,dy=ty-a.y,d=Math.hypot(dx,dy);if(d<spd*dt){a.x=tx;a.y=ty;if(a.st=='out'){a.st='work';a.t=Math.max(6,PROD_S/B[b.k].rate-2*bd(a,b)/spd);bus.emit('gatherStart',{b,at:[a.tx,a.ty]})}else{a.st='idle';a.carry=0;b.out++;const og=outOf(b);S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}else{a.x+=dx/d*spd*dt;a.y+=dy/d*spd*dt;a.dir=dx<0?-1:1}}
  else if(a.st=='work'){a.t-=dt*Math.max(.25,staff);if(a.t<=0){const c=at(a.tx,a.ty);c.res=0;if((B[b.k].find||'tree')=='tree'){c.wood=(c.wood??4)-1;if(c.wood<=0){bus.emit('treeFell',{x:a.tx,y:a.ty});c.t='G';c.stump=10;c.wood=4;bus.emit('ground',{trees:1})}}bus.emit('harvest',{b,g:outOf(b),at:[a.tx,a.ty]});a.st='back';a.carry=1}}}
 const bd=(a,b)=>Math.hypot(a.tx-b.x,a.ty-b.y);
 
@@ -169,7 +169,13 @@ export const jobSlots=()=>blds().filter(b=>done(b)&&B[b.k].w).reduce((a,b)=>a+B[
 // prioritised workshops are staffed in full first; everything else shares the hands that are left (Alvin)
 export function staffNow(){const L=blds().filter(b=>done(b)&&B[b.k].w);const pj=L.filter(b=>b.prio).reduce((a,b)=>a+B[b.k].w,0),rj=L.filter(b=>!b.prio).reduce((a,b)=>a+B[b.k].w,0);const sup=workerSupply();
  S.staffP=pj?Math.min(1,sup/pj):1;const left=Math.max(0,sup-pj);S.staff=rj?Math.min(1,left/rj):1;return(pj+rj)?Math.min(1,sup/(pj+rj)):1}
-export function togglePrio(id){const b=bld(id);if(!b)return'';b.prio=b.prio?0:1;staffNow();return''}
+// priority also pulls porters: ones still walking to fetch for ordinary work drop that errand and fetch for the priority building (Alvin)
+export function prioNeeds(b){return needs().filter(n=>n.dst===b).length}
+export function togglePrio(id){const b=bld(id);if(!b)return 0;b.prio=b.prio?0:1;staffNow();if(!b.prio)return 0;
+ let want=prioNeeds(b),moved=0;if(!want)return 0;
+ const free=porters.filter(p=>!p.carry&&!(p.load>0)&&(!p.job||!(bld(p.job.dst)||{}).prio)).sort((a,c)=>dist({x:a.x,y:a.y},b)-dist({x:c.x,y:c.y},b));
+ for(const p of free){if(moved>=want)break;const had=p.job;if(had)cancel(p);if(assign(p)&&p.job&&p.job.dst==b.id)moved++;else if(p.job&&p.job.dst!=b.id){cancel(p);assign(p)}}
+ return moved}
 export const crewSize=()=>baseCrew()+YM.corveeCrew()+streetB()+Object.values(S.people||{}).filter(p=>p.hired=='builder').length;
 const ready=b=>{const j=b.site||b.upg;return j&&Object.keys(j.need).every(g=>(j.have[g]||0)>=j.need[g])};
 export const jobOf=b=>b.site||b.upg;
@@ -195,9 +201,9 @@ export function update(dt){if(!S.town)return;if((stT-=dt)<=0){stT=2;staffNow()}c
   if(b.site){const s=b.site;if(s.prog>=1){delete b.site;b.prog=0;log('Finished building: '+D.n+'.');bus.emit('finished',b)}continue}
   if(b.upg&&b.upg.prog>=1){b.l=b.upg.to;delete b.upg;log(b.k=='manor'?'Your residence has been rebuilt and enlarged.':'A house was rebuilt with a tile roof.');bus.emit('finished',b)}
   if(!D.w||!door(b))continue;
-  if(D.kind=='farm'){const sf=D.seas?SEAS[D.seas][S.m]:1;if(b.mul==null)b.mul=mulOf(b);const og=outOf(b);if(b.out<4)b.prog+=dt*D.rate/MONTH_S*(b.prio?S.staffP??1:staff0)*sf*b.mul;if(b.work>0){b.work-=dt;if(b.work<=0){b.work=0;b.out++;S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}else if(b.prog>=1){b.prog-=1;b.work=HARVEST_S;bus.emit('harvest',{b,g:og,dur:HARVEST_S})}}
+  if(D.kind=='farm'){const sf=D.seas?SEAS[D.seas][S.m]:1;if(b.mul==null)b.mul=mulOf(b);const og=outOf(b);if(b.out<4)b.prog+=dt*D.rate/PROD_S*(b.prio?S.staffP??1:staff0)*sf*b.mul;if(b.work>0){b.work-=dt;if(b.work<=0){b.work=0;b.out++;S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}else if(b.prog>=1){b.prog-=1;b.work=HARVEST_S;bus.emit('harvest',{b,g:og,dur:HARVEST_S})}}
   else if(D.kind=='gather')gatherUpdate(b,dt,b.prio?S.staffP??1:staff0);
-  else if(D.kind=='make'){const ok=Object.keys(D.in).every(g=>(b.inv[g]||0)>=D.in[g]);b.working=ok&&b.out<4;if(b.working){b.prog+=dt*D.rate/MONTH_S*(b.prio?S.staffP??1:staff0)*(b.master?1+(b.master.sk-3)*.1:1);if(b.prog>=1){b.prog=0;for(const g in D.in)b.inv[g]-=D.in[g];b.out+=D.n_out||1;S.made[D.out]=1;bus.emit('crafted',b)}}}}
+  else if(D.kind=='make'){const ok=Object.keys(D.in).every(g=>(b.inv[g]||0)>=D.in[g]);b.working=ok&&b.out<4;if(b.working){b.prog+=dt*D.rate/PROD_S*(b.prio?S.staffP??1:staff0)*(b.master?1+(b.master.sk-3)*.1:1);if(b.prog>=1){b.prog=0;for(const g in D.in)b.inv[g]-=D.in[g];b.out+=D.n_out||1;S.made[D.out]=1;bus.emit('crafted',b)}}}}
  syncT-=dt;if(syncT<=0){syncT=1;syncPorters()}
  assignT-=dt;const doAssign=assignT<=0;if(doAssign)assignT=.3;
  for(const p of porters){if(p.load>0){p.load-=dt;continue}if(p.job||p.path.length)movePorter(p,dt);else if(doAssign){if(!assign(p)){p.wait-=.3;if(p.wait<=0){p.wait=2+Math.random()*3;const d=homeDoor();if(d&&Math.random()<.5){const r=roadPath([Math.round(p.x),Math.round(p.y)],d);if(r)p.path=r.slice(0,8)}}}}}}

@@ -81,10 +81,10 @@ export function monthTick(){let away=null;if(S.visiting){away={town:S.town,peopl
  rep.towns=S.towns.reduce((a,i)=>a+TOWNS[i].inc,0);S.coin+=rep.towns;
  S.inf+=(pop()/250+count('temple')*.5+count('academy')*2)*(S.path=='wen'?2:1)*(S.rep.court/50);
  if(S.party.biaoju>0){S.party.bjT--;if(S.party.bjT<=0){log('Your biaoju escorts finished their contract and went home.');S.party.biaoju=0}}
- S.jin=Math.min(100,S.jin+1.6+(S.y-1120)*.3+pop()/700-S.towns.filter(i=>TOWNS[i].def>30).length*.3);
+ S.jin=Math.min(S.y<1123?90:100,S.jin+(S.y<1122?.8:1.6)+(S.y-1120)*.3+pop()/700-S.towns.filter(i=>TOWNS[i].def>30).length*.3);// Alvin: a quiet first two years to build up; no Jin army before 1123
  if(S.m==0&&S.y>1120){const hf=S.path=='wu'?.5:1,amt=Math.round((80+Math.max(0,S.coin)*.04)*hf),silk=S.path=='wu'?2:4;const t=totals();const sp=Math.min(t.silk,silk);takeGood('silk',sp);const tot=amt+(silk-sp)*45;
   if(S.coin>=tot){S.coin-=tot;rep.trib=tot;S.tribs++;S.jin=Math.max(0,S.jin-15);log(`Tribute sent north: ${amt} cash and ${silk} bolts of silk${sp<silk?' (missing silk paid in coin)':''}.`)}else{S.unrest=6;S.jin+=20;S.rep.court-=10;log('The treasury could not meet the tribute. The court is displeased and the Jin grow bold.')}}
- if(S.jin>=100&&!S.jinMarch)invasion();
+ if(S.y<1123)S.jin=Math.min(S.jin,90);if(S.jin>=100&&!S.jinMarch)invasion();
  // the outlaws react to how you have treated them
  if(pop()>=60&&!(S.truce>0)&&Math.random()<(S.rep.outlaw<25?.12:S.rep.outlaw<45?.06:.02)*YM.raidMult()){const str=25+Math.round(Math.random()*30)+S.y-1120;bus.emit('raid',{k:'bandit',str,n:'Bandits raid the town outskirts',loot:40+str})}
  if(S.rep.people<25&&Math.random()<.2){const c=Math.round(Math.max(0,S.coin)*.15);S.coin-=c;S.rep.people+=8;log('Angry crowds rioted at the yamen gate and looted '+c+' cash.');bus.emit('toast','Riot! The people are angry.')}
