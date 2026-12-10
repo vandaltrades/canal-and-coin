@@ -224,7 +224,7 @@ export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:
  const R=totals();let cov=0,hs=0;for(const h of blds())if(h.k=='house'&&h.p>0){hs++;if(cover(h.x,h.y,['temple','academy']))cov++}
  const target=55+(hs?15*cov/hs:0)+(R.arom>0?8:0)-(S.tax-.1)*200-S.infl*60-(S.famine?25:0)-(S.unrest?15:0)+(S.path=='wen'?5:0)+(S.rep.people-50)/4;
  S.happy=Math.max(0,Math.min(100,S.happy+(target-S.happy)*.3));if(S.unrest>0)S.unrest--;
- if(Math.random()<.35&&!S.petition)S.petition=Math.floor(Math.random()*PETITIONS.length)}
+ if(YM.can()&&Math.random()<.35&&!S.petition)S.petition=Math.floor(Math.random()*PETITIONS.length);if(!YM.can())S.petition=null}
 
 // ---------- walls: the town fortifies itself as it grows ----------
 export const WALLS=['No wall','Wooden palisade','Rammed-earth wall','Grey brick city wall'];
