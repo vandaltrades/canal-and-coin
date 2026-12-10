@@ -27,11 +27,12 @@ let SC=null;const bk=b=>{const n=bkName(b),d=B[b.k].sz||[1,1];if(b.w==d[0]&&b.h=
 import {SIGNS,PROPS as FRONT} from '../signs.js';
 import {realmStart,realmStep,realmReady} from '../painter.js';
 import * as WARS from '../war.js';
+import * as MAR from '../martial.js';
 import {styleOf} from '../foreign.js';
 
 // painted town canvas survives trips to the realm; edits made while away are queued
 const TC={ref:null,key:-1,regions:[]};bus.on('ground',e=>{if(e&&e.x!=null)TC.regions.push(e)});
-const DRAG={road:1,canal:1,house:1,paddy:1,wheat:1,soy:1,greens:1,lotus:1,pepper:1,tea:1,mulberry:1,bull:1};
+const DRAG={road:1,bridge:1,canal:1,house:1,paddy:1,wheat:1,soy:1,greens:1,lotus:1,pepper:1,tea:1,mulberry:1,bull:1};
 export default class TownScene extends Phaser.Scene{
  constructor(){super('town')}
  create(){this.dead=0;this.heroFX=null;this.sq=null;this.vlab=null;this.gst=null;this.tsp=null;try{pruneTex(this,[S.people,S.home&&S.home.people])}catch(e){console.warn(e)}this.qimg={};this.bSpr=null;this.train=null;this.unloading=0;this.events.once('shutdown',()=>{this.dead=1;if(this.paintQ){TC.key=null;this.paintQ=null}});this.leaving=0;this.ground=this.textures.exists('tground')?this.textures.get('tground'):this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};this.famS={};
@@ -40,7 +41,7 @@ export default class TownScene extends Phaser.Scene{
   this.hl=this.add.rectangle(0,0,T,T,0xfff0b4,.35).setOrigin(0).setDepth(9e5).setVisible(false);
   this.ring=this.add.circle(0,0,10,0,0).setStrokeStyle(1,0xfff0b4,.8).setDepth(9e5).setVisible(false);
   this.heroC=this.add.container(0,0).setDepth(10);this.heroS=this.add.image(0,0,'c_'+heroKey(S)+'_down0').setOrigin(.5,1);this.heroC.add(this.heroS);this.follow=[];for(let i=0;i<4;i++){const f=this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1).setVisible(false);this.follow.push(f)}
-  this.trail=[];this.hp={x:S.hero.x*T+16,y:S.hero.y*T+28};this.hpath=[];
+  this.dSpr=null;this.trail=[];this.hp={x:S.hero.x*T+16,y:S.hero.y*T+28};this.hpath=[];
   SC=this;this.redrawAll();this.syncAll();this.life=new Life(this);this.harvest=new Harvest(this);
   this.cameras.main.startFollow(this.heroC,true,.15,.15);
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
@@ -222,11 +223,21 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
    const s=this.add.image(0,0,'c_'+key+'_downi').setOrigin(.5,1).setInteractive({useHandCursor:true});s.on('pointerdown',()=>ui.modal(GU.meetHTML()));
    this.gst={id:g.id,key,s,st:this.add.image(0,0,'q_spark0').setScale(1.4),x:d[0]*T+16,y:d[1]*T+30,ph:0}}
   const G=this.gst,t=time/1000,ox=Math.sin(t*.4)*22,mv=Math.abs(Math.cos(t*.4))>.2,fr=face(G.key,Math.cos(t*.4),0,mv,time);G.s.setTexture(fr.k).setFlipX(fr.flip).setPosition(G.x+ox,G.y).setDepth(G.y);G.st.setTexture('q_spark'+(Math.floor(time/300)%2)).setPosition(G.x+ox,G.y-40+Math.sin(t*3)*2).setDepth(9e5)}
+ // v1.02: graduated disciples as people you can click and deploy: waiting at the school, guarding a building, or at your side
+ discUpdate(time){const G=MAR.grads(),M=this.dSpr||(this.dSpr=new Map());const live=new Set();const home=!S.visiting;
+  const wg=home&&blds().find(b=>b.k=='wuguan'&&done(b));let ri=0;const gi={};const tl=this.trail.length;let fi=0;
+  for(const g of G){let x=null,y=null,mv=false,dx=0,dy=1;
+   if(g.role=='ready'&&wg){const i=ri++;x=(wg.x+.6+(i%5)*.75)*T;y=(wg.y+wg.h)*T+14+Math.floor(i/5)*12}
+   else if(g.role=='guard'&&home&&g.at!=null){const b=bld(g.at),d=b&&door(b);if(d){const i=gi[g.at]=(gi[g.at]||0)+1;x=d[0]*T+16+(i%2?-12:12)*Math.ceil(i/2);y=d[1]*T+24}}
+   else if(g.role=='follow'){const p=this.trail[tl-8-fi*3]||this.trail[0];fi++;if(p){x=p[0];y=p[1];const q=this.trail[Math.max(0,tl-9-(fi-1)*3)];if(q){dx=p[0]-q[0];dy=p[1]-q[1]}mv=this.hpath&&this.hpath.length>0}else{x=this.hp.x-20*fi;y=this.hp.y+6}}
+   if(x==null)continue;live.add(g.id);let sp=M.get(g.id);if(!sp){sp=this.add.image(0,0,'c_'+g.k+'_downi').setOrigin(.5,1).setInteractive({useHandCursor:true});sp.on('pointerdown',()=>ui.show({type:'disc',id:g.id}));M.set(g.id,sp)}
+   const fr=face(g.k,dx,dy,mv,time+g.id.length*90);sp.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(x),Math.round(y)).setDepth(y)}
+  for(const[id,sp]of M)if(!live.has(id)){sp.destroy();M.delete(id)}}
  update(time,delta){if(this.dead)return;
   // a true pause: the clock, townsfolk, animations and the hero all stop until play resumes
   const paused=!ui.speed&&!ui.modalOpen;if(paused!=!!this.paused){this.paused=paused;this.tweens.timeScale=paused?0:1;this.time.timeScale=paused?0:1;if(paused){this.pauseTx=this.add.text(0,0,'Paused  (press space or a speed button)',{fontFamily:'monospace',fontSize:'14px',color:'#fff',backgroundColor:'#2a1a10cc',padding:{x:8,y:4}}).setOrigin(.5,0).setScrollFactor(0).setDepth(1e6)}else if(this.pauseTx){this.pauseTx.destroy();this.pauseTx=null}}
   if(this.pauseTx)this.pauseTx.setPosition(this.scale.width/2,10);if(paused)return;
-  const dt=Math.min(.1,delta/1000);this.guestUpdate(time);this.traderUpdate(time);if(this.raid){this.raid.update(dt,time,this.hp);if(this.raid.done)this.raid=null}if(this.wild)this.wild.update(dt,time);this.nightUpdate(dt,time);if(this.caravan){this.caravan.update(dt,time);if(this.caravan.done)this.caravan=null}this.wallT=(this.wallT||0)-dt;if(this.wallT<=0){this.wallT=1.5;this.syncWalls()}this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
+  const dt=Math.min(.1,delta/1000);this.discUpdate(time);this.guestUpdate(time);this.traderUpdate(time);if(this.raid){this.raid.update(dt,time,this.hp);if(this.raid.done)this.raid=null}if(this.wild)this.wild.update(dt,time);this.nightUpdate(dt,time);if(this.caravan){this.caravan.update(dt,time);if(this.caravan.done)this.caravan=null}this.wallT=(this.wallT||0)-dt;if(this.wallT<=0){this.wallT=1.5;this.syncWalls()}this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
   if(time>4000&&delta<20&&(this._rp=(this._rp|0)+1)%3==0&&!realmReady()){realmStart(this.textures);realmStep(3,{x:S.hero.rx??64,y:S.hero.ry??51,r:26})}
   this.paintStep(time);if(this.dirtyR){for(const e of this.dirtyR)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3);this.dirtyR=null;this.syncTrees()}if(this.treesDirty){this.treesDirty=0;this.syncTrees()}
   this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;

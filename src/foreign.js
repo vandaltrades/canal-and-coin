@@ -57,6 +57,8 @@ SP.c_liao=mk(64,80,d=>{const{r}=d;d.sh(32,76,31,4);const wc='#8f8c84';r(4,32,56,
 SP.c_jin=mk(64,80,d=>{const{r}=d;d.sh(32,76,31,4);palisade(d,2,74,60,22);hall(d,14,62,36,16,{banner:1});yurt(d,10,74,6);yurt(d,52,74,7,{band:'#1d1d1d'});
  for(const x of[4,56]){r(x,30,6,24,LOG);r(x-1,28,8,3,LOGD);r(x+1,24,1,4,'#3a2a20');r(x+2,24,5,3,'#1d1d1d')}r(28,62,8,12,'#3a2a20')},1);
 SP.c_tubo=mk(64,80,d=>{d.sh(32,76,31,4);tower(d,16,74,34);tower(d,46,74,26);const{r}=d;r(8,60,48,14,'#9a9488');r(8,60,48,2,'#b8b2a4');r(28,64,8,10,'#3a2a20');flags(d,16,40,46,48)},1);
+// the Bridge tool's icon (v1.02)
+if(SP.bridgeH)BLD.bridge=SP.bridgeH;
 // ---- realm scenery ----
 SP.nomad=mk(48,40,d=>{yurt(d,13,34,9);yurt(d,32,36,11,{band:'#3b5590'});const{r,p}=d;for(let x=1;x<47;x+=3)r(x,37,1,3,'#8a6a40');r(40,24,1,12,LOGD);r(41,24,5,4,'#1d1d1d');p(4,30,'#6b4430');p(5,30,'#6b4430')},1);
 SP.xiafarm=mk(40,36,d=>{earth(d,4,32,16,11);earth(d,22,32,12,8,{door:false});const{r}=d;for(let y=2;y<12;y+=2)r(4,y,30,1,y%4?'#9ab050':'#7a9a3a')},1);

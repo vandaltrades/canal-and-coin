@@ -16,19 +16,41 @@ const RIVALS=[['the White Crane hall of Suzhou','fist'],['the Golden Staff templ
 export function school(){return S.wuguan||null}
 export function found(style){if(!count('wuguan'))return'Build a martial hall first.';if(S.wuguan)return'';if(S.coin<200)return'Founding a school costs 200.';S.coin-=200;
  S.wuguan={style,disc:6,lvl:1,champ:{n:NAMES[Math.floor(Math.random()*NAMES.length)],sk:2},wins:0,losses:0,spons:1};log(`You found a ${STYLES[style].n} school in Qingshui.`);return`The ${STYLES[style].n} school opens its gate. Six disciples kowtow to their master, ${S.wuguan.champ.n}.`}
-const mig=w=>{if(w&&!w.post){w.post={escort:0,army:0,merc:0};w.pol=w.pol||'escort';w.tr=w.tr||0}return w};
-export const POSTS={escort:{n:'Caravan escort',d:'Hired out to the biaoju: they ride with your caravans (+5 escort strength each) and earn 5 cash a month each.'},
+// v1.02 (Alvin: "disciples should be separate selectable units after they finish training, I should be able to deploy them"):
+// every graduate is a named person in w.grads with a role. w.post (counts per role) is kept in step for the older code.
+const SUR=['Zhang','Li','Wang','Liu','Chen','Yang','Zhao','Huang','Zhou','Wu','Xu','Sun','Ma','Hu','Guo','Lin','He','Gao','Luo','Zheng'];
+const GIV=['Tie','Hu','Long','Feng','Shan','Bao','Wei','Jian','Yun','Lei','Shi','Ping','Hai','Xiong','Yu','Qing','Ming','Kang'];
+export const ROLES={ready:{n:'Waiting at the school',d:'Ready for orders.'},follow:{n:'Bodyguard',d:'Walks at your side in town and on the road: +6 strength each, more with skill.'},
+ guard:{n:'Guarding a building',d:'Stands watch at a building: +5 town defence each, and raiders think twice.'},
+ escort:{n:'Caravan escort',d:'Rides with your caravans: +5 escort strength and 5 cash a month.'},army:{n:'Army drill sergeant',d:'Drills the levy: +3 strength in every fight.'},
+ merc:{n:'Wandering mercenary',d:'Sells their sword on the rivers and lakes: 12 cash a month and renown, but may not come back.'}};
+let gid=0;const newGrad=(w,role='ready')=>{const g={id:Date.now().toString(36)+(gid++),n:SUR[Math.floor(Math.random()*SUR.length)]+' '+GIV[Math.floor(Math.random()*GIV.length)],sk:1+Math.floor(Math.random()*2)+(w.lvl>2?1:0),role,k:Math.random()<.5?'disciple':'disciple2'};w.grads.push(g);return g};
+function sync(w){w.post={escort:0,army:0,merc:0};for(const g of w.grads)if(w.post[g.role]!=null)w.post[g.role]++}
+const mig=w=>{if(!w)return w;if(!w.post){w.post={escort:0,army:0,merc:0};w.pol=w.pol||'ready';w.tr=w.tr||0}
+ if(!w.grads){w.grads=[];for(const k of['escort','army','merc'])for(let i=0;i<(w.post[k]||0);i++)newGrad(w,k);sync(w)}return w};
+export const grads=()=>{const w=mig(S.wuguan);return w?w.grads:[]};
+export const grad=id=>grads().find(g=>g.id==id);
+export function deploy(id,role,at){const w=mig(S.wuguan),g=grad(id);if(!g||!ROLES[role])return'';g.role=role;g.at=role=='guard'?at:null;sync(w);bus.emit('discs');
+ return role=='follow'?`${g.n} falls in at your side.`:role=='guard'?`${g.n} takes up watch.`:role=='ready'?`${g.n} goes back to the school.`:`${g.n} is now a ${ROLES[role].n.toLowerCase()}.`}
+export const followers=()=>grads().filter(g=>g.role=='follow');
+export const followStr=()=>followers().reduce((a,g)=>a+4+g.sk*2,0);
+export const guardDef=()=>grads().filter(g=>g.role=='guard').length*5;
+export function gradHTML(id,esc,places){const g=grad(id);if(!g)return'<p>That disciple has left.</p>';const R=ROLES[g.role];
+ return`<h2>${esc(g.n)}</h2><p class="hint">Disciple of your ${STYLES[S.wuguan.style].n} school, skill ${'&#9733;'.repeat(g.sk)}</p>`+`<p><b>${R.n}</b>${g.role=='guard'&&g.at!=null?' at the '+esc(places.find(p=>p[0]==g.at)?.[1]||'building'):''}. ${R.d}</p><h3>Deploy</h3>`+
+  Object.entries(ROLES).filter(([k])=>k!='guard'&&k!=g.role).map(([k,r])=>`<p><button class="btn" data-act="gdep" data-g="${g.id}" data-r="${k}">${r.n}</button> <small>${r.d}</small></p>`).join('')+
+  (places.length?`<p>Guard <select data-act="gguard" data-g="${g.id}"><option value="">choose a building</option>${places.map(([i,n])=>`<option value="${i}" ${g.role=='guard'&&g.at==i?'selected':''}>${esc(n)}</option>`).join('')}</select></p>`:'')}
+export const POSTS={ready:{n:'Wait at the school',d:'Graduates wait for your orders.'},escort:{n:'Caravan escort',d:'Hired out to the biaoju: they ride with your caravans (+5 escort strength each) and earn 5 cash a month each.'},
  army:{n:'Army',d:'Serve as drill sergeants with the local levy: +3 strength each in every fight, and the generals notice your school.'},
  merc:{n:'Wandering mercenaries',d:'Roam the rivers and lakes selling their swords: 12 cash a month each and renown, but some never come back.'}};
 export const guard=()=>{const w=mig(S.wuguan);return w?Math.round((w.post.escort*5+w.disc)*(1+w.lvl*.1)):0};
 export const armyStr=()=>{const w=mig(S.wuguan);return w?w.post.army*3:0};
 export function setPolicy(k){const w=mig(S.wuguan);if(w&&POSTS[k])w.pol=k}
-export function recall(k){const w=mig(S.wuguan);if(!w||!w.post[k])return;w.post[k]--;w.disc++}
-export function sendOut(k){const w=mig(S.wuguan);if(!w||w.disc<=0||!POSTS[k])return;w.disc--;w.post[k]++}
+export function recall(k){const w=mig(S.wuguan);const g=w&&w.grads.find(x=>x.role==k);if(!g)return;g.role='ready';sync(w);bus.emit('discs')}
+export function sendOut(k){const w=mig(S.wuguan);const g=w&&w.grads.find(x=>x.role=='ready');if(!g||!ROLES[k])return;g.role=k;sync(w);bus.emit('discs')}
 function postings(w){let earn=0;const p=w.post;earn+=p.escort*5+p.merc*12;
  // graduates: trainees who finish their training go where the school's policy sends them
- if(w.disc>0&&w.spons){w.tr+=.5+w.lvl*.25;let g=0;while(w.tr>=1&&w.disc>0){w.tr--;w.disc--;p[w.pol]++;g++}if(g)log(`${g} disciple${g>1?'s':''} finished training and joined the ${POSTS[w.pol].n.toLowerCase()}.`)}
- let lost=0;for(let i=0;i<p.merc;i++)if(Math.random()<.04)lost++;if(lost){p.merc-=lost;log(`${lost} of your wandering disciples fell on the road.`)}
+ if(w.disc>0&&w.spons){w.tr+=.5+w.lvl*.25;let g=0;while(w.tr>=1&&w.disc>0){w.tr--;w.disc--;newGrad(w,ROLES[w.pol]?w.pol:'ready');g++}sync(w);if(g){log(`${g} disciple${g>1?'s':''} finished training${w.pol=='ready'?' and wait at the school for your orders':' and joined the '+POSTS[w.pol].n.toLowerCase()}.`);bus.emit('discs')}}
+ const dead=w.grads.filter(g=>g.role=='merc'&&Math.random()<.04);if(dead.length){w.grads=w.grads.filter(g=>!dead.includes(g));sync(w);log(`${dead.map(g=>g.n).join(', ')} fell on the road.`)}
  if(p.merc>=3&&Math.random()<.1){S.qfame=(S.qfame||0)+2;ST.post('Your disciples abroad',`<h2>Word from the rivers and lakes</h2><p>Your wandering disciples broke a gang of river pirates near ${['Yangzhou','Suzhou','Jiangning','Huzhou'][Math.floor(Math.random()*4)]}. Travellers now speak your school's name in the teahouses.</p><button class="btn red" data-close>Good</button>`,{kind:'school'})}
  if(p.army>=4&&Math.random()<.06){S.qfame=(S.qfame||0)+2;ST.post('A general takes note',`<h2>Praise from the garrison</h2><p>The levy drilled by your disciples outshone the regulars at the spring review. The garrison commander sends you a jar of wine and his compliments.</p><button class="btn red" data-close>Good</button>`,{kind:'school'})}
  if(earn){S.coin+=earn;w.earn=earn}}
@@ -72,7 +94,9 @@ export const logHTML=esc=>D?D.log.slice(0,4).map(l=>`<div>${esc(l)}</div>`).join
 export function schoolHTML(esc,row){const w=S.wuguan;let h='<h2>Martial hall</h2><p>Wooden dummies, sand bags and racks of staves and sabres. Disciples drill in the courtyard at dawn.</p>';
  if(!w)return h+'<h3>Found a school</h3>'+Object.entries(STYLES).map(([k,s])=>`<div class="row"><span><b>${s.n}</b> ${s.cn}<br><small>${s.d}</small></span><span><button class="mini" data-act="wfound" data-s="${k}" ${S.coin<200?'disabled':''}>Found (200)</button></span></div>`).join('');
  const s=STYLES[w.style];h+=row('Style',`${s.n} ${s.cn}`)+row('Master and champion',`${esc(w.champ.n)} ${'&#9733;'.repeat(w.champ.sk)}`)+row('Disciples',`${w.disc} of ${10+w.lvl*10}`)+row('Duels',`${w.wins} won, ${w.losses} lost`)+row('Caravan guard',`+${guard()} escort strength`);mig(w);
- h+='<h3>Disciples at work</h3>'+row('In training',`${w.disc}`)+Object.entries(POSTS).map(([k,p])=>`<div class="row"><span><b>${p.n}</b>: ${w.post[k]}<br><small>${p.d}</small></span><span><button class="mini" data-act="wsend" data-k="${k}" ${w.disc?'':'disabled'}>+</button><button class="mini" data-act="wrecall" data-k="${k}" ${w.post[k]?'':'disabled'}>&minus;</button></span></div>`).join('')+
+ h+='<h3>Disciples at work</h3>'+row('In training',`${w.disc}`)+Object.entries(POSTS).filter(([k])=>k!='ready').map(([k,p])=>`<div class="row"><span><b>${p.n}</b>: ${w.post[k]}<br><small>${p.d}</small></span><span><button class="mini" data-act="wsend" data-k="${k}" ${w.grads.some(g=>g.role=='ready')?'':'disabled'}>+</button><button class="mini" data-act="wrecall" data-k="${k}" ${w.post[k]?'':'disabled'}>&minus;</button></span></div>`).join('')+
+  '<h3>Graduates</h3>'+(w.grads.length?w.grads.map(g=>`<div class="row"><span>${esc(g.n)} ${'&#9733;'.repeat(g.sk)}<br><small>${ROLES[g.role].n}</small></span><span><button class="mini" data-act="gsel" data-g="${g.id}">Orders</button></span></div>`).join(''):'<p class="hint">None yet. Trainees graduate month by month.</p>')+
+  `<p class="hint">Click a disciple in town, or Orders here, to deploy them one by one.</p>`+
   `<p>Graduates go to <select data-act="wpol">${Object.entries(POSTS).map(([k,p])=>`<option value="${k}" ${w.pol==k?'selected':''}>${p.n}</option>`).join('')}</select></p>`+(w.earn?`<p class="hint">Last month they earned ${w.earn} cash.</p>`:'');
  h+=`<p><label><input type="checkbox" data-act="wspons" ${w.spons?'checked':''}> Sponsor the school (40 cash a month: rice, medicine, new recruits)</label></p>`;
  h+=w.challenge?`<p class="bad">${esc(w.challenge.champ)} of ${esc(w.challenge.n)} awaits your answer.</p><button class="btn red" data-act="wduel">Send your champion</button>`:`<p class="hint">Rival schools send challenges from time to time; they land in your Story tab.</p>`;return h}

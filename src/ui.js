@@ -165,6 +165,7 @@ function crewLine(b){const n=builders.filter(w=>w.job==b.id&&w.st=='work').lengt
 function here(){if(ui.tool){const d=B[ui.tool];return`<h2>${esc(d.n)}</h2><p>${esc(d.d)}</p>`+row('Cost',fmt(cost(ui.tool))+' cash')+(d.mat?row('Materials',Object.entries(d.mat).map(([g,n])=>n+' '+GN[g]).join(', ')):'')+(d.w?row('Workers',d.w):'')+(d.in?row('Uses',Object.entries(d.in).map(([g,n])=>n+' '+GN[g]).join(' + ')):'')+(d.out?row('Makes',ui.tool=='mine'?'Ore from a vein it touches, otherwise stone':GN[d.out]):'')+(d.need?row('Unlocks at',needOf(ui.tool)+' people',pop()<needOf(ui.tool)?'bad':'ok'):'')+'<p class="hint">Porters will carry the materials to the site. Right-click or Esc to stop.</p>'}
  const c=ui.ctx;
  if(c&&c.type=='inside')return inside(bld(c.id));
+ if(c&&c.type=='disc')return MA.gradHTML(c.id,esc,blds().filter(b=>!b.site&&!['road','house','canal','mpath','bridge','paddy','wheat','soy','greens','lotus','pepper','tea'].includes(b.k)).map(b=>[b.id,B[b.k].n+(count(b.k)>1?' at '+b.x+','+b.y:'')]));
  if(c&&c.type=='town')return townP(c.tw);
  if(c&&c.type=='fort')return FT.html(esc,row)||overview();
  if(c&&c.type=='site')return OP.html(c.id,esc,row);
@@ -297,7 +298,7 @@ export function initUI(start){
  $('#tools').addEventListener('click',e=>{const g=e.target.closest('.tg');if(g){ui.group=g.dataset.g;tools();return}const b=e.target.closest('.tool');if(b)ui.setTool(b.dataset.k==ui.tool?null:b.dataset.k)});
  addEventListener('keydown',e=>{if(e.key=='Escape'){if(ui.tool)ui.setTool(null);else if(ui.modalOpen&&$('#modal [data-close]'))ui.close()}if(e.key==' '&&!ui.modalOpen&&e.target.tagName!='INPUT'){e.preventDefault();ui.speed=ui.speed?0:1;ui.refresh()}if(e.key=='b'||e.key=='B'){if(ui.mode=='town'){ui.plan=!ui.plan;if(!ui.plan)ui.tool=null;tools();ui.refresh()}}});
  const P=$('#pane');
- P.addEventListener('change',e=>{const t=e.target;if(t.dataset.act=='wpol')MA.setPolicy(t.value);if(t.dataset.exp)S.exp[t.dataset.exp]=t.checked;if(t.id=='keep')S.keep=+t.value;if(t.id=='imp')S.imp=t.checked;if(t.id=='tax')S.tax=t.value/100;ui.refresh()});
+ P.addEventListener('change',e=>{const t=e.target;if(t.dataset.act=='wpol')MA.setPolicy(t.value);if(t.dataset.act=='gguard'&&t.value!==''){ui.toast(MA.deploy(t.dataset.g,'guard',+t.value))}if(t.dataset.exp)S.exp[t.dataset.exp]=t.checked;if(t.id=='keep')S.keep=+t.value;if(t.id=='imp')S.imp=t.checked;if(t.id=='tax')S.tax=t.value/100;ui.refresh()});
  P.addEventListener('input',e=>{if(e.target.id=='tax'){S.tax=e.target.value/100;$('#taxv').textContent=e.target.value}});
  P.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,tw=heroTown();let msg='';
   if(a=='pet'){msg=resolve(PETITIONS,S.petition,+b.dataset.o);S.petition=null}
@@ -362,6 +363,8 @@ export function initUI(start){
   else if(a=='rival')msg=RV.move(b.dataset.m);
   else if(a=='junk')msg=SH.layJunk();
   else if(a=='wfound')msg=MA.found(b.dataset.s);
+  else if(a=='gsel'){ui.show({type:'disc',id:b.dataset.g});return}
+  else if(a=='gdep')msg=MA.deploy(b.dataset.g,b.dataset.r);
   else if(a=='wsend')MA.sendOut(b.dataset.k);
   else if(a=='wrecall')MA.recall(b.dataset.k);
   else if(a=='wspons'){if(S.wuguan)S.wuguan.spons=b.checked?1:0}

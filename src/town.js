@@ -99,6 +99,7 @@ export function why(k,x,y){if(S.visiting)return'You can only build in your own t
  if(k=='manor'&&blds().some(b=>b.k=='manor'))return'You already have a residence. Upgrade it from inside';
  for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const c=at(i,j);if(!c)return'Off the map';if(c.wild&&k!='road'&&k!='mpath')return'The wilds must be cleared first. Cut a path or road in and kill the beasts there';if(c.bi>=0)return'Something is built here';
   if(k=='mpath'){if(c.road)return'Already a path';if(c.t!='H'&&c.t!='K')return'Mountain paths are cut through hills and rock';continue}
+  if(k=='bridge'){if(c.road)return'Already a bridge or road here';if(!isW(c))return'Bridges go across a river or canal';continue}
   if(k=='road'){if(c.road)return'Already a road';if(c.t=='H'||c.t=='K')return'Too steep for a road: cut a mountain path';if(c.t=='S')return'Cannot pave the sea';if(c.t=='F')return'Clear the forest first'}
   else if(k=='canal'){if(c.road)return'There is a road here';if(c.t!='G'&&c.t!='B')return'Dig canals in open ground'}
   else{if(c.road)return'There is a road here';if(k=='mine'&&(c.t=='H'||c.t=='K')){}else if(k=='tea'){if(c.t!='H')return'Tea grows only on hills'}else if(c.t!='G'&&c.t!='B')return c.t=='H'?'Hills are for tea and quarries':c.t=='F'?'Clear the forest first':c.t=='K'?'Rocky ground: build a quarry beside it':'Needs dry ground'}}
@@ -108,12 +109,15 @@ export function why(k,x,y){if(S.visiting)return'You can only build in your own t
  if(k=='fishery'&&!adjT(fake,c=>isW(c)||c.t=='S'))return'Must touch a river, canal or the sea';if(k=='boatyard'&&!adjT(fake,c=>isW(c)||c.t=='S'))return'A boatyard must touch a river, canal or the sea';
  if(k=='mine'&&!oreBeside(fake)&&!adjT(fake,c=>(c.t=='H'||c.t=='K')&&!c.wild))return'Must touch a hill, rocky ground or an ore vein';// Alvin: placed like a quarry; no vein means it digs stone
  if(k=='quarry'&&!adjT(fake,c=>(c.t=='H'||c.t=='K')&&!c.wild))return'Must touch a hill or rocky ground';
- const price=k=='road'&&isW(at(x,y))?Math.round(12*(1+S.infl)):cost(k);if(S.coin<price)return'Not enough cash ('+price+')';return''}
+ // v1.02 (Alvin): a bridge, by the Bridge tool or a road laid over water, takes 15 logs from your stores
+ if((k=='bridge'||k=='road'&&isW(at(x,y))))return total('logs')>=15?'':'A bridge needs 15 logs in your stores ('+total('logs')+' now)';
+ const price=cost(k);if(S.coin<price)return'Not enough cash ('+price+')';return''}
 export function place(k,x,y){const e=why(k,x,y);if(e)return e;const c=at(x,y);
  if(k=='bull'){S.coin-=cost(k);if(c.bi>=0)remove(bld(c.bi));else if(c.road){c.road=0;bus.emit('ground',{x,y})}else if(c.t=='F'){c.t='G';addGood('logs',2);bus.emit('ground',{x,y})}else if(c.t=='C'){c.t='G';bus.emit('ground',{x,y})}return''}
  if(k=='canal'){c.t='C';S.coin-=cost(k);bus.emit('ground',{x,y});return''}
  if(k=='mpath'){S.coin-=cost(k);takeGood('stone',1);c.road=1;c.mpath=1;bus.emit('ground',{x,y});return''}
- if(k=='road'){S.coin-=isW(c)?Math.round(12*(1+S.infl)):cost(k);c.road=1;bus.emit('ground',{x,y});return''}
+ if(k=='bridge'||k=='road'&&isW(c)){takeGood('logs',15,false,'Bridge timber');c.road=1;c.bridge=1;bus.emit('ground',{x,y});log('A timber bridge now crosses the water.');return''}
+ if(k=='road'){S.coin-=cost(k);c.road=1;bus.emit('ground',{x,y});return''}
  S.coin-=cost(k);const nb=add(k,x,y);if(k=='mine')nb.ore=oreBeside({x,y,w:nb.w,h:nb.h})||'stone';return''}
 
 // ---------- roads and paths ----------

@@ -23,9 +23,11 @@ export function newGame(path,land){reset({v:4,crew:2,path,rank:0,coin:path=='fu'
  newTown(land);log('You arrive in Qingshui as a '+PATHS[path].n.toLowerCase()+' and its new prefect. The Jurchen Jin are rising beyond the Liao.');log('The land here: '+landName(S.town.land)+'. '+LANDS[S.town.land.a].d);save()}
 
 export const tnow=()=>S.y*12+S.m;
-export function strength(){const P=S.party;return Math.round(relicStr()*(1+lv('valor')*.1)*((S.path=='wu'?25:10)+(S.hero.bonus||0)+eqPow()+P.yamen+P.biaoju*2+P.merc*3+P.army*2+(S.wuguan&&S.wuguan.post?S.wuguan.post.army*3:0)+horseStrength()+captainStr()+famStr()+famMil()+facStr()+TRP.str()+(P.priv||0)*PRIV_STR)*(drilled()?1.05:1))}
+// disciples deployed as bodyguards walk with you (martial.js followStr, kept here to avoid an import cycle)
+const gradStr=()=>((S.wuguan&&S.wuguan.grads)||[]).filter(g=>g.role=='follow').reduce((a,g)=>a+4+g.sk*2,0);
+export function strength(){const P=S.party;return Math.round(relicStr()*(1+lv('valor')*.1)*((S.path=='wu'?25:10)+(S.hero.bonus||0)+eqPow()+P.yamen+P.biaoju*2+P.merc*3+P.army*2+(S.wuguan&&S.wuguan.post?S.wuguan.post.army*3:0)+gradStr()+horseStrength()+captainStr()+famStr()+famMil()+facStr()+TRP.str()+(P.priv||0)*PRIV_STR)*(drilled()?1.05:1))}
 // a plain account of where your strength comes from, for battle reports
-export function strengthParts(){const P=S.party;const L=[['You',(S.path=='wu'?25:10)+(S.hero.bonus||0)],['Your weapon',eqPow()],['Yamen soldiers',P.yamen],['Biaoju escorts',P.biaoju*2],['Mercenaries',P.merc*3],['Army',P.army*2],['School disciples',S.wuguan&&S.wuguan.post?S.wuguan.post.army*3:0],['Horses',horseStrength()],['Captains and kin',captainStr()+famStr()+famMil()],['Allied factions',facStr()],['Trained troops',TRP.str()],['Household retainers',(P.priv||0)*PRIV_STR]].filter(x=>x[1]>0);
+export function strengthParts(){const P=S.party;const L=[['You',(S.path=='wu'?25:10)+(S.hero.bonus||0)],['Your weapon',eqPow()],['Yamen soldiers',P.yamen],['Biaoju escorts',P.biaoju*2],['Mercenaries',P.merc*3],['Army',P.army*2],['School disciples',(S.wuguan&&S.wuguan.post?S.wuguan.post.army*3:0)+gradStr()],['Horses',horseStrength()],['Captains and kin',captainStr()+famStr()+famMil()],['Allied factions',facStr()],['Trained troops',TRP.str()],['Household retainers',(P.priv||0)*PRIV_STR]].filter(x=>x[1]>0);
  const m=relicStr()*(1+lv('valor')*.1)*(drilled()?1.05:1);return{L,m}}
 function explain(en,you,es,p,roll,win){const sp=strengthParts();let t=`<div class="why"><b>Why:</b> the odds were <b>${Math.round(p*100)}%</b> in your favour`;
  t+=win?(p<.4?', so this was a lucky day: their line broke before yours did.':p<.6?', an even fight that went your way.':', and the stronger side won.'):(p>.6?', but luck turned against you.':'.');
@@ -34,7 +36,7 @@ function explain(en,you,es,p,roll,win){const sp=strengthParts();let t=`<div clas
  t+='<br>To do better: hire escorts and mercenaries, build a garrison for an army, keep horses, and grow your valour.</div>';return t}
 export function partyCap(){return{yamen:10+15*count('garrison'),army:count('garrison')*50}}
 export function armyOpen(){return S.rank>=(S.path=='wu'?2:3)}
-export function defense(){return Math.round(strength()+TRP.wallBonus()+count('garrison')*40+(S.wallBonus||0)+S.towns.reduce((a,i)=>a+TOWNS[i].def,0))}
+export function defense(){return Math.round(strength()+((S.wuguan&&S.wuguan.grads)||[]).filter(g=>g.role=='guard').length*5+TRP.wallBonus()+count('garrison')*40+(S.wallBonus||0)+S.towns.reduce((a,i)=>a+TOWNS[i].def,0))}
 export function jinPower(){return 220+S.inv*140+(S.y-1120)*20}
 export function cargoCap(){return CT.SHOULDER+CT.carts()*CT.PER+(S.path=='fu'?10:0)+horseCargo()+relicCargo()}
 export function cargoUsed(){return Object.values(S.cargo).reduce((a,v)=>a+v,0)}

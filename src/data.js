@@ -12,7 +12,8 @@ export const MARKETG=['buns','fish','game','rice','tea','salt','silk','wine'];
 // kind: road, house, gather (walks out), farm (works on site), make (refines), store, service
 export const B={
  mpath:{n:'Mountain path',c:8,mat:{stone:1},d:'Cut steps and a trail through hills or rocky ground so people can cross. Hills and rock cannot be walked until a path is cleared.'},
- road:{n:'Road',c:1,d:'A dirt road: free in your first year, then 1 cash a tile. Across a river or canal it becomes a stone bridge (12).'},
+ road:{n:'Road',c:1,d:'A dirt road: free in your first year, then 1 cash a tile. Across a river or canal it becomes a bridge (15 logs).'},
+ bridge:{n:'Bridge',c:0,sz:[1,1],d:'A timber bridge over a river or canal for walkers, porters and carts. Takes 15 logs from your stores per tile.'},
  canal:{n:'Canal',c:12,d:'Dig a waterway. Paddies, clay pits and wharves need water beside them.'},
  house:{n:'House',c:15,mat:{logs:3},sz:[3,3],kind:'house',d:'Home for 8, 16 or 28 people. Needs rice from a market or store within 8 tiles. Grows with tea or salt, then silk, wine and a temple.'},
  woodcut:{sz:[2,2],n:'Woodcutter',c:25,mat:{logs:2},w:2,kind:'gather',out:'logs',rate:5,d:'Woodcutters walk anywhere in town to the nearest tree and fell it. Stumps slowly grow back as saplings, then trees, over about a year.'},
@@ -81,7 +82,7 @@ export const B={
  yamen:{n:'Yamen',sz:[5,4],kind:'store',cap:60,enter:1,d:'Your office and the first storehouse. Walk inside to hear petitions and hire yamen soldiers.'},
  bull:{n:'Clear',c:2,d:'Remove a building, road, dug canal, or fell a forest by hand.'}
 };
-export const TOOLS=['archive','spyhall','bowyer','spearsmith','armourer','stable','silkshop','chinashop','teashop','wineshop','pharmacy','moneychg','inn','mill','bunshop','shopf','road','mpath','canal','house','manor','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry','saw','cartwright','boatyard','smithy','papermill','printer','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','clanhall','wuguan','garrison','escort','teahouse','jiulou','qinglou','den','wharf','port','exchange','academy','bull'];
+export const TOOLS=['bridge','archive','spyhall','bowyer','spearsmith','armourer','stable','silkshop','chinashop','teashop','wineshop','pharmacy','moneychg','inn','mill','bunshop','shopf','road','mpath','canal','house','manor','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry','saw','cartwright','boatyard','smithy','papermill','printer','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','clanhall','wuguan','garrison','escort','teahouse','jiulou','qinglou','den','wharf','port','exchange','academy','bull'];
 export const RATE=[0,.5,.9,1.4],// Alvin: early income was too punishing (was .15/.3/.5)
 CAP=[0,10,22,40];
 export const SEAS={wheat:[0,0,.2,.6,1.4,2.4,1.2,.2,0,0,0,0],soy:[0,0,0,0,.3,.6,.9,1.4,2,1.6,.4,0],lotus:[0,0,0,0,.2,.6,1.4,2,2,1.2,.2,0],pepper:[0,0,0,0,0,.3,.8,1.4,2.2,1.6,.4,0],rice:[0,0,.3,.6,.9,1.1,1.3,1.6,2.2,2,.6,0],tea:[0,.4,1.6,2,1.6,1,.8,.6,.4,.2,0,0]};
