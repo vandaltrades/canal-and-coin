@@ -39,7 +39,8 @@ export function newTown(forced){const seed=(Math.random()*1e9)|0,land=forced||la
 // seconds of visible work before a field, pen, pit or mine load is ready to carry
 export const HARVEST_S=7;
 export const outOf=b=>b.ore||B[b.k].out;
-const FOOD=['rice','fish','game'];
+// staples houses eat: rice first, then whatever else the stores hold (wheat, beans, fish, game, lotus, greens)
+export const FOOD=['rice','wheat','fish','game','soy','lotus','greens'];
 // how well a farm does on this spot: rich soil, nearby forest, open meadow, the vein it taps
 export function mulOf(b){const land=S.town.land,k=b.k;const cells=[];for(let j=b.y-1;j<=b.y+b.h;j++)for(let i=b.x-1;i<=b.x+b.w;i++){const c=at(i,j);if(c)cells.push(c)}
  const foot=[];for(let j=b.y;j<b.y+b.h;j++)for(let i=b.x;i<b.x+b.w;i++)foot.push(at(i,j));
@@ -126,7 +127,7 @@ function needs(){const out=[];
   if(D.kind=='make')for(const g in D.in){if((b.inv[g]||0)+(b.inc[g]||0)<D.in[g]*2)out.push({dst:b,g,pr:1})}
   if(b.k=='market')for(const g of MARKETG)if((b.st[g]||0)+(b.inc[g]||0)<5)out.push({dst:b,g,pr:3,fromStore:1});
   if(b.k=='wharf'||b.k=='port'){const list=b.k=='port'?['tea','silk','porcelain']:EXPORTS;const n=used(b);if(n<10)for(const g of list)if(S.exp[g]&&total(g)>S.keep)out.push({dst:b,g,pr:4,fromStore:1})}}
- return out.sort((a,b)=>a.pr-b.pr)}
+ return out.sort((a,b)=>((b.dst.prio?1:0)-(a.dst.prio?1:0))||a.pr-b.pr)}
 function assign(p){const d0={x:p.x,y:p.y};
  // 1. deliver to whoever needs something
  for(const n of needs()){const src=n.fromStore?stores().filter(s=>door(s)&&avail(s,n.g)>(n.dst.k=='wharf'||n.dst.k=='port'?0:0)).sort((a,b)=>dist(a,n.dst)-dist(b,n.dst))[0]:sourceFor(n.g,n.dst);if(!src)continue;if(start(p,src,n.dst,n.g))return true}
@@ -165,7 +166,10 @@ export const streetB=()=>S.hireB||0,streetW=()=>S.hireW||0;
 export function hireStreet(k,n=1){const H=HIRE[k];if(n<0){const key=k=='b'?'hireB':'hireW';S[key]=Math.max(0,(S[key]||0)+n);if(k=='w')staffNow();return''}if(S.coin<H.fee*n)return`Hiring costs ${H.fee} cash up front`;S.coin-=H.fee*n;if(k=='b')S.hireB=(S.hireB||0)+n;else{S.hireW=(S.hireW||0)+n;staffNow()}return''}
 export const workerSupply=()=>Math.max(0,Math.floor(pop()*.65)-porterTarget()+3)+streetW()+Object.values(S.people||{}).filter(p=>p.hired=='worker').length;
 export const jobSlots=()=>blds().filter(b=>done(b)&&B[b.k].w).reduce((a,b)=>a+B[b.k].w,0);
-export function staffNow(){const j=jobSlots();S.staff=j?Math.min(1,workerSupply()/j):1;return S.staff}
+// prioritised workshops are staffed in full first; everything else shares the hands that are left (Alvin)
+export function staffNow(){const L=blds().filter(b=>done(b)&&B[b.k].w);const pj=L.filter(b=>b.prio).reduce((a,b)=>a+B[b.k].w,0),rj=L.filter(b=>!b.prio).reduce((a,b)=>a+B[b.k].w,0);const sup=workerSupply();
+ S.staffP=pj?Math.min(1,sup/pj):1;const left=Math.max(0,sup-pj);S.staff=rj?Math.min(1,left/rj):1;return(pj+rj)?Math.min(1,sup/(pj+rj)):1}
+export function togglePrio(id){const b=bld(id);if(!b)return'';b.prio=b.prio?0:1;staffNow();return''}
 export const crewSize=()=>baseCrew()+YM.corveeCrew()+streetB()+Object.values(S.people||{}).filter(p=>p.hired=='builder').length;
 const ready=b=>{const j=b.site||b.upg;return j&&Object.keys(j.need).every(g=>(j.have[g]||0)>=j.need[g])};
 export const jobOf=b=>b.site||b.upg;
@@ -174,25 +178,26 @@ function syncBuilders(){const want=crewSize(),d=homeDoor();if(!d)return;const hi
  {const bc=baseCrew()+YM.corveeCrew()+streetB();builders.forEach((w,i)=>{w.person=i<bc?null:hired[i-bc]})}}
 function builderUpdate(w,dt){const spd=2.2*dt;
  if(w.job&&!S.town.bl[w.job]){w.job=null;w.st='idle';w.path=[]}
- if(w.st=='idle'){const free=blds().filter(b=>jobOf(b)&&door(b)&&builders.filter(o=>o.job==b.id).length<Math.max(3,b.w*b.h));free.sort((a,c)=>(ready(c)-ready(a))||(Math.abs(a.x-w.x)+Math.abs(a.y-w.y))-(Math.abs(c.x-w.x)+Math.abs(c.y-w.y)));
+ if(w.st=='idle'){const free=blds().filter(b=>jobOf(b)&&door(b)&&builders.filter(o=>o.job==b.id).length<Math.max(3,b.w*b.h)*(b.prio?2:1));free.sort((a,c)=>((c.prio?1:0)-(a.prio?1:0))||(ready(c)-ready(a))||(Math.abs(a.x-w.x)+Math.abs(a.y-w.y))-(Math.abs(c.x-w.x)+Math.abs(c.y-w.y)));
   const b=free[0];if(b){const p=roadPath([Math.round(w.x),Math.round(w.y)],door(b));if(p){w.job=b.id;w.path=p;w.st='go'}}else{const d=homeDoor();if(d&&(Math.round(w.x)!=d[0]||Math.round(w.y)!=d[1])&&!w.path.length){const p=roadPath([Math.round(w.x),Math.round(w.y)],d);if(p){w.path=p;w.st='home'}}}}
  if(w.path.length){let left=spd;while(left>0&&w.path.length){const[tx,ty]=w.path[0];const dx=tx-w.x,dy=ty-w.y,dd=Math.hypot(dx,dy);if(dd<=left){w.x=tx;w.y=ty;w.path.shift();left-=dd}else{w.x+=dx/dd*left;w.y+=dy/dd*left;left=0}w.dx=dx;w.dy=dy}
   if(!w.path.length){if(w.st=='go')w.st='work';else if(w.st=='home')w.st='idle'}return}
  if(w.st=='work'){const b=bld(w.job);const j=b&&jobOf(b);if(!j){w.job=null;w.st='idle';return}
   // a builder can lay foundations before materials arrive, but cannot pass a fifth of the work without them
-  const cap=ready(b)?1:.2;if(j.prog<cap){j.prog=Math.min(cap,j.prog+dt/(b.k=='house'?9:14)*(S.staff??1));w.busy=1}else{w.busy=0}
+  const cap=ready(b)?1:.2;if(j.prog<cap){j.prog=Math.min(cap,j.prog+dt/(b.k=='house'?9:14)*(b.prio?1:Math.max(.5,S.staff??1)));w.busy=1}else{w.busy=0}
   if(j.prog>=1){w.job=null;w.st='idle'}}}
 
 // ---------- the moment-to-moment economy ----------
 let syncT=0,assignT=0;
-export function update(dt){if(!S.town)return;const staff=S.staff??1;syncBuilders();for(const w of builders)builderUpdate(w,dt);
+let stT=0;
+export function update(dt){if(!S.town)return;if((stT-=dt)<=0){stT=2;staffNow()}const staff0=S.staff??1;syncBuilders();for(const w of builders)builderUpdate(w,dt);
  for(const b of blds()){const D=B[b.k];
   if(b.site){const s=b.site;if(s.prog>=1){delete b.site;b.prog=0;log('Finished building: '+D.n+'.');bus.emit('finished',b)}continue}
   if(b.upg&&b.upg.prog>=1){b.l=b.upg.to;delete b.upg;log(b.k=='manor'?'Your residence has been rebuilt and enlarged.':'A house was rebuilt with a tile roof.');bus.emit('finished',b)}
   if(!D.w||!door(b))continue;
-  if(D.kind=='farm'){const sf=D.seas?SEAS[D.seas][S.m]:1;if(b.mul==null)b.mul=mulOf(b);const og=outOf(b);if(b.out<4)b.prog+=dt*D.rate/MONTH_S*staff*sf*b.mul;if(b.work>0){b.work-=dt;if(b.work<=0){b.work=0;b.out++;S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}else if(b.prog>=1){b.prog-=1;b.work=HARVEST_S;bus.emit('harvest',{b,g:og,dur:HARVEST_S})}}
-  else if(D.kind=='gather')gatherUpdate(b,dt,staff);
-  else if(D.kind=='make'){const ok=Object.keys(D.in).every(g=>(b.inv[g]||0)>=D.in[g]);b.working=ok&&b.out<4;if(b.working){b.prog+=dt*D.rate/MONTH_S*staff*(b.master?1+(b.master.sk-3)*.1:1);if(b.prog>=1){b.prog=0;for(const g in D.in)b.inv[g]-=D.in[g];b.out+=D.n_out||1;S.made[D.out]=1;bus.emit('crafted',b)}}}}
+  if(D.kind=='farm'){const sf=D.seas?SEAS[D.seas][S.m]:1;if(b.mul==null)b.mul=mulOf(b);const og=outOf(b);if(b.out<4)b.prog+=dt*D.rate/MONTH_S*(b.prio?S.staffP??1:staff0)*sf*b.mul;if(b.work>0){b.work-=dt;if(b.work<=0){b.work=0;b.out++;S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}else if(b.prog>=1){b.prog-=1;b.work=HARVEST_S;bus.emit('harvest',{b,g:og,dur:HARVEST_S})}}
+  else if(D.kind=='gather')gatherUpdate(b,dt,b.prio?S.staffP??1:staff0);
+  else if(D.kind=='make'){const ok=Object.keys(D.in).every(g=>(b.inv[g]||0)>=D.in[g]);b.working=ok&&b.out<4;if(b.working){b.prog+=dt*D.rate/MONTH_S*(b.prio?S.staffP??1:staff0)*(b.master?1+(b.master.sk-3)*.1:1);if(b.prog>=1){b.prog=0;for(const g in D.in)b.inv[g]-=D.in[g];b.out+=D.n_out||1;S.made[D.out]=1;bus.emit('crafted',b)}}}}
  syncT-=dt;if(syncT<=0){syncT=1;syncPorters()}
  assignT-=dt;const doAssign=assignT<=0;if(doAssign)assignT=.3;
  for(const p of porters){if(p.load>0){p.load-=dt;continue}if(p.job||p.path.length)movePorter(p,dt);else if(doAssign){if(!assign(p)){p.wait-=.3;if(p.wait<=0){p.wait=2+Math.random()*3;const d=homeDoor();if(d&&Math.random()<.5){const r=roadPath([Math.round(p.x),Math.round(p.y)],d);if(r)p.path=r.slice(0,8)}}}}}}
