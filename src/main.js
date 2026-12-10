@@ -7,6 +7,7 @@ import Phaser from 'phaser';
   const w=this.displayWidth,h=this.displayHeight,l=this.x-this.originX*w,t=this.y-this.originY*h;return l<v.right+M&&l+w>v.x-M&&t<v.bottom+M&&t+h>v.y-M}}}
 import {S,load,save,bus,log} from './state.js';
 import {MONTH_S,BASE as BASE0} from './data.js';
+import './foreign.js';
 const fixPrices=()=>{S.price=S.price||{};for(const g in BASE0)if(!isFinite(S.price[g]))S.price[g]=BASE0[g];if(!isFinite(S.coin))S.coin=0;if(S.price.horse<80)S.price.horse=BASE0.horse};// horses got scarcer (Alvin)
 import {SP,BLD,ITEM,WALK,BIG} from './art.js';
 import {PEOPLE,PROPS,LIFE} from './chars.js';

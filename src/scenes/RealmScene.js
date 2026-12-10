@@ -15,6 +15,7 @@ import * as FT from '../fortress.js';
 import * as OP from '../outposts.js';
 import * as TR from '../ruins.js';
 import * as WAR from '../war.js';
+import * as RL from '../realmlife.js';
 
 export default class RealmScene extends Phaser.Scene{
  constructor(){super('realm')}
@@ -27,7 +28,7 @@ export default class RealmScene extends Phaser.Scene{
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
   this.input.on('pointerdown',p=>{this.ds={x:p.x,y:p.y,sx:this.cameras.main.scrollX,sy:this.cameras.main.scrollY,m:0}});
   this.input.on('pointermove',p=>{const w=this.cameras.main.getWorldPoint(p.x,p.y),x=Math.floor(w.x/T),y=Math.floor(w.y/T),c=rat(x,y);
-   let name='';if(c){const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==x&&l.y==y);if(ld)name=ld.title;else if(c.ruin){const r=TR.ruinAt(x,y);name=r.n+(TR.explored(r.id)?' (emptied)':TR.maps().includes(r.id)?' (you have the map)':' (no map)')}else if(c.town)name=TOWNS.find(t=>t.id==c.town).n;else if(c.ecity){const e=WAR.ec(c.ecity),st=WAR.state(e.id);name=e.n+(st.held?' (your holding)':' ('+WAR.ONAME[WAR.owner(e)]+')')}else if(c.lair&&!S.lairs[c.lair])name=LAIRS.find(l=>l.id==c.lair).n;else name=blockedWhy(x,y);if(Math.abs(x-S.hero.rx)<=1&&Math.abs(y-S.hero.ry)<=1&&RM_armed()){const P=S.party,t=S.troops||{};name=[['Yamen',P.yamen],['Army',P.army],['Troops',(t.archer||0)+(t.spear||0)+(t.xbow||0)+(t.cav||0)],['Retainers',P.priv],['Mercenaries',P.merc],['Escorts',P.biaoju]].filter(a=>a[1]>0).map(a=>a[0]+' '+a[1]).join(', ')}}this.label.setVisible(!!name).setText(name).setPosition(x*T,y*T-16);
+   let name='';if(c){const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==x&&l.y==y);if(ld)name=ld.title;else if(c.ruin){const r=TR.ruinAt(x,y);name=r.n+(TR.explored(r.id)?' (emptied)':TR.maps().includes(r.id)?' (you have the map)':' (no map)')}else if(c.town)name=TOWNS.find(t=>t.id==c.town).n;else if(c.ecity){const e=WAR.ec(c.ecity),st=WAR.state(e.id);name=e.n+(st.held?' (your holding)':' ('+WAR.ONAME[WAR.owner(e)]+')')}else if(c.rpl){const pl=RL.get(c.rpl);name=pl?RL.label(pl):''}else if(c.lair&&!S.lairs[c.lair])name=LAIRS.find(l=>l.id==c.lair).n;else name=blockedWhy(x,y);if(Math.abs(x-S.hero.rx)<=1&&Math.abs(y-S.hero.ry)<=1&&RM_armed()){const P=S.party,t=S.troops||{};name=[['Yamen',P.yamen],['Army',P.army],['Troops',(t.archer||0)+(t.spear||0)+(t.xbow||0)+(t.cav||0)],['Retainers',P.priv],['Mercenaries',P.merc],['Escorts',P.biaoju]].filter(a=>a[1]>0).map(a=>a[0]+' '+a[1]).join(', ')}}this.label.setVisible(!!name).setText(name).setPosition(x*T,y*T-16);
    if(p.isDown&&this.ds){const dx=p.x-this.ds.x,dy=p.y-this.ds.y;if(Math.abs(dx)+Math.abs(dy)>6){this.ds.m=1;this.cameras.main.stopFollow();this.cameras.main.setScroll(this.ds.sx-dx/this.cameras.main.zoom,this.ds.sy-dy/this.cameras.main.zoom)}}});
   this.input.on('pointerup',p=>{const ds=this.ds;this.ds=null;if(!ds||ds.m||ui.modalOpen)return;const w=this.cameras.main.getWorldPoint(p.x,p.y);let x=Math.floor(w.x/T),y=Math.floor(w.y/T);const c=rat(x,y);if(!c)return;
    {const a=(S.armies||[]).find(a=>Math.abs(a.x-x)<=0&&(a.y==y||a.y==y+1));if(a){armyModal(a.id);return}}
@@ -37,17 +38,20 @@ export default class RealmScene extends Phaser.Scene{
   bus.emit('scene','realm')}
  isWater(c){return c&&(c.t=='R'||c.t=='C'||c.t=='L')}
  redraw(){this.season=seasonOf(S.m);const s=this.season;realmStart(this.textures);
-  for(const k in this.over)this.over[k].destroy();this.over={};
-  for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const c=rat(x,y),i=y*RW+x;let key=null;const hr=((x*374761393+y*668265263)>>>0)%100;if(c.t=='F'&&!c.road)key=hr<40?'pr_pine'+s+(hr%2):'pr_tree'+s+(hr%3);else if((c.t=='M'||c.t=='m')&&!c.road&&!c.lair&&hr<22)key=hr<14?'pr_pine'+s+(hr%2):'pr_rock'+(hr%2);else if(c.t=='H'&&hr<15)key='pr_bush'+s+(hr%3);else if((c.t=='P'||c.t=='f')&&!c.road&&hr<4)key='pr_tree'+s+(hr%3);else if(c.t=='N'&&(x*7+y*5)%23==0)key='sp_camp';
+  RL.tag();for(const k in this.over)this.over[k].destroy();this.over={};
+  for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const c=rat(x,y),i=y*RW+x;let key=null;if(c.rpl)continue;const hr=((x*374761393+y*668265263)>>>0)%100;if(c.t=='F'&&!c.road)key=hr<40?'pr_pine'+s+(hr%2):'pr_tree'+s+(hr%3);else if((c.t=='M'||c.t=='m')&&!c.road&&!c.lair&&hr<22)key=hr<14?'pr_pine'+s+(hr%2):'pr_rock'+(hr%2);else if(c.t=='H'&&hr<15)key='pr_bush'+s+(hr%3);else if((c.t=='P'||c.t=='f')&&!c.road&&hr<4)key='pr_tree'+s+(hr%3);else if(c.t=='N'&&(x*7+y*5)%23==0)key='sp_camp';
    if(key){const pr=key.startsWith('pr_');const im=this.add.image(x*T+(pr?16+(hr%9)-4:0),(y+1)*T,key).setOrigin(pr?.5:0,1).setDepth((y+1)*T);if(pr&&key.includes('tree')||key.includes('pine'))im.setScale(.8);if(c.t=='m'&&!cleared(c.reg))im.setTint(0x9a8a8a);this.over[i]=im}}
   for(const tw of TOWNS){const im=this.add.image(tw.x*T,(tw.y+2)*T,'sp_'+tw.spr).setOrigin(0,1).setDepth((tw.y+2)*T);this.over['t'+tw.id]=im;const idx=TOWNS.indexOf(tw);if(S.towns.includes(idx)||tw.home)this.over['f'+tw.id]=this.add.image(tw.x*T+50,tw.y*T-6,'sp_flag').setOrigin(0,1).setDepth((tw.y+2)*T+1);
    this.over['n'+tw.id]=this.add.text(tw.x*T+32,(tw.y+2)*T+2,tw.n,{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:tw.jin?'#f4c0b0':'#fff',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,0).setDepth(9e5).setResolution(3)}
   for(const r of TR.ruinTiles()){this.over['r'+r.id]=this.add.image(r.x*T+16,(r.y+1)*T,'sp_ruin').setOrigin(.5,1).setDepth((r.y+1)*T).setAlpha(TR.explored(r.id)?.55:1)}
   {const fp=FT.place();if(fp&&!FT.fort().gone){this.over.fort=this.add.image(fp[0]*T+16,(fp[1]+1)*T,'sp_fort').setOrigin(.5,1).setDepth((fp[1]+1)*T);const off=bus.on('fortGone',()=>{this.over.fort&&this.over.fort.destroy()});this.events.once('shutdown',off)}}
-  OP.place();OP.draw(this,T,this.over);
+  OP.place();OP.draw(this,T,this.over);RL.tag();
+  // villages, nomad camps and landmarks (v0.99)
+  for(const pl of RL.places()){const k='p'+pl.id;if(this.over[k])continue;this.over[k]=this.add.image(pl.x*T+16,(pl.y+1)*T+2,'sp_'+RL.sprite(pl)).setOrigin(.5,1).setDepth((pl.y+1)*T);
+   if(pl.k=='hamlet'&&(S.rpl||{})[pl.id]&&S.rpl[pl.id].pat)this.over['pf'+pl.id]=this.add.image(pl.x*T+30,pl.y*T+4,'sp_flag').setOrigin(0,1).setScale(.6).setDepth((pl.y+1)*T+1)}
   // enemy cities of the Xia and the north (Alvin): tinted by owner, our flag once held, darkened while in ruins
   for(const e of WAR.ECITIES){for(let y=e.y;y<e.y+2;y++)for(let x=e.x;x<e.x+2;x++){const c=rat(x,y);if(c)c.ecity=e.id}const st=WAR.state(e.id),o=WAR.owner(e);
-   const im=this.add.image(e.x*T,(e.y+2)*T,e.str>400?'sp_c_kaifeng':'sp_c_town').setOrigin(0,1).setDepth((e.y+2)*T);if(!st.held)im.setTint(st.sacked&&S.y*12+S.m-st.sacked<24?0x7a6a60:o=='xia'?0xf0d8b0:0xc0c8d8);this.over['e'+e.id]=im;
+   const im=this.add.image(e.x*T,(e.y+2)*T,'sp_c_'+(o=='xia'?'xia':o=='liao'?'liao':'jin')).setOrigin(0,1).setDepth((e.y+2)*T);if(!st.held&&st.sacked&&S.y*12+S.m-st.sacked<24)im.setTint(0x7a6a60);this.over['e'+e.id]=im;
    this.over['ef'+e.id]=this.add.image(e.x*T+50,e.y*T-6,'sp_flag').setOrigin(0,1).setDepth((e.y+2)*T+1).setTint(st.held?0xffffff:o=='xia'?0xe8e0c8:0x3a3a44);
    this.over['en'+e.id]=this.add.text(e.x*T+32,(e.y+2)*T+2,e.n,{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:st.held?'#d8f0c0':'#f4c0b0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,0).setDepth(9e5).setResolution(3)}
   // borders of the neighbour states (v0.95): a dashed line in each state's colour, and its name across its land

@@ -143,6 +143,8 @@ const avail=(b,g)=>B[b.k].kind=='store'?(b.st[g]||0)-(b.res[g]||0):(outOf(b)==g?
 const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 // every source of g, nearest first (v0.96: the nearest one may sit on a road that does not reach, so porters try the next)
 function sourcesFor(g,dst,excludeStores){const L=[];for(const b of blds()){if(!done(b)||b===dst||!door(b))continue;if(excludeStores&&B[b.k].kind=='store')continue;if(avail(b,g)<=0)continue;L.push([dist(b,dst),b])}return L.sort((a,b)=>a[0]-b[0]).slice(0,6).map(e=>e[1])}
+// the first good a site is still short of, with none on the way (for the marker over the site)
+export function shortOf(b){const j=b.site||b.upg;if(!j)return null;for(const g in j.need)if(j.need[g]-(j.have[g]||0)-(b.inc[g]||0)>0)return g;return null}
 // v0.97 (Alvin): unload straight from the hero's carts into a site or a workshop
 export function cartWants(b){const j=b.site||b.upg,D=B[b.k],out={};if(!S.cargo)return out;const keep=S.deal&&!S.deal.done?S.deal.g:null;
  for(const g in S.cargo){if(!(S.cargo[g]>0)||g==keep)continue;let want=0;if(j){if(j.need[g])want=j.need[g]-(j.have[g]||0)-(b.inc[g]||0)}else if(done(b)&&D.kind=='make'&&D.in&&D.in[g])want=D.in[g]*6-(b.inv[g]||0)-(b.inc[g]||0);if(want>0)out[g]=Math.min(want,S.cargo[g])}return out}
@@ -230,7 +232,7 @@ export function togglePrio(id){const b=bld(id);if(!b)return 0;b.prio=b.prio?0:1;
 export const crewSize=()=>baseCrew()+YM.corveeCrew()+streetB()+Object.values(S.people||{}).filter(p=>p.hired=='builder').length;
 const ready=b=>{const j=b.site||b.upg;return j&&Object.keys(j.need).every(g=>(j.have[g]||0)>=j.need[g])};
 // v0.96 (Alvin): a site waiting on materials it has no use for builders; they go and work elsewhere until the goods arrive
-const stuck=b=>{const j=b.site||b.upg;return j&&!ready(b)&&j.prog>=.2};
+export const stuck=b=>{const j=b.site||b.upg;return j&&!ready(b)&&j.prog>=.2};
 export const jobOf=b=>b.site||b.upg;
 function syncBuilders(){const want=crewSize(),d=homeDoor();if(!d)return;const hired=Object.values(S.people||{}).filter(p=>p.hired=='builder');
  while(builders.length<want)builders.push({x:d[0],y:d[1],path:[],job:null,st:'idle',i:builders.length});while(builders.length>want)builders.pop();
@@ -238,7 +240,11 @@ function syncBuilders(){const want=crewSize(),d=homeDoor();if(!d)return;const hi
 function builderUpdate(w,dt){const spd=2.2*dt;
  if(w.job&&!S.town.bl[w.job]){w.job=null;w.st='idle';w.path=[]}
  if(w.st=='idle'){const free=blds().filter(b=>jobOf(b)&&door(b)&&!stuck(b)&&builders.filter(o=>o.job==b.id).length<Math.max(3,b.w*b.h)*(b.prio?2:1));free.sort((a,c)=>((c.prio?1:0)-(a.prio?1:0))||(ready(c)-ready(a))||(Math.abs(a.x-w.x)+Math.abs(a.y-w.y))-(Math.abs(c.x-w.x)+Math.abs(c.y-w.y)));
-  const b=free[0];if(b){const p=roadPath([Math.round(w.x),Math.round(w.y)],door(b));if(p){w.job=b.id;w.path=p;w.st='go'}}else{const d=homeDoor();if(d&&(Math.round(w.x)!=d[0]||Math.round(w.y)!=d[1])&&!w.path.length){const p=roadPath([Math.round(w.x),Math.round(w.y)],d);if(p){w.path=p;w.st='home'}}}}
+  // v0.99 (Alvin: "they are just not going to the sites"): try each site in turn, not only the first; a builder standing
+  // off the road network walks back to the yamen first
+  if(free.length){if((w.retry=(w.retry||0)-dt)>0)return;const a=[Math.round(w.x),Math.round(w.y)];let went=0;
+   for(const b of free.slice(0,8)){const p=roadPath(a,door(b));if(p){w.job=b.id;w.path=p;w.st='go';went=1;break}}
+   if(!went){const d=homeDoor();if(d&&!roadPath(a,free[0]&&door(free[0]))){const h=roadPath(a,d);if(h&&h.length){w.path=h;w.st='home'}else{w.x=d[0];w.y=d[1]}}w.retry=1.5}}else{const d=homeDoor();if(d&&(Math.round(w.x)!=d[0]||Math.round(w.y)!=d[1])&&!w.path.length){const p=roadPath([Math.round(w.x),Math.round(w.y)],d);if(p){w.path=p;w.st='home'}}}}
  if(w.path.length){let left=spd;while(left>0&&w.path.length){const[tx,ty]=w.path[0];const dx=tx-w.x,dy=ty-w.y,dd=Math.hypot(dx,dy);if(dd<=left){w.x=tx;w.y=ty;w.path.shift();left-=dd}else{w.x+=dx/dd*left;w.y+=dy/dd*left;left=0}w.dx=dx;w.dy=dy}
   if(!w.path.length){if(w.st=='go')w.st='work';else if(w.st=='home')w.st='idle'}return}
  if(w.st=='work'){const b=bld(w.job);const j=b&&jobOf(b);if(!j){w.job=null;w.st='idle';return}

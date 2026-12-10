@@ -11,7 +11,7 @@ import Phaser from 'phaser';
 import {S,bus,log} from '../state.js';
 import {B,GOODS,GN,TOWNS} from '../data.js';
 import {SP,BLD,BIG,ITEM,WALK,seasonOf,T,INFOLK,bigAt} from '../art.js';
-import {W,H,at,isW,bld,blds,done,porters,gatherers,place,why,ZONES,door,builders,jobOf,cover} from '../town.js';
+import {W,H,at,isW,bld,blds,done,porters,gatherers,place,why,ZONES,door,builders,jobOf,cover,stuck,shortOf} from '../town.js';
 import {ensureTex,lookOf,pruneTex} from '../villagers.js';
 import {Wild} from '../wildlife.js';
 import * as GU from '../guests.js';
@@ -26,6 +26,8 @@ const DEF={};const bkName=b=>b.k=='manor'?'manor'+Math.min(3,b.l||1):b.k;
 let SC=null;const bk=b=>{const n=bkName(b),d=B[b.k].sz||[1,1];if(b.w==d[0]&&b.h==d[1])return n;const key=n+'_'+b.w+'x'+b.h;if(SC&&!SC.textures.exists('big_'+key+'_roof')){const g=bigAt(n,b.w,b.h);if(!g)return n;SC.textures.addCanvas('big_'+key+'_in',g.inner);SC.textures.addCanvas('big_'+key+'_roof',g.roof)}return key};
 import {SIGNS,PROPS as FRONT} from '../signs.js';
 import {realmStart,realmStep,realmReady} from '../painter.js';
+import * as WARS from '../war.js';
+import {styleOf} from '../foreign.js';
 
 // painted town canvas survives trips to the realm; edits made while away are queued
 const TC={ref:null,key:-1,regions:[]};bus.on('ground',e=>{if(e&&e.x!=null)TC.regions.push(e)});
@@ -81,7 +83,7 @@ export default class TownScene extends Phaser.Scene{
   for(const z of ZONES){if(S.zones[z.id]){if(this.lairs[z.id]){this.lairs[z.id].destroy();delete this.lairs[z.id]}continue}if(!this.lairs[z.id])this.lairs[z.id]=this.add.image(z.lx*T,(z.ly+1)*T,z.k=='tiger'?'sp_lair_t':'sp_lair_b').setOrigin(0,1).setDepth((z.ly+1)*T)}}
  // ---------- buildings ----------
  texFor(b){const s=seasonOf(S.m),f=Math.floor(this.time.now/300)%3;
-  if(b.site)return'b_site'+Math.min(5,b.w);if(b.k=='house'){const m=(b.x*7+b.y*3)%2?'m':'';return(b.w>=3?'b_H':'b_h')+Math.max(1,b.l)+m}
+  if(b.site)return'b_site'+Math.min(5,b.w);if(b.k=='house'){const m=(b.x*7+b.y*3)%2?'m':'';const e=S.visiting&&WARS.ec(S.visiting),st=e?styleOf(WARS.owner(e)):'';if(st&&b.w>=3)return'b_'+st+'H'+Math.min(3,Math.max(1,b.l));return(b.w>=3?'b_H':'b_h')+Math.max(1,b.l)+m}
   if(b.k=='paddy'){const st=s==3?'frozen':S.m>=8&&S.m<=9?'ripe':S.m>=2&&S.m<=7?'grow':'fallow';return'b_pd_'+st+s}
   if(b.k=='tea')return'b_tea'+s;if(['kiln','teawk','brew','saltw'].includes(b.k))return'b_'+b.k+(b.working?f:0);return'b_'+b.k}
  finalTex(b){if(BIG[b.k])return'big_'+bk(b)+'_roof';if(b.k=='house')return b.w>=3?'b_H1':'b_h1';const s=b.site;delete b.site;const t=this.texFor(b);b.site=s;return t}
@@ -235,6 +237,10 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
    const j=b.site||b.upg;if(j){const key=b.site?this.finalTex(b):b.k=='manor'?'big_'+bk({...b,l:b.upg.to})+'_roof':(b.w>=3?'b_H':'b_h')+b.upg.to+((b.x*7+b.y*3)%2?'m':'');if(!v.rise||v.rise.texture.key!=key){if(v.rise)v.rise.destroy();const big=BIG[b.k];v.rise=this.add.image(big?b.x*T-4:b.x*T+b.w*T/2,(b.y+b.h)*T+(big?2:4),key).setOrigin(big?0:.5,1).setDepth((b.y+b.h)*T+.1)}
     const h=v.rise.height,pr=Math.max(.02,j.prog);v.rise.setCrop(0,h*(1-pr),v.rise.width,h*pr);v.rise.setAlpha(b.upg?1:.95);if(b.upg&&v.img)v.img.setAlpha(1-pr)}
    else if(v.rise){v.rise.destroy();v.rise=null;if(v.img)v.img.setAlpha(1)}
+   // v0.99: a site waiting on goods shows what it lacks (or a road sign when no road reaches it), so you can see why no one works there
+   {const sg=!S.visiting&&j?(!door(b)?'road':stuck(b)?shortOf(b):null):null;if(sg){const key=sg=='road'?'i_logs':'i_'+sg;if(!v.lack){v.lack=this.add.image(0,0,key).setOrigin(.5,1).setDepth(9e5-2);v.lackB=this.add.text(0,0,sg=='road'?'no road':'needs',{fontFamily:'Nunito',fontSize:'10px',fontStyle:'bold',color:'#ffe0c0',stroke:'#5a1a08',strokeThickness:3}).setOrigin(.5,1).setDepth(9e5-2).setResolution(2)}
+    if(v.lack.texture.key!=key&&this.textures.exists(key))v.lack.setTexture(key);v.lackB.setText(sg=='road'?'no road':'needs');const cx=(b.x+b.w/2)*T,cy=b.y*T+22+Math.sin(time/400)*2;v.lackB.setPosition(cx,cy-14);v.lack.setPosition(cx,cy).setVisible(sg!='road')}
+    else if(v.lack){v.lack.destroy();v.lackB.destroy();v.lack=v.lackB=null}}
    // a gold priority pennant bobs over a building you put first
    if(b.prio&&!S.visiting){const mark=j?'\u2605':'\u2691';if(v.star&&v.star.text!=mark){v.star.destroy();v.star=null}if(!v.star){v.star=this.add.text(0,0,mark,{fontFamily:'serif',fontSize:j?'18px':'13px',color:'#ffd24a',stroke:'#5a2a08',strokeThickness:4}).setOrigin(.5,1).setDepth(9e5-1)}const top=b.site?(b.y+b.h)*T-(v.rise?Math.max(30,v.rise.height*Math.max(.02,b.site.prog))+4:34):v.img?v.img.getBounds().top+2:b.y*T;v.star.setPosition((b.x+b.w/2)*T,top-4+Math.sin(time/300)*3).setVisible(true)}
    else if(v.star){v.star.destroy();v.star=null}}
