@@ -211,6 +211,14 @@ function city(o){return mk(64,80,d=>{const{r,p}=d;d.sh(32,76,31,4);const wc=o.ji
  r(28,64,8,10,'#3b2a20');d.wall(24,58,16,6);d.roof(23,52,18,6,P);for(const x of[0,56]){r(x,20,8,10,wc);d.roof(x,16,8,4,P)}
  if(o.mast){r(58,2,2,40,'#4a2f22');r(51,4,7,14,'#c45a32');for(let y=6;y<18;y+=3)r(51,y,7,1,'#8a3a20')}
  if(o.jin){for(const x of[8,52]){r(x,8,1,16,'#3a2a20');r(x+1,8,6,5,'#1d1d1d');r(x+2,10,4,1,'#e8e0cc')}}},1)}
+// villages and hamlets: no walls, a few houses and fields (Alvin: not every place is a rich city)
+function vill(o){return mk(o.w,o.h,d=>{const{r,p}=d;d.sh(o.w/2,o.h-4,o.w/2-2,3);
+ for(let x=2;x<o.w-2;x+=3){r(x,o.h-9,1,4,'#7a5a3a')}r(2,o.h-8,o.w-4,1,'#8a6a48');// a low fence
+ if(o.field){for(let y=o.h-20;y<o.h-10;y+=2)r(o.w-16,y,13,1,y%4?'#7aa04a':'#5f8a3a')}
+ if(o.tree){r(4,o.h-26,2,8,'#5a3d22');r(0,o.h-36,11,11,'#3e7d3a');r(2,o.h-38,7,3,'#5aa04a')}
+ for(const[x,y,w,P]of o.h1){d.wall(x,y+5,w,7);d.roof(x-1,y,w+2,6,ROOF[P])}},1)}
+SP.c_village=vill({w:56,h:48,tree:1,field:1,h1:[[14,14,12,'grey'],[30,10,12,'thatch'],[8,28,11,'thatch'],[24,26,13,'grey'],[40,24,10,'thatch']]});
+SP.c_hamlet=vill({w:40,h:36,tree:1,h1:[[12,10,11,'thatch'],[22,18,12,'thatch']]});
 SP.c_linan=city({palace:1,pagoda:1});SP.c_kaifeng=city({jin:1,palace:1});SP.c_port=city({mast:1});SP.c_town=city({pagoda:1});SP.c_home=city({});
 SP.tiger=mk(26,16,({r,p})=>{r(4,6,16,6,'#e08a2a');for(let x=6;x<19;x+=3)r(x,6,1,6,'#2a1a10');r(18,3,6,6,'#e08a2a');p(20,5,'#2a1a10');p(22,5,'#2a1a10');r(19,7,4,2,'#f4f0e0');r(5,12,2,3,'#c87020');r(16,12,2,3,'#c87020');r(0,5,5,1,'#e08a2a')},1);
 SP.wolf=mk(24,16,({r,p})=>{r(4,7,14,5,'#8a8a8a');r(4,7,14,1,'#a8a8a8');r(16,4,6,5,'#8a8a8a');p(18,5,'#2a1a10');r(21,6,3,2,'#7a7a7a');p(17,3,'#8a8a8a');p(20,3,'#8a8a8a');r(5,12,2,3,'#6a6a6a');r(15,12,2,3,'#6a6a6a');r(0,6,5,2,'#9a9a9a')},1);

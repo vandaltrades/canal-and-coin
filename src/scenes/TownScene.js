@@ -11,7 +11,7 @@ import Phaser from 'phaser';
 import {S,bus,log} from '../state.js';
 import {B,GOODS,GN,TOWNS} from '../data.js';
 import {SP,BLD,BIG,ITEM,WALK,seasonOf,T,INFOLK,bigAt} from '../art.js';
-import {W,H,at,isW,bld,blds,done,porters,gatherers,place,why,ZONES,door,builders,jobOf} from '../town.js';
+import {W,H,at,isW,bld,blds,done,porters,gatherers,place,why,ZONES,door,builders,jobOf,cover} from '../town.js';
 import {ensureTex,lookOf,pruneTex} from '../villagers.js';
 import {Wild} from '../wildlife.js';
 import * as GU from '../guests.js';
@@ -161,7 +161,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
  // ---------- input ----------
  tile(p){const w=this.cameras.main.getWorldPoint(p.x,p.y);return{x:Math.floor(w.x/T),y:Math.floor(w.y/T)}}
  down(p){if(ui.modalOpen)return;this.dragStart={x:p.x,y:p.y,sx:this.cameras.main.scrollX,sy:this.cameras.main.scrollY,moved:0};const t=this.tile(p);
-  if(ui.tool&&p.button==0){this.painting=t.x+','+t.y;const e=place(ui.tool,t.x,t.y);if(e)ui.toast(e);ui.refresh()}}
+  if(ui.tool&&p.button==0){this.painting=t.x+','+t.y;const e=place(ui.tool,t.x,t.y);if(e)ui.toast(e);else if(ui.tool=='house'&&!cover(t.x,t.y,['market'])&&!cover(t.x,t.y,['yamen','warehouse','yard'],8))ui.toast('Careful: no market or store is close enough to feed this house. Its families will go hungry and leave.');ui.refresh()}}
  move(p){const t=this.tile(p);this.hover=t;if(ui.tool){const e=why(ui.tool,t.x,t.y);this.hl.setPosition(t.x*T,t.y*T).setFillStyle(e?0xc2412d:0xfff0b4,.4).setVisible(true);const sz=B[ui.tool].sz||[1,1];this.hl.setSize(sz[0]*T,sz[1]*T);ui.tip(e||B[ui.tool].n,p);const r=B[ui.tool].r;this.ring.setVisible(!!r);if(r)this.ring.setPosition(t.x*T+16,t.y*T+16).setRadius(r*T)}else{this.hl.setVisible(false);this.ring.setVisible(false)}
   if(!p.isDown||!this.dragStart)return;const dx=p.x-this.dragStart.x,dy=p.y-this.dragStart.y;
   if(ui.tool&&p.button==0&&DRAG[ui.tool]){const key=t.x+','+t.y;if(key!=this.painting){this.painting=key;place(ui.tool,t.x,t.y);ui.refresh()}return}

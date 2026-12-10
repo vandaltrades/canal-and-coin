@@ -104,7 +104,16 @@ export const TOWNS=[
  {id:'tanzhou',n:'Tanzhou',...at(112.98,28.2),own:1,c:3500,inc:45,def:30,spr:'c_town',pro:['tea','rice'],dem:['salt','porcelain'],act:['lecture'],d:'Tea and rice on the Xiang river, home of the Yuelu academy.'},
  {id:'hongzhou',n:'Hongzhou',...at(115.9,28.68),own:1,c:3500,inc:50,def:30,spr:'c_town',pro:['porcelain','tea'],dem:['salt','silk'],act:['lecture','escort'],d:'Gateway to the Gan valley, with the Jingdezhen kilns upriver.'},
  {id:'fuzhou',n:'Fuzhou',...at(119.3,26.08),own:1,c:5000,inc:85,def:20,spr:'c_port',pro:['tea','arom'],dem:['silk','rice'],act:['merc'],d:'City of banyan trees at the mouth of the Min, rich in tea and sea trade.'},
- {id:'chengdu',n:'Chengdu',...at(104.07,30.67),own:1,c:7000,inc:120,def:40,spr:'c_town',pro:['silk','tea','salt'],dem:['porcelain','horse'],act:['lecture','merc'],d:'Brocade city of Shu, where the first paper money was printed. Far, rich and hard to reach.'},];
+ {id:'chengdu',n:'Chengdu',...at(104.07,30.67),own:1,c:7000,inc:120,def:40,spr:'c_town',pro:['silk','tea','salt'],dem:['porcelain','horse'],act:['lecture','merc'],d:'Brocade city of Shu, where the first paper money was printed. Far, rich and hard to reach.'},
+ {id:'jingdezhen',n:'Jingdezhen',...at(117.2,29.3),own:1,c:1400,inc:18,def:8,tier:'village',spr:'c_village',pro:['porcelain','clay'],dem:['rice','logs'],act:['escort'],d:'Kiln village in the Changnan hills. Smoke from a hundred kilns, and porcelain cheaper than anywhere.'},
+ {id:'wuzhen',n:'Wuzhen',...at(120.49,30.74),own:1,c:1200,inc:16,def:5,tier:'village',spr:'c_village',pro:['silk','rice'],dem:['salt','tea'],act:[],d:'A water village of stone bridges and silk looms between Hangzhou and Suzhou.'},
+ {id:'longquan',n:'Longquan',...at(119.13,28.08),own:1,c:1000,inc:12,def:5,tier:'village',spr:'c_village',pro:['porcelain','logs'],dem:['salt','rice'],act:[],d:'Mountain kilns firing green celadon. A long climb from anywhere.'},
+ {id:'jianyang',n:'Jianyang',...at(118.12,27.33),own:1,c:1100,inc:14,def:5,tier:'village',spr:'c_village',pro:['books','paper'],dem:['salt','silk'],act:['lecture'],d:'Print shops cut cheap editions of the classics here for every student in the south.'},
+ {id:'shexian',n:'Shexian',...at(118.43,29.87),own:1,c:900,inc:10,def:5,tier:'village',spr:'c_village',pro:['tea','logs'],dem:['rice','salt'],act:[],d:'A Huizhou valley village of tea terraces, pine and ink makers.'},
+ {id:'reedbank',n:'Reed Bank',...at(117.6,33.0),own:1,c:400,inc:4,def:2,tier:'hamlet',spr:'c_hamlet',pro:['fish'],dem:['rice','salt','logs'],act:[],d:'A few reed huts on the Huai. Fishermen with little to sell and less to spend.'},
+ {id:'pineridge',n:'Pine Ridge',...at(115.2,31.0),own:1,c:350,inc:3,def:2,tier:'hamlet',spr:'c_hamlet',pro:['logs','game','hide'],dem:['salt','rice'],act:[],d:'Charcoal burners and hunters in the Dabie hills.'},
+ {id:'saltmarsh',n:'Salt Marsh',...at(120.6,33.4),own:1,c:450,inc:5,def:2,tier:'hamlet',spr:'c_hamlet',pro:['salt'],dem:['rice','logs'],act:[],d:'Salt boilers on the grey Huainan shore, poor as the mud they work.'},
+ {id:'teacliff',n:'Tea Cliff',...at(117.9,27.8),own:1,c:380,inc:4,def:2,tier:'hamlet',spr:'c_hamlet',pro:['tea'],dem:['salt','rice'],act:[],d:'A cluster of farms on the Wuyi rock terraces, picking fine tea for others to sell.'},];
 export const LAIRS=[
  {id:'tiger1',n:'Tiger den of the Tianmu hills',...at(119.0,30.55),k:'tiger',str:40,loot:150,reg:1},
  {id:'band1',n:'Bandit fort at Black Pine Pass',...at(118.2,27.7),k:'bandit',str:70,loot:400,reg:2},

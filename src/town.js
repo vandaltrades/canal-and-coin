@@ -16,26 +16,41 @@ export const done=b=>!b.site;
 const sz=k=>B[k].sz||[1,1];
 
 // ---------- map ----------
-export function genTown(seed,land=landOf(seed)){const g=rnd(seed),t=[];for(let i=0;i<W*H;i++)t.push({t:'G',v:Math.floor(g()*4),bi:-1,wood:4,wild:0});
+// every new game lays the home valley out afresh (Alvin): river course, canal, coast, where the hills and woods fall,
+// and which corners the tiger and the bandits hold. Old saves (no vary) keep the original layout.
+export function layOf(seed){const q=rnd((seed^0x2f6b1d3)>>>0);return{ry:22+q()*6,ramp:2+q()*4,rf:5+q()*5,rph:q()*6.3,cx:10+q()*3,coast:38+q()*6,jit:3,dx:Math.floor(q()*5),flip:q()<.5,
+ tiger:q()<.5?'nw':'n',band:q()<.5?'sw':'s'}}
+export function genTown(seed,land=landOf(seed),vary=false){const g=rnd(seed),t=[];const Ly=vary?layOf(seed):{ry:25,ramp:4,rf:7,rph:0,cx:12,coast:41,jit:0,tiger:'nw',band:'sw'};const jr=rnd((seed^0x51ed27)>>>0);for(let i=0;i<W*H;i++)t.push({t:'G',v:Math.floor(g()*4),bi:-1,wood:4,wild:0});
  const A=(x,y)=>t[y*W+x],coast=[];
- for(let y=0;y<H;y++){coast[y]=land&&land.inland?W+4:Math.round(41*SX)+Math.round(2*Math.sin(y/5)+g()*1.2);for(let x=coast[y];x<W;x++)A(x,y).t=x<coast[y]+2?'B':'S'}
- let ry=Math.round(25*SY);for(let x=0;x<W;x++){const ny=Math.max(Math.round(20*SY),Math.min(H-4,Math.round(25*SY+4*SY*Math.sin(x/(7*SX))+(g()-.5)*2)));for(let y=Math.min(ry,ny);y<=Math.max(ry,ny);y++)if(A(x,y).t!='S')A(x,y).t='R';ry=ny;if(x>=coast[ry]+2)break}
- {const cx=Math.round(12*SX);for(let y=0;y<H;y++){if(A(cx,y).t=='R')break;A(cx,y).t='C';A(cx,y).grand=1}}
+ for(let y=0;y<H;y++){coast[y]=land&&land.inland?W+4:Math.round(Ly.coast*SX)+Math.round(2*Math.sin(y/5)+g()*1.2);for(let x=coast[y];x<W;x++)A(x,y).t=x<coast[y]+2?'B':'S'}
+ let ry=Math.round(Ly.ry*SY);for(let x=0;x<W;x++){const ny=Math.max(Math.round(20*SY),Math.min(H-4,Math.round(Ly.ry*SY+Ly.ramp*SY*Math.sin(x/(Ly.rf*SX)+Ly.rph)+(g()-.5)*2)));for(let y=Math.min(ry,ny);y<=Math.max(ry,ny);y++)if(A(x,y).t!='S')A(x,y).t='R';ry=ny;if(x>=coast[ry]+2)break}
+ {const cx=Math.round(Ly.cx*SX);for(let y=0;y<H;y++){if(A(cx,y).t=='R')break;A(cx,y).t='C';A(cx,y).grand=1}}
  const blob=(cx,cy,rad,ty,f)=>{for(let y=0;y<H;y++)for(let x=0;x<W;x++){const d=Math.hypot(x-cx,(y-cy)*1.2)+g()*1.8;if(d<rad&&A(x,y).t=='G'&&(!f||f(x,y)))A(x,y).t=ty}};
- shape(land,t,A,g,(cx,cy,rad,ty,f)=>blob(cx*SX,cy*SY,rad*(SX+SY)/2,ty,f),W,H,SX,SY);
+ shape(land,t,A,g,(cx,cy,rad,ty,f)=>{const ox=Ly.jit?(jr()-.5)*2*Ly.jit:0,oy=Ly.jit?(jr()-.5)*2*Ly.jit:0;blob((cx+ox)*SX,(cy+oy)*SY,rad*(SX+SY)/2,ty,f)},W,H,SX,SY);
  // the wild hills (tigers) and the bandit woods: blocked until cleared
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=A(x,y);if(x<11*SX&&y<11*SY&&c.t!='C')c.wild=1;if(x<9*SX&&y>26*SY&&c.t!='R'&&c.t!='S')c.wild=2}
- return t}
-export const ZONES=[{id:1,n:'Tiger hills',k:'tiger',str:30,loot:120,lx:Math.round(9*SX),ly:Math.round(9*SY),d:'Rocky hills full of stone and old forest. A tiger hunts here.'},{id:2,n:'Bandit woods',k:'bandit',str:55,loot:250,lx:Math.round(7*SX),ly:Math.round(28*SY),d:'Thick woods where a bandit gang has its camp.'}];
+ const TZ={nw:[0,0,11,11,9,9],n:[12,0,24,8,18,5]},BZ={sw:[0,26.5,9,36,7,28],s:[14,29,24,36,19,31]};const tz=TZ[Ly.tiger],bz=BZ[Ly.band];
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=A(x,y);if(x>=tz[0]*SX&&x<tz[2]*SX&&y>=tz[1]*SY&&y<tz[3]*SY&&c.t!='C')c.wild=1;if(x>=bz[0]*SX&&x<bz[2]*SX&&y>bz[1]*SY&&y<bz[3]*SY&&c.t!='R'&&c.t!='S')c.wild=2}
+ // the hills and woods of a wild zone are real hills and woods
+ if(vary){for(const[z,ty]of[[tz,'H'],[bz,'F']]){for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=A(x,y);if(c.wild&&c.t=='G'&&jr()<.35)c.t=ty}}}
+ t.zl={1:[Math.round(tz[4]*SX),Math.round(tz[5]*SY)],2:[Math.round(bz[4]*SX),Math.round(bz[5]*SY)]};t.dx=Ly.dx||0;t.flip=!!Ly.flip;return t}
+const zl=(id,i,d)=>{const z=S.town&&S.town.zl;return z&&z[id]?z[id][i]:d};
+export const ZONES=[{id:1,n:'Tiger hills',k:'tiger',str:30,loot:120,get lx(){return zl(1,0,Math.round(9*SX))},get ly(){return zl(1,1,Math.round(9*SY))},d:'Rocky hills full of stone and old forest. A tiger hunts here.'},{id:2,n:'Bandit woods',k:'bandit',str:55,loot:250,get lx(){return zl(2,0,Math.round(7*SX))},get ly(){return zl(2,1,Math.round(28*SY))},d:'Thick woods where a bandit gang has its camp.'}];
 
 // old saves were laid out on a 48x36 map: keep it in the top-left corner and grow new land east and south
 export function growTown(tw){if(!tw||!tw.t||tw.t.length==W*H)return false;const ow=48,oh=Math.round(tw.t.length/48);const nt=genTown(tw.seed||1,tw.land);
  for(let y=0;y<oh&&y<H;y++)for(let x=0;x<ow&&x<W;x++)nt[y*W+x]=tw.t[y*ow+x];if(S.zones)for(const c of nt)if(c.wild&&S.zones[c.wild])c.wild=0;tw.t=nt;tw.grown=1;return true}
-export function newTown(forced){const seed=(Math.random()*1e9)|0,land=forced||landOf(seed);S.town={t:genTown(seed,land),bl:{},nid:1,seed,land};
+export function newTown(forced){const seed=(Math.random()*1e9)|0,land=forced||landOf(seed);const tt=genTown(seed,land,true);S.town={t:tt,bl:{},nid:1,seed,land,zl:tt.zl,lay:2};const dx=tt.dx||0,fl=tt.flip;
  const clearArea=(x,y,w,h)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const c=at(i,j);if(c&&c.t!='R'&&c.t!='C'){c.t='G';c.wild=0}}};
- clearArea(13,9,24,9);for(let j=9;j<18;j++)for(let i=13;i<37;i++){const c=at(i,j);if(c){delete c.ore;if(c.t=='R'&&i!=26)c.t='G'}}for(let x=10;x<39;x++){const c=at(x,14);c.road=1;if(!isW(c))c.t=c.t=='S'?'S':'G'}for(let y=5;y<34;y++){const c=at(26,y);if(c.t=='S')continue;c.road=1;if(!isW(c)&&c.t!='B')c.t='G'}
- add('yamen',20,10,true);add('teahouse',27,10,true);for(const x of[13,16,19]){const h=add('house',x,15,true);h.l=1;h.p=6}add('yard',22,15,true);
- S.town.rs=1;seedRare(4);const ym=S.town.bl[1];const ss=startStock(land);ym.st=ss.st;S.coin+=ss.coin}
+ clearArea(13+dx,9,24,9);for(let j=9;j<18;j++)for(let i=13+dx;i<37+dx;i++){const c=at(i,j);if(c){delete c.ore;c.wild=0;if(c.t=='R'&&i!=26+dx)c.t='G'}}for(let x=10+dx;x<39+dx;x++){const c=at(x,14);if(!c)continue;c.road=1;c.wild=0;if(!isW(c))c.t=c.t=='S'?'S':'G'}for(let y=5;y<34;y++){const c=at(26+dx,y);if(!c||c.t=='S')continue;c.road=1;c.wild=0;if(!isW(c)&&c.t!='B')c.t='G'}
+ // the starting houses sit west or east of the main street, the yamen and teahouse swap sides too
+ if(!fl){add('yamen',20+dx,10,true);add('teahouse',27+dx,10,true);for(const x of[13,16,19]){const h=add('house',x+dx,15,true);h.l=1;h.p=6}add('yard',22+dx,15,true)}
+ else{add('yamen',27+dx,10,true);add('teahouse',21+dx,10,true);for(const x of[27,30,33]){const h=add('house',x+dx,15,true);h.l=1;h.p=6}add('yard',23+dx,15,true)}
+ // Alvin: a merchant starts with a market already standing
+ // each path starts with its own building already standing (Alvin): merchant a market, soldier a garrison, scholar a printing house
+ const sx=fl?20+dx:28+dx,P0=S._gen?'':S.path;if(P0=='fu'){const mk=add('market',sx,15,true);mk.st={rice:12,tea:6,salt:6,fish:6}}
+ else if(P0=='wu'){add('garrison',sx,15,true);S.party.yamen=Math.max(S.party.yamen||0,15)}
+ else if(P0=='wen'){add('printer',sx,15,true)}
+ S.town.rs=1;seedRare(4);const ym=S.town.bl[1];const ss=startStock(land);ym.st=ss.st;const BON=S._gen?{}:{fu:{logs:10,planks:8,tiles:6,stone:4,rice:15},wen:{paper:12},wu:{}}[S.path]||{};for(const[g,n]of Object.entries(BON))ym.st[g]=(ym.st[g]||0)+n;S.coin+=ss.coin}
 // seconds of visible work before a field, pen, pit or mine load is ready to carry
 export const HARVEST_S=7;
 export const outOf=b=>b.ore||B[b.k].out;
@@ -162,8 +177,11 @@ export function resetRuntime(){porters.length=0;builders.length=0;for(const k in
 export const baseCrew=()=>Math.min(60,Math.max(S.crew??2,Math.floor(pop()*.2)));
 // labourers hired off the street at a premium, on top of the crew that the population supplies (Alvin)
 export const HIRE={b:{n:'builder',fee:10,wage:8},w:{n:'workshop hand',fee:8,wage:6}};
+// Alvin: be lenient early. 1 through the first year, fading to 0 over the second
+export const early=()=>{const mo=(S.y-1120)*12+S.m-2;return mo<12?1:mo<24?1-(mo-12)/12:0};
+export const hireFee=k=>Math.round(HIRE[k].fee*(1-.5*early())),hireWage=k=>Math.round(HIRE[k].wage*(1-.4*early()));
 export const streetB=()=>S.hireB||0,streetW=()=>S.hireW||0;
-export function hireStreet(k,n=1){const H=HIRE[k];if(n<0){const key=k=='b'?'hireB':'hireW';S[key]=Math.max(0,(S[key]||0)+n);if(k=='w')staffNow();return''}if(S.coin<H.fee*n)return`Hiring costs ${H.fee} cash up front`;S.coin-=H.fee*n;if(k=='b')S.hireB=(S.hireB||0)+n;else{S.hireW=(S.hireW||0)+n;staffNow()}return''}
+export function hireStreet(k,n=1){const H=HIRE[k];if(n<0){const key=k=='b'?'hireB':'hireW';S[key]=Math.max(0,(S[key]||0)+n);if(k=='w')staffNow();return''}if(S.coin<hireFee(k)*n)return`Hiring costs ${hireFee(k)} cash up front`;S.coin-=hireFee(k)*n;if(k=='b')S.hireB=(S.hireB||0)+n;else{S.hireW=(S.hireW||0)+n;staffNow()}return''}
 export const workerSupply=()=>Math.max(0,Math.floor(pop()*.65)-porterTarget()+3)+streetW()+Object.values(S.people||{}).filter(p=>p.hired=='worker').length;
 export const jobSlots=()=>blds().filter(b=>done(b)&&B[b.k].w).reduce((a,b)=>a+B[b.k].w,0);
 // prioritised workshops are staffed in full first; everything else shares the hands that are left (Alvin)
@@ -212,28 +230,33 @@ export function update(dt){if(!S.town)return;if((stT-=dt)<=0){stT=2;staffNow()}c
 export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:0,trade:0,up:0,trib:0,imp:0,towns:0,sold:{}};const P=pop();
  staffNow();
  // houses eat and grow
- let refugees=S.refugees||0;
+ let refugees=S.refugees||0;const E=early();
+ // early on the prefecture sends relief grain when the town runs short
+ if(E>0){const t=totals(),fd=FOOD.reduce((a,g)=>a+(t[g]||0),0);if(fd<Math.max(6,pop()/4)){const n=Math.round(8+pop()/5);if(addGood('rice',n)){log(`The prefecture sent ${n} sacks of relief grain to help the new town through a lean month.`);bus.emit('toast','Relief grain arrived from the prefecture')}}}
  for(const h of blds()){if(h.k!='house'||h.site)continue;const cx=h.x,cy=h.y;const road=!!door(h);const mk=cover(cx,cy,['market']);const st=cover(cx,cy,['yamen','warehouse','yard'],8);const tm=cover(cx,cy,['temple','academy']);
   const take=(g,amt)=>{h.acc=h.acc||{};h.acc[g]=(h.acc[g]||0)+amt;let ok=true;while(h.acc[g]>=1){let src=null;if(mk&&(mk.st[g]||0)>0)src=mk;else if(FOOD.includes(g)&&st&&(st.st[g]||0)>0)src=st;if(!src){ok=false;h.acc[g]=Math.min(h.acc[g],1.5);break}src.st[g]--;h.acc[g]-=1;if(src===mk)rep.com+=BASE[g]*.5*(S.tax/.1)*(S.feeCut>0?.5:1)}return ok};
   if(h.l==0)h.l=1;const fg=FOOD.find(g=>(mk&&(mk.st[g]||0)>0)||(st&&(st.st[g]||0)>0))||'rice';const fed=h.p==0||take(fg,[0,.5,.75,1][h.l]);let want=1;
   if(fed&&mk&&((mk.st.tea||0)>0||(mk.st.salt||0)>0)){want=2;take((mk.st.tea||0)>=(mk.st.salt||0)?'tea':'salt',.25)}
   if(want==2&&tm&&mk&&(mk.st.silk||0)>0&&(mk.st.wine||0)>0&&h.l>=2){want=3;take('silk',.25);take('wine',.25)}
   if(!road)want=1;if(want>h.l){if(!h.upg&&UPG[h.l+1])h.upg={to:h.l+1,need:{...UPG[h.l+1]},have:{},prog:0}}else if(want<h.l&&!h.upg)h.l--;
-  if(!road)h.p=Math.max(0,h.p-1);else if(!fed)h.p=Math.max(0,h.p-Math.ceil(h.p*.15));else if(S.happy>=45&&h.p<CAP[h.l]){const add=Math.max(1,Math.ceil((CAP[h.l]-h.p)*.3));h.p+=add;const r=Math.min(refugees,CAP[h.l]-h.p);h.p+=Math.max(0,r);refugees-=Math.max(0,r)}
-  else if(S.happy<35||h.p>CAP[h.l])h.p=Math.max(0,h.p-Math.max(1,h.p-CAP[h.l]));
+  const p0=h.p;h.why=!road?'road':!fed?(mk||st?'food':'reach'):S.happy<45-15*E?'mood':null;
+  if(!road)h.p=Math.max(0,h.p-1);else if(!fed)h.p=Math.max(0,h.p-Math.ceil(h.p*.15*(1-.65*E)));else if(S.happy>=45-15*E&&h.p<CAP[h.l]){const add=Math.max(1,Math.ceil((CAP[h.l]-h.p)*.3));h.p+=add;const r=Math.min(refugees,CAP[h.l]-h.p);h.p+=Math.max(0,r);refugees-=Math.max(0,r)}
+  else if(S.happy<35-15*E||h.p>CAP[h.l])h.p=Math.max(0,h.p-Math.max(1,h.p-CAP[h.l]));
+  if(h.p<p0){const k=h.why||(h.p>CAP[h.l]?'level':'mood');rep.left=rep.left||{};rep.left[k]=(rep.left[k]||0)+p0-h.p}
   h.fed=fed;rep.tax+=h.p*RATE[h.l]*(S.tax/.1)*(S.path=='wen'?1.2:1)}
- S.refugees=refugees;S.famine=blds().some(h=>h.k=='house'&&h.p>0&&h.fed===false);
+ if(rep.left){const W={reach:'no market or store near enough to feed them',food:'the markets and stores ran out of food',road:'houses with no road beside them',level:'houses lost their tea, salt or wine and shrank',mood:'the town is unhappy'};const n=Object.values(rep.left).reduce((a,b)=>a+b,0);rep.leftTxt=`${n} people left: `+Object.entries(rep.left).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${v} because ${W[k]}`).join('; ')+'.';if(n>=3){log(rep.leftTxt);bus.emit('toast','Population fell: '+W[Object.entries(rep.left).sort((a,b)=>b[1]-a[1])[0][0]])}}
+ S.refugees=refugees;{let hp=0,tp=0;for(const h of blds())if(h.k=='house'&&h.p>0){tp+=h.p;if(h.fed===false)hp+=h.p}S.hungry=tp?hp/tp:0;S.famine=S.hungry>.2}
  // boats and ships buy what porters brought to the wharves
  for(const b of blds()){if((b.k!='wharf'&&b.k!='port')||b.site)continue;for(const g in b.st){const n=b.st[g];if(n<=0)continue;const pr=(S.price[g]??BASE[g])*(b.k=='port'?1.4*(S.fleet&&S.fleet.junk>0?1.3:1):(g=='salt'?1.5:.8))*(S.path=='fu'?1.15:1)*(1+(S.rep.merch-50)/250);rep.trade+=n*pr;rep.sold[g]=(rep.sold[g]||0)+n;S.price[g]=Math.max(BASE[g]*.5,S.price[g]-BASE[g]*n*.01);b.st[g]=0}b.ship=1}
  if(S.imp&&count('port')){const n=4*count('port'),pr=S.price.arom*.7;if(S.coin>n*pr&&addGood('arom',n))rep.imp=n*pr}
  for(const g of GOODS)S.price[g]=Math.max(BASE[g]*.5,Math.min(BASE[g]*1.8,S.price[g]+(BASE[g]-S.price[g])*.1+BASE[g]*(Math.random()-.5)*.1));
  for(const b of blds())if(done(b)&&B[b.k].w)rep.up+=(B[b.k].kind=='service'?3:1)*(1+S.infl);
- rep.up+=porters.length*(S.porterPay?.3:.15)+Object.values(S.people||{}).filter(p=>p.hired).length*4+streetB()*HIRE.b.wage+streetW()*HIRE.w.wage+(S.crew??2)*2+Math.max(0,baseCrew()-(S.crew??2))*.5+S.party.yamen*.3+S.party.merc*1.2+S.party.army*.6;
+ rep.up+=porters.length*(S.porterPay?.3:.15)+Object.values(S.people||{}).filter(p=>p.hired).length*4+streetB()*hireWage('b')+streetW()*hireWage('w')+(S.crew??2)*2+Math.max(0,baseCrew()-(S.crew??2))*.5+S.party.yamen*.3+S.party.merc*1.2+S.party.army*.6;
  for(const c of S.town.t)if(c.stump){c.stump--;if(c.stump<=0){c.t='F';c.stump=0;bus.emit('ground',{trees:1})}}
  S.traded+=rep.trade;S.coin+=rep.tax+rep.com+rep.trade-rep.up-rep.imp;S.rep_last=rep;
  if(S.feeCut>0)S.feeCut--;if(S.truce>0)S.truce--;
  const R=totals();let cov=0,hs=0;for(const h of blds())if(h.k=='house'&&h.p>0){hs++;if(cover(h.x,h.y,['temple','academy']))cov++}
- const target=55+(hs?15*cov/hs:0)+(R.arom>0?8:0)-(S.tax-.1)*200-S.infl*60-(S.famine?25:0)-(S.unrest?15:0)+(S.path=='wen'?5:0)+(S.rep.people-50)/4;
+ const target=55+(hs?15*cov/hs:0)+(R.arom>0?8:0)-(S.tax-.1)*200-S.infl*60-(S.hungry||0)*35*(1-.6*early())+early()*8-(S.unrest?15:0)+(S.path=='wen'?5:0)+(S.rep.people-50)/4;
  S.happy=Math.max(0,Math.min(100,S.happy+(target-S.happy)*.3));if(S.unrest>0)S.unrest--;
  if(YM.can()&&Math.random()<.35&&!S.petition)S.petition=Math.floor(Math.random()*PETITIONS.length);if(!YM.can())S.petition=null}
 

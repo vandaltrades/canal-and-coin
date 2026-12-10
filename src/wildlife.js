@@ -6,7 +6,7 @@
 import {S,log,bus} from './state.js';
 import {T,mk} from './art.js';
 import {face} from './chars.js';
-import {W,H,at,blds,ZONES,addGood,door} from './town.js';
+import {W,H,at,blds,ZONES,addGood,door,early} from './town.js';
 import {lv,grow} from './quests.js';
 import {eqPow} from './crafts.js';
 import {SFX} from './audio.js';
@@ -61,7 +61,8 @@ export class Wild{
    const dh=Math.hypot(hero.x-b.x,hero.y-b.y);
    if(!leash&&dh<K.aggro&&this.heroHP>0){tgt={k:'hero'};tx=hero.x;ty=hero.y}
    if(!tgt&&!leash){let bd=K.aggro*.7;for(const h of this.help){if(h.hp<=0)continue;const d=Math.hypot(h.x-b.x,h.y-b.y);if(d<bd){bd=d;tgt={k:'help',h};tx=h.x;ty=h.y}}}
-   if(!tgt&&!leash&&!(b.rest>time)){let bd=K.aggro*.7;for(const f of folk){const d=Math.hypot(f.x-b.x,f.y-b.y);if(d<bd){bd=d;tgt={k:'folk',f};tx=f.x;ty=f.y}}
+   if(!tgt&&!leash&&!(b.rest>time)&&early()<.5){// in the first year beasts keep to the wilds and leave villagers be
+    let bd=K.aggro*.7;for(const f of folk){const d=Math.hypot(f.x-b.x,f.y-b.y);if(d<bd){bd=d;tgt={k:'folk',f};tx=f.x;ty=f.y}}
     for(const g of GA){const d=Math.hypot(g.x-b.x,g.y-b.y);if(d<bd){bd=d;tgt={k:'gath',g};tx=g.x;ty=g.y}}}
    if(tgt){const d=Math.hypot(tx-b.x,ty-b.y);b.st='hunt';
     if(d<22){if(b.cd<=0){b.cd=K.cd*(.85+Math.random()*.3);b.lunge=time+220;FX.swing(this.sc,b,tgt,b.k=='bandit'?'bandit':'beast');this.strike(b,tgt,time)}}
