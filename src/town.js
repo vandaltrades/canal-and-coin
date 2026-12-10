@@ -233,8 +233,11 @@ export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:
  let refugees=S.refugees||0;const E=early();
  // early on the prefecture sends relief grain when the town runs short
  if(E>0){const t=totals(),fd=FOOD.reduce((a,g)=>a+(t[g]||0),0);if(fd<Math.max(6,pop()/4)){const n=Math.round(8+pop()/5);if(addGood('rice',n)){log(`The prefecture sent ${n} sacks of relief grain to help the new town through a lean month.`);bus.emit('toast','Relief grain arrived from the prefecture')}}}
- for(const h of blds()){if(h.k!='house'||h.site)continue;const cx=h.x,cy=h.y;const road=!!door(h);const mk=cover(cx,cy,['market']);const sts=blds().filter(b=>['yamen','warehouse','yard'].includes(b.k)&&done(b)&&((b.x+b.w/2-.5)-cx)**2+((b.y+b.h/2-.5)-cy)**2<=144),st=sts[0]||null,stG=g=>sts.find(b=>(b.st[g]||0)>0);const tm=cover(cx,cy,['temple','academy']);
-  const take=(g,amt)=>{h.acc=h.acc||{};h.acc[g]=(h.acc[g]||0)+amt;let ok=true;while(h.acc[g]>=1){let src=null;if(mk&&(mk.st[g]||0)>0)src=mk;else if(FOOD.includes(g)&&stG(g))src=stG(g);if(!src){ok=false;h.acc[g]=Math.min(h.acc[g],1.5);break}src.st[g]--;h.acc[g]-=1;if(src===mk)rep.com+=BASE[g]*.5*(S.tax/.1)*(S.feeCut>0?.5:1)}return ok};
+ // Alvin: no reach limit for food. Every house eats from the town's stores wherever they stand
+ const ALLST=blds().filter(b=>['yamen','warehouse','yard'].includes(b.k)&&done(b));
+ for(const h of blds()){if(h.k!='house'||h.site)continue;const cx=h.x,cy=h.y;const road=!!door(h);const mk=cover(cx,cy,['market']);const sts=ALLST,st=sts[0]||null,stG=g=>sts.find(b=>(b.st[g]||0)>0);const tm=cover(cx,cy,['temple','academy']);
+  const take=(g,amt)=>{h.acc=h.acc||{};h.acc[g]=(h.acc[g]||0)+amt;let ok=true;while(h.acc[g]>=1){let src=null;if(mk&&(mk.st[g]||0)>0)src=mk;else if(FOOD.includes(g)&&stG(g))src=stG(g);let gg=g;if(!src&&FOOD.includes(g)){for(const f of FOOD){if(mk&&(mk.st[f]||0)>0){src=mk;gg=f;break}const t=stG(f);if(t){src=t;gg=f;break}}}// Alvin: any food will do, rice first
+   if(!src){ok=false;h.acc[g]=Math.min(h.acc[g],1.5);break}src.st[gg]--;h.acc[g]-=1;if(src===mk)rep.com+=BASE[gg]*.5*(S.tax/.1)*(S.feeCut>0?.5:1)}return ok};
   if(h.l==0)h.l=1;const fg=FOOD.find(g=>(mk&&(mk.st[g]||0)>0)||stG(g))||'rice';const fed=h.p==0||take(fg,[0,.5,.75,1][h.l]);let want=1;
   if(fed&&mk&&((mk.st.tea||0)>0||(mk.st.salt||0)>0)){want=2;take((mk.st.tea||0)>=(mk.st.salt||0)?'tea':'salt',.25)}
   if(want==2&&tm&&mk&&(mk.st.silk||0)>0&&(mk.st.wine||0)>0&&h.l>=2){want=3;take('silk',.25);take('wine',.25)}
