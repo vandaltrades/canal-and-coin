@@ -21,7 +21,7 @@ export function monthly(){const h=hero();if(h.dying)return;
  // feuding branches make trouble unless the clan temple keeps the peace
  for(const f of feuds()){if(f.ok)continue;if(Math.random()<.2){const c=Math.min(S.coin,40+Math.floor(Math.random()*60));S.coin-=c;log(`Your brother ${f.n}'s branch of the family undercuts your agents and spreads slander. You lose ${c} cash.`)}}}
 // called when the hero falls in battle
-export function wounded(){if(Math.random()<.05)die('wounds')}
+export function wounded(){if(S.y<1122)return;if(Math.random()<(age()<40?.01:.04))die('wounds')}
 export function die(cause){const h=hero();if(h.dying)return;h.dying=1;const nm=h.name||FAM.fam().sur+' the Elder';const S0=sons();
  log(cause=='retirement'?`${nm} retires at ${age()}.`:`${nm} has died of ${cause}, aged ${age()}.`);bus.emit('toast',cause=='retirement'?'You hand over the house':'The head of your house has died');
  const ret=cause=='retirement';let html=ret?`<h2>${nm} retires</h2><p>At ${age()}, ${nm} withdraws to a garden pavilion with his books and his tea. Now the house must pass on.</p>`:`<h2>The head of the house is dead</h2><p>${nm} has died of ${cause} at ${age()}. White mourning cloth hangs on the gate; monks chant for seven days. Now the house must pass on.</p>`;

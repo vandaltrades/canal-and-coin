@@ -109,9 +109,12 @@ export const have=m=>m=='cash'?S.coin:m=='inf'?S.inf:strength();
 export function winTown(i,m){const tw=TOWNS[i],pr=priceOf(tw.c,m);if(have(m)<pr)return'Not enough '+MODE[m].u;if(m=='cash')S.coin-=pr;else if(m=='inf')S.inf-=pr;else{const r=fight({k:'garrison',str:pr,loot:200});if(!r.win)return r.text;S.rep.people-=5;S.rep.court-=8}
  S.towns.push(i);log({cash:'You bought the loyalty of the leading families of ',inf:'Your letters and allies won over ',tr:'Your soldiers seized '}[m]+tw.n+'.');ranks();save();return''}
 export const THRONE={cash:[60000,'Buy the court and the palace guard'],inf:[180,'Win the court until the ministers beg you to take the throne'],tr:[650,'Lead a mutiny and march on the palace']};
+export const SEASN=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'];
+export const whenAt=t=>{const n=t-tnow();const y=Math.floor(t/12),m=t%12;return`in ${n} month${n>1?'s':''} (${SEASN[m]} ${y})`};
+export function cdLeft(k){return S.cd&&S.cd[k]&&S.cd[k]>tnow()?S.cd[k]:0}
 export function deed(tw,a){const now=tnow(),cd=k=>S.cd[k]&&S.cd[k]>now;const wen=S.path=='wen'?2:1;
- if(a=='court'){if(cd('court'))return'The court will not see you again so soon.';if(S.coin<100)return'You need 100 cash for gifts.';S.coin-=100;S.inf+=8*wen;S.rep.court+=4;S.cd.court=now+3;return'You present gifts at court. Influence +'+8*wen+', court favour +4.'}
- if(a=='lecture'){const k='lec_'+tw.id;if(cd(k))return'You lectured here recently.';S.inf+=3*wen;S.rep.court+=1;S.cd[k]=now+4;return'Scholars crowd in to hear you. Influence +'+3*wen+'.'}
+ if(a=='court'){if(cd('court'))return'The court will not see you again so soon. Come back '+whenAt(S.cd.court)+'.';if(S.coin<100)return'You need 100 cash for gifts.';S.coin-=100;S.inf+=8*wen;S.rep.court+=4;S.cd.court=now+3;return'You present gifts at court. Influence +'+8*wen+', court favour +4.'}
+ if(a=='lecture'){const k='lec_'+tw.id;if(cd(k))return'You lectured here recently. The scholars will gather again '+whenAt(S.cd[k])+'.';S.inf+=3*wen;S.rep.court+=1;S.cd[k]=now+4;return'Scholars crowd in to hear you. Influence +'+3*wen+'.'}
  if(a=='escort'){if(S.coin<120)return'You need 120 cash.';S.coin-=120;S.party.biaoju+=10;S.party.bjT=3;return'Ten biaoju escorts join you for three months.'}
  if(a=='merc'){if(S.coin<250)return'You need 250 cash.';S.coin-=250;S.party.merc+=10;return'Ten hardened mercenaries join you. They cost 12 a month.'}
  if(a=='recapture'){const need=S.path=='wu'?700:1000;if(strength()<need)return'You need a strength of '+need+' to retake Kaifeng.';S.restored=1;S.jin=0;bus.emit('modal',`<h2>Restorer of the Central Plain</h2><p>Your army stormed the walls of Kaifeng and the old capital is Song once more. Songs about you are sung from the Huai to the sea.</p><button class="btn red" data-close>Keep playing</button>`);return''}

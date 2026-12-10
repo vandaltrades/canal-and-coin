@@ -68,3 +68,4 @@ bus.on('heroDown',()=>HEM.wounded());
 import * as ENM from './envoy.js';window.EN=ENM;bus.on('monthHome',ENM.monthly);
 import * as MAM from './martial.js';window.MA=MAM;bus.on('month',MAM.monthly);
 bus.on('month',()=>{fixPrices();S.coin=Math.round(S.coin)});
+import * as YMOD from './yamen.js';window.YMOD=YMOD;

@@ -33,12 +33,24 @@ const CASES=[
   roles:['a herbalist','a landlord who wants the lane cleared','a widow who lives by the well'],
   says:['I sell remedies, not poison.','My tenants are dear to me.','I drink from that well myself.'],
   key:['His herbs are the kind that cure, not harm; he treated the sick for free.','His steward bought the herb from a market in the next county, and the tenants refused to leave.','She was sick herself for three days.'],culprit:1}];
+// later cases are harder: a lying witness, a suspect with powerful kin, a superior demanding a quick verdict,
+// or evidence too thin to read at first look
+const TWISTS=['conflict','influential','pressure','murky'];
 export function newCase(){if(S.visiting)return;const g=R(now()*13+(S.seed||3));const c=CASES[Math.floor(g()*CASES.length)];
- S.case={k:CASES.indexOf(c),names:c.roles.map(()=>name(g)),seen:[false,false,false],at:now()};}
+ const n=S.cases||0;const tw=n<1?null:TWISTS[Math.floor(g()*TWISTS.length)];const inn=[0,1,2].filter(i=>i!=c.culprit);
+ S.case={k:CASES.indexOf(c),names:c.roles.map(()=>name(g)),seen:[false,false,false],at:now(),tw,dec:inn[Math.floor(g()*2)],kin:g()<.5?c.culprit:inn[0],due:tw=='pressure'?now()+1:null,deep:[false,false,false],conf:false};
+ if(tw=='influential'){const f=FA.of(FA.homeId()).find(x=>x.type=='clan'||x.type=='guild');S.case.fac=f?f.n:'the great families';S.case.lead=f?f.leader:'an elder'}}
 export const caseOf=()=>S.case?CASES[S.case.k]:null;
-export function examine(i){const c=S.case;if(!c||c.seen[i])return'';if(S.coin<30)return'Sending runners costs 30.';S.coin-=30;c.seen[i]=true;return'Your runners report back.'}
-export function judge(i){const c=S.case,C=caseOf();if(!c)return'';const ok=i==C.culprit;S.case=null;S.cases=(S.cases||0)+1;
- if(ok){S.happy=Math.min(100,S.happy+4);S.rep.court=Math.min(100,S.rep.court+2);S.rep.people=Math.min(100,(S.rep.people||50)+3);S.judged=(S.judged||0)+1;log(`Case closed: ${C.t}. ${c.names[i]} confesses. The town praises your judgement.`);return`${c.names[i]} breaks down and confesses. The lane cheers your judgement.`}
+export function examine(i){const c=S.case;if(!c||c.seen[i])return'';if(c.tw=='pressure'&&c.seen.some(x=>x))return'There is no time: the superior prefecture wants a verdict now. You can only look into one suspect.';
+ if(S.coin<30)return'Sending runners costs 30.';S.coin-=30;c.seen[i]=true;return c.tw=='murky'?'Your runners come back with little that is certain.':'Your runners report back.'}
+export function deep(i){const c=S.case;if(!c||c.deep[i])return'';if(S.coin<60)return'A careful inquiry costs 60.';S.coin-=60;c.deep[i]=true;return'Your best clerk spends days on it and comes back sure.'}
+export function confront(){const c=S.case;if(!c||c.conf)return'';if(S.coin<50)return'Bringing the witness before the court costs 50.';S.coin-=50;c.conf=true;return'You set the witness against the evidence in open court.'}
+export function bribe(){const c=S.case,C=caseOf();if(!c||c.tw!='influential')return'';S.coin+=150;S.case=null;S.cases=(S.cases||0)+1;S.rep.court=Math.max(0,S.rep.court-3);S.rep.people=Math.max(0,(S.rep.people||50)-4);S.happy=Math.max(0,S.happy-3);log(`Case dropped: ${C.t}. A gift of 150 cash from ${c.fac} changed hands. People talk.`);return`You accept a "gift" of 150 cash and release ${c.names[c.kin]}. The plaintiffs leave the yamen in silence.`}
+// what a suspect's clue reads like, given the twist
+export function clue(i){const c=S.case,C=caseOf();if(!c.seen[i])return null;if(c.tw=='murky'&&!c.deep[i])return'The trail is muddy: neighbours contradict each other and nothing is certain.';return C.key[i]}
+export function judge(i){const c=S.case,C=caseOf();if(!c)return'';const ok=i==C.culprit;S.case=null;S.cases=(S.cases||0)+1;let extra='';
+ if(c.tw=='influential'&&i==c.kin){const f=FA.of(FA.homeId()).find(x=>x.n==c.fac);if(f)f.att=Math.max(0,f.att-15);extra=` ${c.fac} will not forget that you sentenced one of their own.`}
+ if(ok){const inf=S.path=='wen'?4:2;S.inf=(S.inf||0)+inf;S.happy=Math.min(100,S.happy+4);S.rep.court=Math.min(100,S.rep.court+2+(c.tw?2:0));S.rep.people=Math.min(100,(S.rep.people||50)+3+(c.tw=='influential'&&i==c.kin?3:0));S.judged=(S.judged||0)+1;log(`Case closed: ${C.t}. ${c.names[i]} confesses. The town praises your judgement.`);return`${c.names[i]} breaks down and confesses. The lane cheers your judgement. Influence +${inf}, court favour +${2+(c.tw?2:0)}: the record of a just magistrate is noted at court.${extra}`}
  S.happy=Math.max(0,S.happy-6);S.rep.people=Math.max(0,(S.rep.people||50)-4);log(`Case closed badly: ${C.t}. ${c.names[i]} was sentenced, but whispers say the wrong one.`);return`${c.names[i]} is flogged and sentenced. Within a week the town whispers that you punished the wrong one.`}
 
 // the other duties
@@ -51,11 +63,22 @@ export const DUTIES={
 export function duty(k){const D=DUTIES[k];if(!D||!D.ok())return'Not possible right now.';return D.do()}
 export const corveeCrew=()=>S.corvee>=now()?3:0;
 export const raidMult=()=>S.bounty>=now()?.3:1;
-export function monthly(){if(!S.case&&Math.random()<.5)newCase()}
+export function monthly(){const c=S.case;if(c&&c.due&&now()>c.due){S.case=null;S.cases=(S.cases||0)+1;S.rep.court=Math.max(0,S.rep.court-4);log(`The superior prefecture took the case of ${caseOf()?caseOf().t.toLowerCase():'the plaintiffs'} out of your hands. Court favour falls.`)}
+ if(!S.case&&Math.random()<.5)newCase()}
 
 export function html(esc,row){let h='';const C=caseOf();
  h+='<h3>The court</h3>';
- if(C){const c=S.case;h+=`<div class="card2 case"><b>${esc(C.t)}</b><p>${esc(C.q)}</p>`+C.roles.map((r,i)=>`<div class="sus"><b>${esc(c.names[i])}</b>, ${esc(r)}<br><small>"${esc(C.says[i])}"</small>${c.seen[i]?`<br><small class="clue">${esc(C.key[i])}</small>`:`<br><button class="mini" data-act="yexam" data-i="${i}">Send runners to look into this (30)</button>`}<br><button class="mini red" data-act="yjudge" data-i="${i}">Sentence ${esc(c.names[i].split(' ')[0])}</button></div>`).join('')+'</div>'}
+ if(C){const c=S.case;const fn=i=>esc(c.names[i].split(' ')[0]);let tw='';
+  if(c.tw=='conflict')tw=`<p class="bad">A witness swears he saw ${esc(c.names[c.dec])} near the place that night.</p>`;
+  if(c.tw=='influential')tw=`<p class="bad">${esc(c.names[c.kin])} is a nephew of ${esc(c.lead)} of ${esc(c.fac)}. A servant hints that a gift of 150 cash awaits if the case goes away.</p><button class="mini" data-act="ybribe">Accept the gift and release ${fn(c.kin)}</button>`;
+  if(c.tw=='pressure')tw=`<p class="bad">The superior prefecture demands a verdict by ${['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'][c.due%12]} ${Math.floor(c.due/12)}. There is time to look into only one suspect.</p>`;
+  if(c.tw=='murky')tw=`<p class="hint">The evidence here is thin. Runners may come back with nothing certain; a careful inquiry costs more.</p>`;
+  h+=`<div class="card2 case"><b>${esc(C.t)}</b><p>${esc(C.q)}</p>${tw}`+C.roles.map((r,i)=>{const cl=clue(i);let lines=`<br><small>"${esc(C.says[i])}"</small>`;
+   if(cl)lines+=`<br><small class="clue">${esc(cl)}</small>`;
+   if(c.tw=='conflict'&&i==c.dec&&c.seen[i])lines+=c.conf?`<br><small class="clue">Faced with the evidence, the witness admits he owed ${fn(i)} money and wanted him gone.</small>`:`<br><small class="clue">The witness repeats his story and will not budge.</small> <button class="mini" data-act="yconf">Confront the witness in court (50)</button>`;
+   if(!c.seen[i]&&!(c.tw=='pressure'&&c.seen.some(x=>x)))lines+=`<br><button class="mini" data-act="yexam" data-i="${i}">Send runners to look into this (30)</button>`;
+   else if(c.tw=='murky'&&!c.deep[i])lines+=` <button class="mini" data-act="ydeep" data-i="${i}">Careful inquiry (60)</button>`;
+   return`<div class="sus"><b>${esc(c.names[i])}</b>, ${esc(r)}${lines}<br><button class="mini red" data-act="yjudge" data-i="${i}">Sentence ${fn(i)}</button></div>`}).join('')+'</div>'}
  else h+='<p class="hint">No case waits for judgement. Plaintiffs beat the drum at the gate every month or two.</p>';
  if(S.judged)h+=row('Cases judged rightly',S.judged+' of '+S.cases);
  h+='<h3>Duties of the prefect</h3>'+Object.entries(DUTIES).map(([k,D])=>`<p><button class="btn" data-act="yduty" data-k="${k}" ${D.ok()?'':'disabled'}>${esc(D.n)}</button><br><small>${esc(D.d)}</small></p>`).join('');

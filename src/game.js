@@ -8,7 +8,7 @@ import {lv,checkAch} from './quests.js';
 import {caravanMonthly,notesMonthly,horseStrength,horseCargo} from './trade.js';
 // game.js: a new game, the monthly turn of the wider world, battles, ranks and the throne
 import {S,reset,log,save,bus} from './state.js';
-import {BASE,PATHS,TOWNS,TALES,PETITIONS,MONTH_S} from './data.js';
+import {BASE,PATHS,TOWNS,TALES,PETITIONS,MONTH_S,LAIRS} from './data.js';
 import {newTown,monthly,pop,count,totals,takeGood,addGood,blds} from './town.js';
 import {ZONES} from './town.js';
 import * as YM from './yamen.js';
@@ -40,11 +40,39 @@ export function cargoUsed(){return Object.values(S.cargo).reduce((a,v)=>a+v,0)}
 // battles: auto-resolved for now, losses spread across the party
 // Jin and Xia fight from the saddle: their horsemen count for more unless you field horses of your own
 export function cavalryEdge(en){return en&&(en.k=='jin'||en.k=='xia')?1.35-Math.min(.3,horseStrength()/150):1}
-export function fight(en){const you=strength();const es=Math.round(en.str*cavalryEdge(en));const p=Math.max(.05,Math.min(.95,.5+(you-es)/(2*Math.max(you,es))));const roll=Math.random();const win=roll<p;const P=S.party;
- const lossFrac=win?Math.min(.5,es/(you*3)):.45;let lost=0;for(const k of['biaoju','merc','army','yamen']){const l=Math.round(P[k]*lossFrac*(.6+Math.random()*.6));P[k]-=l;lost+=l}
- let text;if(win){S.wins++;const loot=en.loot||Math.round(30+en.str);S.coin+=loot;text=`Victory. Your ${you} against their ${es}${es>en.str?' (horsemen)':''}. You lost ${lost} men and took ${loot} cash in spoils.`;if(en.k=='jin'){S.jinBeaten++;S.jin=Math.max(0,S.jin-8)}if(en.k=='bandit')S.rep.outlaw-=4}
- else{bus.emit('heroDown');const c=Math.round(Math.max(0,S.coin)*.1);S.coin-=c;for(const g in S.cargo)S.cargo[g]=Math.floor(S.cargo[g]/2);text=`Defeat. Your ${you} against their ${es}. You lost ${lost} men, ${c} cash and half your cargo, and fled.`}
- ranks();return{win,text,why:explain(en,you,es,p,roll,win)}}
+// ---------- expeditions: choose how to go in, then the fight resolves ----------
+// Troops have roles: yamen soldiers hold the line (fewer losses), biaoju escorts know the roads and scout for free
+// (and fight bandits well), mercenaries hit hard in a quick strike but take a share of the spoils and desert after
+// a defeat, the army and horses are what stand up to Jin and Tangut cavalry.
+export const PLANS={
+ scout:{n:'Scout first',d:'Send scouts ahead and pick the ground. Better odds, fewer losses, but it takes about a week.'},
+ fast:{n:'Strike at once',d:'Hit them before they know you are coming. Mercenaries and horses shine; catch them with their loot, but expect more losses.'},
+ safe:{n:'Go in strong',d:'Hire local militia and guides for this fight. Much safer and fewer losses, but it costs cash and they take a share.'}};
+export function planStats(en,plan='fast'){const P=S.party;const base=strength();const es=Math.round(en.str*cavalryEdge(en));
+ const freeScout=P.biaoju>0||S.path=='wu';let you=base,lossMul=1,lootMul=1,cost=0,days=0;
+ if(en.k=='bandit')you+=P.biaoju*.4;if(en.k=='jin'||en.k=='xia')you+=P.army*.5;
+ if(plan=='scout'){you*=1.12;lossMul=.7;days=7;cost=freeScout?0:40}
+ else if(plan=='fast'){you=you*.92+P.merc*1.2+horseStrength()*.5;lossMul=1.25;lootMul=1.35}
+ else if(plan=='safe'){cost=Math.round(60+en.str*1.2);you*=1.3;lossMul=.5;lootMul=.8}
+ lossMul*=Math.max(.55,1-P.yamen/(P.yamen+P.merc+P.biaoju+P.army+10)*.5);
+ you=Math.round(you);const p=Math.max(.05,Math.min(.95,.5+(you-es)/(2*Math.max(you,es))));
+ const lossFrac=Math.min(.5,es/(you*3))*lossMul;const men=P.yamen+P.biaoju+P.merc+P.army;
+ return{you,es,p,lossMul,lootMul,cost,days,lossEst:Math.round(men*lossFrac),loot:Math.round((en.loot||30+en.str)*lootMul*(P.merc?.8:1)),freeScout}}
+export function fight(en,plan='fast'){const st=planStats(en,plan);if(st.cost){if(S.coin<st.cost)return{win:false,text:'You cannot pay for that plan.',why:'',noop:1};S.coin-=st.cost}
+ if(st.days)S.mt=(S.mt||0)+MONTH_S*st.days/30;
+ const{you,es,p}=st;const roll=Math.random();const win=roll<p;const P=S.party;
+ const lossFrac=win?Math.min(.5,es/(you*3))*st.lossMul:.45*Math.min(1,st.lossMul+.3);const L={};let lost=0;const NM={yamen:'yamen soldiers',biaoju:'biaoju escorts',merc:'mercenaries',army:'soldiers of the army'};
+ for(const k of['biaoju','merc','army','yamen']){const role=k=='yamen'?.75:k=='merc'&&!win?1.6:1;let l=Math.min(P[k],Math.round(P[k]*lossFrac*role*(.6+Math.random()*.6)));if(k=='merc'&&!win)l=Math.max(l,Math.floor(P[k]/2));P[k]-=l;if(l)L[k]=l;lost+=l}
+ let text,loot=0;if(win){S.wins++;loot=st.loot;S.coin+=loot;text=`Victory. Your ${you} against their ${es}${es>en.str?' (horsemen)':''}. ${lost?`You lost ${lost} men.`:'You lost no one.'} You took ${loot} cash in spoils${P.merc?' after paying the mercenaries their share':''}.`;if(en.k=='jin'){S.jinBeaten++;S.jin=Math.max(0,S.jin-8)}if(en.k=='bandit')S.rep.outlaw-=4}
+ else{bus.emit('heroDown');const c=Math.round(Math.max(0,S.coin)*.1);S.coin-=c;for(const g in S.cargo)S.cargo[g]=Math.floor(S.cargo[g]/2);text=`Defeat. Your ${you} against their ${es}. You lost ${lost} men, ${c} cash and half your cargo, and fled.${L.merc?' Half the mercenaries deserted.':''}`}
+ const lossT=Object.keys(L).length?`<table class="loss"><tr><th>Fallen</th><th></th></tr>${Object.entries(L).map(([k,n])=>`<tr><td>${NM[k]}</td><td>${n}</td></tr>`).join('')}</table>`:'';
+ ranks();return{win,text,why:lossT+explain(en,you,es,p,roll,win)+(st.days?`<p class="hint">Scouting took about a week.</p>`:''),loot,lost:L}}
+// what the soldier should do next, and how far the next rank is
+export function nextTarget(){const z=ZONES.find(z=>!(S.zones||{})[z.id]);if(z&&z.k=='tiger')return{t:`Clear the ${z.n.toLowerCase()}`,d:'The beasts in the hills behind town attack woodcutters. Build a mountain path in and hunt them with your yamen soldiers.'};
+ const L=[...LAIRS].filter(l=>!(S.lairs||{})[l.id]).sort((a,b)=>a.str-b.str)[0];
+ if(L&&L.str<=90)return{t:`Secure the road: ${L.n}`,d:`Travellers are robbed near here (strength ${L.str}). Clearing it makes the road safe for caravans and envoys.`};
+ if(z)return{t:`Break the ${z.n.toLowerCase()}`,d:'A bandit gang camps in the woods of your own prefecture. Root them out.'};
+ if(L)return{t:`Take on ${L.n}`,d:`A stronger enemy (strength ${L.str}). Recruit and train before you go.`};return{t:'Prepare for the Jin',d:'Levy the army, build garrisons and walls, and gather horses.'}}
 
 export function ranks(){const pa=PATHS[S.path];while(S.rank<pa.ranks.length-1&&pa.ranks[S.rank+1][1]()){S.rank++;const rw=200*S.rank;S.coin+=rw;S.rep.court+=5;const t=pa.ranks[S.rank][0];log('Promoted to '+t+'. The court grants '+rw+' cash.');bus.emit('story',`<h2>Promoted: ${t}</h2><p>${S.rank==pa.ranks.length-1?'You stand at the top of your path. Few in the realm can match you now.':'The court has taken notice of you.'} It grants ${rw} strings of cash.</p><button class="btn red" data-close>Continue</button>`)}}
 
