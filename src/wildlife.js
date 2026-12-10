@@ -110,7 +110,7 @@ export class Wild{
    const sl=sc.add.image(near.x,near.y-14,'fx_slash').setDepth(9e5).setFlipX(near.x<hero.x);sc.tweens.add({targets:sl,alpha:0,scale:1.4,duration:220,onComplete:()=>sl.destroy()})}
   const inFight=L.some(b=>b.hp>0&&Math.hypot(b.x-hero.x,b.y-hero.y)<200);if(!inFight)this.heroHP=Math.min(100,this.heroHP+dt*4);
   const show=this.heroHP<100;this.hbg.setVisible(show).setPosition(Math.round(hero.x-13),Math.round(hero.y-58));this.hbar.setVisible(show).setPosition(Math.round(hero.x-12),Math.round(hero.y-58)).setScale(Math.max(0,this.heroHP/100),1)}
- hit(b,dmg,time){b.hp-=dmg;b.flash=time+90;b.st='hunt';const s=this.spr.get(b.id);if(s){const t=this.sc.add.text(b.x,b.y-30,String(Math.round(dmg)),{fontFamily:'monospace',fontSize:'11px',color:'#ff6a4a',stroke:'#1d140e',strokeThickness:3}).setOrigin(.5).setDepth(9e5+2);this.sc.tweens.add({targets:t,y:t.y-16,alpha:0,duration:700,onComplete:()=>t.destroy()})}
+ hit(b,dmg,time){b.hp-=dmg;b.flash=time+70;b.st='hunt';const s=this.spr.get(b.id);if(s){const t=this.sc.add.text(b.x,b.y-30,String(Math.round(dmg)),{fontFamily:'monospace',fontSize:'11px',color:'#ff6a4a',stroke:'#1d140e',strokeThickness:3}).setOrigin(.5).setDepth(9e5+2);this.sc.tweens.add({targets:t,y:t.y-16,alpha:0,duration:700,onComplete:()=>t.destroy()})}
   if(b.hp<=0)this.kill(b)}
  kill(b){const K=KINDS[b.k];for(const g in K.loot)addGood(g,K.loot[g]);if(b.k=='bandit')S.coin+=15;grow('valor',2);log(b.k=='bandit'?'You cut down a bandit in the woods.':`You killed a ${K.n}.`+(K.loot.game?` Its meat and hide go to your stores.`:''));
   if(b.zone&&!alive(b.zone).length){const z=ZONES.find(z=>z.id==b.zone);S.zones[z.id]=1;S.cleared=(S.cleared||0)+1;for(const c of S.town.t)if(c.wild==z.id)c.wild=0;S.coin+=z.loot;S.happy=Math.min(100,S.happy+5);
@@ -120,7 +120,7 @@ export class Wild{
    seen.add(b.id);if(!s){const key=b.k=='bandit'?'c_bandit_down0':'bz_'+b.k+'0';s={img:sc.add.image(b.x,b.y,key).setOrigin(.5,1),bg:sc.add.image(0,0,'bz_barbg').setOrigin(0,.5),bar:sc.add.image(0,0,'bz_bar').setOrigin(0,.5)};this.spr.set(b.id,s)}
    if(b.k=='bandit'){const fr=face('bandit',b.dir||1,0,b.mv,time+b.id*70);s.img.setTexture(fr.k).setFlipX(fr.flip)}
    else{const f=b.lunge>time?2:b.mv?Math.floor(time/(b.st=='hunt'?110:180))%2:0;s.img.setTexture('bz_'+b.k+f).setFlipX((b.dir||1)<0)}
-   s.img.setPosition(Math.round(b.x),Math.round(b.y)).setDepth(b.y);if(b.flash>time)s.img.setTintFill(0xffffff);else s.img.clearTint();
+   s.img.setPosition(Math.round(b.x),Math.round(b.y)).setDepth(b.y);if(b.flash>time)s.img.setTint(0xff9a8a);else s.img.clearTint();
    const K=KINDS[b.k],hurt=b.hp<K.hp;s.bg.setVisible(hurt).setPosition(Math.round(b.x-13),Math.round(b.y-(K.person?52:34))).setDepth(9e5);s.bar.setVisible(hurt).setPosition(Math.round(b.x-12),Math.round(b.y-(K.person?52:34))).setDepth(9e5+1).setScale(Math.max(0,b.hp/K.hp),1);b.mv=0}
   for(const[id,s]of this.spr)if(!seen.has(id)&&!s.dead){s.img.destroy();s.bg.destroy();s.bar.destroy();this.spr.delete(id)}}
  clear(){for(const[,s]of this.spr){if(!s.dead){s.img.destroy();s.bg.destroy();s.bar.destroy()}}this.spr.clear();for(const h of this.help)if(h.hp>0)h.img.destroy();this.help=[]}
