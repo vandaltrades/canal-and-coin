@@ -16,16 +16,17 @@ const D=t=>{const h=home();return Math.hypot(t.x-h.x,t.y-h.y)};
 const live=()=>TOWNS.filter(t=>!t.home&&!t.jin);
 const now=()=>S.y*12+S.m;
 // ---------- the starter venture ----------
-export function starter(){if(S.path!='fu'||S.deal)return;const near=live().sort((a,b)=>D(a)-D(b)).slice(0,2);if(!near.length)return;S.pacts=S.pacts||{};
- for(const t of near)S.pacts[t.id]={y:S.y,m:S.m,prov:1,until:now()+12};
+export function starter(){if(S.path!='fu'||S.deal)return;let near=live().sort((a,b)=>D(a)-D(b)).slice(0,2);const hz=TOWNS.find(t=>t.id=='linan');if(hz&&!hz.jin&&!near.includes(hz))near=[near[0],hz];if(!near.length)return;S.pacts=S.pacts||{};
+ 
  // the best thing to bring the nearer town: something it wants, else whatever it pays most for
  const to=near[0];const pick=EXPORTS.filter(g=>BASE[g]>=6&&BASE[g]<=20).map(g=>[g,priceAt(to,g)/BASE[g]+(to.dem&&to.dem.includes(g)?1:0)]).sort((a,b)=>b[1]-a[1])[0][0];
- S.cargo[pick]=(S.cargo[pick]||0)+20;S.cbasis=S.cbasis||{};S.cbasis[pick]=0;S.deal={to:to.id,g:pick,n:20,bonus:80,y:S.y};
- log(`The prefecture's merchants' office grants you a provisional licence for ${near.map(t=>t.n).join(' and ')}, and twenty loads of ${GN[pick].toLowerCase()} on credit.`);
- ST.post('Your first venture',`<h2>Your first venture</h2><p>The merchants' office of Qingshui has done you a favour. Your cart is already loaded with <b>20 ${GN[pick].toLowerCase()}</b>, and you hold a <b>provisional licence</b> to trade in ${near.map(t=>t.n).join(' and ')} for a year.</p><p>A broker in ${to.n} has ordered the whole load. Deliver it and sell it there: he adds a bonus of <b>80 cash</b>. Use what you make to fund your next run.</p><button class="btn red" data-close>Set out</button>`)}
+ for(const t of near)S.pacts[t.id]={y:S.y,m:S.m,goods:PA.defGoods(t,t==to?pick:null)};S.cargo[pick]=(S.cargo[pick]||0)+20;S.cbasis=S.cbasis||{};S.cbasis[pick]=0;S.deal={to:to.id,g:pick,n:20,bonus:80,y:S.y};
+ log(`The prefecture's merchants' office arranges limited trade contracts for you in ${near.map(t=>t.n).join(' and ')}, and twenty loads of ${GN[pick].toLowerCase()} on credit.`);
+ ST.post('Your first venture',`<h2>Your first venture</h2><p>The merchants' office of Qingshui has done you a favour. Your cart is already loaded with <b>20 ${GN[pick].toLowerCase()}</b>, and you hold <b>limited trade contracts</b> in ${near.map(t=>t.n).join(' and ')}: lasting, but only for the goods they name (see each town's market).</p><p>A broker in ${to.n} has ordered the whole load. Deliver it and sell it there: he adds a bonus of <b>80 cash</b>. Use what you make to fund your next run.</p><button class="btn red" data-close>Set out</button>`)}
 export const prov=id=>S.pacts&&S.pacts[id]&&S.pacts[id].prov;
 // provisional licences lapse after a year unless signed properly
-export function monthly(){for(const id in S.pacts||{}){const p=S.pacts[id];if(p.prov&&now()>=p.until){delete S.pacts[id];const t=TOWNS.find(x=>x.id==id);log(`Your provisional licence in ${t.n} has lapsed. Sign a full contract with its guild to keep trading there.`)}}}
+// old provisional licences become lasting limited contracts (Alvin)
+export function monthly(){for(const id in S.pacts||{}){const p=S.pacts[id];if(p.prov){const t=TOWNS.find(x=>x.id==id);delete p.prov;delete p.until;p.goods=PA.defGoods(t,S.deal&&S.deal.to==id?S.deal.g:null)}}PA.monthly()}
 
 // ---------- cost basis and the venture ledger ----------
 const V=()=>{S.cbasis=S.cbasis||{};S.fees=S.fees||0;return S};

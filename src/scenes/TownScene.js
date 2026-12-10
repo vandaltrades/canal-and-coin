@@ -32,7 +32,7 @@ const TC={ref:null,key:-1,regions:[]};bus.on('ground',e=>{if(e&&e.x!=null)TC.reg
 const DRAG={road:1,canal:1,house:1,paddy:1,wheat:1,soy:1,greens:1,lotus:1,pepper:1,tea:1,mulberry:1,bull:1};
 export default class TownScene extends Phaser.Scene{
  constructor(){super('town')}
- create(){this.dead=0;this.heroFX=null;try{pruneTex(this,[S.people,S.home&&S.home.people])}catch(e){console.warn(e)}this.qimg={};this.bSpr=null;this.train=null;this.unloading=0;this.events.once('shutdown',()=>{this.dead=1});this.leaving=0;this.ground=this.textures.exists('tground')?this.textures.get('tground'):this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};this.famS={};
+ create(){this.dead=0;this.heroFX=null;this.gst=null;this.tsp=null;try{pruneTex(this,[S.people,S.home&&S.home.people])}catch(e){console.warn(e)}this.qimg={};this.bSpr=null;this.train=null;this.unloading=0;this.events.once('shutdown',()=>{this.dead=1});this.leaving=0;this.ground=this.textures.exists('tground')?this.textures.get('tground'):this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};this.famS={};
   this.cameras.main.setBounds(-64,-64,W*T+128,H*T+128);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
   this.waterL=this.add.tileSprite(0,0,W*T,H*T,'water').setOrigin(0).setDepth(-2);this.add.image(0,0,'tground').setOrigin(0).setDepth(0);this.props={};this.lastMv=[0,1];
   this.hl=this.add.rectangle(0,0,T,T,0xfff0b4,.35).setOrigin(0).setDepth(9e5).setVisible(false);
@@ -174,6 +174,12 @@ export default class TownScene extends Phaser.Scene{
   for(const id in this.qimg)if(!want[id]){this.qimg[id].destroy();delete this.qimg[id]}
   questTick(Math.floor(this.hp.x/T),Math.floor((this.hp.y-4)/T))}
  // a famous guest strolls near the teahouse (or the market) with a gold star overhead; click to meet
+ // a trader from another town waits by the yamen with a contract for a few goods; click him to read it
+ traderUpdate(time){const o=S.visiting?null:S.offer;if(!o){if(this.tsp){this.tsp.s.destroy();this.tsp.st.destroy();this.tsp=null}return}
+  if(!this.tsp){const b=blds().find(b=>b.k=='yamen')||blds().find(b=>b.k=='market');const d=b?(door(b)||[b.x,b.y+b.h]):[26,15];
+   const s=this.add.image(0,0,'c_vendor_downi').setOrigin(.5,1).setInteractive({useHandCursor:true});s.on('pointerdown',()=>bus.emit('traderClick'));
+   this.tsp={s,st:this.add.image(0,0,'q_spark0').setScale(1.2).setTint(0x9fe0ff),x:d[0]*T+16+40,y:d[1]*T+34}}
+  const G=this.tsp,t=time/1000,ox=Math.sin(t*.3)*14,mv=Math.abs(Math.cos(t*.3))>.25,fr=face('vendor',Math.cos(t*.3),0,mv,time);G.s.setTexture(fr.k).setFlipX(fr.flip).setPosition(G.x+ox,G.y).setDepth(G.y);G.st.setTexture('q_spark'+(Math.floor(time/300)%2)).setPosition(G.x+ox,G.y-58+Math.sin(t*3)*2).setDepth(9e5)}
  guestUpdate(time){const g=S.visiting?null:GU.visiting();if(!g){if(this.gst){this.gst.s.destroy();this.gst.st.destroy();this.gst=null}return}
   if(!this.gst||this.gst.id!=g.id){if(this.gst){this.gst.s.destroy();this.gst.st.destroy()}const key='guest_'+g.id;ensureTex(this,key,g.look);
    const b=blds().find(b=>b.k=='teahouse'&&done(b))||blds().find(b=>b.k=='market'&&done(b))||blds().find(b=>b.k=='yamen');const d=b?(door(b)||[b.x,b.y+b.h]):[26,15];
@@ -184,7 +190,7 @@ export default class TownScene extends Phaser.Scene{
   // a true pause: the clock, townsfolk, animations and the hero all stop until play resumes
   const paused=!ui.speed&&!ui.modalOpen;if(paused!=!!this.paused){this.paused=paused;this.tweens.timeScale=paused?0:1;this.time.timeScale=paused?0:1;if(paused){this.pauseTx=this.add.text(0,0,'Paused  (press space or a speed button)',{fontFamily:'monospace',fontSize:'14px',color:'#fff',backgroundColor:'#2a1a10cc',padding:{x:8,y:4}}).setOrigin(.5,0).setScrollFactor(0).setDepth(1e6)}else if(this.pauseTx){this.pauseTx.destroy();this.pauseTx=null}}
   if(this.pauseTx)this.pauseTx.setPosition(this.scale.width/2,10);if(paused)return;
-  const dt=Math.min(.1,delta/1000);this.guestUpdate(time);if(this.raid){this.raid.update(dt,time,this.hp);if(this.raid.done)this.raid=null}if(this.wild)this.wild.update(dt,time);this.nightUpdate(dt,time);if(this.caravan){this.caravan.update(dt,time);if(this.caravan.done)this.caravan=null}this.wallT=(this.wallT||0)-dt;if(this.wallT<=0){this.wallT=1.5;this.syncWalls()}this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
+  const dt=Math.min(.1,delta/1000);this.guestUpdate(time);this.traderUpdate(time);if(this.raid){this.raid.update(dt,time,this.hp);if(this.raid.done)this.raid=null}if(this.wild)this.wild.update(dt,time);this.nightUpdate(dt,time);if(this.caravan){this.caravan.update(dt,time);if(this.caravan.done)this.caravan=null}this.wallT=(this.wallT||0)-dt;if(this.wallT<=0){this.wallT=1.5;this.syncWalls()}this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
   if(time>4000&&!realmReady()){realmStart(this.textures);realmStep(4)}
   if(this.dirtyR){for(const e of this.dirtyR)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3);this.dirtyR=null;this.syncTrees()}if(this.treesDirty){this.treesDirty=0;this.syncTrees()}
   this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
