@@ -67,6 +67,7 @@ export const B={
  warehouse:{n:'Warehouse',c:60,mat:{planks:4,tiles:3,stone:4},sz:[4,4],kind:'store',cap:80,enter:1,d:'Stores 80 goods. Walk inside to see the stock.'},
  wuguan:{sz:[4,4],n:'Martial hall',c:120,mat:{planks:5,stone:4},w:1,kind:'service',r:5,enter:0,d:'Found a martial arts school here. Its disciples guard your caravans and its champion answers rival schools in duels.'},
  clanhall:{sz:[2,2],n:'Clan temple',c:150,mat:{planks:6,tiles:4,stone:4},w:1,kind:'service',r:6,d:'Holds the ancestral tablets of your house. Steadies the family, lengthens life a little, and is where feuding branches can be reconciled.'},
+ pagoda:{sz:[3,3],n:'Great Pagoda',c:300,mat:{stone:30,logs:15},kind:'service',r:14,stages:3,once:1,d:'A landmark the whole town builds in three stages (stone and logs; planks, tiles and stone; planks, tiles and copper). When the spire is set the town holds a three-month festival. Lifts the mood of the whole town for good.'},
  temple:{sz:[2,2],n:'Temple',c:120,mat:{planks:4,tiles:3,stone:6},w:2,kind:'service',r:9,d:'Lifts the mood nearby. Houses need one to reach the third level.'},
  garrison:{sz:[4,4],n:'Garrison',c:90,mat:{stone:6,planks:2,tiles:2},w:3,kind:'service',d:'Barracks for yamen soldiers (+15 cap) and later an army.'},
  escort:{n:'Escort agency',c:120,mat:{planks:6,tiles:5,stone:4},sz:[4,4],kind:'service',enter:1,d:'A biaoju agency. Hire escorts here for journeys.'},
@@ -82,7 +83,7 @@ export const B={
  yamen:{n:'Yamen',sz:[5,4],kind:'store',cap:60,enter:1,d:'Your office and the first storehouse. Walk inside to hear petitions and hire yamen soldiers.'},
  bull:{n:'Clear',c:2,d:'Remove a building, road, dug canal, or fell a forest by hand.'}
 };
-export const TOOLS=['bridge','archive','spyhall','bowyer','spearsmith','armourer','stable','silkshop','chinashop','teashop','wineshop','pharmacy','moneychg','inn','mill','bunshop','shopf','road','mpath','canal','house','manor','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry','saw','cartwright','boatyard','smithy','papermill','printer','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','clanhall','wuguan','garrison','escort','teahouse','jiulou','qinglou','den','wharf','port','exchange','academy','bull'];
+export const TOOLS=['bridge','pagoda','archive','spyhall','bowyer','spearsmith','armourer','stable','silkshop','chinashop','teashop','wineshop','pharmacy','moneychg','inn','mill','bunshop','shopf','road','mpath','canal','house','manor','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry','saw','cartwright','boatyard','smithy','papermill','printer','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','clanhall','wuguan','garrison','escort','teahouse','jiulou','qinglou','den','wharf','port','exchange','academy','bull'];
 export const RATE=[0,.5,.9,1.4],// Alvin: early income was too punishing (was .15/.3/.5)
 CAP=[0,10,22,40];
 export const SEAS={wheat:[0,0,.2,.6,1.4,2.4,1.2,.2,0,0,0,0],soy:[0,0,0,0,.3,.6,.9,1.4,2,1.6,.4,0],lotus:[0,0,0,0,.2,.6,1.4,2,2,1.2,.2,0],pepper:[0,0,0,0,0,.3,.8,1.4,2.2,1.6,.4,0],rice:[0,0,.3,.6,.9,1.1,1.3,1.6,2.2,2,.6,0],tea:[0,.4,1.6,2,1.6,1,.8,.6,.4,.2,0,0]};

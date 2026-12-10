@@ -9,6 +9,10 @@ import {W,H,at,isW,blds,done,door,roadPath,pop,bld} from './town.js';
 import {residents,visitor,traveller,ensureTex,lookOf} from './villagers.js';
 import {TOWNS} from './data.js';
 import * as PA from './pacts.js';
+import * as WX from './weather.js';
+import {DAY_S} from './trade.js';
+import {SFX} from './audio.js';
+const dayP=()=>((S.dayT||0)%DAY_S)/DAY_S;
 // places a traveller comes to see
 const VENUES=['teahouse','jiulou','qinglou','inn','market','nightmkt','den','shopf','silkshop','chinashop','teashop','wineshop','pharmacy','moneychg','temple','bunshop','wuguan'];
 const trips=[];
@@ -58,14 +62,15 @@ export default class Life{
   if(f.person.traveller){const want=2+(f.person.seed%2);let g2=null;if(f.visits<want&&this.venues.length){const b=rnd(this.venues);g2={d:door(b),b,venue:1}}else if(this.gates.length)g2={d:rnd(this.gates),leave:1};
    if(g2){const p=roadPath(f.tile,g2.d);if(p&&p.length>1){f.path=p.slice(1);f.goal=g2;return}if(g2.leave||!p){f.goal={leave:1};f.path=[];this.leave(f);return}}f.wait=1;return}
   if(S.night&&Math.random()<.55){const nm=blds().find(b=>b.k=='nightmkt'&&done(b));const d=nm&&door(nm);if(d){const p=roadPath(f.tile||[Math.round(f.x/T-.5),Math.round(f.y/T-.7)],d);if(p&&p.length){f.path=p;f.goal={b:nm};return}}}
-  if(h&&Math.random()<.3){const d=door(h);if(d)goal={d,home:1}}if(!goal){if(this.poi.length&&Math.random()<.7)goal=rnd(this.poi);else goal={d:rnd(rd)}}
+  // v1.03 daily rhythm (Alvin): streets fill in the morning, rush at noon, empty after dusk except the night market
+  const ph=dayP(),homeP=ph<.06?.75:ph<.2?.3:ph<.42?.12:ph<.55?.3:ph<.68?.6:.9;if(h&&Math.random()<homeP){const d=door(h);if(d)goal={d,home:1}}if(!goal){if(this.poi.length&&Math.random()<.7)goal=rnd(this.poi);else goal={d:rnd(rd)}}
   const p=roadPath(f.tile,goal.d);if(p&&p.length>1){f.path=p.slice(1);f.goal=goal}else if(goal.home&&p){f.goal=goal;f.inside=4+Math.random()*8;f.img.setVisible(false)}else f.wait=1+Math.random()*2}
  // a traveller walks off the map: the next one from that slot sets out from another town
  leave(f){f.img.setVisible(false);f.inside=1e9;f.gone=1;trips[f.person.slot]=(trips[f.person.slot]||0)+1;this.castT=Math.min(this.castT,.5)}
  // who is under the pointer?
  at(wx,wy){let best=null,bd=1e9;for(const f of this.folk){if(!f.img.visible)continue;const dx=wx-f.x,dy=wy-(f.y-14);const d=Math.abs(dx)*1.2+Math.abs(dy);if(Math.abs(dx)<12&&Math.abs(dy)<18&&d<bd){bd=d;best=f}}return best}
  say(f,k,secs=2.2){if(f.bub)f.bub.destroy();f.bub=this.sc.add.image(f.x,f.y-46,'l_b_'+k).setOrigin(.5,1).setDepth(9e5-1);f.bt=secs}
- update(dt,time){const sc=this.sc;this.t+=dt;
+ update(dt,time){const sc=this.sc;this.t+=dt;this.rhythm(dt,time);
   // ---- townsfolk ----
   this.castT=(this.castT||0)-dt;if(this.castT<=0){this.castT=2;const cast=this.cast(),ids=new Set(cast.map(p=>p.id));
    for(let i=this.folk.length-1;i>=0;i--){const f=this.folk[i];if(!ids.has(f.person.id)){f.img.destroy();if(f.bub)f.bub.destroy();this.folk.splice(i,1)}}
@@ -80,7 +85,7 @@ export default class Life{
     if(d<4){f.tile=[tx,ty];f.path.shift();if(!f.path.length){f.jx=f.jy=null;f.wait=2+Math.random()*5;const g=f.goal||{},b=g.b;
      if(g.leave){this.leave(f);continue}
      if(g.venue){f.visits++;f.inside=4+Math.random()*7;f.img.setVisible(false);f.vx=f.vy=0;continue}
-     if(g.home){f.inside=5+Math.random()*10;f.img.setVisible(false);f.vx=f.vy=0}
+     if(g.home){const ph=dayP();f.inside=(ph>.62||ph<.05?40+Math.random()*50:ph>.25&&ph<.42?2+Math.random()*4:5+Math.random()*10)*(WX.raining()?1.8:1);f.img.setVisible(false);f.vx=f.vy=0}
      else if(b){if(b.k=='market')this.say(f,Math.random()<.6?'coin':'dots');else if(b.k=='teahouse')this.say(f,'tea');else if(Math.random()<.3)this.say(f,'dots')}}}
     else{tvx=dx/d*f.spd;tvy=dy/d*f.spd}}
    else this.pick(f);
@@ -125,5 +130,16 @@ export default class Life{
  panic(){const hs=blds().filter(b=>b.k=='house'&&done(b));for(const f of this.folk){if(!f.img.visible||f.talking)continue;let best=null,bd=1e9;for(const h of hs){const d=door(h);if(!d)continue;const dd=Math.hypot(d[0]*T+16-f.x,d[1]*T+16-f.y);if(dd<bd){bd=dd;best=d}}
   if(best){f.flee=1;f.fx=best[0]*T+16;f.fy=best[1]*T+18;f.path=[];this.say(f,'bang',1.2)}}for(const e of this.extra)if(e.k=='kid'||e.k=='hen'){e.img.setVisible(false);e.hidden=1}}
  allClear(){for(const f of this.folk){if(f.flee||f.hid){f.flee=0;f.hid=0;f.inside=.5+Math.random()*3}}for(const e of this.extra)if(e.hidden){e.img.setVisible(true);e.hidden=0}}
- destroy(){for(const f of this.folk){f.img.destroy();if(f.bub)f.bub.destroy()}for(const e of this.extra)e.img.destroy();for(const b of this.boats)b.img.destroy();for(const o of this.birds){o.b.destroy();o.sh.destroy()}this.folk=[];this.extra=[];this.boats=[];this.birds=[]}
+ // umbrellas in the rain; a night watchman walks the main street striking his bamboo clapper each watch
+ rhythm(dt,time){const sc=this.sc,rain=WX.raining();
+  for(const f of this.folk){if(rain&&f.img.visible&&!f.flee){if(!f.umb)f.umb=sc.add.image(0,0,'sp_umb').setOrigin(.5,1);f.umb.setVisible(true).setPosition(Math.round(f.x),Math.round(f.y-40)).setDepth(f.y+1)}else if(f.umb){f.umb.destroy();f.umb=null}}
+  const ph=dayP(),night=ph>.64||ph<.04;
+  if(night){if(!this.watch){const rd=this.roads();if(rd.length){const a=rnd(rd);this.watch={img:sc.add.image(a[0]*T+16,a[1]*T+22,'c_soldier_downi').setOrigin(.5,1),lamp:sc.add.image(0,0,'sp_wx_snow').setTint(0xffc860).setScale(1.6),x:a[0]*T+16,y:a[1]*T+22,path:[],tile:a,clap:2}}}
+   const w=this.watch;if(w){if(!w.path.length){const rd=this.roads();const g=rnd(rd);const p=g&&roadPath(w.tile,g);if(p&&p.length>1)w.path=p.slice(1)}
+    if(w.path.length){const[tx,ty]=w.path[0],gx=tx*T+16,gy=ty*T+22,dx=gx-w.x,dy=gy-w.y,d=Math.hypot(dx,dy);if(d<3){w.tile=[tx,ty];w.path.shift()}else{const v=Math.min(d,26*dt);w.x+=dx/d*v;w.y+=dy/d*v}const fr=face('soldier',dx,dy,true,time);w.img.setTexture(fr.k).setFlipX(fr.flip)}
+    w.img.setPosition(Math.round(w.x),Math.round(w.y)).setDepth(w.y);w.lamp.setPosition(Math.round(w.x)+9,Math.round(w.y)-22).setDepth(w.y+1).setAlpha(.7+Math.sin(time/120)*.2);
+    w.clap-=dt;if(w.clap<=0){w.clap=7;const t=sc.add.text(w.x,w.y-46,'tok tok!',{fontFamily:'Nunito',fontSize:'10px',fontStyle:'bold',color:'#ffe8b0',stroke:'#2a1a10',strokeThickness:3}).setOrigin(.5,1).setDepth(9e5).setResolution(2);sc.tweens.add({targets:t,y:t.y-14,alpha:0,duration:1400,onComplete:()=>t.destroy()});
+     if(sc.cameras.main.worldView.contains(w.x,w.y)&&SFX.clap)SFX.clap()}}}
+  else if(this.watch){this.watch.img.destroy();this.watch.lamp.destroy();this.watch=null}}
+ destroy(){if(this.watch){this.watch.img.destroy();this.watch.lamp.destroy();this.watch=null}for(const f of this.folk)if(f.umb)f.umb.destroy();for(const f of this.folk){f.img.destroy();if(f.bub)f.bub.destroy()}for(const e of this.extra)e.img.destroy();for(const b of this.boats)b.img.destroy();for(const o of this.birds){o.b.destroy();o.sh.destroy()}this.folk=[];this.extra=[];this.boats=[];this.birds=[]}
 }

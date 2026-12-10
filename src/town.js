@@ -4,6 +4,7 @@ import {B,GOODS,BASE,RATE,CAP,SEAS,MONTH_S,PROD_S,MARKETG,EXPORTS,TALES,PETITION
 import {rnd} from './art.js';
 import {landOf,shape,startStock,has} from './land.js';
 import * as YM from './yamen.js';
+import * as LM from './landmark.js';
 
 export const W=72,H=54;
 const SX=W/48,SY=H/36;// the map was first laid out at 48x36; everything placed by hand scales with it
@@ -96,6 +97,7 @@ export function why(k,x,y){if(S.visiting)return'You can only build in your own t
  if(k=='bull'){const c=at(x,y);if(!c)return'Off the map';if(c.wild)return'The wilds must be cleared first';const b=c.bi>=0?bld(c.bi):null;if(b&&b.k=='yamen')return'You cannot tear down your own yamen';if(!b&&!c.road&&c.t!='F'&&!(c.t=='C'&&!c.grand))return'Nothing to clear';return S.coin<cost(k)?'Not enough cash':''}
  if(B[k].path&&B[k].path!==S.path)return'Only for the '+{fu:'merchant',wu:'soldier',wen:'scholar'}[B[k].path]+' path';
  if(needOf(k)&&pop()<needOf(k))return'Needs '+needOf(k)+' people';
+ if(k=='pagoda'&&blds().some(b=>b.k=='pagoda'))return'Your town already has its Great Pagoda';
  if(k=='manor'&&blds().some(b=>b.k=='manor'))return'You already have a residence. Upgrade it from inside';
  for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const c=at(i,j);if(!c)return'Off the map';if(c.wild&&k!='road'&&k!='mpath')return'The wilds must be cleared first. Cut a path or road in and kill the beasts there';if(c.bi>=0)return'Something is built here';
   if(k=='mpath'){if(c.road)return'Already a path';if(c.t!='H'&&c.t!='K')return'Mountain paths are cut through hills and rock';continue}
@@ -263,7 +265,7 @@ let syncT=0,assignT=0;
 let stT=0;
 export function update(dt){if(!S.town)return;if((stT-=dt)<=0){stT=2;staffNow()}const staff0=S.staff??1;syncBuilders();for(const w of builders)builderUpdate(w,dt);
  for(const b of blds()){const D=B[b.k];
-  if(b.site){const s=b.site;if(s.prog>=1){delete b.site;b.prog=0;b.prio=0;// Alvin: a finished priority site drops its star
+  if(b.site){const s=b.site;if(s.prog>=1&&b.k=='pagoda'&&LM.stageDone(b)){continue}if(s.prog>=1){delete b.site;b.prog=0;b.prio=0;// Alvin: a finished priority site drops its star
 log('Finished building: '+D.n+'.');bus.emit('finished',b)}continue}
   if(b.upg&&b.upg.prog>=1){b.l=b.upg.to;delete b.upg;b.prio=0;log(b.k=='manor'?'Your residence has been rebuilt and enlarged.':'A house was rebuilt with a tile roof.');bus.emit('finished',b)}
   if(!D.w||!door(b))continue;
@@ -373,7 +375,7 @@ export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:
  S.traded+=rep.trade;S.coin+=rep.tax+rep.com+rep.trade-rep.up-rep.imp;S.rep_last=rep;
  if(S.feeCut>0)S.feeCut--;if(S.truce>0)S.truce--;
  const R=totals();let cov=0,hs=0;for(const h of blds())if(h.k=='house'&&h.p>0){hs++;if(cover(h.x,h.y,['temple','academy']))cov++}
- const target=55+(hs?15*cov/hs:0)+(R.arom>0?8:0)-(S.tax-.1)*200-S.infl*60-(S.hungry||0)*35*(1-.6*early())+early()*8-(S.unrest?15:0)+(S.path=='wen'?5:0)+(S.rep.people-50)/4;
+ const target=55+(hs?15*cov/hs:0)+(R.arom>0?8:0)-(S.tax-.1)*200-S.infl*60-(S.hungry||0)*35*(1-.6*early())+early()*8-(S.unrest?15:0)+(S.path=='wen'?5:0)+(S.rep.people-50)/4+(S.landmk?6:0)+(LM.festive()?8:0);
  S.happy=Math.max(0,Math.min(100,S.happy+(target-S.happy)*.3));if(S.unrest>0)S.unrest--;
  if(YM.can()&&Math.random()<.35&&!S.petition)S.petition=Math.floor(Math.random()*PETITIONS.length);if(!YM.can())S.petition=null}
 

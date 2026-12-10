@@ -12,7 +12,7 @@ export const DAY_S=240;// seconds of play for a full day
 export function nightF(){const p=((S.dayT||DAY_S*.3)%DAY_S)/DAY_S;// 0 dawn .. .55 dusk .. 1
  if(p<.08)return 1-p/.08;if(p<.55)return 0;if(p<.65)return(p-.55)/.1;return 1}
 export const isNight=()=>nightF()>.6;
-export function tickDay(dt){S.dayT=((S.dayT||DAY_S*.3)+dt)%DAY_S}
+export function tickDay(dt){S.dayT=((S.dayT||DAY_S*.3)+dt)%DAY_S;S.dayAbs=(S.dayAbs||0)+dt}
 
 // ---------- jiaozi paper money ----------
 // notes in circulation need a cash reserve behind them; below a third, prices climb and people grumble

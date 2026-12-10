@@ -65,6 +65,7 @@ function ok(k,gap=.08){if(!A.ctx||!A.on.sfx||A.ctx.state!='running')return false
 function noise(t,dur,type,f,q,vol,f2){const ctx=A.ctx;const n=ctx.createBufferSource();n.buffer=noiseBuf;const fl=ctx.createBiquadFilter();fl.type=type;fl.frequency.setValueAtTime(f,t);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,t+dur);fl.Q.value=q;const g=ctx.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0005,t+dur);n.connect(fl);fl.connect(g);g.connect(sfx);n.start(t,Math.random()*.5);n.stop(t+dur+.02)}
 function tone(t,f,dur,vol,type='sine',f2){const ctx=A.ctx;const o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);const g=ctx.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0005,t+dur);o.connect(g);g.connect(sfx);o.start(t);o.stop(t+dur+.02)}
 export const SFX={
+ clap(){if(!ok('clap',.4))return;const t=A.ctx.currentTime;for(const d of[0,.16]){tone(t+d,1400,.05,.22,'square',900);noise(t+d,.04,'bandpass',1800,3,.3)}},
  chop(){if(!ok('chop',.15))return;const t=A.ctx.currentTime;noise(t,.09,'bandpass',1100,1.2,.5);tone(t,140,.12,.35,'sine',70)},
  pick(){if(!ok('pick',.15))return;const t=A.ctx.currentTime;tone(t,2600,.08,.18,'square',2300);tone(t,3900,.05,.08,'sine');noise(t,.06,'highpass',3000,1,.25)},
  swish(){if(!ok('swish',.12))return;const t=A.ctx.currentTime;noise(t,.18,'bandpass',800,2,.35,4000)},

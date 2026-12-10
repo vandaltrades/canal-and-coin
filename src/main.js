@@ -8,6 +8,7 @@ import Phaser from 'phaser';
 import {S,load,save,bus,log} from './state.js';
 import {MONTH_S,BASE as BASE0} from './data.js';
 import './foreign.js';
+import './weather.js';
 const fixPrices=()=>{S.price=S.price||{};for(const g in BASE0)if(!isFinite(S.price[g]))S.price[g]=BASE0[g];if(!isFinite(S.coin))S.coin=0;if(S.price.horse<80)S.price.horse=BASE0.horse};// horses got scarcer (Alvin)
 import {SP,BLD,ITEM,WALK,BIG} from './art.js';
 import {PEOPLE,PROPS,LIFE} from './chars.js';
@@ -83,6 +84,7 @@ import * as ENM from './envoy.js';window.EN=ENM;bus.on('monthHome',ENM.monthly);
 import * as MAM from './martial.js';window.MA=MAM;bus.on('month',MAM.monthly);
 bus.on('month',()=>{fixPrices();S.coin=Math.round(S.coin)});
 import * as YMOD from './yamen.js';window.YMOD=YMOD;
+import * as WXM from './weather.js';window.WX=WXM;import * as QRM from './quarrels.js';window.QR=QRM;import * as LMM from './landmark.js';window.LM=LMM;
 import * as WARM from './war.js';import {TOWNS as TOWNS_W} from './data.js';WARM.setTowns(TOWNS_W);window.WAR=WARM;
 import {PEOPLE as PEOPLE_X} from './chars.js';window.PEOPLE=PEOPLE_X;
 

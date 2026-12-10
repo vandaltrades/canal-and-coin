@@ -10,6 +10,7 @@ import {active,questTick,offerFor} from '../quests.js';
 import Phaser from 'phaser';
 import {S,bus,log} from '../state.js';
 import {B,GOODS,GN,TOWNS} from '../data.js';
+import * as LM from '../landmark.js';
 import {SP,BLD,BIG,ITEM,WALK,seasonOf,T,INFOLK,bigAt} from '../art.js';
 import {W,H,at,isW,bld,blds,done,porters,gatherers,place,why,ZONES,door,builders,jobOf,cover,stuck,shortOf} from '../town.js';
 import {ensureTex,lookOf,pruneTex} from '../villagers.js';
@@ -28,6 +29,9 @@ import {SIGNS,PROPS as FRONT} from '../signs.js';
 import {realmStart,realmStep,realmReady} from '../painter.js';
 import * as WARS from '../war.js';
 import * as MAR from '../martial.js';
+import * as WX from '../weather.js';
+import * as QRL from '../quarrels.js';
+import {ensureTex as ensT,lookOf as lookO} from '../villagers.js';
 import {styleOf} from '../foreign.js';
 
 // painted town canvas survives trips to the realm; edits made while away are queued
@@ -41,7 +45,7 @@ export default class TownScene extends Phaser.Scene{
   this.hl=this.add.rectangle(0,0,T,T,0xfff0b4,.35).setOrigin(0).setDepth(9e5).setVisible(false);
   this.ring=this.add.circle(0,0,10,0,0).setStrokeStyle(1,0xfff0b4,.8).setDepth(9e5).setVisible(false);
   this.heroC=this.add.container(0,0).setDepth(10);this.heroS=this.add.image(0,0,'c_'+heroKey(S)+'_down0').setOrigin(.5,1);this.heroC.add(this.heroS);this.follow=[];for(let i=0;i<4;i++){const f=this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1).setVisible(false);this.follow.push(f)}
-  this.dSpr=null;this.trail=[];this.hp={x:S.hero.x*T+16,y:S.hero.y*T+28};this.hpath=[];
+  this.dSpr=null;this.qSpr=null;this.wxK=null;this.wxE=null;this.mists=[];this.trail=[];this.hp={x:S.hero.x*T+16,y:S.hero.y*T+28};this.hpath=[];
   SC=this;this.redrawAll();this.syncAll();this.life=new Life(this);this.harvest=new Harvest(this);
   this.cameras.main.startFollow(this.heroC,true,.15,.15);
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
@@ -84,10 +88,10 @@ export default class TownScene extends Phaser.Scene{
   for(const z of ZONES){if(S.zones[z.id]){if(this.lairs[z.id]){this.lairs[z.id].destroy();delete this.lairs[z.id]}continue}if(!this.lairs[z.id])this.lairs[z.id]=this.add.image(z.lx*T,(z.ly+1)*T,z.k=='tiger'?'sp_lair_t':'sp_lair_b').setOrigin(0,1).setDepth((z.ly+1)*T)}}
  // ---------- buildings ----------
  texFor(b){const s=seasonOf(S.m),f=Math.floor(this.time.now/300)%3;
-  if(b.site)return'b_site'+Math.min(5,b.w);if(b.k=='house'){const m=(b.x*7+b.y*3)%2?'m':'';const e=S.visiting&&WARS.ec(S.visiting),st=e?styleOf(WARS.owner(e)):'';if(st&&b.w>=3)return'b_'+st+'H'+Math.min(3,Math.max(1,b.l));return(b.w>=3?'b_H':'b_h')+Math.max(1,b.l)+m}
+  if(b.k=='pagoda')return b.site?(b.stage?'b_pagoda'+b.stage:'b_site3'):'b_pagoda3';if(b.site)return'b_site'+Math.min(5,b.w);if(b.k=='house'){const m=(b.x*7+b.y*3)%2?'m':'';const e=S.visiting&&WARS.ec(S.visiting),st=e?styleOf(WARS.owner(e)):'';if(st&&b.w>=3)return'b_'+st+'H'+Math.min(3,Math.max(1,b.l));return(b.w>=3?'b_H':'b_h')+Math.max(1,b.l)+m}
   if(b.k=='paddy'){const st=s==3?'frozen':S.m>=8&&S.m<=9?'ripe':S.m>=2&&S.m<=7?'grow':'fallow';return'b_pd_'+st+s}
   if(b.k=='tea')return'b_tea'+s;if(['kiln','teawk','brew','saltw'].includes(b.k))return'b_'+b.k+(b.working?f:0);return'b_'+b.k}
- finalTex(b){if(BIG[b.k])return'big_'+bk(b)+'_roof';if(b.k=='house')return b.w>=3?'b_H1':'b_h1';const s=b.site;delete b.site;const t=this.texFor(b);b.site=s;return t}
+ finalTex(b){if(b.k=='pagoda')return'b_pagoda'+((b.stage||0)+1);if(BIG[b.k])return'big_'+bk(b)+'_roof';if(b.k=='house')return b.w>=3?'b_H1':'b_h1';const s=b.site;delete b.site;const t=this.texFor(b);b.site=s;return t}
  killVis(id){const v=this.vis[id];if(!v)return;for(const k in v)if(v[k]&&v[k].destroy)v[k].destroy();delete this.vis[id]}
  // walls and gates, rebuilt when the town's tier or footprint changes
  syncWalls(){const plan=wallPlan();const key=plan.key||'none';if(this.wallKey==key)return;this.wallKey=key;(this.wallImgs||[]).forEach(i=>i.destroy());this.wallImgs=[];const t=plan.t;
@@ -223,6 +227,32 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
    const s=this.add.image(0,0,'c_'+key+'_downi').setOrigin(.5,1).setInteractive({useHandCursor:true});s.on('pointerdown',()=>ui.modal(GU.meetHTML()));
    this.gst={id:g.id,key,s,st:this.add.image(0,0,'q_spark0').setScale(1.4),x:d[0]*T+16,y:d[1]*T+30,ph:0}}
   const G=this.gst,t=time/1000,ox=Math.sin(t*.4)*22,mv=Math.abs(Math.cos(t*.4))>.2,fr=face(G.key,Math.cos(t*.4),0,mv,time);G.s.setTexture(fr.k).setFlipX(fr.flip).setPosition(G.x+ox,G.y).setDepth(G.y);G.st.setTexture('q_spark'+(Math.floor(time/300)%2)).setPosition(G.x+ox,G.y-40+Math.sin(t*3)*2).setDepth(9e5)}
+ // v1.03 a quarrel: the two neighbours stand arguing outside the first one's house; click them to judge
+ quarrelUpdate(time){const q=!S.visiting&&QRL.active();if(!q){if(this.qSpr){this.qSpr.forEach(o=>o.destroy());this.qSpr=null}return}
+  const A=S.people[q.a],B=S.people[q.b],h=A&&S.town.bl[A.home],d=h&&door(h);if(!d||!B)return;
+  if(!this.qSpr||this.qSpr.qid!==q.a+'_'+q.since){if(this.qSpr)this.qSpr.forEach(o=>o.destroy());const ka='v'+A.id,kb='v'+B.id;ensT(this,ka,lookO(A));ensT(this,kb,lookO(B));
+   const x=d[0]*T+16,y=d[1]*T+26;const a=this.add.image(x-11,y,'c_'+ka+'_side0').setOrigin(.5,1).setDepth(y),b=this.add.image(x+11,y,'c_'+kb+'_side0').setOrigin(.5,1).setFlipX(true).setDepth(y);
+   const t=this.add.text(x,y-54,'!!',{fontFamily:'Nunito',fontSize:'14px',fontStyle:'bold',color:'#ffdddd',stroke:'#7a1010',strokeThickness:4}).setOrigin(.5,1).setDepth(9e5).setResolution(2);
+   for(const o of[a,b,t]){o.setInteractive({useHandCursor:true});o.on('pointerdown',()=>ui.modal(QRL.html(s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]))))}
+   this.qSpr=[a,b,t];this.qSpr.qid=q.a+'_'+q.since;this.qSpr.x=x;this.qSpr.y=y}
+  const[a,b,t]=this.qSpr,sh=Math.sin(time/90)>0?1:0;a.x=this.qSpr.x-11+sh;b.x=this.qSpr.x+11-sh;t.y=this.qSpr.y-54+Math.sin(time/200)*2;t.setText(Math.floor(time/600)%2?'!!':'#@!')}
+ // v1.03 weather you can see: rain, snow or petals fall across the screen; mist lies on the water at dawn
+ // v1.03: festival fireworks over the Great Pagoda in the evenings after it is finished
+ festUpdate(time){if(S.visiting||!LM.festive()||nightF()<.25||time<(this.fwT||0))return;this.fwT=time+900+Math.random()*1400;
+  const p=blds().find(b=>b.k=='pagoda'&&!b.site);if(!p)return;
+  if(!this.fwE||!this.fwE.scene)this.fwE=this.add.particles(0,0,'b_fwdot',{speed:{min:50,max:130},lifespan:1400,gravityY:35,scale:{start:2.6,end:.4},alpha:{start:1,end:0},blendMode:'ADD',emitting:false}).setDepth(9e5);
+  const cols=[0xffd060,0xff6a4a,0x9fe0ff,0xfff2c0,0xff9ad0];this.fwE.particleTint=cols[Math.random()*cols.length|0];
+  const wv=this.cameras.main.worldView,x=(p.x+p.w/2)*T+(Math.random()-.5)*200,y=Math.max(wv.y+60,(p.y+p.h)*T-250-Math.random()*90);this.fwE.explode(44,x,y)}
+ wxUpdate(time,dt){const k=WX.tick(),cam=this.cameras.main,w=this.scale.width,h=this.scale.height;
+  if(this.wxK!==k){this.wxK=k;if(this.wxE){this.wxE.destroy();this.wxE=null}
+   const C={rain:{tex:'sp_wx_rain',cfg:{x:{min:-40,max:w+40},y:-12,speedY:{min:520,max:640},speedX:{min:-90,max:-60},lifespan:h/560*1000+200,quantity:2,frequency:22,alpha:{start:.8,end:.5}}},
+    snow:{tex:'sp_wx_snow',cfg:{x:{min:-20,max:w+20},y:-8,speedY:{min:40,max:80},speedX:{min:-25,max:25},lifespan:h/55*1000,quantity:1,frequency:70,scale:{min:.6,max:1.2},alpha:.9}},
+    petals:{tex:'sp_wx_petal',cfg:{x:{min:-20,max:w},y:-8,speedY:{min:30,max:55},speedX:{min:10,max:45},rotate:{min:0,max:360},lifespan:h/40*1000,quantity:1,frequency:420,alpha:.95}}}[k];
+   if(C&&this.textures.exists(C.tex)){this.wxE=this.add.particles(0,0,C.tex,C.cfg).setScrollFactor(0).setDepth(8.5e5)}}
+  // mist banks drift over water near the view in the early morning
+  const m=WX.mist();this.mistT=(this.mistT||0)-dt;if(!this.mists)this.mists=[];
+  if(m>0&&this.mistT<=0&&this.mists.length<7){this.mistT=1.5;const v=cam.worldView;for(let n=0;n<12;n++){const x=Math.floor((v.x+Math.random()*v.width)/T),y=Math.floor((v.y+Math.random()*v.height)/T),c=at(x,y);if(c&&isW(c)){this.mists.push(this.add.image(x*T,y*T,'sp_wx_mist').setDepth(8.4e5).setAlpha(0).setScale(1.2+Math.random()));break}}}
+  for(let i=this.mists.length-1;i>=0;i--){const o=this.mists[i];o.x+=8*dt;o.alpha+=((m>0?m*.7:0)-o.alpha)*Math.min(1,dt*.8);if(m<=0&&o.alpha<.02){o.destroy();this.mists.splice(i,1)}}}
  // v1.02: graduated disciples as people you can click and deploy: waiting at the school, guarding a building, or at your side
  discUpdate(time){const G=MAR.grads(),M=this.dSpr||(this.dSpr=new Map());const live=new Set();const home=!S.visiting;
   const wg=home&&blds().find(b=>b.k=='wuguan'&&done(b));let ri=0;const gi={};const tl=this.trail.length;let fi=0;
@@ -237,7 +267,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   // a true pause: the clock, townsfolk, animations and the hero all stop until play resumes
   const paused=!ui.speed&&!ui.modalOpen;if(paused!=!!this.paused){this.paused=paused;this.tweens.timeScale=paused?0:1;this.time.timeScale=paused?0:1;if(paused){this.pauseTx=this.add.text(0,0,'Paused  (press space or a speed button)',{fontFamily:'monospace',fontSize:'14px',color:'#fff',backgroundColor:'#2a1a10cc',padding:{x:8,y:4}}).setOrigin(.5,0).setScrollFactor(0).setDepth(1e6)}else if(this.pauseTx){this.pauseTx.destroy();this.pauseTx=null}}
   if(this.pauseTx)this.pauseTx.setPosition(this.scale.width/2,10);if(paused)return;
-  const dt=Math.min(.1,delta/1000);this.discUpdate(time);this.guestUpdate(time);this.traderUpdate(time);if(this.raid){this.raid.update(dt,time,this.hp);if(this.raid.done)this.raid=null}if(this.wild)this.wild.update(dt,time);this.nightUpdate(dt,time);if(this.caravan){this.caravan.update(dt,time);if(this.caravan.done)this.caravan=null}this.wallT=(this.wallT||0)-dt;if(this.wallT<=0){this.wallT=1.5;this.syncWalls()}this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
+  const dt=Math.min(.1,delta/1000);this.discUpdate(time);this.wxUpdate(time,dt);this.festUpdate(time);this.quarrelUpdate(time);this.guestUpdate(time);this.traderUpdate(time);if(this.raid){this.raid.update(dt,time,this.hp);if(this.raid.done)this.raid=null}if(this.wild)this.wild.update(dt,time);this.nightUpdate(dt,time);if(this.caravan){this.caravan.update(dt,time);if(this.caravan.done)this.caravan=null}this.wallT=(this.wallT||0)-dt;if(this.wallT<=0){this.wallT=1.5;this.syncWalls()}this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
   if(time>4000&&delta<20&&(this._rp=(this._rp|0)+1)%3==0&&!realmReady()){realmStart(this.textures);realmStep(3,{x:S.hero.rx??64,y:S.hero.ry??51,r:26})}
   this.paintStep(time);if(this.dirtyR){for(const e of this.dirtyR)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3);this.dirtyR=null;this.syncTrees()}if(this.treesDirty){this.treesDirty=0;this.syncTrees()}
   this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
