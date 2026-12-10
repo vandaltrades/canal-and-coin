@@ -110,8 +110,10 @@ function makeIcons(){if(!Object.keys(ICON).length){for(const k of TOOLS){let c=B
 const bIcon=k=>{makeIcons();return ICON[k]||''};
 function tools(){const tr=$('#tools');tr.style.display=ui.plan&&ui.mode=='town'?'flex':'none';if(!ui.plan)return;ui.group=ui.group||'Homes';
  makeIcons();
- const P=pop(),list=(GROUPS.find(g=>g[0]==ui.group)||GROUPS[1])[1];
- tr.innerHTML=`<div class="tgroups">${GROUPS.map(([g])=>`<button class="tg ${g==ui.group?'on':''}" data-g="${g}">${g}</button>`).join('')}</div><div class="titems">`+list.map(k=>`<button class="tool ${k==ui.tool?'on':''} ${needOf(k)&&P<needOf(k)?'lock':''}" data-k="${k}" title="${esc(B[k].n)}${B[k].d?': '+esc(B[k].d):''}"><img alt="" src="${ICON[k]}"><span>${esc(B[k].n)}</span><small>${cost(k)} cash${B[k].mat?' + '+Object.entries(B[k].mat).map(([g,n])=>n+' '+g).join(', '):''}</small>${needOf(k)&&P<needOf(k)?`<em>needs ${needOf(k)} people</em>`:''}</button>`).join('')+'</div>'}
+ // Alvin: other paths' buildings are hidden entirely, not shown locked
+ const GR=GROUPS.map(([g,l])=>[g,l.filter(k=>B[k]&&(!B[k].path||B[k].path==S.path))]).filter(g=>g[1].length);if(!GR.some(g=>g[0]==ui.group))ui.group='Homes';
+ const P=pop(),list=(GR.find(g=>g[0]==ui.group)||GR[1])[1];
+ tr.innerHTML=`<div class="tgroups">${GR.map(([g])=>`<button class="tg ${g==ui.group?'on':''}" data-g="${g}">${g}</button>`).join('')}</div><div class="titems">`+list.map(k=>`<button class="tool ${k==ui.tool?'on':''} ${needOf(k)&&P<needOf(k)?'lock':''}" data-k="${k}" title="${esc(B[k].n)}${B[k].d?': '+esc(B[k].d):''}"><img alt="" src="${ICON[k]}"><span>${esc(B[k].n)}</span><small>${cost(k)} cash${B[k].mat?' + '+Object.entries(B[k].mat).map(([g,n])=>n+' '+g).join(', '):''}</small>${needOf(k)&&P<needOf(k)?`<em>needs ${needOf(k)} people</em>`:''}</button>`).join('')+'</div>'}
 
 // ---------- side panel ----------
 function pane(){const p=$('#pane');if(!S.town)return;if(p.contains(document.activeElement)&&document.activeElement.tagName=='SELECT')return;
