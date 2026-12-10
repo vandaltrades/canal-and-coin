@@ -80,7 +80,7 @@ export function why(k,x,y){if(S.visiting)return'You can only build in your own t
  if(k=='bull'){const c=at(x,y);if(!c)return'Off the map';if(c.wild)return'The wilds must be cleared first';const b=c.bi>=0?bld(c.bi):null;if(b&&b.k=='yamen')return'You cannot tear down your own yamen';if(!b&&!c.road&&c.t!='F'&&!(c.t=='C'&&!c.grand))return'Nothing to clear';return S.coin<cost(k)?'Not enough cash':''}
  if(needOf(k)&&pop()<needOf(k))return'Needs '+needOf(k)+' people';
  if(k=='manor'&&blds().some(b=>b.k=='manor'))return'You already have a residence. Upgrade it from inside';
- for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const c=at(i,j);if(!c)return'Off the map';if(c.wild)return'The wilds must be cleared first';if(c.bi>=0)return'Something is built here';
+ for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const c=at(i,j);if(!c)return'Off the map';if(c.wild&&k!='road'&&k!='mpath')return'The wilds must be cleared first. Cut a path or road in and kill the beasts there';if(c.bi>=0)return'Something is built here';
   if(k=='mpath'){if(c.road)return'Already a path';if(c.t!='H'&&c.t!='K')return'Mountain paths are cut through hills and rock';continue}
   if(k=='road'){if(c.road)return'Already a road';if(c.t=='H'||c.t=='K')return'Too steep for a road: cut a mountain path';if(c.t=='S')return'Cannot pave the sea';if(c.t=='F')return'Clear the forest first'}
   else if(k=='canal'){if(c.road)return'There is a road here';if(c.t!='G'&&c.t!='B')return'Dig canals in open ground'}
@@ -159,12 +159,19 @@ export const builders=[];
 export function resetRuntime(){porters.length=0;builders.length=0;for(const k in gatherers)delete gatherers[k]}
 // town crew: at least a fifth of the citizens are on call as builders (Alvin), never fewer than the starting two
 export const baseCrew=()=>Math.min(60,Math.max(S.crew??2,Math.floor(pop()*.2)));
-export const crewSize=()=>baseCrew()+YM.corveeCrew()+Object.values(S.people||{}).filter(p=>p.hired=='builder').length;
+// labourers hired off the street at a premium, on top of the crew that the population supplies (Alvin)
+export const HIRE={b:{n:'builder',fee:10,wage:8},w:{n:'workshop hand',fee:8,wage:6}};
+export const streetB=()=>S.hireB||0,streetW=()=>S.hireW||0;
+export function hireStreet(k,n=1){const H=HIRE[k];if(n<0){const key=k=='b'?'hireB':'hireW';S[key]=Math.max(0,(S[key]||0)+n);if(k=='w')staffNow();return''}if(S.coin<H.fee*n)return`Hiring costs ${H.fee} cash up front`;S.coin-=H.fee*n;if(k=='b')S.hireB=(S.hireB||0)+n;else{S.hireW=(S.hireW||0)+n;staffNow()}return''}
+export const workerSupply=()=>Math.max(0,Math.floor(pop()*.65)-porterTarget()+3)+streetW()+Object.values(S.people||{}).filter(p=>p.hired=='worker').length;
+export const jobSlots=()=>blds().filter(b=>done(b)&&B[b.k].w).reduce((a,b)=>a+B[b.k].w,0);
+export function staffNow(){const j=jobSlots();S.staff=j?Math.min(1,workerSupply()/j):1;return S.staff}
+export const crewSize=()=>baseCrew()+YM.corveeCrew()+streetB()+Object.values(S.people||{}).filter(p=>p.hired=='builder').length;
 const ready=b=>{const j=b.site||b.upg;return j&&Object.keys(j.need).every(g=>(j.have[g]||0)>=j.need[g])};
 export const jobOf=b=>b.site||b.upg;
 function syncBuilders(){const want=crewSize(),d=homeDoor();if(!d)return;const hired=Object.values(S.people||{}).filter(p=>p.hired=='builder');
  while(builders.length<want)builders.push({x:d[0],y:d[1],path:[],job:null,st:'idle',i:builders.length});while(builders.length>want)builders.pop();
- {const bc=baseCrew()+YM.corveeCrew();builders.forEach((w,i)=>{w.person=i<bc?null:hired[i-bc]})}}
+ {const bc=baseCrew()+YM.corveeCrew()+streetB();builders.forEach((w,i)=>{w.person=i<bc?null:hired[i-bc]})}}
 function builderUpdate(w,dt){const spd=2.2*dt;
  if(w.job&&!S.town.bl[w.job]){w.job=null;w.st='idle';w.path=[]}
  if(w.st=='idle'){const free=blds().filter(b=>jobOf(b)&&door(b)&&builders.filter(o=>o.job==b.id).length<Math.max(3,b.w*b.h));free.sort((a,c)=>(ready(c)-ready(a))||(Math.abs(a.x-w.x)+Math.abs(a.y-w.y))-(Math.abs(c.x-w.x)+Math.abs(c.y-w.y)));
@@ -192,7 +199,7 @@ export function update(dt){if(!S.town)return;const staff=S.staff??1;syncBuilders
 
 // ---------- the monthly reckoning ----------
 export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:0,trade:0,up:0,trib:0,imp:0,towns:0,sold:{}};const P=pop();
- const jobs=blds().filter(b=>done(b)&&B[b.k].w).reduce((a,b)=>a+B[b.k].w,0);const workers=Math.max(0,Math.floor(P*.65)-porterTarget()+3);S.staff=jobs?Math.min(1,workers/jobs):1;
+ staffNow();
  // houses eat and grow
  let refugees=S.refugees||0;
  for(const h of blds()){if(h.k!='house'||h.site)continue;const cx=h.x,cy=h.y;const road=!!door(h);const mk=cover(cx,cy,['market']);const st=cover(cx,cy,['yamen','warehouse','yard'],8);const tm=cover(cx,cy,['temple','academy']);
@@ -210,7 +217,7 @@ export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:
  if(S.imp&&count('port')){const n=4*count('port'),pr=S.price.arom*.7;if(S.coin>n*pr&&addGood('arom',n))rep.imp=n*pr}
  for(const g of GOODS)S.price[g]=Math.max(BASE[g]*.5,Math.min(BASE[g]*1.8,S.price[g]+(BASE[g]-S.price[g])*.1+BASE[g]*(Math.random()-.5)*.1));
  for(const b of blds())if(done(b)&&B[b.k].w)rep.up+=(B[b.k].kind=='service'?3:1)*(1+S.infl);
- rep.up+=porters.length*(S.porterPay?.3:.15)+Object.values(S.people||{}).filter(p=>p.hired=='builder').length*3+(S.crew??2)*2+Math.max(0,baseCrew()-(S.crew??2))*.5+S.party.yamen*.3+S.party.merc*1.2+S.party.army*.6;
+ rep.up+=porters.length*(S.porterPay?.3:.15)+Object.values(S.people||{}).filter(p=>p.hired).length*4+streetB()*HIRE.b.wage+streetW()*HIRE.w.wage+(S.crew??2)*2+Math.max(0,baseCrew()-(S.crew??2))*.5+S.party.yamen*.3+S.party.merc*1.2+S.party.army*.6;
  for(const c of S.town.t)if(c.stump){c.stump--;if(c.stump<=0){c.t='F';c.stump=0;bus.emit('ground',{trees:1})}}
  S.traded+=rep.trade;S.coin+=rep.tax+rep.com+rep.trade-rep.up-rep.imp;S.rep_last=rep;
  if(S.feeCut>0)S.feeCut--;if(S.truce>0)S.truce--;

@@ -120,7 +120,8 @@ export default class TownScene extends Phaser.Scene{
   if(b.inv)Object.entries(b.inv).forEach(([g,n],j)=>{for(let i=0;i<Math.min(3,n);i++)icon(g,bx+1+j*12,by-13-i*4)});
   if(st)Object.entries(st).filter(([,n])=>n>0).forEach(([g,n],j)=>{for(let i=0;i<Math.min(3,n);i++)icon(g,bx+2+(j%4)*12,by-15-Math.floor(j/4)*12-i*3)})}
  // ---------- walking ----------
- walkable(x,y,fx,fy){const c=at(x,y);if(!c||c.wild)return false;if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.bi);if(!B[b.k].enter||b.site)return false;const f=at(fx,fy);const dx=b.x+Math.floor(b.w/2),dy=b.y+b.h-1;if(!f||f.bi!=b.id)return x==dx&&y==dy&&fy==y+1}
+ walkable(x,y,fx,fy){const c=at(x,y);if(!c)return false;// the wilds can be entered to hunt; only hills and rock need a cut path
+if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.bi);if(!B[b.k].enter||b.site)return false;const f=at(fx,fy);const dx=b.x+Math.floor(b.w/2),dy=b.y+b.h-1;if(!f||f.bi!=b.id)return x==dx&&y==dy&&fy==y+1}
   const f=at(fx,fy);if(f&&f.bi>=0&&c.bi!=f.bi&&B[bld(f.bi).k].enter){const b=bld(f.bi);if(!(fx==b.x+Math.floor(b.w/2)&&fy==b.y+b.h-1&&y==fy+1))return false}
   if(c.road)return true;return!(isW(c)||c.t=='S')}
  pathTo(tx,ty){const sx=Math.floor(this.hp.x/T),sy=Math.floor((this.hp.y-4)/T);const prev=new Map(),key=(x,y)=>y*W+x;const q=[[sx,sy]];prev.set(key(sx,sy),null);
@@ -161,11 +162,11 @@ export default class TownScene extends Phaser.Scene{
  up(p){const ds=this.dragStart;this.dragStart=null;this.painting=null;if(!ds||ds.moved||ui.modalOpen)return;if(ui.tool){if(p.button==2)ui.setTool(null);return}
   const w=this.cameras.main.getWorldPoint(p.x,p.y),who=this.life&&this.life.at(w.x,w.y);if(who){this.talkTo(who);return}
   const t=this.tile(p),c=at(t.x,t.y);if(!c)return;
-  if(c.wild){const z=ZONES.find(z=>z.id==c.wild);ui.show({type:'zone',z});return}
+  if(c.wild){const z=ZONES.find(z=>z.id==c.wild);if(z)ui.show({type:'zone',z})}
   if(c.rare){const hx=Math.floor(this.hp.x/T),hy=Math.floor((this.hp.y-4)/T);if(Math.max(Math.abs(hx-t.x),Math.abs(hy-t.y))>1){ui.toast(`${GN[c.rare.g]} glints up there. Cut a mountain path to reach it.`);return}
    if(this.digging)return;this.digDo(t,c,hx,hy);return}
   if(c.bi>=0){const b=bld(c.bi);ui.show({type:'building',id:b.id});if(BIG[b.k]&&!b.site){const dx=b.x+Math.floor(b.w/2),dy=b.y+b.h;const path=this.pathTo(dx,dy);if(path){this.hpath=path.concat([[dx,dy-1],[dx,dy-2]].filter(([x,y])=>at(x,y)&&at(x,y).bi==b.id))}}return}
-  const path=this.pathTo(t.x,t.y);if(path){this.hpath=path;this.cameras.main.startFollow(this.heroC,true,.15,.15)}ui.show({type:'tile',x:t.x,y:t.y})}
+  const path=this.pathTo(t.x,t.y);if(path){this.hpath=path;this.cameras.main.startFollow(this.heroC,true,.15,.15)}else if(c.wild)ui.toast('Cut a mountain path up into the hills to reach the beasts.');if(!c.wild)ui.show({type:'tile',x:t.x,y:t.y})}
  // walk up to a villager and speak with them
  talkTo(f){const open=()=>{f.talking=1;f.lx=this.hp.x-f.x;f.ly=this.hp.y-f.y;this.lastMv=[f.x-this.hp.x,f.y-this.hp.y];ui.talk(f.person,()=>{f.talking=0;f.wait=1})};
   if(Math.hypot(f.x-this.hp.x,f.y-this.hp.y)<44){open();return}f.talking=1;const tx=Math.floor(f.x/T),ty=Math.floor((f.y-4)/T);const path=this.pathTo(tx,ty);if(path){this.hpath=path.slice(0,-1);if(!this.hpath.length){open();return}this.onArrive=open;this.cameras.main.startFollow(this.heroC,true,.12,.12)}else{f.talking=0;ui.toast('You cannot reach them from here')}}

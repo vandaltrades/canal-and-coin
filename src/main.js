@@ -60,7 +60,7 @@ import * as SH from './shipping.js';window.SH=SH;bus.on('monthHome',SH.collect);
 import * as EXM from './exam.js';window.EX=EXM;
 import * as FTM from './fortress.js';window.FT=FTM;bus.on('month',FTM.monthly);
 import {growTown} from './town.js';
-import * as VEN from './venture.js';window.VE=VEN;import * as PAM from './pacts.js';window.PA=PAM;bus.on('month',VEN.monthly);
+import * as VEN from './venture.js';window.VE=VEN;import * as PAM from './pacts.js';window.PA=PAM;import * as FXM from './fightfx.js';window.FX=FXM;bus.on('month',VEN.monthly);
 bus.on('leaveTown',()=>{if(S.deal)S.deal.left=1});
 import * as CRM from './crafts.js';window.CR=CRM;
 import * as HEM from './heirs.js';window.HE=HEM;bus.on('month',HEM.monthly);

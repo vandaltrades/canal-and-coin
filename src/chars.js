@@ -108,15 +108,22 @@ WU_LOOKS.forEach((o,i)=>{PEOPLE['hero_wu'+i]=chibi(o)});
 export const heroKey=S=>S.path=='wu'?'hero_wu'+Math.max(0,Math.min(4,S.rank||0)):'hero_'+S.path;
 PEOPLE.hero_fu=chibi({robe:'#7a5a3a',beizi:'#a8823a',len:'knee',hat:'soft',purse:1,abacus:1,belt:1,legs:'#3a2a20'});// merchant: soft-tailed cap, purse, abacus
 PEOPLE.soldier=chibi({robe:'#a8352a',len:'knee',hat:'helm',weapon:'spear',armor:1,legs:'#4a2a20'});
+PEOPLE.soldier_nw=chibi(Object.assign({robe:'#a8352a',len:'knee',hat:'helm',weapon:'spear',armor:1,legs:'#4a2a20'},{weapon:null}));// hands free: the weapon is drawn separately while striking
 PEOPLE.escort=chibi({robe:'#c8a040',len:'short',hat:'band',weapon:'saber',skin:1,belt:1,legs:'#3a2a20'});
+PEOPLE.escort_nw=chibi(Object.assign({robe:'#c8a040',len:'short',hat:'band',weapon:'saber',skin:1,belt:1,legs:'#3a2a20'},{weapon:null}));// hands free: the weapon is drawn separately while striking
 PEOPLE.bandit=chibi({robe:'#3a3a3a',len:'short',hat:'band',weapon:'saber',skin:2,legs:'#2a2020',belt:1});
+PEOPLE.bandit_nw=chibi(Object.assign({robe:'#3a3a3a',len:'short',hat:'band',weapon:'saber',skin:2,legs:'#2a2020',belt:1},{weapon:null}));// hands free: the weapon is drawn separately while striking
 // the Jin (Jurchen): shaved crowns and braids, left-lapelled robes trimmed with fur; the heavy horse in iron lamellar
 PEOPLE.jinrider=chibi({robe:'#3a3a44',len:'knee',style:'jurchen',hat:'jinhelm',weapon:'saber',armor:'iron',lapel:'left',skin:1,belt:1,legs:'#2a2420',boots:'#1d140e',beard:'mustache'});
+PEOPLE.jinrider_nw=chibi(Object.assign({robe:'#3a3a44',len:'knee',style:'jurchen',hat:'jinhelm',weapon:'saber',armor:'iron',lapel:'left',skin:1,belt:1,legs:'#2a2420',boots:'#1d140e',beard:'mustache'},{weapon:null}));// hands free: the weapon is drawn separately while striking
 PEOPLE.jinchief=chibi({robe:'#6a2a2a',len:'long',style:'jurchen',hat:'fur',armor:'gold',lapel:'left',fur:'#c8b088',skin:1,belt:1,legs:'#2a2420',boots:'#1d140e',beard:'full'});
 // the Western Xia (Tangut): tufa hair with a fringe, white felt hats, light horsemen and crossbowmen
 PEOPLE.xiarider=chibi({robe:'#e4dccb',trim:'#a8352a',len:'knee',style:'tangut',hat:'felt',weapon:'saber',armor:'leather',lapel:'left',skin:1,belt:1,beltc:'#a8352a',legs:'#5a3a22',boots:'#3a2418'});
+PEOPLE.xiarider_nw=chibi(Object.assign({robe:'#e4dccb',trim:'#a8352a',len:'knee',style:'tangut',hat:'felt',weapon:'saber',armor:'leather',lapel:'left',skin:1,belt:1,beltc:'#a8352a',legs:'#5a3a22',boots:'#3a2418'},{weapon:null}));// hands free: the weapon is drawn separately while striking
 PEOPLE.xiafoot=chibi({robe:'#8a6a48',trim:'#e4dccb',len:'short',style:'tangut',weapon:'spear',lapel:'left',skin:2,belt:1,legs:'#4a3020',boots:'#3a2418'});
+PEOPLE.xiafoot_nw=chibi(Object.assign({robe:'#8a6a48',trim:'#e4dccb',len:'short',style:'tangut',weapon:'spear',lapel:'left',skin:2,belt:1,legs:'#4a3020',boots:'#3a2418'},{weapon:null}));// hands free: the weapon is drawn separately while striking
 PEOPLE.jinfoot=chibi({robe:'#4a4a44',len:'knee',style:'jurchen',weapon:'spear',lapel:'left',fur:'#a88a68',skin:1,belt:1,boots:'#1d140e'});
+PEOPLE.jinfoot_nw=chibi(Object.assign({robe:'#4a4a44',len:'knee',style:'jurchen',weapon:'spear',lapel:'left',fur:'#a88a68',skin:1,belt:1,boots:'#1d140e'},{weapon:null}));// hands free: the weapon is drawn separately while striking
 PEOPLE.woodcutter=chibi({robe:'#6b4430',len:'short',hat:'band',skin:1,belt:1,legs:'#3a2a20'});
 PEOPLE.builder0=chibi({robe:'#8a6a4a',len:'short',hat:'band',tool:'hammer',belt:1,legs:'#3a2a20',beard:'mustache'});PEOPLE.builder1=chibi({robe:'#6a7a8a',len:'short',hat:'bamboo',tool:'hammer',belt:1,skin:1,legs:'#3a3a3a'});
 PEOPLE.farmhand=chibi({robe:'#7a8a5a',len:'short',hat:'bamboo',skin:1,belt:1,legs:'#3a2a20'});PEOPLE.butcher=chibi({robe:'#e4dccb',len:'short',hat:'band',skin:1,belt:1,legs:'#4a3020',beard:'mustache'});PEOPLE.hunter=chibi({robe:'#5a6a3a',len:'short',hat:'band',skin:1,belt:1,legs:'#3a2a20'});
