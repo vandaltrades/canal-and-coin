@@ -286,4 +286,7 @@ BIG.manor3=hall('manor3',5,4,{roof:ROOF.dark,floor:'#7a4a30',fur:(d,W,H,dx)=>{ru
 BIG.manor=BIG.manor1;
 BLD.yard=mk(64,72,d=>{const{r,p}=d;r(1,10,62,61,'#c9b48a');d.X.globalAlpha=1;for(let x=1;x<64;x+=6)p(x,40+(x%5),'#b8a274');for(let x=0;x<64;x+=4){r(x,4,2,8,'#8a5a32');p(x,4,'#a5703f')}r(0,8,64,1,'#6b4430');r(0,10,2,60,'#8a5a32');r(62,10,2,60,'#8a5a32')},1);
 
+// a good's name with its little picture, for lists in the side panel and dialogs
+const GIC={};export function gIcon(g){if(GIC[g]!=null)return GIC[g];const c=ITEM[g];return GIC[g]=c?c.toDataURL():''}
+export function gName(g,name){const u=gIcon(g);return u?`<span class="gi"><img src="${u}" alt="">${name}</span>`:name}
 export{T,OUT,SP,BLD,ITEM,WALK,ROBES,BIG,seasonOf,mk,rnd,GP};

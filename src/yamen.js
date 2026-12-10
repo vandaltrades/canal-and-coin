@@ -36,19 +36,22 @@ const CASES=[
 // later cases are harder: a lying witness, a suspect with powerful kin, a superior demanding a quick verdict,
 // or evidence too thin to read at first look
 const TWISTS=['conflict','influential','pressure','murky'];
-export function newCase(){if(S.visiting)return;const g=R(now()*13+(S.seed||3));const c=CASES[Math.floor(g()*CASES.length)];
+// only a scholar who has risen to county magistrate sits in judgement and runs the yamen's duties (Alvin)
+export const can=()=>S.path=='wen'&&(S.rank||0)>=1;
+export function lockWhy(){return S.path=='wen'?'Court cases and yamen duties are for the magistrate. Pass the palace examination and rise to county magistrate to take them on.':S.path=='wu'?'Cases and civil duties belong to the civil magistrate, not a military officer. Your yamen still hires and trains soldiers.':'A merchant has no standing in the magistrate\'s court. The yamen still stores goods and hires soldiers.'}
+export function newCase(){if(S.visiting||!can())return;const g=R(now()*13+(S.seed||3));const c=CASES[Math.floor(g()*CASES.length)];
  const n=S.cases||0;const tw=n<1?null:TWISTS[Math.floor(g()*TWISTS.length)];const inn=[0,1,2].filter(i=>i!=c.culprit);
  S.case={k:CASES.indexOf(c),names:c.roles.map(()=>name(g)),seen:[false,false,false],at:now(),tw,dec:inn[Math.floor(g()*2)],kin:g()<.5?c.culprit:inn[0],due:tw=='pressure'?now()+1:null,deep:[false,false,false],conf:false};
  if(tw=='influential'){const f=FA.of(FA.homeId()).find(x=>x.type=='clan'||x.type=='guild');S.case.fac=f?f.n:'the great families';S.case.lead=f?f.leader:'an elder'}}
 export const caseOf=()=>S.case?CASES[S.case.k]:null;
-export function examine(i){const c=S.case;if(!c||c.seen[i])return'';if(c.tw=='pressure'&&c.seen.some(x=>x))return'There is no time: the superior prefecture wants a verdict now. You can only look into one suspect.';
+export function examine(i){if(!can())return lockWhy();const c=S.case;if(!c||c.seen[i])return'';if(c.tw=='pressure'&&c.seen.some(x=>x))return'There is no time: the superior prefecture wants a verdict now. You can only look into one suspect.';
  if(S.coin<30)return'Sending runners costs 30.';S.coin-=30;c.seen[i]=true;return c.tw=='murky'?'Your runners come back with little that is certain.':'Your runners report back.'}
-export function deep(i){const c=S.case;if(!c||c.deep[i])return'';if(S.coin<60)return'A careful inquiry costs 60.';S.coin-=60;c.deep[i]=true;return'Your best clerk spends days on it and comes back sure.'}
-export function confront(){const c=S.case;if(!c||c.conf)return'';if(S.coin<50)return'Bringing the witness before the court costs 50.';S.coin-=50;c.conf=true;return'You set the witness against the evidence in open court.'}
-export function bribe(){const c=S.case,C=caseOf();if(!c||c.tw!='influential')return'';S.coin+=150;S.case=null;S.cases=(S.cases||0)+1;S.rep.court=Math.max(0,S.rep.court-3);S.rep.people=Math.max(0,(S.rep.people||50)-4);S.happy=Math.max(0,S.happy-3);log(`Case dropped: ${C.t}. A gift of 150 cash from ${c.fac} changed hands. People talk.`);return`You accept a "gift" of 150 cash and release ${c.names[c.kin]}. The plaintiffs leave the yamen in silence.`}
+export function deep(i){if(!can())return lockWhy();const c=S.case;if(!c||c.deep[i])return'';if(S.coin<60)return'A careful inquiry costs 60.';S.coin-=60;c.deep[i]=true;return'Your best clerk spends days on it and comes back sure.'}
+export function confront(){if(!can())return lockWhy();const c=S.case;if(!c||c.conf)return'';if(S.coin<50)return'Bringing the witness before the court costs 50.';S.coin-=50;c.conf=true;return'You set the witness against the evidence in open court.'}
+export function bribe(){if(!can())return lockWhy();const c=S.case,C=caseOf();if(!c||c.tw!='influential')return'';S.coin+=150;S.case=null;S.cases=(S.cases||0)+1;S.rep.court=Math.max(0,S.rep.court-3);S.rep.people=Math.max(0,(S.rep.people||50)-4);S.happy=Math.max(0,S.happy-3);log(`Case dropped: ${C.t}. A gift of 150 cash from ${c.fac} changed hands. People talk.`);return`You accept a "gift" of 150 cash and release ${c.names[c.kin]}. The plaintiffs leave the yamen in silence.`}
 // what a suspect's clue reads like, given the twist
 export function clue(i){const c=S.case,C=caseOf();if(!c.seen[i])return null;if(c.tw=='murky'&&!c.deep[i])return'The trail is muddy: neighbours contradict each other and nothing is certain.';return C.key[i]}
-export function judge(i){const c=S.case,C=caseOf();if(!c)return'';const ok=i==C.culprit;S.case=null;S.cases=(S.cases||0)+1;let extra='';
+export function judge(i){if(!can())return lockWhy();const c=S.case,C=caseOf();if(!c)return'';const ok=i==C.culprit;S.case=null;S.cases=(S.cases||0)+1;let extra='';
  if(c.tw=='influential'&&i==c.kin){const f=FA.of(FA.homeId()).find(x=>x.n==c.fac);if(f)f.att=Math.max(0,f.att-15);extra=` ${c.fac} will not forget that you sentenced one of their own.`}
  if(ok){const inf=S.path=='wen'?4:2;S.inf=(S.inf||0)+inf;S.happy=Math.min(100,S.happy+4);S.rep.court=Math.min(100,S.rep.court+2+(c.tw?2:0));S.rep.people=Math.min(100,(S.rep.people||50)+3+(c.tw=='influential'&&i==c.kin?3:0));S.judged=(S.judged||0)+1;log(`Case closed: ${C.t}. ${c.names[i]} confesses. The town praises your judgement.`);return`${c.names[i]} breaks down and confesses. The lane cheers your judgement. Influence +${inf}, court favour +${2+(c.tw?2:0)}: the record of a just magistrate is noted at court.${extra}`}
  S.happy=Math.max(0,S.happy-6);S.rep.people=Math.max(0,(S.rep.people||50)-4);log(`Case closed badly: ${C.t}. ${c.names[i]} was sentenced, but whispers say the wrong one.`);return`${c.names[i]} is flogged and sentenced. Within a week the town whispers that you punished the wrong one.`}
@@ -60,13 +63,13 @@ export const DUTIES={
  bounty:{n:'Post a bounty on bandits',d:'200 cash. Bandit raids are far less likely for six months.',ok:()=>S.coin>=200&&!(S.bounty>=now()),do:()=>{S.coin-=200;S.bounty=now()+6;const g=FA.of(FA.homeId()).find(f=>f.type=='gang');g.att-=10;return'Notices go up on every gate. Hunters and escort men start bringing in heads.'}},
  memorial:{n:'Send a memorial to the throne',d:'10 influence and 100 cash. Court favour rises. Once a season.',ok:()=>S.inf>=10&&S.coin>=100&&!(S.memo>=now()),do:()=>{S.inf-=10;S.coin-=100;S.memo=now()+3;S.rep.court=Math.min(100,S.rep.court+6);return'Your memorial on river works and coastal defence is read at court. The ministers note your name.'}},
  census:{n:'Run the census and land survey',d:'Once a year. Brings in back taxes, but people dislike the counting.',ok:()=>!(S.census>=S.y),do:()=>{S.census=S.y;const t=Math.round(pop()*2.5);S.coin+=t;S.happy=Math.max(0,S.happy-2);const ck=FA.of(FA.homeId()).find(f=>f.type=='clerks');ck.att=Math.min(100,ck.att+5);return`Clerks walk every field and count every household. ${t} cash in back taxes comes in.`}}};
-export function duty(k){const D=DUTIES[k];if(!D||!D.ok())return'Not possible right now.';return D.do()}
+export function duty(k){if(!can())return lockWhy();const D=DUTIES[k];if(!D||!D.ok())return'Not possible right now.';return D.do()}
 export const corveeCrew=()=>S.corvee>=now()?3:0;
 export const raidMult=()=>S.bounty>=now()?.3:1;
-export function monthly(){const c=S.case;if(c&&c.due&&now()>c.due){S.case=null;S.cases=(S.cases||0)+1;S.rep.court=Math.max(0,S.rep.court-4);log(`The superior prefecture took the case of ${caseOf()?caseOf().t.toLowerCase():'the plaintiffs'} out of your hands. Court favour falls.`)}
+export function monthly(){if(!can()){S.case=null;return}const c=S.case;if(c&&c.due&&now()>c.due){S.case=null;S.cases=(S.cases||0)+1;S.rep.court=Math.max(0,S.rep.court-4);log(`The superior prefecture took the case of ${caseOf()?caseOf().t.toLowerCase():'the plaintiffs'} out of your hands. Court favour falls.`)}
  if(!S.case&&Math.random()<.5)newCase()}
 
-export function html(esc,row){let h='';const C=caseOf();
+export function html(esc,row){if(!can())return`<h3>The court</h3><p class="hint">${esc(lockWhy())}</p>`;let h='';const C=caseOf();
  h+='<h3>The court</h3>';
  if(C){const c=S.case;const fn=i=>esc(c.names[i].split(' ')[0]);let tw='';
   if(c.tw=='conflict')tw=`<p class="bad">A witness swears he saw ${esc(c.names[c.dec])} near the place that night.</p>`;

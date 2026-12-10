@@ -5,6 +5,7 @@
 import {S,bus} from './state.js';
 import {total,takeGood,addGood,blds,door,roadPath} from './town.js';
 import {B,GN} from './data.js';
+import {gName} from './art.js';
 export const PER=20,SHOULDER=0;// goods travel only in carts, never on the hero
 export function carts(){if(S.carts==null)S.carts=2+(S.path=='fu'?1:0)+Math.min(2,S.rank||0);return S.carts}
 export const cargoOf=()=>Object.values(S.cargo||{}).reduce((a,b)=>a+b,0);
@@ -21,7 +22,7 @@ export function cartTex(add){const c=document.createElement('canvas');c.width=40
 // clicking a cart that follows you: what it carries, with unload and keep-for-trade choices
 export function cartHTML(){const c=Object.entries(S.cargo||{}).filter(([,n])=>n>0);const tl=S.tradeLoad||{};const home=!S.visiting;
  return`<h2>Your carts</h2><p>${carts()} carts, ${cargoOf()} of ${carts()*PER} loads used.</p>`+(c.length?'<table class="ld">'+c.map(([g,n])=>{const kept=Math.min(tl[g]||0,n)>0;const deal=S.deal&&!S.deal.done&&S.deal.g==g;
-  return`<tr><td>${GN[g]}</td><td>${n}</td><td>${deal?'<i>promised to a buyer</i>':home?`<button class="mini" data-cu="g:${g}">Unload</button><button class="mini ${kept?'on':''}" data-cu="k:${g}">${kept?'Kept for trade':'Keep for trade'}</button>`:''}</td></tr>`}).join('')+'</table>':'<p>The carts are empty.</p>')
+  return`<tr><td>${gName(g,GN[g])}</td><td>${n}</td><td>${deal?'<i>promised to a buyer</i>':home?`<button class="mini" data-cu="g:${g}">Unload</button><button class="mini ${kept?'on':''}" data-cu="k:${g}">${kept?'Kept for trade':'Keep for trade'}</button>`:''}</td></tr>`}).join('')+'</table>':'<p>The carts are empty.</p>')
  +(home&&c.length?'<p><button class="btn" data-cu="all">Unload everything at the nearest store</button></p>':!home?'<p class="hint">Sell cargo at the market of a town where you hold a trade contract. At home the carts can unload into your stores.</p>':'')+'<p><button class="btn" data-close>Close</button></p>'}
 export class Train{
  constructor(sc){this.sc=sc;this.trail=[];this.mem=[]}

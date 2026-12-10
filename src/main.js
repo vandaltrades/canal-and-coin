@@ -32,7 +32,7 @@ import RealmScene from './scenes/RealmScene.js';
 
 class Boot extends Phaser.Scene{constructor(){super('boot')}
  create(){const add=(k,c)=>{if(!this.textures.exists(k))this.textures.addCanvas(k,c)};
-  sparkle().forEach((c,i)=>add('q_spark'+i,c));leadTex(add);TR.ruinTex(add);raidTextures(add);wildTextures(add);signTextures(add);CT.cartTex(add);FTM.tex(add);for(const k in SP)add('sp_'+k,SP[k]);for(const k in BLD)add('b_'+k,BLD[k]);for(const k in ITEM)add('i_'+k,ITEM[k]);for(const k in WALK)add('w_'+k,WALK[k]);for(const k in BIG){add('big_'+k+'_in',BIG[k].inner);add('big_'+k+'_roof',BIG[k].roof)}
+  sparkle().forEach((c,i)=>add('q_spark'+i,c));leadTex(add);TR.ruinTex(add);OPM.tex(add);raidTextures(add);wildTextures(add);signTextures(add);CT.cartTex(add);FTM.tex(add);for(const k in SP)add('sp_'+k,SP[k]);for(const k in BLD)add('b_'+k,BLD[k]);for(const k in ITEM)add('i_'+k,ITEM[k]);for(const k in WALK)add('w_'+k,WALK[k]);for(const k in BIG){add('big_'+k+'_in',BIG[k].inner);add('big_'+k+'_roof',BIG[k].roof)}
   for(const n in PEOPLE)for(const f in PEOPLE[n])add('c_'+n+'_'+f,PEOPLE[n][f]);for(const k in PROPS)add('pr_'+k,PROPS[k]);for(const k in LIFE)add('l_'+k,LIFE[k]);add('water',waterTex(false));
   genRealm();this.scene.launch('clock');bus.emit('booted')}}
 class Clock extends Phaser.Scene{constructor(){super('clock')}
@@ -60,7 +60,7 @@ import * as SH from './shipping.js';window.SH=SH;bus.on('monthHome',SH.collect);
 import * as EXM from './exam.js';window.EX=EXM;
 import * as FTM from './fortress.js';window.FT=FTM;bus.on('month',FTM.monthly);
 import {growTown} from './town.js';
-import * as VEN from './venture.js';window.VE=VEN;import * as PAM from './pacts.js';window.PA=PAM;import * as FXM from './fightfx.js';window.FX=FXM;bus.on('month',VEN.monthly);
+import * as VEN from './venture.js';window.VE=VEN;import * as PAM from './pacts.js';window.PA=PAM;import * as FXM from './fightfx.js';window.FX=FXM;import * as OPM from './outposts.js';window.OP=OPM;bus.on('monthHome',OPM.monthly);bus.on('month',VEN.monthly);
 bus.on('leaveTown',()=>{if(S.deal)S.deal.left=1});
 import * as CRM from './crafts.js';window.CR=CRM;
 import * as HEM from './heirs.js';window.HE=HEM;bus.on('month',HEM.monthly);

@@ -72,20 +72,20 @@ export function heroTown(){const c=rat(Math.round(S.hero.rx),Math.round(S.hero.r
 export const dayCost=(x,y)=>{const c=rat(x,y);if(!c)return 1;if(c.road||c.t=='T')return .5;if(c.t=='F'||c.t=='H'||c.t=='m')return 2;return 1};
 export const pathDays=p=>Math.ceil(p.reduce((a,[x,y])=>a+dayCost(x,y),0));
 export function walk(dt){if(!hero.path.length)return 0;const c=rat(S.hero.rx,S.hero.ry);const spd=(c&&c.road?5:3)*dt;const[tx,ty]=hero.path[0];const days=spd*dayCost(tx,ty);hero.k+=spd;hero.dir=tx<S.hero.rx?-1:tx>S.hero.rx?1:hero.dir;
- if(hero.k>=1){hero.k=0;S.hero.rx=tx;S.hero.ry=ty;hero.path.shift();const n=rat(tx,ty);const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==tx&&l.y==ty);if(ld){hero.path=[];bus.emit('lead',ld)}else if(n.lair){hero.path=[];bus.emit('lair',LAIRS.find(l=>l.id==n.lair))}else if(n.fort){hero.path=[];bus.emit('fort')}else if(n.ruin&&!hero.path.length){bus.emit('ruin',n.ruin)}else if(n.town&&!hero.path.length){bus.emit('arrive',TOWNS.find(t=>t.id==n.town))}}return days}
+ if(hero.k>=1){hero.k=0;S.hero.rx=tx;S.hero.ry=ty;hero.path.shift();const n=rat(tx,ty);const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==tx&&l.y==ty);if(ld){hero.path=[];bus.emit('lead',ld)}else if(n.lair){hero.path=[];bus.emit('lair',LAIRS.find(l=>l.id==n.lair))}else if(n.fort){hero.path=[];bus.emit('fort')}else if(n.site&&!hero.path.length){bus.emit('site',n.site-1)}else if(n.ruin&&!hero.path.length){bus.emit('ruin',n.ruin)}else if(n.town&&!hero.path.length){bus.emit('arrive',TOWNS.find(t=>t.id==n.town))}}return days}
 export function heroPos(){if(!hero.path.length)return[S.hero.rx,S.hero.ry];const[tx,ty]=hero.path[0];return[S.hero.rx+(tx-S.hero.rx)*hero.k,S.hero.ry+(ty-S.hero.ry)*hero.k]}
 
 // roaming dangers: Jin riders in the north, bandits on the roads, beasts near the wilds
 export const bands=[];let spawnT=0,graceT=0;
 export function grace(t=6){graceT=t}
 export function bandsUpdate(dt){spawnT-=dt;graceT-=dt;if(spawnT<=0){spawnT=3;
-  const wantJin=S.jin>35?Math.min(4,1+Math.floor((S.jin-35)/20)):0,wantB=S.truce>0?0:S.rep.outlaw<30?3:2,wantA=2;
-  const n=k=>bands.filter(b=>b.k==k).length;const spot=f=>{for(let i=0;i<50;i++){const x=Math.floor(Math.random()*RW),y=Math.floor(Math.random()*RH);if(passable(x,y)&&!rat(x,y).town&&f(x,y)&&Math.hypot(x-S.hero.rx,y-S.hero.ry)>8)return[x,y]}return null};
+  const wantJin=S.jin>35?Math.min(4,1+Math.floor((S.jin-35)/20)):0,wantB=S.truce>0?0:S.rep.outlaw<30?3:2,wantA=8;
+  const n=k=>bands.filter(b=>b.k==k).length,nA=()=>bands.filter(b=>['wolf','tiger','boar','bear'].includes(b.k)).length;const spot=f=>{for(let i=0;i<50;i++){const x=Math.floor(Math.random()*RW),y=Math.floor(Math.random()*RH);if(passable(x,y)&&!rat(x,y).town&&f(x,y)&&Math.hypot(x-S.hero.rx,y-S.hero.ry)>8)return[x,y]}return null};
   if(n('jin')<wantJin){const s=spot((x,y)=>y<6);if(s)bands.push({k:'jin',x:s[0],y:s[1],tx:s[0],ty:s[1],t:0,str:50+S.inv*25+(S.y-1120)*5,area:y=>y<(S.jin>70?24:12)})}
   if(n('xia')<2){const s=spot((x,y)=>x<24&&y>14&&y<34&&!rat(x,y).realm);if(s)bands.push({k:'xia',x:s[0],y:s[1],tx:s[0],ty:s[1],t:0,str:40+(S.y-1120)*4,area:(y,x)=>x<26&&y>12&&y<36})}
   if(n('bandit')<wantB+openLairs()){// bandits haunt the roads under the mountains and around camps nobody has broken
    const s=spot((x,y)=>y>12&&!rat(x,y).realm&&nearHills(x,y)&&(rat(x,y).road||Math.random()<.4));if(s){const cx=s[0],cy=s[1];bands.push({k:'bandit',x:cx,y:cy,tx:cx,ty:cy,t:0,cx,cy,str:20+Math.floor(Math.random()*25)+(S.y-1120)*3,area:(y,x)=>y>12&&Math.hypot(x-cx,y-cy)<6})}}
-  if(n('wolf')+n('tiger')<wantA){const s=spot((x,y)=>{const c=rat(x,y);return !c.realm&&(c.t=='F'||c.t=='H'||c.t=='m')});if(s)bands.push({k:Math.random()<.5?'wolf':'tiger',x:s[0],y:s[1],tx:s[0],ty:s[1],t:0,str:15+Math.floor(Math.random()*20),area:y=>y>6})}}
+  if(nA()<wantA){const s=spot((x,y)=>{const c=rat(x,y);return !c.realm&&(c.t=='F'||c.t=='H'||c.t=='m')});if(s){const r=Math.random(),k=r<.35?'wolf':r<.55?'tiger':r<.75?'boar':'bear';const cx=s[0],cy=s[1];bands.push({k,x:cx,y:cy,tx:cx,ty:cy,t:0,pack:k=='wolf'?3:k=='boar'?2:1,str:{wolf:18,tiger:30,boar:14,bear:28}[k]+Math.floor(Math.random()*14),area:(y,x)=>y>6&&Math.hypot(x-cx,y-cy)<7})}}}
  const[hx,hy]=heroPos();
  for(const b of bands){b.t+=dt*(b.k=='jin'||b.k=='xia'?1.6:1.1);if(b.t>=1){b.t=0;b.x=b.tx;b.y=b.ty;let opts=[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy])=>passable(b.x+dx,b.y+dy)&&!rat(b.x+dx,b.y+dy).town&&b.area(b.y+dy,b.x+dx));
    const chase=Math.hypot(hx-b.x,hy-b.y)<6&&b.k!='wolf';if(chase&&opts.length){opts.sort((p,q)=>Math.hypot(b.x+p[0]-hx,b.y+p[1]-hy)-Math.hypot(b.x+q[0]-hx,b.y+q[1]-hy));opts=[opts[0]]}
@@ -95,7 +95,7 @@ const nearHills=(x,y)=>{for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const
 const openLairs=()=>Math.min(3,Math.floor(LAIRS.filter(L=>!(S.lairs||{})[L.id]).length/2));
 export const bandList=()=>bands;
 export function removeBand(b){const i=bands.indexOf(b);if(i>=0)bands.splice(i,1);graceT=4}
-export const ENEMY={jin:'Jin riders',xia:'Western Xia raiders',bandit:'Bandits',wolf:'A wolf pack',tiger:'A man-eating tiger'};
+export const ENEMY={jin:'Jin riders',xia:'Western Xia raiders',bandit:'Bandits',wolf:'A wolf pack',tiger:'A man-eating tiger',boar:'Wild boars',bear:'A moon bear'};
 
 // trade and deeds in towns
 export function priceAt(tw,g){let m=1;if(tw.pro&&tw.pro.includes(g))m=.6;else if(tw.dem&&tw.dem.includes(g))m=1.6;else if(tw.cap)m=1.25;if(S.tips&&S.tips[tw.id+':'+g]>=S.y*12+S.m)m*=1.7;if(S.slump&&S.slump[tw.id+':'+g]>=S.y*12+S.m)m*=.7;m*=MK.mult(tw.id,g)*FA.priceMult(tw.id);return Math.max(1,Math.round(BASE[g]*m*(1+.12*Math.sin(tnow()/2+tw.x))*(1+(50-S.rep.merch)/300)))}
