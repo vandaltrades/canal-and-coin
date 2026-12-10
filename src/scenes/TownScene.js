@@ -236,7 +236,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
     const h=v.rise.height,pr=Math.max(.02,j.prog);v.rise.setCrop(0,h*(1-pr),v.rise.width,h*pr);v.rise.setAlpha(b.upg?1:.95);if(b.upg&&v.img)v.img.setAlpha(1-pr)}
    else if(v.rise){v.rise.destroy();v.rise=null;if(v.img)v.img.setAlpha(1)}
    // a gold priority pennant bobs over a building you put first
-   if(b.prio&&!S.visiting){if(!v.star){v.star=this.add.text(0,0,'\u2605',{fontFamily:'serif',fontSize:'18px',color:'#ffd24a',stroke:'#5a2a08',strokeThickness:4}).setOrigin(.5,1).setDepth(9e5-1)}const top=b.site?(b.y+b.h)*T-(v.rise?Math.max(30,v.rise.height*Math.max(.02,b.site.prog))+4:34):v.img?v.img.getBounds().top+2:b.y*T;v.star.setPosition((b.x+b.w/2)*T,top-4+Math.sin(time/300)*3).setVisible(true)}
+   if(b.prio&&!S.visiting){const mark=j?'\u2605':'\u2691';if(v.star&&v.star.text!=mark){v.star.destroy();v.star=null}if(!v.star){v.star=this.add.text(0,0,mark,{fontFamily:'serif',fontSize:j?'18px':'13px',color:'#ffd24a',stroke:'#5a2a08',strokeThickness:4}).setOrigin(.5,1).setDepth(9e5-1)}const top=b.site?(b.y+b.h)*T-(v.rise?Math.max(30,v.rise.height*Math.max(.02,b.site.prog))+4:34):v.img?v.img.getBounds().top+2:b.y*T;v.star.setPosition((b.x+b.w/2)*T,top-4+Math.sin(time/300)*3).setVisible(true)}
    else if(v.star){v.star.destroy();v.star=null}}
   // builders, porters and gatherers belong to your own town only
   const BL=S.visiting?[]:builders,PO=S.visiting?[]:porters,GA=S.visiting?{}:gatherers;
