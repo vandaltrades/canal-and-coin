@@ -106,7 +106,7 @@ export function why(k,x,y){if(S.visiting)return'You can only build in your own t
  if(k=='paddy'||k=='clay'||k=='wharf'||k=='lotus'){if(!adjT(fake,isW))return'Must touch a river or canal'}
  if(k=='saltw'||k=='port'){if(!adjT(fake,c=>c.t=='S'))return'Must touch the sea'}
  if(k=='fishery'&&!adjT(fake,c=>isW(c)||c.t=='S'))return'Must touch a river, canal or the sea';if(k=='boatyard'&&!adjT(fake,c=>isW(c)||c.t=='S'))return'A boatyard must touch a river, canal or the sea';
- if(k=='mine'&&!oreBeside(fake))return'Must touch an ore vein (glinting rock)';
+ if(k=='mine'&&!oreBeside(fake)&&!adjT(fake,c=>(c.t=='H'||c.t=='K')&&!c.wild))return'Must touch a hill, rocky ground or an ore vein';// Alvin: placed like a quarry; no vein means it digs stone
  if(k=='quarry'&&!adjT(fake,c=>(c.t=='H'||c.t=='K')&&!c.wild))return'Must touch a hill or rocky ground';
  const price=k=='road'&&isW(at(x,y))?Math.round(12*(1+S.infl)):cost(k);if(S.coin<price)return'Not enough cash ('+price+')';return''}
 export function place(k,x,y){const e=why(k,x,y);if(e)return e;const c=at(x,y);
@@ -114,7 +114,7 @@ export function place(k,x,y){const e=why(k,x,y);if(e)return e;const c=at(x,y);
  if(k=='canal'){c.t='C';S.coin-=cost(k);bus.emit('ground',{x,y});return''}
  if(k=='mpath'){S.coin-=cost(k);takeGood('stone',1);c.road=1;c.mpath=1;bus.emit('ground',{x,y});return''}
  if(k=='road'){S.coin-=isW(c)?Math.round(12*(1+S.infl)):cost(k);c.road=1;bus.emit('ground',{x,y});return''}
- S.coin-=cost(k);const nb=add(k,x,y);if(k=='mine')nb.ore=oreBeside({x,y,w:nb.w,h:nb.h});return''}
+ S.coin-=cost(k);const nb=add(k,x,y);if(k=='mine')nb.ore=oreBeside({x,y,w:nb.w,h:nb.h})||'stone';return''}
 
 // ---------- roads and paths ----------
 export function roadPath(a,b){if(!a||!b)return null;const key=(x,y)=>y*W+x,prev=new Int32Array(W*H).fill(-2);const q=[key(a[0],a[1])];prev[q[0]]=-1;const goal=key(b[0],b[1]);

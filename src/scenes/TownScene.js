@@ -156,8 +156,18 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   const nf=Math.min(4,Math.ceil((S.party.yamen+S.party.biaoju+S.party.merc+S.party.army)/10));this.follow.forEach((f,i)=>{const p=this.trail[this.trail.length-3-i*3];f.setVisible(i<nf&&!!p);if(p){f.setPosition(Math.round(p[0]),Math.round(p[1])).setDepth(p[1]);{const q=this.trail[this.trail.length-2-i*3]||p;const fr=face('soldier',q[0]-p[0],q[1]-p[1],moving,this.time.now+i*70);f.setTexture(fr.k).setFlipX(fr.flip)}}});
   // inside a hall?
   const c=at(tx,ty);const inside=c&&c.bi>=0&&BIG[bld(c.bi).k]?bld(c.bi):null;if((inside&&inside.id)!=(this.inside&&this.inside.id)){this.inside=inside;bus.emit('inside',inside)}
-  for(const id in this.vis){const v=this.vis[id];if(v.roof){const want=this.inside&&this.inside.id==id?.12:1;v.roof.alpha+=(want-v.roof.alpha)*Math.min(1,dt*8);v.inner.alpha=Math.min(1,(1-v.roof.alpha)/.8);for(let i=0;v['in'+i];i++)v['in'+i].alpha=v.inner.alpha;v.pile.alpha=v.inner.alpha}}
+  for(const id in this.vis){const v=this.vis[id];if(v.roof){const want=this.inside&&this.inside.id==id?.12:1;v.roof.alpha+=(want-v.roof.alpha)*Math.min(1,dt*8);v.inner.alpha=Math.min(1,(1-v.roof.alpha)/.8);for(let i=0;v['in'+i];i++)v['in'+i].alpha=v.inner.alpha;v.pile.alpha=v.inner.alpha;if(v.inner.alpha>.05)this.hallLife(id,v,this.time.now);else for(const q in v)if(q.startsWith('nt'))v[q].setAlpha(0)}}
   if(!this.leaving&&(tx<=0||ty<=0||tx>=W-1||ty>=H-1)){this.leaving=1;this.time.delayedCall(1,()=>bus.emit('leaveTown'))}}
+ // people inside halls come alive when you look in (Alvin): soldiers drill with the spear, disciples spar in pairs,
+ // the singing girls of the courtesan house stroll between the guests and sing
+ hallLife(id,v,time){const b=S.town.bl[id];if(!b)return;const L=INFOLK[b.k];if(!L||!['garrison','wuguan','qinglou'].includes(b.k))return;const W=b.w*T,H=b.h*T;
+  L.forEach(([k,fx,fy],i)=>{const im=v['in'+i];if(!im)return;const bx=b.x*T+Math.min(fx,W-10),by=b.y*T+Math.min(fy,H-4);let x=bx,y=by,fr;
+   if(b.k=='garrison'){const ph=(time/520+i*.37)%1,lunge=ph<.3;const kk=k.replace('_nw','');fr=lunge?{k:'c_'+kk+'_nw_sidei',flip:false}:face(k,1,0,ph>.55&&ph<.8,time);x=bx+(lunge?4:0)}
+   else if(b.k=='wuguan'&&k!='master'){const dir=i%2?-1:1;const ph=Math.sin(time/380+Math.floor(i/2)*1.3);x=bx+dir*Math.round(ph*5);fr=face(k,dir,0,Math.abs(ph)<.7,time+i*90)}
+   else if(b.k=='qinglou'&&k.startsWith('singer')&&i!=1){const a=time/2600+i*1.9,rx=Math.min(30,W/4),ry=Math.min(16,H/6);x=b.x*T+W/2+Math.cos(a)*rx+(i-1)*6;y=b.y*T+H*.55+Math.sin(a)*ry;fr=face(k,-Math.sin(a),Math.cos(a),true,time+i*70)}
+   else{fr=face(k,1,1,false,time);if(b.k=='qinglou'&&k.startsWith('singer')){const n=v['nt'+i]||(v['nt'+i]=this.add.text(0,0,'♪',{fontFamily:'serif',fontSize:'10px',color:'#f4d27a',stroke:'#5a2a1a',strokeThickness:2}).setOrigin(.5,1).setResolution(3));const t=(time/1400+i*.3)%1;n.setPosition(bx+6+t*8,by-46-t*14).setAlpha(v.inner.alpha*(1-t)).setDepth(by+50)}}
+   if(b.k=='qinglou'&&k.startsWith('singer')&&i!=1){const n=v['nt'+i]||(v['nt'+i]=this.add.text(0,0,'♫',{fontFamily:'serif',fontSize:'9px',color:'#ffd8e0',stroke:'#5a2a1a',strokeThickness:2}).setOrigin(.5,1).setResolution(3));const t=(time/1700+i*.45)%1;n.setPosition(x+4+t*6,y-48-t*12).setAlpha(v.inner.alpha*(1-t)*.9).setDepth(y+50)}
+   if(this.textures.exists(fr.k))im.setTexture(fr.k).setFlipX(fr.flip);im.setPosition(Math.round(x),Math.round(y)).setDepth(y)})}
  // ---------- input ----------
  tile(p){const w=this.cameras.main.getWorldPoint(p.x,p.y);return{x:Math.floor(w.x/T),y:Math.floor(w.y/T)}}
  down(p){if(ui.modalOpen)return;this.dragStart={x:p.x,y:p.y,sx:this.cameras.main.scrollX,sy:this.cameras.main.scrollY,moved:0};const t=this.tile(p);

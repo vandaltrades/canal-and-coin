@@ -13,6 +13,7 @@ import * as TF from '../traffic.js';
 import * as FT from '../fortress.js';
 import * as OP from '../outposts.js';
 import * as TR from '../ruins.js';
+import * as WAR from '../war.js';
 
 export default class RealmScene extends Phaser.Scene{
  constructor(){super('realm')}
@@ -25,10 +26,10 @@ export default class RealmScene extends Phaser.Scene{
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
   this.input.on('pointerdown',p=>{this.ds={x:p.x,y:p.y,sx:this.cameras.main.scrollX,sy:this.cameras.main.scrollY,m:0}});
   this.input.on('pointermove',p=>{const w=this.cameras.main.getWorldPoint(p.x,p.y),x=Math.floor(w.x/T),y=Math.floor(w.y/T),c=rat(x,y);
-   let name='';if(c){const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==x&&l.y==y);if(ld)name=ld.title;else if(c.ruin){const r=TR.ruinAt(x,y);name=r.n+(TR.explored(r.id)?' (emptied)':TR.maps().includes(r.id)?' (you have the map)':' (no map)')}else if(c.town)name=TOWNS.find(t=>t.id==c.town).n;else if(c.lair&&!S.lairs[c.lair])name=LAIRS.find(l=>l.id==c.lair).n;else name=blockedWhy(x,y)}this.label.setVisible(!!name).setText(name).setPosition(x*T,y*T-16);
+   let name='';if(c){const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==x&&l.y==y);if(ld)name=ld.title;else if(c.ruin){const r=TR.ruinAt(x,y);name=r.n+(TR.explored(r.id)?' (emptied)':TR.maps().includes(r.id)?' (you have the map)':' (no map)')}else if(c.town)name=TOWNS.find(t=>t.id==c.town).n;else if(c.ecity){const e=WAR.ec(c.ecity),st=WAR.state(e.id);name=e.n+(st.held?' (your holding)':' ('+WAR.ONAME[WAR.owner(e)]+')')}else if(c.lair&&!S.lairs[c.lair])name=LAIRS.find(l=>l.id==c.lair).n;else name=blockedWhy(x,y)}this.label.setVisible(!!name).setText(name).setPosition(x*T,y*T-16);
    if(p.isDown&&this.ds){const dx=p.x-this.ds.x,dy=p.y-this.ds.y;if(Math.abs(dx)+Math.abs(dy)>6){this.ds.m=1;this.cameras.main.stopFollow();this.cameras.main.setScroll(this.ds.sx-dx/this.cameras.main.zoom,this.ds.sy-dy/this.cameras.main.zoom)}}});
   this.input.on('pointerup',p=>{const ds=this.ds;this.ds=null;if(!ds||ds.m||ui.modalOpen)return;const w=this.cameras.main.getWorldPoint(p.x,p.y);let x=Math.floor(w.x/T),y=Math.floor(w.y/T);const c=rat(x,y);if(!c)return;
-   if(c.town){const tw=TOWNS.find(t=>t.id==c.town);x=tw.x;y=tw.y+1}const path=realmPath([S.hero.rx,S.hero.ry],[x,y]);if(path){hero.path=path;hero.k=0;if(path.length>3)ui.toast('About '+pathDays(path)+' days on the road');this.dest.setPosition(x*T,y*T).setVisible(true);this.cameras.main.startFollow(this.heroC,true,.12,.12)}else ui.toast(blockedWhy(x,y)||'No way there from here')});
+   if(c.town){const tw=TOWNS.find(t=>t.id==c.town);x=tw.x;y=tw.y+1}else if(c.ecity){const e=WAR.ec(c.ecity);x=e.x;y=e.y+1}const path=realmPath([S.hero.rx,S.hero.ry],[x,y]);if(path){hero.path=path;hero.k=0;if(path.length>3)ui.toast('About '+pathDays(path)+' days on the road');this.dest.setPosition(x*T,y*T).setVisible(true);this.cameras.main.startFollow(this.heroC,true,.12,.12)}else ui.toast(blockedWhy(x,y)||'No way there from here')});
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
   const offs=[bus.on('month',()=>{if(this.season!=seasonOf(S.m))this.redraw()}),bus.on('lairCleared',()=>this.redraw()),bus.on('realmChanged',()=>this.redraw()),bus.on('leads',()=>{for(const r of TR.RUINS)if(this.over['r'+r.id])this.over['r'+r.id].setAlpha(TR.explored(r.id)?.55:1)})];this.events.once('shutdown',()=>offs.forEach(f=>f&&f()));
   bus.emit('scene','realm')}
@@ -42,6 +43,11 @@ export default class RealmScene extends Phaser.Scene{
   for(const r of TR.ruinTiles()){this.over['r'+r.id]=this.add.image(r.x*T+16,(r.y+1)*T,'sp_ruin').setOrigin(.5,1).setDepth((r.y+1)*T).setAlpha(TR.explored(r.id)?.55:1)}
   {const fp=FT.place();if(fp&&!FT.fort().gone){this.over.fort=this.add.image(fp[0]*T+16,(fp[1]+1)*T,'sp_fort').setOrigin(.5,1).setDepth((fp[1]+1)*T);const off=bus.on('fortGone',()=>{this.over.fort&&this.over.fort.destroy()});this.events.once('shutdown',off)}}
   OP.place();OP.draw(this,T,this.over);
+  // enemy cities of the Xia and the north (Alvin): tinted by owner, our flag once held, darkened while in ruins
+  for(const e of WAR.ECITIES){for(let y=e.y;y<e.y+2;y++)for(let x=e.x;x<e.x+2;x++){const c=rat(x,y);if(c)c.ecity=e.id}const st=WAR.state(e.id),o=WAR.owner(e);
+   const im=this.add.image(e.x*T,(e.y+2)*T,e.str>400?'sp_c_kaifeng':'sp_c_town').setOrigin(0,1).setDepth((e.y+2)*T);if(!st.held)im.setTint(st.sacked&&S.y*12+S.m-st.sacked<24?0x7a6a60:o=='xia'?0xf0d8b0:0xc0c8d8);this.over['e'+e.id]=im;
+   this.over['ef'+e.id]=this.add.image(e.x*T+50,e.y*T-6,'sp_flag').setOrigin(0,1).setDepth((e.y+2)*T+1).setTint(st.held?0xffffff:o=='xia'?0xe8e0c8:0x3a3a44);
+   this.over['en'+e.id]=this.add.text(e.x*T+32,(e.y+2)*T+2,e.n,{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:st.held?'#d8f0c0':'#f4c0b0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,0).setDepth(9e5).setResolution(3)}
   for(const L of LAIRS){if(S.lairs[L.id])continue;this.over['l'+L.id]=this.add.image(L.x*T,(L.y+1)*T,L.k=='bandit'?'sp_lair_b':'sp_lair_t').setOrigin(0,1).setDepth((L.y+1)*T)}}
  update(time,delta){if(this.dead)return;if(!ui.speed&&!ui.modalOpen)return;const dt=Math.min(.1,delta/1000);if(realmStep(25))realmFlush();this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
   const k=this.keys;if(!hero.path.length&&!ui.modalOpen){const mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(mx||my){const nx=S.hero.rx+(mx||0),ny=S.hero.ry+(mx?0:my);if(passable(nx,ny)||(rat(nx,ny)&&rat(nx,ny).lair)){hero.path=[[nx,ny]];hero.k=0;this.cameras.main.startFollow(this.heroC,true,.12,.12)}}}

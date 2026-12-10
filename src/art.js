@@ -267,7 +267,7 @@ BIG.yamen=hall('yamen',5,4,{roof:ROOF.dark,fur:(d,W,H,dx)=>{const{r,p,ci}=d;r(dx
   ci(18,40,7,'#6b4430');ci(18,40,6,'#b8342a');ci(18,40,4,'#d8564a');r(12,47,2,8,'#5a3d22');r(23,47,2,8,'#5a3d22');for(let x=W-26;x<W-8;x+=4){r(x,26,1,22,'#6b4430');p(x,25,'#c8ccd0')}r(W-28,46,22,2,'#5a3d22');
   r(10,H-26,16,10,'#8a5a32');r(10,H-26,16,2,'#a5703f')}});
 // people inside halls are full-size townsfolk placed by the town scene: [kind, x, feet y] relative to the hall
-export const INFOLK={jiulou:[['vendor',20,32],['folk1',40,52],['folk5',80,52],['folk2',30,82]],qinglou:[['singer',40,30],['singer',96,34],['folk0',24,60],['folk4',70,62]],yamen:[['soldier',60,64],['soldier',100,64]],teahouse:[['vendor',18,32],['folk0',14,50],['folk4',44,78],['folk6',54,48],['folk3',86,78]]};
+export const INFOLK={garrison:[['soldier',46,58],['soldier',70,58],['soldier',94,58],['soldier_nw',58,104],['soldier_nw',82,104],['escort',112,52]],wuguan:[['disciple',50,66],['disciple2',78,66],['disciple',50,100],['disciple2',78,100],['master',100,40]],jiulou:[['vendor',20,32],['folk1',40,52],['folk5',80,52],['folk2',30,82]],qinglou:[['singer',50,60],['singer2',40,30],['singer3',80,74],['folk0',24,60],['folk4',100,62]],yamen:[['soldier',60,64],['soldier',100,64]],teahouse:[['vendor',18,32],['folk0',14,50],['folk4',44,78],['folk6',54,48],['folk3',86,78]]};
 BIG.teahouse=hall('teahouse',4,4,{roof:ROOF.grey,floor:'#9a7048',fur:(d,W,H,dx)=>{const{r,p}=d;for(const[x,y]of[[12,32],[54,32],[12,62],[58,64]]){r(x-2,y+3,4,4,'#6b4430');r(x+20,y+3,4,4,'#6b4430');r(x,y,22,10,'#8a5a32');r(x,y,22,2,'#a5703f');r(x+8,y+2,5,4,'#e8e0cc');p(x+13,y+3,'#e8e0cc');p(x+3,y+3,'#8fc0a6');p(x+17,y+4,'#8fc0a6')}
   r(W-30,24,26,8,'#6b4430');r(W-30,24,26,2,'#8a5a32');for(let x=W-28;x<W-8;x+=6){r(x,20,4,4,'#8a5a32');p(x+1,19,'#c2412d')}r(6,24,22,6,'#8a2420');r(22,18,4,3,'#e0a63a');
   }});
@@ -281,6 +281,24 @@ BIG.den=hall('den',4,4,{roof:ROOF.dark,floor:'#7a5038',fur:(d,W,H,dx)=>{const{r,
  for(const[x,y]of[[20,64],[44,66],[66,62]]){ci(x,y,6,'#8a5a32');ci(x,y,5,'#a5703f');ci(x,y,3,'#3a2a1a');p(x-1,y,'#6a4a20');p(x+1,y-1,'#3a3a20')}r(4,24,10,8,'#c2412d');r(W-14,24,10,8,'#c2412d')}});
 BIG.warehouse=hall('warehouse',4,4,{roof:ROOF.grey,floor:'#8a7a5a',fur:(d,W,H,dx)=>{const{r}=d;for(const y of[26,50,74]){r(6,y,W-12,3,'#6b4430');r(6,y,W-12,1,'#8a5a32')}}});
 BIG.escort=hall('escort',4,4,{roof:ROOF.grey,floor:'#9a8a6a',sign:(d,W,HT)=>{const{r}=d;r(W-4,4,2,30,'#5a3d22');r(W-14,6,10,12,'#e0a63a');r(W-12,9,6,1,'#c2412d');r(W-12,12,6,1,'#c2412d')},fur:(d,W,H,dx)=>{const{r,p}=d;r(30,4,12,14,'#e0a63a');r(33,7,6,1,'#c2412d');r(33,10,6,1,'#c2412d');r(33,13,6,1,'#c2412d');for(let x=8;x<28;x+=4){r(x,24,1,26,'#6b4430');p(x,23,'#c8ccd0')}r(6,48,24,2,'#5a3d22');r(W-24,34,4,22,'#8a5a32');r(W-30,38,16,3,'#8a5a32');r(W-26,30,8,6,'#d8c38a');r(36,56,24,10,'#8a5a32');r(36,56,24,2,'#a5703f');r(40,58,8,5,'#efe6c8');d.X.drawImage(WALK.sold0,62,40)}});
+// the garrison: a drill hall with weapon racks, armour stands, a war drum, banners and a straw archery butt (Alvin)
+const spearRack=(d,x,y,n)=>{const{r,p}=d;r(x,y+22,n*4+4,3,'#5a3d22');r(x,y+4,n*4+4,2,'#5a3d22');for(let i=0;i<n;i++){r(x+2+i*4,y,1,26,'#8a5a32');r(x+1+i*4,y-3,3,3,'#c8ccd0');p(x+2+i*4,y-4,'#e8ecf0');p(x+2+i*4,y+2,'#c2412d')}};
+const armourStand=(d,x,y)=>{const{r,p}=d;r(x+5,y+8,2,16,'#5a3d22');r(x+1,y+22,10,2,'#5a3d22');r(x,y+6,12,12,'#6a5a48');for(let j=0;j<12;j+=2)r(x,y+6+j,12,1,'#8a7a62');r(x+3,y+9,6,5,'#c8b060');p(x+5,y+10,'#e8d890');r(x+2,y,8,6,'#4a4a50');r(x+1,y+5,10,1,'#3a3a40');p(x+5,y-1,'#c2412d')};
+const drumF=(d,x,y)=>{const{r,ci}=d;r(x-2,y+8,2,12,'#5a3d22');r(x+20,y+8,2,12,'#5a3d22');ci(x+10,y+8,10,'#8a2420');ci(x+10,y+8,8,'#d8c8a0');ci(x+10,y+8,3,'#c2a878');r(x,y+17,20,2,'#5a3d22')};
+const butt=(d,x,y)=>{const{ci,r}=d;r(x+7,y+18,2,8,'#5a3d22');ci(x+8,y+10,9,'#c8b070');ci(x+8,y+10,7,'#f1e6c8');ci(x+8,y+10,5,'#c2412d');ci(x+8,y+10,3,'#f1e6c8');ci(x+8,y+10,1,'#1d1d1d')};
+const bannerF=(d,x,y,c)=>{const{r,p}=d;r(x,y,1,30,'#5a3d22');r(x+1,y+1,9,14,c);r(x+1,y+15,3,3,c);r(x+7,y+15,3,3,c);r(x+3,y+4,5,1,'#f4d27a');r(x+5,y+4,1,7,'#f4d27a');r(x+3,y+8,5,1,'#f4d27a')};
+BIG.garrison=hall('garrison',4,4,{roof:ROOF.dark,floor:'#a8916a',sign:(d,W,HT)=>{const{r}=d;r(W-6,2,2,34,'#5a3d22');r(W-16,4,10,14,'#b8342a');r(W-14,7,6,1,'#f4d27a');r(W-12,7,1,8,'#f4d27a')},fur:(d,W,H,dx)=>{const{r,p}=d;
+ for(let y=26;y<H-6;y+=6)for(let x=(y%12?3:0);x<W;x+=9)p(x,y,'#8e7a58');// packed earth of the drill floor
+ spearRack(d,8,30,5);spearRack(d,8,64,4);armourStand(d,W-40,28);armourStand(d,W-24,28);drumF(d,W/2-10,24);butt(d,W-26,62);bannerF(d,34,2,'#b8342a');bannerF(d,W-44,2,'#3b5590');
+ r(36,H-34,26,12,'#6b4430');r(36,H-34,26,2,'#8a5a32');r(39,H-32,14,7,'#e8dcb8');r(41,H-30,10,1,'#7a9a6a');r(44,H-31,1,5,'#4f8ab8')}});
+// the martial hall: a sparring floor, a wooden dummy, sand bags, a rack of staves and sabres and the school's plaque
+BIG.wuguan=hall('wuguan',4,4,{roof:ROOF.grey,floor:'#9a7048',sign:(d,W,HT)=>{const{r}=d;r(W-6,2,2,34,'#5a3d22');r(W-16,4,10,14,'#1d1d1d');r(W-14,7,6,1,'#e0a63a');r(W-14,11,6,1,'#e0a63a')},fur:(d,W,H,dx)=>{const{r,p,ci}=d;
+ r(dx-26,2,52,12,'#1d1d1d');r(dx-25,3,50,10,'#2a1a10');for(let x=dx-20;x<dx+20;x+=10){r(x,5,6,6,'#e0a63a');p(x+2,7,'#2a1a10')}
+ r(26,36,W-52,48,'#c8a878');r(26,36,W-52,2,'#e0c898');r(28,38,W-56,44,'#d8b888');for(let x=30;x<W-30;x+=12)r(x,38,1,44,'#c0a070');// sparring mat
+ {const x=10,y=30;r(x+4,y,6,30,'#6b4430');r(x+5,y,2,30,'#8a5a32');r(x,y+6,14,2,'#5a3d22');r(x,y+14,14,2,'#5a3d22');r(x+8,y+22,8,2,'#5a3d22');r(x+2,y+30,10,2,'#3a2a1a')}// wooden dummy
+ for(const x of[W-22,W-12]){r(x+3,22,1,8,'#3a2a1a');r(x,30,8,14,'#a88a5a');r(x,30,8,2,'#c8a878');p(x+4,36,'#8a6a40')}// sand bags
+ for(let i=0;i<5;i++){r(12+i*4,H-40,1,24,i%2?'#8a5a32':'#c8ccd0');p(12+i*4,H-41,i%2?'#a5703f':'#e8ecf0')}r(10,H-30,22,2,'#5a3d22');r(10,H-18,22,2,'#5a3d22');
+ ci(W-20,H-26,6,'#6b4430');ci(W-20,H-26,5,'#3a5a3a');for(const[a,b]of[[-2,-1],[1,1],[2,-2]])p(W-20+a,H-26+b,'#d8c8a0')}});
 // your own residence, three grades: a modest house, a tiled courtyard home, a grand mansion with garden
 const bedF=(d,x,y,c)=>{const{r}=d;r(x,y,26,16,'#6b4430');r(x+1,y+1,24,12,c);r(x+1,y+1,24,3,'#efe3c0');r(x+2,y+4,9,4,'#f4ecd0')};
 const tableF=(d,x,y)=>{const{r,p}=d;r(x,y,20,10,'#8a5a32');r(x,y,20,2,'#a5703f');r(x+2,y+10,2,4,'#5a3d22');r(x+16,y+10,2,4,'#5a3d22');p(x+6,y+3,'#e8e0cc');p(x+12,y+3,'#8fc0a6');r(x-6,y+4,4,4,'#6b4430');r(x+22,y+4,4,4,'#6b4430')};

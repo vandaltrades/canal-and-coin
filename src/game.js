@@ -15,6 +15,7 @@ import * as YM from './yamen.js';
 import * as TRP from './troops.js';
 import * as CT from './carts.js';
 import * as AU from './audio.js';
+import {PRIV_STR,drilled} from './war.js';
 
 export function newGame(path,land){reset({v:4,crew:2,path,rank:0,coin:path=='fu'?1200:800,happy:60,tax:.1,infl:0,inf:0,jin:10,inv:0,towns:[],m:2,y:1120,price:{...BASE},
  exp:{tea:true,silk:true,porcelain:true,salt:true,wine:true},keep:10,imp:false,notes:0,log:[],goals:{},made:{},rep:{people:50,court:50,merch:50,outlaw:30},
@@ -22,10 +23,10 @@ export function newGame(path,land){reset({v:4,crew:2,path,rank:0,coin:path=='fu'
  newTown(land);log('You arrive in Qingshui as a '+PATHS[path].n.toLowerCase()+' and its new prefect. The Jurchen Jin are rising beyond the Liao.');log('The land here: '+landName(S.town.land)+'. '+LANDS[S.town.land.a].d);save()}
 
 export const tnow=()=>S.y*12+S.m;
-export function strength(){const P=S.party;return Math.round(relicStr()*(1+lv('valor')*.1)*((S.path=='wu'?25:10)+(S.hero.bonus||0)+eqPow()+P.yamen+P.biaoju*2+P.merc*3+P.army*2+(S.wuguan&&S.wuguan.post?S.wuguan.post.army*3:0)+horseStrength()+captainStr()+famStr()+famMil()+facStr()+TRP.str()))}
+export function strength(){const P=S.party;return Math.round(relicStr()*(1+lv('valor')*.1)*((S.path=='wu'?25:10)+(S.hero.bonus||0)+eqPow()+P.yamen+P.biaoju*2+P.merc*3+P.army*2+(S.wuguan&&S.wuguan.post?S.wuguan.post.army*3:0)+horseStrength()+captainStr()+famStr()+famMil()+facStr()+TRP.str()+(P.priv||0)*PRIV_STR)*(drilled()?1.05:1))}
 // a plain account of where your strength comes from, for battle reports
-export function strengthParts(){const P=S.party;const L=[['You',(S.path=='wu'?25:10)+(S.hero.bonus||0)],['Your weapon',eqPow()],['Yamen soldiers',P.yamen],['Biaoju escorts',P.biaoju*2],['Mercenaries',P.merc*3],['Army',P.army*2],['School disciples',S.wuguan&&S.wuguan.post?S.wuguan.post.army*3:0],['Horses',horseStrength()],['Captains and kin',captainStr()+famStr()+famMil()],['Allied factions',facStr()],['Trained troops',TRP.str()]].filter(x=>x[1]>0);
- const m=relicStr()*(1+lv('valor')*.1);return{L,m}}
+export function strengthParts(){const P=S.party;const L=[['You',(S.path=='wu'?25:10)+(S.hero.bonus||0)],['Your weapon',eqPow()],['Yamen soldiers',P.yamen],['Biaoju escorts',P.biaoju*2],['Mercenaries',P.merc*3],['Army',P.army*2],['School disciples',S.wuguan&&S.wuguan.post?S.wuguan.post.army*3:0],['Horses',horseStrength()],['Captains and kin',captainStr()+famStr()+famMil()],['Allied factions',facStr()],['Trained troops',TRP.str()],['Household retainers',(P.priv||0)*PRIV_STR]].filter(x=>x[1]>0);
+ const m=relicStr()*(1+lv('valor')*.1)*(drilled()?1.05:1);return{L,m}}
 function explain(en,you,es,p,roll,win){const sp=strengthParts();let t=`<div class="why"><b>Why:</b> the odds were <b>${Math.round(p*100)}%</b> in your favour`;
  t+=win?(p<.4?', so this was a lucky day: their line broke before yours did.':p<.6?', an even fight that went your way.':', and the stronger side won.'):(p>.6?', but luck turned against you.':'.');
  t+=`<br>Your strength: ${sp.L.map(([n,v])=>`${n} ${Math.round(v)}`).join(', ')}${sp.m>1.01?`, times ${sp.m.toFixed(2)} for valour and relics`:''}.`;
@@ -40,7 +41,7 @@ export function cargoUsed(){return Object.values(S.cargo).reduce((a,v)=>a+v,0)}
 
 // battles: auto-resolved for now, losses spread across the party
 // Jin and Xia fight from the saddle: their horsemen count for more unless you field horses of your own
-export function cavalryEdge(en){return en&&(en.k=='jin'||en.k=='xia')?1.35-Math.min(.3,horseStrength()/150):1}
+export function cavalryEdge(en){return en&&(en.k=='jin'||en.k=='xia'||en.k=='liao')?1.35-Math.min(.3,horseStrength()/150):1}
 // ---------- expeditions: choose how to go in, then the fight resolves ----------
 // Troops have roles: yamen soldiers hold the line (fewer losses), biaoju escorts know the roads and scout for free
 // (and fight bandits well), mercenaries hit hard in a quick strike but take a share of the spoils and desert after
@@ -51,19 +52,19 @@ export const PLANS={
  safe:{n:'Go in strong',d:'Hire local militia and guides for this fight. Much safer and fewer losses, but it costs cash and they take a share.'}};
 export function planStats(en,plan='fast'){const P=S.party;const base=strength();const es=Math.round(en.str*cavalryEdge(en));
  const freeScout=P.biaoju>0||S.path=='wu';let you=base,lossMul=1,lootMul=1,cost=0,days=0;
- if(en.k=='bandit')you+=P.biaoju*.4;if(en.k=='jin'||en.k=='xia')you+=P.army*.5;you+=TRP.edge(en,plan);
+ if(en.k=='bandit')you+=P.biaoju*.4;if(en.k=='jin'||en.k=='xia'||en.k=='liao')you+=P.army*.5;you+=TRP.edge(en,plan);
  if(plan=='scout'){you*=1.12;lossMul=.7;days=7;cost=freeScout?0:40}
  else if(plan=='fast'){you=you*.92+P.merc*1.2+horseStrength()*.5;lossMul=1.25;lootMul=1.35}
  else if(plan=='safe'){cost=Math.round(60+en.str*1.2);you*=1.3;lossMul=.5;lootMul=.8}
- lossMul*=Math.max(.55,1-P.yamen/(P.yamen+P.merc+P.biaoju+P.army+10)*.5);lossMul*=TRP.armourCut(P.yamen+P.merc+P.biaoju+P.army);
+ lossMul*=Math.max(.55,1-P.yamen/(P.yamen+P.merc+P.biaoju+P.army+(P.priv||0)+10)*.5);lossMul*=TRP.armourCut(P.yamen+P.merc+P.biaoju+P.army+(P.priv||0));
  you=Math.round(you);const p=Math.max(.05,Math.min(.95,.5+(you-es)/(2*Math.max(you,es))));
- const lossFrac=Math.min(.5,es/(you*3))*lossMul;const men=P.yamen+P.biaoju+P.merc+P.army;
+ const lossFrac=Math.min(.5,es/(you*3))*lossMul;const men=P.yamen+P.biaoju+P.merc+P.army+(P.priv||0);
  return{you,es,p,lossMul,lootMul,cost,days,lossEst:Math.round(men*lossFrac),loot:Math.round((en.loot||30+en.str)*lootMul*(P.merc?.8:1)),freeScout}}
 export function fight(en,plan='fast'){const st=planStats(en,plan);if(st.cost){if(S.coin<st.cost)return{win:false,text:'You cannot pay for that plan.',why:'',noop:1};S.coin-=st.cost}
  if(st.days)S.mt=(S.mt||0)+MONTH_S*st.days/30;
  const{you,es,p}=st;const roll=Math.random();const win=roll<p;const P=S.party;
- const lossFrac=win?Math.min(.5,es/(you*3))*st.lossMul:.45*Math.min(1,st.lossMul+.3);const L={};let lost=0;const NM={yamen:'yamen soldiers',biaoju:'biaoju escorts',merc:'mercenaries',army:'soldiers of the army',archer:'archers',spear:'spearmen',xbow:'crossbowmen',cav:'cavalry'};
- for(const k of['biaoju','merc','army','yamen']){const role=k=='yamen'?.75:k=='merc'&&!win?1.6:1;let l=Math.min(P[k],Math.round(P[k]*lossFrac*role*(.6+Math.random()*.6)));if(k=='merc'&&!win)l=Math.max(l,Math.floor(P[k]/2));P[k]-=l;if(l)L[k]=l;lost+=l}
+ const lossFrac=win?Math.min(.5,es/(you*3))*st.lossMul:.45*Math.min(1,st.lossMul+.3);const L={};let lost=0;const NM={yamen:'yamen soldiers',biaoju:'biaoju escorts',merc:'mercenaries',army:'soldiers of the army',archer:'archers',spear:'spearmen',xbow:'crossbowmen',cav:'cavalry',priv:'household retainers'};
+ for(const k of['biaoju','merc','army','yamen','priv']){if(!P[k])continue;const role=k=='yamen'?.75:k=='merc'&&!win?1.6:1;let l=Math.min(P[k],Math.round(P[k]*lossFrac*role*(.6+Math.random()*.6)));if(k=='merc'&&!win)l=Math.max(l,Math.floor(P[k]/2));P[k]-=l;if(l)L[k]=l;lost+=l}
  {const TL=TRP.losses(lossFrac);for(const k in TL){L[k]=TL[k];lost+=TL[k]}}
  let text,loot=0;if(win){S.wins++;loot=st.loot;S.coin+=loot;text=`Victory. Your ${you} against their ${es}${es>en.str?' (horsemen)':''}. ${lost?`You lost ${lost} men.`:'You lost no one.'} You took ${loot} cash in spoils${P.merc?' after paying the mercenaries their share':''}.`;if(en.k=='jin'){S.jinBeaten++;S.jin=Math.max(0,S.jin-8)}if(en.k=='bandit')S.rep.outlaw-=4;const BS={wolf:{game:2,hide:2,f:2},tiger:{game:4,hide:3,f:4},boar:{game:3,hide:1,f:1},bear:{game:5,hide:2,f:3}}[en.k];if(BS){const room=Math.max(0,cargoCap()-cargoUsed());const gm=Math.min(BS.game,room),hd=Math.min(BS.hide,room-gm);if(gm)S.cargo.game=(S.cargo.game||0)+gm;if(hd)S.cargo.hide=(S.cargo.hide||0)+hd;S.qfame=(S.qfame||0)+BS.f;S.rep.people=Math.min(100,(S.rep.people||50)+BS.f);text+=` You butcher the kill: ${gm} meat and ${hd} hides onto your carts${gm+hd<BS.game+BS.hide?' (the rest would not fit)':''}, and +${BS.f} renown.`}}
  else{bus.emit('heroDown');const c=Math.round(Math.max(0,S.coin)*.1);S.coin-=c;for(const g in S.cargo)S.cargo[g]=Math.floor(S.cargo[g]/2);text=`Defeat. Your ${you} against their ${es}. You lost ${lost} men, ${c} cash and half your cargo, and fled.${L.merc?' Half the mercenaries deserted.':''}`}

@@ -35,8 +35,9 @@ LIFE.horse0=qh(0);LIFE.horse1=qh(1);merchantPeople();
 // once a month a caravan arrives if the town has a market or a warehouse and a road to the edge
 export function caravanMonthly(rep){if(pop()<20||!(count('market')||count('warehouse')||count('yard')))return null;
  const deal={horses:0,tea:0,sold:{},cash:0};const fu=S.path=='fu'?1.15:1,nb=noteBonus();
- // the Tea and Horse Agency rate: two tea bricks for a horse
- const tea=total('tea');const nh=Math.min(4,Math.floor(Math.max(0,tea-(S.keep||0))/2));if(nh>0&&takeGood('tea',nh*2)){addGood('horse',nh);deal.horses=nh;deal.tea=nh*2}
+ // the Tea and Horse Agency rate: horses are scarce in Song (Alvin), so four tea bricks buy one, at most one a month.
+ // The big herds are in Jin and Xia country: border markets, frontier pastures and captured cities.
+ const tea=total('tea');const nh=Math.min(1,Math.floor(Math.max(0,tea-(S.keep||0))/4));if(nh>0&&takeGood('tea',nh*4)){addGood('horse',nh);deal.horses=nh;deal.tea=nh*4}
  for(const g of EXPORTS){if(!S.exp[g]||g=='horse')continue;const n=Math.min(6,total(g)-(S.keep||0));if(n<=0)continue;if(!takeGood(g,n))continue;const pr=Math.round(S.price[g]*.9*fu*nb*(1+(S.rep.merch-50)/250)*n);deal.sold[g]=n;deal.cash+=pr;S.price[g]=Math.max(BASE[g]*.5,S.price[g]-BASE[g]*n*.008)}
  if(rep)rep.trade+=deal.cash;S.traded=(S.traded||0)+deal.cash;
  const parts=[];if(deal.horses)parts.push(`swapped ${deal.tea} tea bricks for ${deal.horses} horses`);const sold=Object.entries(deal.sold);if(sold.length)parts.push('bought '+sold.map(([g,n])=>n+' '+GN[g].toLowerCase()).join(', ')+' for '+deal.cash+' cash');

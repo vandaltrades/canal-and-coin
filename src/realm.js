@@ -60,8 +60,10 @@ export function cheapest(a,b,costf){const N=RW*RH,dist=new Float64Array(N).fill(
  if(dist[goal]>=1e8)return null;const p=[];for(let k=goal;k!=-1;k=prev[k])p.push([k%RW,(k/RW)|0]);return p.reverse()}
 
 export const cleared=reg=>!reg||(S.lairs||{})[LAIRS.find(l=>l.reg==reg).id];
-export function passable(x,y){const c=rat(x,y);if(!c)return false;if(c.road||c.t=='T')return true;if(c.realm&&c.realm!='liao')return false;if(c.t=='M'||c.t=='S'||c.t=='L'||c.t=='R'||c.t=='C')return false;if(c.t=='m'&&!cleared(c.reg)&&!c.lair)return false;return true}
-export function blockedWhy(x,y){const c=rat(x,y);if(!c)return'';if(c.realm&&!c.road)return{xia:'Western Xia: the border is closed',dali:'Kingdom of Dali',liao:'Liao lands',liuqiu:'Liuqiu, across the strait'}[c.realm];if(c.t=='m'&&!cleared(c.reg))return'Wild highlands: clear the lair nearby to open them';if(c.t=='M')return'Sheer peaks';if(c.t=='R'||c.t=='C')return'Find a bridge';if(c.t=='S'||c.t=='L')return'Water';return''}
+// an army of 20 or more may cross into Western Xia to make war (Alvin); enemy city tiles can always be reached
+export const armed=()=>{const p=S.party||{};return(p.yamen||0)+(p.army||0)+(p.merc||0)+(p.biaoju||0)+(p.priv||0)+Object.values(S.troops||{}).reduce((a,b)=>a+b,0)};
+export function passable(x,y){const c=rat(x,y);if(!c)return false;if(c.road||c.t=='T'||c.ecity)return true;if(c.realm&&c.realm!='liao'&&!(c.realm=='xia'&&armed()>=20&&(S.path=='wu'||S.path=='fu')))return false;if(c.t=='M'||c.t=='S'||c.t=='L'||c.t=='R'||c.t=='C')return false;if(c.t=='m'&&!cleared(c.reg)&&!c.lair)return false;return true}
+export function blockedWhy(x,y){const c=rat(x,y);if(!c)return'';if(c.ecity)return'';if(c.realm&&!c.road)return{xia:armed()>=20&&(S.path=='wu'||S.path=='fu')?'Western Xia: enemy land':'Western Xia: the border is closed. Lead 20 fighting men to cross',dali:'Kingdom of Dali',liao:'Liao lands',liuqiu:'Liuqiu, across the strait'}[c.realm];if(c.t=='m'&&!cleared(c.reg))return'Wild highlands: clear the lair nearby to open them';if(c.t=='M')return'Sheer peaks';if(c.t=='R'||c.t=='C')return'Find a bridge';if(c.t=='S'||c.t=='L')return'Water';return''}
 export function realmPath(a,b){const g=rat(b[0],b[1]);if(!g||!(passable(b[0],b[1])||g.lair))return null;if(a[0]==b[0]&&a[1]==b[1])return[];
  const p=cheapest(a,b,(c,x,y)=>passable(x,y)?dayCost(x,y):1e9);return p?p.slice(1):null}
 // the hero on the road
@@ -72,7 +74,7 @@ export function heroTown(){const c=rat(Math.round(S.hero.rx),Math.round(S.hero.r
 export const dayCost=(x,y)=>{const c=rat(x,y);if(!c)return 1;if(c.road||c.t=='T')return .5;if(c.t=='F'||c.t=='H'||c.t=='m')return 2;return 1};
 export const pathDays=p=>Math.ceil(p.reduce((a,[x,y])=>a+dayCost(x,y),0));
 export function walk(dt){if(!hero.path.length)return 0;const c=rat(S.hero.rx,S.hero.ry);const spd=(c&&c.road?5:3)*dt;const[tx,ty]=hero.path[0];const days=spd*dayCost(tx,ty);hero.k+=spd;hero.dir=tx<S.hero.rx?-1:tx>S.hero.rx?1:hero.dir;
- if(hero.k>=1){hero.k=0;S.hero.rx=tx;S.hero.ry=ty;hero.path.shift();const n=rat(tx,ty);const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==tx&&l.y==ty);if(ld){hero.path=[];bus.emit('lead',ld)}else if(n.lair){hero.path=[];bus.emit('lair',LAIRS.find(l=>l.id==n.lair))}else if(n.fort){hero.path=[];bus.emit('fort')}else if(n.site&&!hero.path.length){bus.emit('site',n.site-1)}else if(n.ruin&&!hero.path.length){bus.emit('ruin',n.ruin)}else if(n.town&&!hero.path.length){bus.emit('arrive',TOWNS.find(t=>t.id==n.town))}}return days}
+ if(hero.k>=1){hero.k=0;S.hero.rx=tx;S.hero.ry=ty;hero.path.shift();const n=rat(tx,ty);const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==tx&&l.y==ty);if(ld){hero.path=[];bus.emit('lead',ld)}else if(n.lair){hero.path=[];bus.emit('lair',LAIRS.find(l=>l.id==n.lair))}else if(n.fort){hero.path=[];bus.emit('fort')}else if(n.site&&!hero.path.length){bus.emit('site',n.site-1)}else if(n.ruin&&!hero.path.length){bus.emit('ruin',n.ruin)}else if(n.town&&!hero.path.length){bus.emit('arrive',TOWNS.find(t=>t.id==n.town))}else if(n.ecity&&!hero.path.length){bus.emit('ecity',n.ecity)}}return days}
 export function heroPos(){if(!hero.path.length)return[S.hero.rx,S.hero.ry];const[tx,ty]=hero.path[0];return[S.hero.rx+(tx-S.hero.rx)*hero.k,S.hero.ry+(ty-S.hero.ry)*hero.k]}
 
 // roaming dangers: Jin riders in the north, bandits on the roads, beasts near the wilds

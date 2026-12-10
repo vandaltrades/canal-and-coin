@@ -13,7 +13,7 @@ export const men=()=>Object.values(T()).reduce((a,b)=>a+b,0);
 export const cap=()=>count('garrison')*30+(S.path=='wu'?10:0);
 export function str(){const t=T();let s=0;for(const k in TYPES)s+=(t[k]||0)*TYPES[k].str;return s}
 // a bonus that depends on the enemy and the plan
-export function edge(en,plan){const t=T();let b=0;if(en&&(en.k=='bandit'||['wolf','tiger','boar','bear'].includes(en.k)))b+=t.archer*1.5;if(en&&(en.k=='jin'||en.k=='xia'))b+=t.spear*2;if(plan=='fast')b+=t.cav*3;return b}
+export function edge(en,plan){const t=T();let b=0;if(en&&(en.k=='bandit'||['wolf','tiger','boar','bear'].includes(en.k)))b+=t.archer*1.5;if(en&&(en.k=='jin'||en.k=='xia'||en.k=='liao'))b+=t.spear*2;if(plan=='fast')b+=t.cav*3;return b}
 export const wallBonus=()=>T().xbow*3;
 // armour issued to the men cuts losses, up to 40%
 export function armourCut(allMen){const a=Math.min(S.armour||0,allMen+men());return 1-Math.min(.4,a/Math.max(1,allMen+men())*.4)}
