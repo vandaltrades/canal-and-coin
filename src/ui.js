@@ -169,6 +169,7 @@ function here(){if(ui.tool){const d=B[ui.tool];return`<h2>${esc(d.n)}</h2><p>${e
  if(c&&c.type=='site')return OP.html(c.id,esc,row);
  if(c&&c.type=='ecity')return WAR.cityHTML(c.id,esc,row,S.path=='wu'||S.path=='fu'&&(S.party.priv||0)>0);
  if(c&&c.type=='building'){const b=bld(c.id);if(!b)return overview();const D=B[b.k];if(b.k=='shopf'&&!b.site&&!S.visiting)return SF.html(b,esc,row);let h=`<h2>${esc(D.n)}</h2>`;
+  const cartH=(()=>{const cw=!S.visiting?TN.cartWants(b):{};const gs=Object.keys(cw);return gs.length?'<h3>From your carts</h3><p>'+gs.map(g=>`<button class="mini" data-act="cunload" data-id="${b.id}" data-g="${g}">Unload ${cw[g]} ${GN[g].toLowerCase()} here</button>`).join(' ')+'</p>':''})();
   if(b.upg)h+=row('Rebuilding with a tile roof',Math.round(b.upg.prog*100)+'%')+row('Materials',matLine(b,b.upg))+row('Builders',crewLine(b));
   if(b.site)h+=row('Building site',Math.round(b.site.prog*100)+'%')+row('Materials',matLine(b))+row('Builders',crewLine(b))+(TN.siteWhy(b)?`<p class="bad">${TN.siteWhy(b)}</p>`:'')+`<p><button class="mini ${b.prio?'on':''}" data-act="prio" data-id="${b.id}">${b.prio?'&#9733; Priority (click to clear)':'Make this a priority'}</button> <small class="hint">${b.site||b.upg?'Builders and porters go here first.':'Workers fill this first; porters fetch its inputs first and keep a bigger stock there.'}</small></p>`+(door(b)?'':'<p class="bad">Needs a road beside it so porters can reach it.</p>');
   else{if(!door(b)&&b.k!='road')h+='<p class="bad">Needs a road beside it.</p>';
@@ -182,7 +183,7 @@ function here(){if(ui.tool){const d=B[ui.tool];return`<h2>${esc(d.n)}</h2><p>${e
    if(b.k=='archive'&&!b.site&&!S.visiting)h+=ADM.officeHTML(row,esc);
    if(b.k=='spyhall'&&!b.site&&!S.visiting)h+=ADM.spyHTML(row,esc);
    if(D.out)h+=row('Ready to carry',gName(D.out,`${b.out} ${GN[D.out]}`));if(D.kind=='make'&&!S.visiting)h+=CR.masterHTML(b,esc);if(D.kind=='store'&&!S.visiting&&!b.site)h+=loadHTML(b);else if(D.kind=='store'||b.k=='market'||b.k=='wharf'||b.k=='port')h+=stockList(b.st);if(D.enter)h+='<p class="hint">Walk through the door to go inside.</p>'}
-  return h+`<p>${esc(D.d)}</p>`}
+  return h+cartH+`<p>${esc(D.d)}</p>`}
  if(c&&c.type=='zone'){const z=c.z;if(S.zones[z.id])return overview();const L=WL.alive(z.id);const cnt={};for(const b of L)cnt[WL.KINDS[b.k].n]=(cnt[WL.KINDS[b.k].n]||0)+1;return`<h2>${esc(z.n)}</h2><p>${esc(z.d)}</p>`+row('Still out there',Object.entries(cnt).map(([n,k])=>k+' '+n+(k>1?(n.endsWith('f')?'':'s'):'')).join(', ')||'none')+row('Bounty when cleared',z.loot+' cash')+`<p class="hint">The beasts prowl the slopes and attack anyone who comes close. Build a mountain path into the hills, walk in and fight: you strike anything in reach, and your yamen soldiers (${S.party.yamen||0}) come with you. Kill every one to clear the area.</p>`}
  if(c&&c.type=='lair'){const L=c.L;return`<h2>${esc(L.n)}</h2>`+row('Enemy strength',L.str)+row('Your strength',strength(),strength()<L.str?'bad':'ok')+row('Spoils','about '+L.loot)+`<p><button class="btn red" data-act="lair" data-l="${L.id}">Attack</button></p><p>Clearing it opens the highlands around it.</p>`}
  return overview()}
@@ -323,6 +324,7 @@ export function initUI(start){
   else if(a=='sitecart')msg=OP.carters(+b.dataset.s);
   else if(a=='siteg')msg=OP.addGuard(+b.dataset.s,+b.dataset.n);
   else if(a=='sitefort')msg=OP.stockade(+b.dataset.s)||'The stockade goes up.';
+  else if(a=='cunload'){const x=bld(+b.dataset.id);msg=x?(TN.cartUnload(x,b.dataset.g)||'Unloaded from your carts.'):''}
   else if(a=='prio'){const mv=TN.togglePrio(+b.dataset.id);const x=bld(+b.dataset.id);msg=x&&x.prio?'Priority set: '+B[x.k].n+' comes first.'+(mv?` ${mv} porter${mv>1?'s':''} turned round to fetch its materials.`:TN.prioNeeds(x)?' Porters will fetch its materials as soon as some are free.':' It has the materials it needs for now.'):'Priority cleared.'}
   else if(a=='shst')msg=SF.stock(+b.dataset.id,b.dataset.g,b.dataset.n);
   else if(a=='shun')msg=SF.unstock(+b.dataset.id,b.dataset.g);

@@ -84,7 +84,7 @@ export function addGood(g,n){if(n<0)return takeGood(g,-n,true);for(const b of st
 export function takeGood(g,n,partial,why){if(!partial&&total(g)<n)return false;if(FOOD.includes(g)&&homeNow())foodOut(why||S._fc||'Other uses',Math.min(n,total(g)));for(const b of stores()){const k=Math.min(b.st[g]||0,n);b.st[g]=(b.st[g]||0)-k;n-=k;if(n<=0)break}return true}
 export const near=(x,y,d,f)=>{for(let j=-d;j<=d;j++)for(let i=-d;i<=d;i++){const c=at(x+i,y+j);if(c&&f(c,x+i,y+j))return true}return false};
 const adjT=(b,f)=>{for(let j=b.y-1;j<=b.y+b.h;j++)for(let i=b.x-1;i<=b.x+b.w;i++){if((i<b.x||i>=b.x+b.w)&&(j<b.y||j>=b.y+b.h))continue;if(i>=b.x&&i<b.x+b.w&&j>=b.y&&j<b.y+b.h)continue;const c=at(i,j);if(c&&f(c))return true}return false};
-export function door(b){if(b.k=='road')return null;const cands=[];const dx=b.x+Math.floor(b.w/2);if(B[b.k].enter){const c=at(dx,b.y+b.h);return c&&c.road?[dx,b.y+b.h]:null}
+export function door(b){if(b.k=='road')return null;const cands=[];const dx=b.x+Math.floor(b.w/2);if(B[b.k].enter){for(const x of[dx,dx-1,dx+1,dx-2,dx+2,b.x,b.x+b.w-1]){if(x<b.x||x>=b.x+b.w)continue;const c=at(x,b.y+b.h);if(c&&c.road)return[x,b.y+b.h]}return null}
  for(let i=b.x;i<b.x+b.w;i++){cands.push([i,b.y+b.h],[i,b.y-1])}for(let j=b.y;j<b.y+b.h;j++){cands.push([b.x-1,j],[b.x+b.w,j])}for(const[x,y]of cands){const c=at(x,y);if(c&&c.road)return[x,y]}return null}
 export function cover(x,y,keys,rr){for(const b of blds()){if(!keys.includes(b.k)||!done(b))continue;const r=rr||B[b.k].r||8;const cx=b.x+b.w/2-.5,cy=b.y+b.h/2-.5;if((cx-x)**2+(cy-y)**2<=r*r)return b}return null}
 
@@ -143,10 +143,16 @@ const avail=(b,g)=>B[b.k].kind=='store'?(b.st[g]||0)-(b.res[g]||0):(outOf(b)==g?
 const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 // every source of g, nearest first (v0.96: the nearest one may sit on a road that does not reach, so porters try the next)
 function sourcesFor(g,dst,excludeStores){const L=[];for(const b of blds()){if(!done(b)||b===dst||!door(b))continue;if(excludeStores&&B[b.k].kind=='store')continue;if(avail(b,g)<=0)continue;L.push([dist(b,dst),b])}return L.sort((a,b)=>a[0]-b[0]).slice(0,6).map(e=>e[1])}
+// v0.97 (Alvin): unload straight from the hero's carts into a site or a workshop
+export function cartWants(b){const j=b.site||b.upg,D=B[b.k],out={};if(!S.cargo)return out;const keep=S.deal&&!S.deal.done?S.deal.g:null;
+ for(const g in S.cargo){if(!(S.cargo[g]>0)||g==keep)continue;let want=0;if(j){if(j.need[g])want=j.need[g]-(j.have[g]||0)-(b.inc[g]||0)}else if(done(b)&&D.kind=='make'&&D.in&&D.in[g])want=D.in[g]*6-(b.inv[g]||0)-(b.inc[g]||0);if(want>0)out[g]=Math.min(want,S.cargo[g])}return out}
+export function cartUnload(b,g){const w=cartWants(b)[g];if(!w)return 'Your carts have nothing this needs.';if(S.hero&&Math.hypot(S.hero.x-(b.x+b.w/2),S.hero.y-(b.y+b.h/2))>10)return 'Walk your carts over to it first.';
+ const j=b.site||b.upg;S.cargo[g]-=w;if(S.cargo[g]<=0)delete S.cargo[g];if(S.tradeLoad&&S.tradeLoad[g])S.tradeLoad[g]=Math.max(0,Math.min(S.tradeLoad[g],S.cargo[g]||0));
+ if(j)j.have[g]=(j.have[g]||0)+w;else b.inv[g]=(b.inv[g]||0)+w;bus.emit('cargo');return ''}
 // why a building site is not getting its materials, in plain words (Alvin: silk shop never built, porters never came)
 export function siteWhy(b){const j=b.site||b.upg;if(!j)return '';const dd=door(b);if(!dd)return 'No road touches this site, so porters cannot bring anything. Lay a road along one side.';
  const out=[];for(const g in j.need){const lack=j.need[g]-(j.have[g]||0)-(b.inc[g]||0);if(lack<=0)continue;const src=sourcesFor(g,b);
-  if(!src.length){const mk=Object.keys(B).find(k=>B[k].out==g);out.push(`No ${(GN[g]||g).toLowerCase()} in your stores`+(mk?` (made at the ${B[mk].n.toLowerCase()})`:'')+'.');continue}
+  if(!src.length){const locked=stores().find(s=>!door(s)&&(s.st[g]||0)>0);if(locked){out.push(`Your ${(GN[g]||g).toLowerCase()} sits in the ${B[locked.k].n.toLowerCase()}, which has no road at its door.`);continue}const mk=Object.keys(B).find(k=>B[k].out==g);out.push(`No ${(GN[g]||g).toLowerCase()} in your stores`+(mk?` (made at the ${B[mk].n.toLowerCase()})`:'')+'.');continue}
   if(!src.some(s=>roadPath(door(s),dd)))out.push(`${GN[g]||g} is in stock, but no road links ${src.length>1?'those stores':'that store'} to this site.`)}
  if(!out.length&&!porters.length)return 'No porters: build or staff a yamen or warehouse.';return out.join(' ')}
 function sourceFor(g,dst,excludeStores){let best=null,bd=1e9;for(const b of blds()){if(!done(b)||b===dst||!door(b))continue;if(excludeStores&&B[b.k].kind=='store')continue;if(avail(b,g)<=0)continue;const d=dist(b,dst);if(d<bd){bd=d;best=b}}return best}
