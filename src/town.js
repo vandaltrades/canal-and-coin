@@ -204,7 +204,7 @@ export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:
   h.fed=fed;rep.tax+=h.p*RATE[h.l]*(S.tax/.1)*(S.path=='wen'?1.2:1)}
  S.refugees=refugees;S.famine=blds().some(h=>h.k=='house'&&h.p>0&&h.fed===false);
  // boats and ships buy what porters brought to the wharves
- for(const b of blds()){if((b.k!='wharf'&&b.k!='port')||b.site)continue;for(const g in b.st){const n=b.st[g];if(n<=0)continue;const pr=S.price[g]*(b.k=='port'?1.4*(S.fleet>0?1.3:1):(g=='salt'?1.5:.8))*(S.path=='fu'?1.15:1)*(1+(S.rep.merch-50)/250);rep.trade+=n*pr;rep.sold[g]=(rep.sold[g]||0)+n;S.price[g]=Math.max(BASE[g]*.5,S.price[g]-BASE[g]*n*.01);b.st[g]=0}b.ship=1}
+ for(const b of blds()){if((b.k!='wharf'&&b.k!='port')||b.site)continue;for(const g in b.st){const n=b.st[g];if(n<=0)continue;const pr=(S.price[g]??BASE[g])*(b.k=='port'?1.4*(S.fleet&&S.fleet.junk>0?1.3:1):(g=='salt'?1.5:.8))*(S.path=='fu'?1.15:1)*(1+(S.rep.merch-50)/250);rep.trade+=n*pr;rep.sold[g]=(rep.sold[g]||0)+n;S.price[g]=Math.max(BASE[g]*.5,S.price[g]-BASE[g]*n*.01);b.st[g]=0}b.ship=1}
  if(S.imp&&count('port')){const n=4*count('port'),pr=S.price.arom*.7;if(S.coin>n*pr&&addGood('arom',n))rep.imp=n*pr}
  for(const g of GOODS)S.price[g]=Math.max(BASE[g]*.5,Math.min(BASE[g]*1.8,S.price[g]+(BASE[g]-S.price[g])*.1+BASE[g]*(Math.random()-.5)*.1));
  for(const b of blds())if(done(b)&&B[b.k].w)rep.up+=(B[b.k].kind=='service'?3:1)*(1+S.infl);

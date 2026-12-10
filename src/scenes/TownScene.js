@@ -8,7 +8,7 @@ import {wallPlan,WALLS} from '../town.js';
 import {active,questTick,offerFor} from '../quests.js';
 import Phaser from 'phaser';
 import {S,bus,log} from '../state.js';
-import {B,GOODS,GN} from '../data.js';
+import {B,GOODS,GN,TOWNS} from '../data.js';
 import {SP,BLD,BIG,ITEM,WALK,seasonOf,T,INFOLK,bigAt} from '../art.js';
 import {W,H,at,isW,bld,blds,done,porters,gatherers,place,why,ZONES,door,builders,jobOf} from '../town.js';
 import {ensureTex,lookOf} from '../villagers.js';
@@ -183,7 +183,7 @@ export default class TownScene extends Phaser.Scene{
   const paused=!ui.speed&&!ui.modalOpen;if(paused!=!!this.paused){this.paused=paused;this.tweens.timeScale=paused?0:1;this.time.timeScale=paused?0:1;if(paused){this.pauseTx=this.add.text(0,0,'Paused  (press space or a speed button)',{fontFamily:'monospace',fontSize:'14px',color:'#fff',backgroundColor:'#2a1a10cc',padding:{x:8,y:4}}).setOrigin(.5,0).setScrollFactor(0).setDepth(1e6)}else if(this.pauseTx){this.pauseTx.destroy();this.pauseTx=null}}
   if(this.pauseTx)this.pauseTx.setPosition(this.scale.width/2,10);if(paused)return;
   const dt=Math.min(.1,delta/1000);this.guestUpdate(time);if(this.raid){this.raid.update(dt,time,this.hp);if(this.raid.done)this.raid=null}this.nightUpdate(dt,time);if(this.caravan){this.caravan.update(dt,time);if(this.caravan.done)this.caravan=null}this.wallT=(this.wallT||0)-dt;if(this.wallT<=0){this.wallT=1.5;this.syncWalls()}this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
-  if(time>4000&&!realmReady()){realmStart(this.textures);realmStep(7)}
+  if(time>4000&&!realmReady()){realmStart(this.textures);realmStep(4)}
   if(this.dirtyR){for(const e of this.dirtyR)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3);this.dirtyR=null;this.syncTrees()}if(this.treesDirty){this.treesDirty=0;this.syncTrees()}
   this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
   this.heroUpdate(dt);
@@ -240,9 +240,21 @@ export default class TownScene extends Phaser.Scene{
    if(++k%4==0){AU.SFX.pick();this.harvest&&this.harvest.bits(t.x*T2+16,t.y*T2+24,'pick_ax',c.rare.g)}
    if(f>=1){end();if(!c.rare)return;if(!town.addGood(c.rare.g,1)){ui.toast('Your stores are full');return}this.fly({b:{id:-1,x:t.x,y:t.y,w:1,h:1,k:'rare'},g:c.rare.g,x:hx,y:hy,force:1},1);ui.toast(`You dig out ${GN[c.rare.g].toLowerCase()}.`);S.got=S.got||{};S.got[c.rare.g]=(S.got[c.rare.g]||0)+1;if(--c.rare.n<=0){delete c.rare;ui.toast('The seam is worked out.')}this.syncTrees()}}});
   const end=()=>{if(this.digging){this.digging.remove();this.digging=null}bg.destroy();bar.destroy();tool.destroy()}}
- cartUpdate(time){if(!this.train){this.train=new CT.Train(this);this.cartT=time+1500;this.arrived=CT.cargoOf()>0&&!(S.deal&&!S.deal.left);this.events.once('shutdown',()=>{this.train=null})}if(this.unloading)return;
-  if((this.arrived||S.unloadNow)&&!S.visiting&&CT.cargoOf()>0&&this.train.mem.length&&time>this.cartT){this.unloading=1;this.arrived=false;S.unloadNow=0;this.train.unload(dst=>{if(!dst){this.unloading=0;return}let moved=0;for(const g in S.cargo){while(S.cargo[g]>0&&town.addGood(g,1)){S.cargo[g]--;moved++;if(moved<=12)this.time.delayedCall(moved*120,()=>this.fly({b:dst,g,x:dst.x,y:dst.y+dst.h,force:1},0))}if(!S.cargo[g])delete S.cargo[g]}ui.toast(moved?`Your carts unload ${moved} loads into the ${B[dst.k].n.toLowerCase()}.`:'Your stores are full. The carts wait.');this.time.delayedCall(4000,()=>{this.unloading=0;this.cartT=this.time.now+8000});ui.refresh()});return}
-  if(time%500<20&&!S.visiting)CT.collect();this.train.sync(this.arrived||this.unloading||S.unloadNow?CT.shown(true):0);this.train.update(this.hp.x,this.hp.y,time,this.hpath.length>0||!!this.moving)}
+ cartUpdate(time){if(!this.train){this.train=new CT.Train(this);this.cartT=time+1500;this.events.once('shutdown',()=>{this.train=null})}if(this.unloading)return;
+  // "Unload now": the carts break away and drive to the nearest store by themselves
+  if(S.unloadNow&&!S.visiting&&CT.cargoOf()>0&&this.train.mem.length&&time>this.cartT){this.unloading=1;S.unloadNow=0;this.train.unload(dst=>{if(!dst){this.unloading=0;return}const moved=this.unloadInto(dst,1);ui.toast(moved?`Your carts unload ${moved} loads into the ${B[dst.k].n.toLowerCase()}.`:'Your stores are full. The carts wait.');this.time.delayedCall(4000,()=>{this.unloading=0;this.cartT=this.time.now+8000});ui.refresh()});return}
+  // lead your carts up to a warehouse, storage yard or the yamen and they unload there, load by load
+  if(!S.visiting&&CT.cargoOf()>0&&this.train.mem.length&&time>this.cartT){const hx=this.hp.x/T,hy=this.hp.y/T;
+   const st=town.blds().filter(b=>!b.site&&B[b.k].kind=='store').find(b=>{const dx=Math.max(b.x-hx,0,hx-(b.x+b.w)),dy=Math.max(b.y-hy,0,hy-(b.y+b.h));return Math.hypot(dx,dy)<1.6});
+   if(st){const free=B[st.k].cap-Object.values(st.st).reduce((a,n)=>a+n,0);this.cartT=time+2500;
+    if(free<=0){ui.toast(`The ${B[st.k].n.toLowerCase()} is full. Try another store.`)}
+    else{const moved=this.unloadInto(st,0);if(moved){ui.toast(`Unloading ${moved} loads into the ${B[st.k].n.toLowerCase()}.`);ui.refresh()}else if(S.deal&&!S.deal.done)ui.toast(`This cargo is promised to a buyer in ${(TOWNS.find(t=>t.id==S.deal.to)||{}).n||'another town'}.`)}}}
+  if(time%500<20&&!S.visiting)CT.collect();this.train.sync(this.unloading||S.unloadNow||CT.cargoOf()>0?CT.shown(true):0);this.train.update(this.hp.x,this.hp.y,time,this.hpath.length>0||!!this.moving)}
+ // move cargo into one store (anywhere when any=1); goods promised on the merchant's first venture stay aboard
+ unloadInto(dst,any){let moved=0;const keep=S.deal&&!S.deal.done?S.deal.g:null;const hx=Math.floor(this.hp.x/T),hy=Math.floor(this.hp.y/T);
+  for(const g in S.cargo){if(g==keep)continue;while(S.cargo[g]>0){let ok=false;const room=B[dst.k].cap-Object.values(dst.st).reduce((a,n)=>a+n,0);if(room>0){dst.st[g]=(dst.st[g]||0)+1;ok=true}else if(any)ok=town.addGood(g,1);if(!ok)break;S.cargo[g]--;moved++;
+    if(moved<=14){const gg=g;this.time.delayedCall(moved*140,()=>this.fly({b:dst,g:gg,x:hx,y:hy,force:1},0))}}if(!S.cargo[g])delete S.cargo[g]}
+  return moved}
  folkUpdate(dt,time){const want=Math.min(30,Math.floor(blds().reduce((a,b)=>a+(b.k=='house'?b.p:0),0)/12));const roads=[];if(this.folk.length<want){for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(at(x,y).road)roads.push([x,y])}
   while(this.folk.length<want&&roads.length){const[x,y]=roads[Math.floor(Math.random()*roads.length)];this.folk.push({x,y,tx:x,ty:y,k:1,r:Math.floor(Math.random()*7),img:this.add.image(0,0,'c_folk0_down0').setOrigin(.5,1)})}
   while(this.folk.length>want)this.folk.pop().img.destroy();

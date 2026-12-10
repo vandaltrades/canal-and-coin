@@ -9,7 +9,8 @@ import * as FAM from './family.js';
 import * as ST from './story.js';
 
 const now=()=>S.y*12+S.m;
-export function hero(){const h=S.hero;if(h.born==null)h.born=1095*12+2;if(!h.gen)h.gen=1;return h}
+const GIVEN=['Wenbo','Zhongyi','Shouzhen','Jingchen','Boyan','Ziming','Deyuan','Hongjian','Shiliang','Yanqing'];
+export function hero(){const h=S.hero;if(!h.name){try{h.name=FAM.fam().sur+' '+GIVEN[Math.floor(Math.random()*GIVEN.length)]}catch(e){}}if(h.born==null)h.born=1095*12+2;if(!h.gen)h.gen=1;return h}
 export const age=()=>Math.floor((now()-hero().born)/12);
 const sons=()=>FAM.fam().kids.filter(k=>k.boy&&FAM.stageOf(k)=='adult'&&k.done!='married'&&!k.dead);
 export const feuds=()=>(S.feuds=S.feuds||[]);
