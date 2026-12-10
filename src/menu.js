@@ -41,7 +41,7 @@ const PN={wen:'Scholar',wu:'Soldier',fu:'Merchant'};
 export function slotsHTML(inGame){let h='<div class="slots">';for(let i=1;i<=SLOTS;i++){const m=slotMeta(i);
  h+=`<div class="slot"><b>Slot ${i}</b><span>${m?`${PN[m.path]||''}, ${m.when}, ${Number(m.coin).toLocaleString()} cash<small>saved ${new Date(m.saved).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}</small>`:'<em>Empty</em>'}</span>`+
   (inGame?`<button class="btn" data-saveslot="${i}">${m?'Overwrite':'Save here'}</button>`:'')+(m?`<button class="btn red" data-loadslot="${i}">Load</button>`:'')+'</div>'}return h+'</div>'}
-export function titleHTML(save){return`<div class="title"><canvas id="ttl"></canvas><div class="tt-in">
+export function titleHTML(save){return`<div class="title"><canvas id="ttl"></canvas><div class="tt-ver">Version ${__VERSION__}</div><div class="tt-in">
  <h1>Canal and Coin<span>運河與錢</span></h1><p class="tt-sub">1120, the Xuanhe years. Emperor Huizong rules from Kaifeng. Beyond the Liao frontier the Jurchen Jin are rising. You arrive in Qingshui, a river town by the sea. Choose who you are. Every path can end on the Dragon Throne.</p>
  ${save?`<div class="tt-save"><span>Welcome back, ${save.path=='wen'?'scholar':save.path=='wu'?'commander':'merchant'}. It is ${save.y}.</span><button class="btn red" data-continue>Continue</button></div>`:''}
  ${[1,2,3].some(i=>slotMeta(i))?`<details class="tt-load"><summary>Load a saved game</summary>${slotsHTML(false)}</details>`:''}
