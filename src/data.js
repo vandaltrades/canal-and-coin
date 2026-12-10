@@ -48,6 +48,13 @@ export const B={
  saltw:{sz:[2,2],n:'Salt works',c:50,mat:{stone:2,logs:2},w:2,kind:'make',in:{logs:1},out:'salt',rate:3,d:'Boils sea brine over a log fire. Must touch the sea. Salt is a state monopoly.'},
  brew:{sz:[2,2],n:'Brewery',c:60,mat:{planks:3,tiles:2,stone:2},w:2,kind:'make',in:{rice:2,water:2},out:'wine',rate:3,d:'Brews 2 rice and 2 water into a jar of rice wine.'},
  market:{sz:[2,2],n:'Market',c:80,mat:{planks:4,tiles:3},w:2,kind:'service',r:8,d:'Porters stock it with rice, tea, salt, silk and wine. Houses within 8 tiles buy here and pay commerce tax.'},
+ silkshop:{n:'Silk shop',c:90,mat:{planks:4,tiles:3},sz:[2,2],w:1,kind:'service',path:'fu',d:'Merchant only. Sells silk from your stores to the well-off at a good markup.'},
+ chinashop:{n:'Porcelain shop',c:90,mat:{planks:4,tiles:3},sz:[2,2],w:1,kind:'service',path:'fu',d:'Merchant only. Bowls, vases and cups from the kilns, sold dear.'},
+ teashop:{n:'Tea shop',c:60,mat:{planks:3,tiles:2},sz:[2,2],w:1,kind:'service',path:'fu',d:'Merchant only. Leaf tea by the catty for every household.'},
+ wineshop:{n:'Wine shop',c:60,mat:{planks:3,tiles:2},sz:[2,2],w:1,kind:'service',path:'fu',d:'Merchant only. Rice wine by the jar.'},
+ pharmacy:{n:'Pharmacy',c:110,mat:{planks:4,tiles:3},sz:[2,2],w:1,kind:'service',path:'fu',need:40,d:'Merchant only. Herbs and remedies: dear, and a stocked pharmacy cheers the town.'},
+ moneychg:{n:'Money-changer',c:150,mat:{planks:4,tiles:4,stone:2},sz:[2,2],w:1,kind:'service',path:'fu',need:60,d:'Merchant only. Changes strings of cash, silver and paper notes. Earns from your trade and the town\'s size.'},
+ inn:{n:'Inn',c:140,mat:{planks:8,tiles:5},sz:[2,2],w:2,kind:'service',path:'fu',need:40,d:'Merchant only. Rooms and meals for travellers: lodging income every month, and it serves your rice.'},
  shopf:{n:'Your shop',c:70,mat:{planks:4,tiles:2},sz:[2,2],w:1,kind:'service',d:'Your own shopfront with its own shelves, apart from the village stores. Sell food and finished goods to villagers at prices you set.'},
  yard:{n:'Storage yard',c:30,mat:{logs:2},sz:[2,2],kind:'store',cap:40,d:'An open yard. Watch goods pile up here as porters bring them in.'},
  warehouse:{n:'Warehouse',c:60,mat:{planks:4,tiles:3,stone:4},sz:[4,4],kind:'store',cap:80,enter:1,d:'Stores 80 goods. Walk inside to see the stock.'},
@@ -68,7 +75,7 @@ export const B={
  yamen:{n:'Yamen',sz:[5,4],kind:'store',cap:60,enter:1,d:'Your office and the first storehouse. Walk inside to hear petitions and hire yamen soldiers.'},
  bull:{n:'Clear',c:2,d:'Remove a building, road, dug canal, or fell a forest by hand.'}
 };
-export const TOOLS=['mill','bunshop','shopf','road','mpath','canal','house','manor','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry','saw','cartwright','boatyard','smithy','papermill','printer','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','clanhall','wuguan','garrison','escort','teahouse','jiulou','qinglou','den','wharf','port','exchange','academy','bull'];
+export const TOOLS=['silkshop','chinashop','teashop','wineshop','pharmacy','moneychg','inn','mill','bunshop','shopf','road','mpath','canal','house','manor','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry','saw','cartwright','boatyard','smithy','papermill','printer','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','clanhall','wuguan','garrison','escort','teahouse','jiulou','qinglou','den','wharf','port','exchange','academy','bull'];
 export const RATE=[0,.5,.9,1.4],// Alvin: early income was too punishing (was .15/.3/.5)
 CAP=[0,10,22,40];
 export const SEAS={wheat:[0,0,.2,.6,1.4,2.4,1.2,.2,0,0,0,0],soy:[0,0,0,0,.3,.6,.9,1.4,2,1.6,.4,0],lotus:[0,0,0,0,.2,.6,1.4,2,2,1.2,.2,0],pepper:[0,0,0,0,0,.3,.8,1.4,2.2,1.6,.4,0],rice:[0,0,.3,.6,.9,1.1,1.3,1.6,2.2,2,.6,0],tea:[0,.4,1.6,2,1.6,1,.8,.6,.4,.2,0,0]};

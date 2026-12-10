@@ -94,6 +94,7 @@ export const needOf=k=>{let n=B[k].need||0;if(k=='academy'&&S.path=='wen')n=150;
 export function why(k,x,y){if(S.visiting)return'You can only build in your own town';const[w,h]=sz(k);
  if(k=='mpath'&&total('stone')<1)return'Needs 1 stone in your stores';
  if(k=='bull'){const c=at(x,y);if(!c)return'Off the map';if(c.wild)return'The wilds must be cleared first';const b=c.bi>=0?bld(c.bi):null;if(b&&b.k=='yamen')return'You cannot tear down your own yamen';if(!b&&!c.road&&c.t!='F'&&!(c.t=='C'&&!c.grand))return'Nothing to clear';return S.coin<cost(k)?'Not enough cash':''}
+ if(B[k].path&&B[k].path!==S.path)return'Only for the '+{fu:'merchant',wu:'soldier',wen:'scholar'}[B[k].path]+' path';
  if(needOf(k)&&pop()<needOf(k))return'Needs '+needOf(k)+' people';
  if(k=='manor'&&blds().some(b=>b.k=='manor'))return'You already have a residence. Upgrade it from inside';
  for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const c=at(i,j);if(!c)return'Off the map';if(c.wild&&k!='road'&&k!='mpath')return'The wilds must be cleared first. Cut a path or road in and kill the beasts there';if(c.bi>=0)return'Something is built here';
