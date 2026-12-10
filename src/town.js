@@ -160,13 +160,20 @@ function movePorter(p,dt){const spd=(2.4+(S.porterPay?0.6:0))*dt;let left=spd;wh
  if(!p.path.length&&p.job)arrive(p)}
 
 // ---------- gatherers (woodcutters walk out to the trees) ----------
+// gatherers walk on land: round rivers and canals, crossing only on bridges (Alvin), and never through the wilds
+function landBFS(sx,sy){const prev=new Int32Array(W*H).fill(-2);const q=[sy*W+sx];prev[q[0]]=-1;
+ for(let i=0;i<q.length;i++){const k=q[i],x=k%W,y=(k/W)|0;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;const nk=ny*W+nx;if(prev[nk]!=-2)continue;const c=at(nx,ny);if(!c||c.t=='S'||(isW(c)&&!c.road&&!c.bridge)||c.wild)continue;prev[nk]=k;q.push(nk)}}
+ return{prev,order:q}}
+function walkTo(prev,tx,ty){const out=[];let k=ty*W+tx;while(k>=0&&prev[k]!=-1&&prev[k]!=-2){out.push([k%W,(k/W)|0]);k=prev[k]}return out.reverse()}
+function stepPath(a,spd,dt){let left=spd*dt;while(left>0&&a.path&&a.path.length){const[tx,ty]=a.path[0];const dx=tx-a.x,dy=ty-a.y,d=Math.hypot(dx,dy);if(d<=left){a.x=tx;a.y=ty;a.path.shift();left-=d}else{a.x+=dx/d*left;a.y+=dy/d*left;left=0}if(dx)a.dir=dx<0?-1:1}return!a.path||!a.path.length}
 function gatherUpdate(b,dt,staff){let a=gatherers[b.id];if(!a)a=gatherers[b.id]={x:b.x,y:b.y,st:'idle',t:0};const spd=1.4*Math.max(.25,staff);
- // gatherers search the whole town (never the uncleared wilds) for the nearest tree, rock or game cover
- if(a.st=='idle'){if(b.out>=4)return;const f=B[b.k].find||'tree';const ok=c=>f=='tree'?c.t=='F':f=='rock'?(c.t=='K'||c.rock||c.t=='H'&&c.bi<0&&!c.road&&!c.mpath):c.t=='F';let best=null,bd=1e9;
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(!c||!ok(c)||c.wild||c.bi>=0||c.res||c.rare)continue;const d=Math.abs(x-b.x)+Math.abs(y-b.y)+(f!='tree'?Math.random()*3:0);if(d<bd){bd=d;best=[x,y]}}
-  if(!best){a.none=1;return}a.none=0;at(best[0],best[1]).res=1;a.tx=best[0];a.ty=best[1];a.st='out'}
- else if(a.st=='out'||a.st=='back'){const tx=a.st=='out'?a.tx:b.x,ty=a.st=='out'?a.ty:b.y;const dx=tx-a.x,dy=ty-a.y,d=Math.hypot(dx,dy);if(d<spd*dt){a.x=tx;a.y=ty;if(a.st=='out'){a.st='work';a.t=Math.max(6,PROD_S/B[b.k].rate-2*bd(a,b)/spd);bus.emit('gatherStart',{b,at:[a.tx,a.ty]})}else{a.st='idle';a.carry=0;b.out++;const og=outOf(b);S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}else{a.x+=dx/d*spd*dt;a.y+=dy/d*spd*dt;a.dir=dx<0?-1:1}}
- else if(a.st=='work'){a.t-=dt*Math.max(.25,staff);if(a.t<=0){const c=at(a.tx,a.ty);c.res=0;if((B[b.k].find||'tree')=='tree'){c.wood=(c.wood??4)-1;if(c.wood<=0){bus.emit('treeFell',{x:a.tx,y:a.ty});c.t='G';c.stump=10;c.wood=4;bus.emit('ground',{trees:1})}}bus.emit('harvest',{b,g:outOf(b),at:[a.tx,a.ty]});a.st='back';a.carry=1}}}
+ // gatherers search the town for the nearest tree, rock or game cover they can actually walk to
+ if(a.st=='idle'){if(b.out>=4)return;const f=B[b.k].find||'tree';const ok=c=>f=='tree'?c.t=='F':f=='rock'?(c.t=='K'||c.rock||c.t=='H'&&c.bi<0&&!c.road&&!c.mpath):c.t=='F';
+  const R=landBFS(b.x,b.y);let best=null;for(const k of R.order){const x=k%W,y=(k/W)|0;const c=at(x,y);if(!c||!ok(c)||c.wild||c.bi>=0||c.res||c.rare)continue;best=[x,y];break}
+  if(!best){a.none=1;return}a.none=0;at(best[0],best[1]).res=1;a.tx=best[0];a.ty=best[1];a.path=walkTo(R.prev,best[0],best[1]);a.back=[...a.path].reverse().slice(1).concat([[b.x,b.y]]);a.x=b.x;a.y=b.y;a.st='out'}
+ else if(a.st=='out'||a.st=='back'){if(a.st=='back'&&!a.path)a.path=a.back||[[b.x,b.y]];if(stepPath(a,spd,dt)){a.path=null;
+   if(a.st=='out'){a.x=a.tx;a.y=a.ty;a.st='work';a.t=Math.max(6,PROD_S/B[b.k].rate-2*bd(a,b)/spd);bus.emit('gatherStart',{b,at:[a.tx,a.ty]})}else{a.x=b.x;a.y=b.y;a.st='idle';a.carry=0;b.out++;const og=outOf(b);S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}}
+ else if(a.st=='work'){a.t-=dt*Math.max(.25,staff);if(a.t<=0){const c=at(a.tx,a.ty);c.res=0;if((B[b.k].find||'tree')=='tree'){c.wood=(c.wood??4)-1;if(c.wood<=0){bus.emit('treeFell',{x:a.tx,y:a.ty});c.t='G';c.stump=10;c.wood=4;bus.emit('ground',{trees:1})}}bus.emit('harvest',{b,g:outOf(b),at:[a.tx,a.ty]});a.st='back';a.carry=1;a.path=null}}}
 const bd=(a,b)=>Math.hypot(a.tx-b.x,a.ty-b.y);
 
 // ---------- builders: hired people who walk to sites and raise them once materials are in ----------

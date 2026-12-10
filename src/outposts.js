@@ -80,6 +80,15 @@ export function tex(add){
   tea:({r,p})=>{for(let y=4;y<16;y+=4){r(1,y+2,20,2,'#6a5a40');for(let x=2;x<20;x+=4)r(x,y,3,3,'#3a8a4a')}}};
  for(const k in I)add('os_'+k,mk(22,16,I[k]))}
 // draw sites on the realm map (called from RealmScene.redraw)
-export function draw(sc,T,over){for(const s of sites()){const y=(s.y+1)*T;over['os'+s.id]=sc.add.image(s.x*T+16,y-4,'os_'+s.k).setOrigin(.5,1).setScale(1.3).setDepth(y);
- if(s.own)over['of'+s.id]=sc.add.image(s.x*T+26,y-18,'os_flag').setOrigin(.5,1).setDepth(y+1);else if(s.occ&&s.occ.k=='bandit')over['oc'+s.id]=sc.add.image(s.x*T+6,y-2,'os_camp').setOrigin(.5,1).setDepth(y+1);
- else if(s.occ)over['oc'+s.id]=sc.add.image(s.x*T+4,y-2,'bz_'+s.occ.k+'5').setOrigin(.5,1).setScale(.6).setDepth(y+1)}}
+// Alvin: resource sites must stand out on the realm map. A coloured badge says who holds it (red bandits, amber beasts,
+// green yours, pale free), the resource icon sits on top, with a short label under it. Clicking it walks there.
+export const HOLD={bandit:[0xc2412d,'Held by bandits'],beast:[0xd08a2a,'Wild beasts roam it'],own:[0x3f9a4a,'Yours'],free:[0xe8dcc0,'Unclaimed']};
+export const holder=s=>s.own?'own':s.occ?(s.occ.k=='bandit'?'bandit':'beast'):'free';
+const SHORT={copper:'Copper',iron:'Iron',timber:'Timber',salt:'Salt',fish:'Fish',herbs:'Herbs',horses:'Horses',tea:'Tea'};
+export function draw(sc,T,over){for(const s of sites()){const y=(s.y+1)*T,x=s.x*T+16;const h=HOLD[holder(s)];
+ const g=sc.add.graphics().setDepth(4e5+y);g.fillStyle(0x000000,.35).fillEllipse(x,y-2,34,10);g.fillStyle(h[0],1).fillCircle(x,y-16,17);g.fillStyle(0xf6ecd0,1).fillCircle(x,y-16,12);g.lineStyle(2,0x2a1a10,1).strokeCircle(x,y-16,17);over['og'+s.id]=g;
+ over['os'+s.id]=sc.add.image(x,y-16,'os_'+s.k).setOrigin(.5,.5).setScale(.95).setDepth(4e5+y+.1);
+ over['ol'+s.id]=sc.add.text(x,y+1,SHORT[s.k]+{own:'',bandit:' · bandits',beast:' · beasts',free:''}[holder(s)],{fontFamily:'system-ui,sans-serif',fontSize:'11px',fontStyle:'bold',color:'#fff6dc',stroke:'#2a1a10',strokeThickness:3}).setOrigin(.5,0).setDepth(4e5+y+.2);
+ if(s.own)over['of'+s.id]=sc.add.image(x+14,y-26,'os_flag').setOrigin(.5,1).setDepth(y+1);else if(s.occ&&s.occ.k=='bandit')over['oc'+s.id]=sc.add.image(x-26,y-4,'os_camp').setOrigin(.5,1).setDepth(y+1);
+ else if(s.occ)over['oc'+s.id]=sc.add.image(x-26,y-4,'bz_'+s.occ.k+'5').setOrigin(.5,1).setScale(.6).setDepth(y+1)}}
+export function legendHTML(){return '<div class="oslegend"><b>Resource sites on the map</b>'+Object.entries(HOLD).map(([k,[c,t]])=>`<span><i style="background:#${c.toString(16).padStart(6,'0')}"></i>${t}</span>`).join('')+'<small>'+Object.values(KINDS).map(k=>k.n).join(' · ')+'</small></div>'}
