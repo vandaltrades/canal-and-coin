@@ -8,6 +8,7 @@ import * as TN from './town.js';
 import * as TS from './townstock.js';
 import * as OP from './outposts.js';
 import * as SHP from './shops.js';
+import * as TRP from './troops.js';
 import * as GD from './guide.js';
 import * as SF from './shopfront.js';
 import * as AU2 from './auction.js';
@@ -157,6 +158,7 @@ function here(){if(ui.tool){const d=B[ui.tool];return`<h2>${esc(d.n)}</h2><p>${e
    if(D.in)h+=row('Inputs waiting',Object.keys(D.in).map(g=>`${gName(g,GN[g])} ${b.inv[g]||0}`).join(', '))+(b.working?'':'<p class="bad">Waiting for porters to bring '+Object.keys(D.in).map(g=>GN[g].toLowerCase()).join(' and ')+'.</p>');
    if(b.k=='market'&&!b.site&&!S.visiting)h+=row('Stall rents','50 cash a month, plus what it sells','ok');
    if(SHP.SHOPS[b.k]&&!b.site&&!S.visiting)h+=SHP.html(b,row);
+   if(b.k=='garrison'&&!b.site&&!S.visiting)h+=TRP.html(row);
    if(D.out)h+=row('Ready to carry',gName(D.out,`${b.out} ${GN[D.out]}`));if(D.kind=='make'&&!S.visiting)h+=CR.masterHTML(b,esc);if(D.kind=='store'&&!S.visiting&&!b.site)h+=loadHTML(b);else if(D.kind=='store'||b.k=='market'||b.k=='wharf'||b.k=='port')h+=stockList(b.st);if(D.enter)h+='<p class="hint">Walk through the door to go inside.</p>'}
   return h+`<p>${esc(D.d)}</p>`}
  if(c&&c.type=='zone'){const z=c.z;if(S.zones[z.id])return overview();const L=WL.alive(z.id);const cnt={};for(const b of L)cnt[WL.KINDS[b.k].n]=(cnt[WL.KINDS[b.k].n]||0)+1;return`<h2>${esc(z.n)}</h2><p>${esc(z.d)}</p>`+row('Still out there',Object.entries(cnt).map(([n,k])=>k+' '+n+(k>1?(n.endsWith('f')?'':'s'):'')).join(', ')||'none')+row('Bounty when cleared',z.loot+' cash')+`<p class="hint">The beasts prowl the slopes and attack anyone who comes close. Build a mountain path into the hills, walk in and fight: you strike anything in reach, and your yamen soldiers (${S.party.yamen||0}) come with you. Kill every one to clear the area.</p>`}
@@ -268,6 +270,8 @@ export function initUI(start){
  P.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,tw=heroTown();let msg='';
   if(a=='pet'){msg=resolve(PETITIONS,S.petition,+b.dataset.o);S.petition=null}
   else if(a=='tale'){msg=resolve(TALES,+b.dataset.i,+b.dataset.o);S.tale=tnow()}
+  else if(a=='train'){msg=TRP.train(b.dataset.k)||'Training done.'}
+  else if(a=='armour'){msg=TRP.issueArmour()}
   else if(a=='hire'){const k=b.dataset.k;const cap=partyCap();if(k=='yamen'){S.coin-=50;S.party.yamen=Math.min(cap.yamen,S.party.yamen+10)}else{S.coin-=300;S.party.army=Math.min(cap.army,S.party.army+25)}msg='They fall in behind you.'}
   else if(a=='deed')msg=deed(tw||{id:'home'},b.dataset.a);
   else if(a=='qty'){ui.qty=b.dataset.v=='Max'?'Max':+b.dataset.v;ui.refresh();return}

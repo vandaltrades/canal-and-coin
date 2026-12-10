@@ -318,6 +318,11 @@ BLD.wuguan=shop({bw:22,props:(d,W,H)=>{const{r,p}=d;r(10,H-24,3,20,'#8a5a32');r(
 BLD.clanhall=shop({bw:20,props:(d,W,H)=>{const{r,p}=d;r(20,H-14,24,8,'#8a2a1a');r(20,H-14,24,1,'#b8443a');for(let x=23;x<42;x+=4){r(x,H-20,2,6,'#2a1a10');p(x,H-21,'#e0b040')}d.el(32,H-5,4,2,'#6b4430');r(31,H-12,1,6,'#d8d0c0');p(31,H-14,'#c8c0b0');p(32,H-16,'#c8c0b0');
  for(const x of[8,56]){d.el(x,H-26,3,4,'#d8443a');p(x,H-27,'#f8a070');r(x,H-30,1,2,'#3a2418')}}});
 // smithy: a glowing forge with bellows, an anvil, a rack of blades and a water trough
+// soldier workshops and the stable (Alvin: the soldier path gets its own trades)
+BLD.bowyer=shop({bw:22,props:(d,W,H)=>{const{r,p}=d;for(let k=0;k<3;k++){for(let y=0;y<14;y++)p(8+k*6+Math.round(2*Math.sin(y/13*Math.PI)),H-22+y,'#8a5a32');r(8+k*6,H-22,1,14,'#e8e0c8')}r(4,H-8,24,2,'#6b4430')}});
+BLD.spearsmith=shop({bw:22,props:(d,W,H)=>{const{r,p}=d;r(4,H-28,22,2,'#6b4430');for(let k=0;k<4;k++){r(7+k*5,H-34,1,26,'#8a6a48');r(6+k*5,H-37,3,4,'#c8ccd0');p(7+k*5,H-30,'#c2412d')}}});
+BLD.armourer=shop({bw:22,props:(d,W,H)=>{const{r,p}=d;r(8,H-24,12,4,'#6b4430');r(10,H-22,8,14,'#7a8088');for(let y=H-21;y<H-8;y+=2)r(10,y,8,1,'#5a6068');r(12,H-26,4,3,'#7a8088');r(24,H-12,8,6,'#4a4a50');r(25,H-11,6,1,'#f08a3a')}});
+BLD.stable=mk(70,58,d=>{const{r,p}=d;shadow(d,35,55,32,3);r(4,22,62,30,'#8a5a32');r(4,22,62,2,'#b08060');for(let x=8;x<64;x+=12){r(x,30,9,20,'#3a2a1c');r(x,30,9,2,'#6b4430')}roof(d,2,8,66,16,{type:'gable',lift:2,chiwen:false});for(let x=0;x<70;x+=4)r(x,52,2,4,'#7a5230');r(0,53,70,1,'#8a6a48');r(20,40,10,8,'#7a4a2a');r(28,37,4,4,'#7a4a2a');p(30,38,'#1d1d1d')},1);
 BLD.smithy=shop({bw:22,props:(d,W,H)=>{const{r,p}=d;r(6,H-16,12,10,'#6a5a4a');r(6,H-16,12,1,'#8a7a6a');r(9,H-14,6,4,'#2a1a10');r(10,H-13,4,2,'#f08a3a');p(11,H-13,'#ffd060');
  r(20,H-10,8,3,'#5a5e66');r(22,H-7,4,4,'#3a3a3a');r(19,H-11,3,1,'#7a7e86');for(let x=34;x<52;x+=4){r(x,H-24,1,14,'#9aa0aa');p(x,H-25,'#d8dce4');r(x-1,H-11,3,1,'#6b4430')}r(32,H-24,22,1,'#6b4430');
  r(52,H-8,8,5,'#6b4430');r(53,H-7,6,2,'#5a8ab0')}});
