@@ -243,7 +243,9 @@ function builderUpdate(w,dt){const spd=2.2*dt;
   if(!w.path.length){if(w.st=='go')w.st='work';else if(w.st=='home')w.st='idle'}return}
  if(w.st=='work'){const b=bld(w.job);const j=b&&jobOf(b);if(!j){w.job=null;w.st='idle';return}
   // a builder can lay foundations before materials arrive, but cannot pass a fifth of the work without them
-  const cap=ready(b)?1:.2;if(j.prog<cap){j.prog=Math.min(cap,j.prog+dt/(b.k=='house'?9:14)*(b.prio?1:Math.max(.5,S.staff??1)));w.busy=1}else{w.busy=0;w.job=null;w.st='idle';return}
+  const cap=ready(b)?1:.2;if(j.prog<cap){j.prog=Math.min(cap,j.prog+dt/(b.k=='house'?9:14)*(b.prio?1:Math.max(.5,S.staff??1)));w.busy=1}else{w.busy=0;
+   // v0.98: leave a site waiting on goods only if another site has work; otherwise wait here in sight (Alvin: builders went missing)
+   if((w.chk=(w.chk||0)-dt)<=0){w.chk=2;if(blds().some(o=>o!==b&&jobOf(o)&&door(o)&&!stuck(o))){w.job=null;w.st='idle';return}}}
   if(j.prog>=1){w.job=null;w.st='idle'}}}
 
 // ---------- the moment-to-moment economy ----------

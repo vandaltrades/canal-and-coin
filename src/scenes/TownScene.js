@@ -241,8 +241,8 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   // builders, porters and gatherers belong to your own town only
   const BL=S.visiting?[]:builders,PO=S.visiting?[]:porters,GA=S.visiting?{}:gatherers;
   this.bSpr=this.bSpr||[];while(this.bSpr.length<BL.length){const c=this.add.image(0,0,'c_builder0_downi').setOrigin(.5,1);this.bSpr.push(c)}while(this.bSpr.length>BL.length)this.bSpr.pop().destroy();
-  BL.forEach((w,i)=>{const s=this.bSpr[i];let key='builder'+(i%2);if(w.person){key='v'+w.person.id;ensureTex(this,key,lookOf(w.person))}let x=w.x*T+16+(i%3-1)*8,y=w.y*T+22+(i%2)*5;if(w.st=='work'){const jb=S.town.bl[w.job];if(jb&&jb.w*jb.h>4){const n=jb.w*2;x=(jb.x+((i*3)%n+.5)/2)*T;y=(jb.y+jb.h)*T+4+(i%2)*6}}
-   const work=w.st=='work'&&w.busy;const fr=work?{k:'c_'+key+'_'+(Math.floor(time/220+i)%2?'side0':'sidei'),flip:i%2==1}:face(key,w.dx||0,w.dy||1,w.path.length>0,time+i*80);s.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(x),Math.round(y)).setDepth(y).setVisible(!(w.st=='idle'&&!w.path.length&&i>=2));
+  BL.forEach((w,i)=>{const s=this.bSpr[i];let key='builder'+(i%2);if(w.person){key='v'+w.person.id;ensureTex(this,key,lookOf(w.person))}let x=w.x*T+16+(i%3-1)*8,y=w.y*T+22+(i%2)*5;if(w.st=='idle'&&!w.path.length){x=w.x*T+16+((i%6)-2.5)*11;y=w.y*T+22+Math.floor(i/6)%4*9}if(w.st=='work'){const jb=S.town.bl[w.job];if(jb&&jb.w*jb.h>4){const n=jb.w*2;x=(jb.x+((i*3)%n+.5)/2)*T;y=(jb.y+jb.h)*T+4+(i%2)*6}}
+   const work=w.st=='work'&&w.busy;const fr=work?{k:'c_'+key+'_'+(Math.floor(time/220+i)%2?'side0':'sidei'),flip:i%2==1}:face(key,w.dx||0,w.dy||1,w.path.length>0,time+i*80);s.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(x),Math.round(y)).setDepth(y).setVisible(true);
    if(work&&Math.floor(time/220+i)%2==0&&(this._ht=(this._ht||0)+dt)>.9&&this.cameras.main.worldView.contains(x,y)){this._ht=0;AU.SFX.hammer()}
    if(work&&Math.random()<dt*.8){const p=this.add.image(x+(i%2?-10:10),y-8,'l_smoke').setTint(0xc9b48a).setDepth(y+1).setScale(.5);this.tweens.add({targets:p,y:y-18,alpha:0,scale:1.2,duration:700,onComplete:()=>p.destroy()})}});
   // PO
