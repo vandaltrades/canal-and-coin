@@ -32,7 +32,7 @@ const TC={ref:null,key:-1,regions:[]};bus.on('ground',e=>{if(e&&e.x!=null)TC.reg
 const DRAG={road:1,canal:1,house:1,paddy:1,wheat:1,soy:1,greens:1,lotus:1,pepper:1,tea:1,mulberry:1,bull:1};
 export default class TownScene extends Phaser.Scene{
  constructor(){super('town')}
- create(){this.dead=0;this.heroFX=null;this.sq=null;this.vlab=null;this.gst=null;this.tsp=null;try{pruneTex(this,[S.people,S.home&&S.home.people])}catch(e){console.warn(e)}this.qimg={};this.bSpr=null;this.train=null;this.unloading=0;this.events.once('shutdown',()=>{this.dead=1});this.leaving=0;this.ground=this.textures.exists('tground')?this.textures.get('tground'):this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};this.famS={};
+ create(){this.dead=0;this.heroFX=null;this.sq=null;this.vlab=null;this.gst=null;this.tsp=null;try{pruneTex(this,[S.people,S.home&&S.home.people])}catch(e){console.warn(e)}this.qimg={};this.bSpr=null;this.train=null;this.unloading=0;this.events.once('shutdown',()=>{this.dead=1;if(this.paintQ){TC.key=null;this.paintQ=null}});this.leaving=0;this.ground=this.textures.exists('tground')?this.textures.get('tground'):this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};this.famS={};
   this.cameras.main.setBounds(-64,-64,W*T+128,H*T+128);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
   this.waterL=this.add.tileSprite(0,0,W*T,H*T,'water').setOrigin(0).setDepth(-2);this.add.image(0,0,'tground').setOrigin(0).setDepth(0);this.props={};this.lastMv=[0,1];
   this.hl=this.add.rectangle(0,0,T,T,0xfff0b4,.35).setOrigin(0).setDepth(9e5).setVisible(false);
@@ -55,8 +55,20 @@ export default class TownScene extends Phaser.Scene{
  paintRegion(x0,y0,x1,y1){if(!this.hd)this.heights();x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(W,x1);y1=Math.min(H,y1);const s=seasonOf(S.m),cf=(x,y)=>this.classOf(x,y),g=this.gctx;
   paint(g,W,H,T,cf,s,x0,y0,x1,y1,()=>0,(px,py)=>this.heightAt(px,py));sprinkle(g,W,H,T,cf,s,x0,y0,x1,y1);
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const c=at(x,y);if(c.road&&isW(c)){const h=(at(x-1,y)||{}).road||(at(x+1,y)||{}).road;g.drawImage(h?SP.bridgeH:SP.bridgeV,x*T,y*T)}}
+  if(!this.noRef)this.ground.refresh()}
+ // v0.96 perf: a whole-town repaint (new season, entering a city) froze the game for over 2 seconds.
+ // Paint what you can see at once, then the rest in 6x6 chunks over the next frames, nearest first.
+ paintAll(now){const cx=Math.floor((S.hero.x??W/2)),cy=Math.floor((S.hero.y??H/2)),q=[];
+  if(!now){this.paintQ=[];for(let y=0;y<H;y+=6)for(let x=0;x<W;x+=6)this.paintQ.push([Math.hypot(x+3-cx,(y+3-cy)*1.3),x,y]);this.paintQ.sort((a,b)=>a[0]-b[0]);return}
+  this.noRef=1;this.paintRegion(cx-16,cy-11,cx+16,cy+11);this.noRef=0;
+  for(let y=0;y<H;y+=6)for(let x=0;x<W;x+=6){if(x+6>cx-16&&x<cx+16&&y+6>cy-11&&y<cy+11){q.push([Math.max(x,cx-16)==x&&Math.min(x+6,cx+16)==x+6&&Math.max(y,cy-11)==y&&Math.min(y+6,cy+11)==y+6?-1:0,x,y]);continue}q.push([Math.hypot(x+3-cx,y+3-cy),x,y])}
+  this.paintQ=q.filter(e=>e[0]>=0).sort((a,b)=>a[0]-b[0]);
+  // chunks that straddle the first view need their outside part
   this.ground.refresh()}
- redrawAll(){this.season=seasonOf(S.m);const key=this.season;if(TC.ref!==S.town.t||TC.key!==key){this.hd=null;this.paintRegion(0,0,W,H);TC.ref=S.town.t;TC.key=key}else if(TC.regions.length){for(const e of TC.regions)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3)}TC.regions=[];this.syncTrees()}
+ paintStep(time){if(!this.paintQ||!this.paintQ.length)return;const t0=performance.now();this.noRef=1;
+  while(this.paintQ.length&&performance.now()-t0<7){const[,x,y]=this.paintQ.shift();this.paintRegion(x,y,x+6,y+6)}this.noRef=0;
+  if(!this.paintQ.length||time-(this.pqT||0)>350){this.pqT=time;this.ground.refresh()}if(!this.paintQ.length)this.paintQ=null}
+ redrawAll(){this.season=seasonOf(S.m);const key=this.season;if(TC.ref!==S.town.t||TC.key!==key){this.hd=null;this.paintAll(TC.ref!==S.town.t);TC.ref=S.town.t;TC.key=key}else if(TC.regions.length){for(const e of TC.regions)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3)}TC.regions=[];this.syncTrees()}
  syncTrees(){const s=seasonOf(S.m);const hsh=(x,y,k)=>{let h=(x*374761393+y*668265263+k*982451653)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296};
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,c=at(x,y);let key=null,ox=16,oy=T;const r=hsh(x,y,1);
    if(c.t=='F'){key=c.t=='F'&&(r<.35||c.wild==1)?'pr_pine'+s+(r<.17?0:1):'pr_tree'+s+Math.floor(r*3);ox=8+Math.floor(hsh(x,y,2)*16);oy=T-2+Math.floor(hsh(x,y,3)*6)}
@@ -214,7 +226,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   if(this.pauseTx)this.pauseTx.setPosition(this.scale.width/2,10);if(paused)return;
   const dt=Math.min(.1,delta/1000);this.guestUpdate(time);this.traderUpdate(time);if(this.raid){this.raid.update(dt,time,this.hp);if(this.raid.done)this.raid=null}if(this.wild)this.wild.update(dt,time);this.nightUpdate(dt,time);if(this.caravan){this.caravan.update(dt,time);if(this.caravan.done)this.caravan=null}this.wallT=(this.wallT||0)-dt;if(this.wallT<=0){this.wallT=1.5;this.syncWalls()}this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
   if(time>4000&&delta<20&&(this._rp=(this._rp|0)+1)%3==0&&!realmReady()){realmStart(this.textures);realmStep(3,{x:S.hero.rx??64,y:S.hero.ry??51,r:26})}
-  if(this.dirtyR){for(const e of this.dirtyR)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3);this.dirtyR=null;this.syncTrees()}if(this.treesDirty){this.treesDirty=0;this.syncTrees()}
+  this.paintStep(time);if(this.dirtyR){for(const e of this.dirtyR)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3);this.dirtyR=null;this.syncTrees()}if(this.treesDirty){this.treesDirty=0;this.syncTrees()}
   this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
   this.heroUpdate(dt);
   this.pileT=(this.pileT||0)-dt;const doP=this.pileT<=0;if(doP)this.pileT=.4;

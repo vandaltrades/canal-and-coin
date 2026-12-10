@@ -1,6 +1,6 @@
 // town.js: your town's map, buildings, and the physical economy (gatherers, workshops, porters, stores)
 import {S,log,bus} from './state.js';
-import {B,GOODS,BASE,RATE,CAP,SEAS,MONTH_S,PROD_S,MARKETG,EXPORTS,TALES,PETITIONS,UPG} from './data.js';
+import {B,GOODS,BASE,RATE,CAP,SEAS,MONTH_S,PROD_S,MARKETG,EXPORTS,TALES,PETITIONS,UPG,GN} from './data.js';
 import {rnd} from './art.js';
 import {landOf,shape,startStock,has} from './land.js';
 import * as YM from './yamen.js';
@@ -69,7 +69,7 @@ export function mulOf(b){const land=S.town.land,k=b.k;const cells=[];for(let j=b
 export const oreBeside=fake=>{for(let j=fake.y-1;j<=fake.y+fake.h;j++)for(let i=fake.x-1;i<=fake.x+fake.w;i++){const c=at(i,j);if(c&&c.ore&&!c.wild)return c.ore}return null};
 export function add(k,x,y,instant){const[w,h]=sz(k),id=S.town.nid++;const b={id,k,x,y,w,h,st:{},inv:{},out:0,prog:0,l:0,p:0,res:{},inc:{}};
  if(!instant&&(B[k].mat||k!='road')){b.site={need:{...(B[k].mat||{})},have:{},prog:0}}
- for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)at(i,j).bi=id;S.town.bl[id]=b;bus.emit('built',b);return b}
+ for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)at(i,j).bi=id;S.town.bl[id]=b;bus.emit('built',b);if(b.site&&!door(b))bus.emit('toast',`The ${B[k].n.toLowerCase()} needs a road along one side, or porters cannot bring its materials.`);return b}
 export function remove(b){for(let j=b.y;j<b.y+b.h;j++)for(let i=b.x;i<b.x+b.w;i++)at(i,j).bi=-1;delete S.town.bl[b.id];for(const p of porters)if(p.job&&(p.job.src==b.id||p.job.dst==b.id))cancel(p);bus.emit('removed',b)}
 
 // ---------- queries ----------
@@ -141,6 +141,14 @@ function syncPorters(){const want=porterTarget(),d=homeDoor();if(!d)return;while
 function cancel(p){const j=p.job;if(!j)return;const s=bld(j.src),d=bld(j.dst);if(!p.carry&&s)s.res[j.g]=(s.res[j.g]||1)-1;if(d)d.inc[j.g]=(d.inc[j.g]||1)-1;if(p.carry&&!d)addGood(p.carry,1);p.job=null;p.carry=null;p.path=[]}
 const avail=(b,g)=>B[b.k].kind=='store'?(b.st[g]||0)-(b.res[g]||0):(outOf(b)==g?b.out-(b.res[g]||0):0);
 const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+// every source of g, nearest first (v0.96: the nearest one may sit on a road that does not reach, so porters try the next)
+function sourcesFor(g,dst,excludeStores){const L=[];for(const b of blds()){if(!done(b)||b===dst||!door(b))continue;if(excludeStores&&B[b.k].kind=='store')continue;if(avail(b,g)<=0)continue;L.push([dist(b,dst),b])}return L.sort((a,b)=>a[0]-b[0]).slice(0,6).map(e=>e[1])}
+// why a building site is not getting its materials, in plain words (Alvin: silk shop never built, porters never came)
+export function siteWhy(b){const j=b.site||b.upg;if(!j)return '';const dd=door(b);if(!dd)return 'No road touches this site, so porters cannot bring anything. Lay a road along one side.';
+ const out=[];for(const g in j.need){const lack=j.need[g]-(j.have[g]||0)-(b.inc[g]||0);if(lack<=0)continue;const src=sourcesFor(g,b);
+  if(!src.length){const mk=Object.keys(B).find(k=>B[k].out==g);out.push(`No ${(GN[g]||g).toLowerCase()} in your stores`+(mk?` (made at the ${B[mk].n.toLowerCase()})`:'')+'.');continue}
+  if(!src.some(s=>roadPath(door(s),dd)))out.push(`${GN[g]||g} is in stock, but no road links ${src.length>1?'those stores':'that store'} to this site.`)}
+ if(!out.length&&!porters.length)return 'No porters: build or staff a yamen or warehouse.';return out.join(' ')}
 function sourceFor(g,dst,excludeStores){let best=null,bd=1e9;for(const b of blds()){if(!done(b)||b===dst||!door(b))continue;if(excludeStores&&B[b.k].kind=='store')continue;if(avail(b,g)<=0)continue;const d=dist(b,dst);if(d<bd){bd=d;best=b}}return best}
 function needs(){const out=[];
  for(const b of blds()){const D=B[b.k];if(!door(b))continue;
@@ -152,7 +160,7 @@ function needs(){const out=[];
  return out.sort((a,b)=>((b.dst.prio?1:0)-(a.dst.prio?1:0))||a.pr-b.pr)}
 function assign(p){const d0={x:p.x,y:p.y};
  // 1. deliver to whoever needs something
- for(const n of needs()){if(FOOD.includes(n.g)&&B[n.dst.k].kind=='make'&&spareFood(n.g)<=0){const pr=sourceFor(n.g,n.dst,true);if(pr&&start(p,pr,n.dst,n.g))return true;continue}const src=n.fromStore?stores().filter(s=>door(s)&&avail(s,n.g)>(n.dst.k=='wharf'||n.dst.k=='port'?0:0)).sort((a,b)=>dist(a,n.dst)-dist(b,n.dst))[0]:sourceFor(n.g,n.dst);if(!src)continue;if(start(p,src,n.dst,n.g))return true}
+ for(const n of needs()){if(FOOD.includes(n.g)&&B[n.dst.k].kind=='make'&&spareFood(n.g)<=0){const pr=sourceFor(n.g,n.dst,true);if(pr&&start(p,pr,n.dst,n.g))return true;continue}const srcs=n.fromStore?stores().filter(s=>door(s)&&avail(s,n.g)>0).sort((a,b)=>dist(a,n.dst)-dist(b,n.dst)).slice(0,6):sourcesFor(n.g,n.dst);for(const src of srcs)if(start(p,src,n.dst,n.g))return true}
  // 2. haul what is left over from producers into storage: the warehouse first (Alvin), any store with room after that
  const room=s=>door(s)&&used(s)<B[s.k].cap,wh=()=>stores().filter(s=>s.k=='warehouse'&&room(s));
  for(const b of blds()){if(!done(b)||!B[b.k].out||B[b.k].kind=='store'||!door(b))continue;const g=outOf(b);if(b.out-(b.res[g]||0)<=0)continue;const dst=(wh().sort((a,c)=>dist(a,b)-dist(c,b))[0])||stores().filter(room).sort((a,c)=>dist(a,b)-dist(c,b))[0];if(dst&&start(p,b,dst,g))return true}
@@ -206,26 +214,30 @@ export function staffNow(){const L=blds().filter(b=>done(b)&&B[b.k].w);const pj=
  S.staffP=pj?Math.min(1,sup/pj):1;const left=Math.max(0,sup-pj);S.staff=rj?Math.min(1,left/rj):1;return(pj+rj)?Math.min(1,sup/(pj+rj)):1}
 // priority also pulls porters: ones still walking to fetch for ordinary work drop that errand and fetch for the priority building (Alvin)
 export function prioNeeds(b){return needs().filter(n=>n.dst===b).length}
-export function togglePrio(id){const b=bld(id);if(!b)return 0;b.prio=b.prio?0:1;staffNow();if(!b.prio)return 0;
+export function togglePrio(id){const b=bld(id);if(!b)return 0;b.prio=b.prio?0:1;staffNow();
+ // clearing the star frees the extra builders it pulled in (Alvin), keeping the usual crew
+ if(!b.prio){const at=builders.filter(o=>o.job==b.id),keep=stuck(b)?0:Math.max(3,b.w*b.h);for(const w of at.slice(keep)){w.job=null;w.st='idle';w.path=[]}return 0}
  let want=prioNeeds(b),moved=0;if(!want)return 0;
  const free=porters.filter(p=>!p.carry&&!(p.load>0)&&(!p.job||!(bld(p.job.dst)||{}).prio)).sort((a,c)=>dist({x:a.x,y:a.y},b)-dist({x:c.x,y:c.y},b));
  for(const p of free){if(moved>=want)break;const had=p.job;if(had)cancel(p);if(assign(p)&&p.job&&p.job.dst==b.id)moved++;else if(p.job&&p.job.dst!=b.id){cancel(p);assign(p)}}
  return moved}
 export const crewSize=()=>baseCrew()+YM.corveeCrew()+streetB()+Object.values(S.people||{}).filter(p=>p.hired=='builder').length;
 const ready=b=>{const j=b.site||b.upg;return j&&Object.keys(j.need).every(g=>(j.have[g]||0)>=j.need[g])};
+// v0.96 (Alvin): a site waiting on materials it has no use for builders; they go and work elsewhere until the goods arrive
+const stuck=b=>{const j=b.site||b.upg;return j&&!ready(b)&&j.prog>=.2};
 export const jobOf=b=>b.site||b.upg;
 function syncBuilders(){const want=crewSize(),d=homeDoor();if(!d)return;const hired=Object.values(S.people||{}).filter(p=>p.hired=='builder');
  while(builders.length<want)builders.push({x:d[0],y:d[1],path:[],job:null,st:'idle',i:builders.length});while(builders.length>want)builders.pop();
  {const bc=baseCrew()+YM.corveeCrew()+streetB();builders.forEach((w,i)=>{w.person=i<bc?null:hired[i-bc]})}}
 function builderUpdate(w,dt){const spd=2.2*dt;
  if(w.job&&!S.town.bl[w.job]){w.job=null;w.st='idle';w.path=[]}
- if(w.st=='idle'){const free=blds().filter(b=>jobOf(b)&&door(b)&&builders.filter(o=>o.job==b.id).length<Math.max(3,b.w*b.h)*(b.prio?2:1));free.sort((a,c)=>((c.prio?1:0)-(a.prio?1:0))||(ready(c)-ready(a))||(Math.abs(a.x-w.x)+Math.abs(a.y-w.y))-(Math.abs(c.x-w.x)+Math.abs(c.y-w.y)));
+ if(w.st=='idle'){const free=blds().filter(b=>jobOf(b)&&door(b)&&!stuck(b)&&builders.filter(o=>o.job==b.id).length<Math.max(3,b.w*b.h)*(b.prio?2:1));free.sort((a,c)=>((c.prio?1:0)-(a.prio?1:0))||(ready(c)-ready(a))||(Math.abs(a.x-w.x)+Math.abs(a.y-w.y))-(Math.abs(c.x-w.x)+Math.abs(c.y-w.y)));
   const b=free[0];if(b){const p=roadPath([Math.round(w.x),Math.round(w.y)],door(b));if(p){w.job=b.id;w.path=p;w.st='go'}}else{const d=homeDoor();if(d&&(Math.round(w.x)!=d[0]||Math.round(w.y)!=d[1])&&!w.path.length){const p=roadPath([Math.round(w.x),Math.round(w.y)],d);if(p){w.path=p;w.st='home'}}}}
  if(w.path.length){let left=spd;while(left>0&&w.path.length){const[tx,ty]=w.path[0];const dx=tx-w.x,dy=ty-w.y,dd=Math.hypot(dx,dy);if(dd<=left){w.x=tx;w.y=ty;w.path.shift();left-=dd}else{w.x+=dx/dd*left;w.y+=dy/dd*left;left=0}w.dx=dx;w.dy=dy}
   if(!w.path.length){if(w.st=='go')w.st='work';else if(w.st=='home')w.st='idle'}return}
  if(w.st=='work'){const b=bld(w.job);const j=b&&jobOf(b);if(!j){w.job=null;w.st='idle';return}
   // a builder can lay foundations before materials arrive, but cannot pass a fifth of the work without them
-  const cap=ready(b)?1:.2;if(j.prog<cap){j.prog=Math.min(cap,j.prog+dt/(b.k=='house'?9:14)*(b.prio?1:Math.max(.5,S.staff??1)));w.busy=1}else{w.busy=0}
+  const cap=ready(b)?1:.2;if(j.prog<cap){j.prog=Math.min(cap,j.prog+dt/(b.k=='house'?9:14)*(b.prio?1:Math.max(.5,S.staff??1)));w.busy=1}else{w.busy=0;w.job=null;w.st='idle';return}
   if(j.prog>=1){w.job=null;w.st='idle'}}}
 
 // ---------- the moment-to-moment economy ----------
