@@ -136,10 +136,10 @@ function assign(p){const d0={x:p.x,y:p.y};
 function start(p,src,dst,g){const a=[Math.round(p.x),Math.round(p.y)],sd=door(src),dd=door(dst);const p1=roadPath(a,sd);if(!p1)return false;if(!roadPath(sd,dd))return false;
  src.res[g]=(src.res[g]||0)+1;dst.inc[g]=(dst.inc[g]||0)+1;p.job={src:src.id,dst:dst.id,g,stage:0};p.path=p1;return true}
 function arrive(p){const j=p.job,s=bld(j.src),d=bld(j.dst);
- if(j.stage==0){if(!s||!d){cancel(p);return}s.res[j.g]--;if(B[s.k].kind=='store'){if((s.st[j.g]||0)<=0){d.inc[j.g]--;p.job=null;return}s.st[j.g]--}else{if(s.out<=0){d.inc[j.g]--;p.job=null;return}s.out--}p.carry=j.g;j.stage=1;p.load=.6;bus.emit('pickup',{b:s,g:j.g,x:p.x,y:p.y});p.path=roadPath(door(s),door(d))||[];if(!p.path.length){cancel(p)}return}
+ if(j.stage==0){if(!s||!d){cancel(p);return}s.res[j.g]--;if(B[s.k].kind=='store'){if((s.st[j.g]||0)<=0){d.inc[j.g]--;p.job=null;return}s.st[j.g]--}else{if(s.out<=0){d.inc[j.g]--;p.job=null;return}s.out--}p.carry=j.g;j.stage=1;p.load=1.1;p.act={k:'pick',g:j.g,T:1.1,dx:Math.sign((s.x+s.w/2)-p.x)||1};bus.emit('pickup',{b:s,g:j.g,x:p.x,y:p.y});p.path=roadPath(door(s),door(d))||[];if(!p.path.length){cancel(p)}return}
  if(!d){addGood(j.g,1);p.job=null;p.carry=null;return}d.inc[j.g]--;
  if(d.site)d.site.have[j.g]=(d.site.have[j.g]||0)+1;else if(d.upg&&d.upg.need[j.g])d.upg.have[j.g]=(d.upg.have[j.g]||0)+1;else if(B[d.k].kind=='make')d.inv[j.g]=(d.inv[j.g]||0)+1;else d.st[j.g]=(d.st[j.g]||0)+1;
- p.carry=null;p.job=null;p.load=.4;bus.emit('drop',{b:d,g:j.g,x:p.x,y:p.y});bus.emit('delivered',d)}
+ p.carry=null;p.job=null;p.load=1;p.act={k:'drop',g:j.g,T:1,dx:Math.sign((d.x+d.w/2)-p.x)||1};bus.emit('drop',{b:d,g:j.g,x:p.x,y:p.y});bus.emit('delivered',d)}
 function movePorter(p,dt){const spd=(2.4+(S.porterPay?0.6:0))*dt;let left=spd;while(left>0&&p.path.length){const[tx,ty]=p.path[0];const dx=tx-p.x,dy=ty-p.y,dd=Math.hypot(dx,dy);if(dd<=left){p.x=tx;p.y=ty;p.path.shift();left-=dd}else{p.x+=dx/dd*left;p.y+=dy/dd*left;left=0}p.dir=dx<0?-1:dx>0?1:p.dir}
  if(!p.path.length&&p.job)arrive(p)}
 
