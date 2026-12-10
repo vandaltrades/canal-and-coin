@@ -240,11 +240,14 @@ export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:
   if(want==2&&tm&&mk&&(mk.st.silk||0)>0&&(mk.st.wine||0)>0&&h.l>=2){want=3;take('silk',.25);take('wine',.25)}
   if(!road)want=1;if(want>h.l){if(!h.upg&&UPG[h.l+1])h.upg={to:h.l+1,need:{...UPG[h.l+1]},have:{},prog:0}}else if(want<h.l&&!h.upg)h.l--;
   const p0=h.p;h.why=!road?'road':!fed?(mk||st?'food':'reach'):S.happy<45-15*E?'mood':null;
-  if(!road)h.p=Math.max(0,h.p-1);else if(!fed)h.p=Math.max(0,h.p-Math.ceil(h.p*.15*(1-.65*E)));else if(S.happy>=45-15*E&&h.p<CAP[h.l]){const add=Math.max(1,Math.ceil((CAP[h.l]-h.p)*.3));h.p+=add;const r=Math.min(refugees,CAP[h.l]-h.p);h.p+=Math.max(0,r);refugees-=Math.max(0,r)}
-  else if(S.happy<35-15*E||h.p>CAP[h.l])h.p=Math.max(0,h.p-Math.max(1,h.p-CAP[h.l]));
-  if(h.p<p0){const k=h.why||(h.p>CAP[h.l]?'level':'mood');rep.left=rep.left||{};rep.left[k]=(rep.left[k]||0)+p0-h.p}
+  // Alvin: people only leave in a real famine (most of the town went hungry last month) or widespread unhappiness.
+  // An unfed, roadless or shrunken house simply stops growing.
+  const famine=(S.hungry||0)>=.4;
+  if(!fed){if(famine)h.p=Math.max(0,h.p-Math.ceil(h.p*.15*(1-.65*E)))}else if(!road){}else if(S.happy>=45-15*E&&h.p<CAP[h.l]){const add=Math.max(1,Math.ceil((CAP[h.l]-h.p)*.3));h.p+=add;const r=Math.min(refugees,CAP[h.l]-h.p);h.p+=Math.max(0,r);refugees-=Math.max(0,r)}
+  else if(S.happy<35-15*E)h.p=Math.max(0,h.p-Math.max(1,Math.ceil(h.p*.1)));
+  if(h.p<p0){const k=!fed?'famine':'mood';rep.left=rep.left||{};rep.left[k]=(rep.left[k]||0)+p0-h.p}
   h.fed=fed;rep.tax+=h.p*RATE[h.l]*(S.tax/.1)*(S.path=='wen'?1.2:1)}
- if(rep.left){const W={reach:'no market or store near enough to feed them',food:'the markets and stores ran out of food',road:'houses with no road beside them',level:'houses lost their tea, salt or wine and shrank',mood:'the town is unhappy'};const n=Object.values(rep.left).reduce((a,b)=>a+b,0);rep.leftTxt=`${n} people left: `+Object.entries(rep.left).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${v} because ${W[k]}`).join('; ')+'.';if(n>=3){log(rep.leftTxt);bus.emit('toast','Population fell: '+W[Object.entries(rep.left).sort((a,b)=>b[1]-a[1])[0][0]])}}
+ if(rep.left){const W={famine:'of famine: most of the town went hungry',mood:'the town is deeply unhappy'};const n=Object.values(rep.left).reduce((a,b)=>a+b,0);rep.leftTxt=`${n} people left: `+Object.entries(rep.left).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${v} because ${W[k]}`).join('; ')+'.';if(n>=3){log(rep.leftTxt);bus.emit('toast','Population fell: '+W[Object.entries(rep.left).sort((a,b)=>b[1]-a[1])[0][0]])}}
  S.refugees=refugees;{let hp=0,tp=0;for(const h of blds())if(h.k=='house'&&h.p>0){tp+=h.p;if(h.fed===false)hp+=h.p}S.hungry=tp?hp/tp:0;S.famine=S.hungry>.2}
  // boats and ships buy what porters brought to the wharves
  for(const b of blds()){if((b.k!='wharf'&&b.k!='port')||b.site)continue;for(const g in b.st){const n=b.st[g];if(n<=0)continue;const pr=(S.price[g]??BASE[g])*(b.k=='port'?1.4*(S.fleet&&S.fleet.junk>0?1.3:1):(g=='salt'?1.5:.8))*(S.path=='fu'?1.15:1)*(1+(S.rep.merch-50)/250);rep.trade+=n*pr;rep.sold[g]=(rep.sold[g]||0)+n;S.price[g]=Math.max(BASE[g]*.5,S.price[g]-BASE[g]*n*.01);b.st[g]=0}b.ship=1}
