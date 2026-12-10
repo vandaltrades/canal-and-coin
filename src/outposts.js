@@ -2,6 +2,7 @@
 // salt pans on the coast, herb gardens under the peaks, horse pastures on the northern frontier. Many start in
 // bandit, beast or Jin hands. Drive them out,
 // pay to set up and leave a garrison, and the outpost yields every month. Bandits come back to take them.
+import * as GEO from './geo.js';
 import {S,bus,log} from './state.js';
 import {rat,passable,bands} from './realm.js';
 import {mk,gName} from './art.js';
@@ -20,7 +21,7 @@ export const KINDS={
  jade:{n:'Jade quarry',out:{jade:1},coin:220,gar:4,ok:(c,x,y)=>(c.t=='H'||c.t=='m')&&nearT(x,y,['M']),occ:'bandit',d:'Green stone cut from a mountain seam. Each block is worth a small fortune.'},
  silver:{n:'Silver mine',out:{silver:2},coin:240,gar:5,ok:c=>c.t=='H'||c.t=='m',occ:'bandit',d:'Galena galleries in the southern hills. Silver pays tribute and buys armies.'},
  gold:{n:'Gold placer',out:{gold:1},coin:260,gar:5,ok:(c,x,y)=>(c.t=='H'||c.t=='m')&&nearT(x,y,['R']),occ:'bandit',d:'Gold washed from a mountain stream. Every gang in the hills wants it.'},
- horses:{n:'Horse pasture',out:{horse:1},coin:300,gar:5,ok:(c,x,y)=>(c.t=='P'||c.t=='H')&&y<12&&(!c.realm||c.realm=='liao'),occ:'jin',d:'Frontier grassland where a herd can be raised. Song has few: every warhorse counts.'}};
+ horses:{n:'Horse pasture',out:{horse:1},coin:300,gar:5,ok:(c,x,y)=>(c.t=='P'||c.t=='H'||c.t=='N')&&y<GEO.ty(36.9)&&y>GEO.ty(41.5)&&x>GEO.tx(109)&&(!c.realm||c.realm=='liao'),occ:'jin',d:'Frontier grassland where a herd can be raised. Song has few: every warhorse counts.'}};
 const PLAN={copper:2,iron:2,salt:2,herbs:2,jade:2,silver:2,gold:1,horses:2};
 // old saves: timber, fishing and tea camps turn into rarer finds
 const OLDK={timber:'silver',fish:'jade',tea:'herbs'};

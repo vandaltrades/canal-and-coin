@@ -1,6 +1,7 @@
 // villagers.js: every townsperson is generated from a seed: face, hair, build, clothes, name, trade and temper.
 // Song naming: men often went by birth order (Dalang, Erlang, Sanlang...), women by Erniang, Sanniang and so on,
 // alongside proper given names. Clothes use the period's affordable dyes: indigo, ochre, madder, tea-brown, grey, undyed.
+import {ECITIES} from './ecities.js';
 import {chibi} from './chars.js';
 import {S} from './state.js';
 
@@ -34,6 +35,11 @@ export const FOLK={
  hongzhou:{jobs:['potter','potter','tea picker','monk','boatman'],dye:['#5f7f8a','#d8ccb0','#3b5590'],hat:['bamboo','band',null]},
  fuzhou:{jobs:['tea picker','boatman','fisher','monk','peddler'],dye:['#4f7a52','#d8ccb0','#a8463a'],hat:['bamboo','bamboo',null]},
  chengdu:{jobs:['weaver','weaver','cook','herbalist','scribe','peddler'],dye:['#a8463a','#c2412d','#e0a63a','#7a3a5a','#3b5590'],hat:['jin','soft',null]}};
+// v0.95 frontier towns and foreign cities
+{const XIA={jobs:['herder','herder','drover','monk','soldier','peddler','salt boiler'],dye:['#e4dccb','#8a6a48','#a8352a','#c9a46a'],hat:['felt',null],mstyle:'tangut',mhat:'felt',fur:'#a88a68'};
+ const NOR={jobs:['herder','drover','soldier','hunter','monk','peddler','smith'],dye:['#4a4a44','#6a5a48','#8a7a5a','#3a4a5a'],hat:['fur',null],mstyle:'jurchen',mhat:'fur',fur:'#a88a68'};
+ const FRO={jobs:['soldier','drover','herder','peddler','smith','cook'],dye:['#7a5a3a','#5a4a3a','#3b5590','#d8ccb0'],hat:['bamboo','jin',null]};
+ for(const e of ECITIES)FOLK[e.id]=e.st=='xia'?XIA:NOR;for(const id of['lanzhou','xining','yanan','daizhou','xiongzhou'])FOLK[id]=FRO}
 export function genPerson(seed,city){const F=FOLK[city];const g=R(seed+11);const female=g()<.48,age=g()<.12?'elder':g()<.1?'youth':'adult',elder=age=='elder';
  const sur=pick(g,SURN),given=pick(g,female?FEMALE:MALE);const hair=elder?pick(g,GREY):pick(g,HAIR);
  const robe=F&&g()<.7?pick(g,F.dye):pick(g,DYE);let beizi=null;if(female&&g()<.6){beizi=pick(g,DYE);if(beizi==robe)beizi=null}
@@ -45,6 +51,8 @@ export function genPerson(seed,city){const F=FOLK[city];const g=R(seed+11);const
   mouth:pick(g,['flat','smile','smile','open','frown']),beard:!female&&(elder||g()<.35)?pick(g,['mustache','goatee','full','long']):null,elder,
   pin:pick(g,['#e0a63a','#c2412d','#7fc8a0','#ffffff']),mole:g()<.12?pick(g,[7,16]):0,blush:female||g()<.4,basket:g()<.15};
  if(style=='bald')look.style='bald';
+ // foreign cities (v0.95): Tangut men crop the crown and wear felt hats, Khitan and Jurchen men shave and braid, coats close on the left
+ if(F&&F.mstyle){if(!female&&g()<.8){look.style=F.mstyle;if(F.mhat&&g()<.6)look.hat=F.mhat}look.lapel='left';if(g()<.5)look.fur=F.fur}
  const job=elder?pick(g,['widow','monk','herbalist','scribe','idler','farmer']):F&&g()<.65?pick(g,F.jobs):pick(g,JOBS);
  return{seed,name:sur+' '+given,female,age,job,temper:pick(g,TEMPER),look}}
 

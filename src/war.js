@@ -105,17 +105,11 @@ export function commission(id){S.campHelp=S.campHelp||{};if(S.campHelp[id])retur
 
 // ---------------- enemy cities ----------------
 // north: Liao cities until the Jin take the south of Liao in 1123, then Jin.
-export const ECITIES=[
- {id:'xingqing',n:'Xingqing',st:'xia',lon:106.27,lat:38.47,str:520,wall:1.5,loot:6000,inc:220,horses:4,d:'Capital of the Western Xia under the Helan mountains. Palaces, pagodas and the Tangut court.'},
- {id:'lingzhou',n:'Lingzhou',st:'xia',lon:107.0,lat:37.75,str:300,wall:1.3,loot:2800,inc:120,horses:3,d:'Old Tang frontier city on the Yellow River loop, granary of the Xia.'},
- {id:'xiazhou',n:'Xiazhou',st:'xia',lon:108.85,lat:37.99,str:220,wall:1.45,loot:2000,inc:90,horses:3,d:'Tongwan, the white city of rammed earth so hard an awl cannot pierce it. Cradle of the Tangut clan.'},
- {id:'yanzhou',n:'Yanzhou',st:'xia',lon:107.4,lat:37.5,str:150,wall:1.2,loot:1300,inc:70,horses:2,salt:4,d:'Salt-lake town on the steppe edge. Blue salt and herds of horses.'},
- {id:'yanjing',n:'Yanjing',st:'north',lon:116.4,lat:39.9,str:480,wall:1.5,loot:7000,inc:260,horses:3,d:'The Southern Capital, chief of the Sixteen Prefectures lost to the north two hundred years ago.'},
- {id:'yizhou',n:'Yizhou',st:'north',lon:115.5,lat:39.35,str:160,wall:1.25,loot:1400,inc:70,horses:2,d:'A border prefecture under the Taihang foothills.'},
- {id:'yingzhou',n:'Yingzhou',st:'north',lon:113.2,lat:39.56,str:180,wall:1.3,loot:1500,inc:70,horses:3,d:'Its wooden pagoda is the tallest in the north. Horse country.'},
- {id:'shuozhou',n:'Shuozhou',st:'north',lon:112.43,lat:39.33,str:200,wall:1.3,loot:1700,inc:80,horses:4,d:'Frontier fortress in the Sanggan valley where the steppe herds come down to graze.'}];
-export const owner=e=>e.st=='xia'?'xia':S.y<1123?'liao':'jin';
+import {ECITIES} from './ecities.js';export {ECITIES};
+export const owner=e=>e.st=='xia'?'xia':S.y*12+S.m<(e.jinAt??1123*12)?'liao':'jin';
 export const ONAME={xia:'Western Xia',liao:'Liao',jin:'Jin'};
+// which realm a city's tile counts as for borders: its owner, or ours once held
+export const realmOf=id=>{const e=ec(id);return e&&state(id).held?'':e?owner(e):''};
 const E=()=>S.ecity||(S.ecity={});// id -> {held, gar, sacked (month), since}
 export const ec=id=>ECITIES.find(e=>e.id==id);
 export const state=id=>E()[id]||{};
@@ -123,8 +117,6 @@ export const atWar=st=>(S.war||{})[st]>now();
 export const held=()=>ECITIES.filter(e=>state(e.id).held);
 export function cityStr(e){const s=state(e.id);const rebuilt=s.sacked?Math.min(1,(now()-s.sacked)/24):1;return Math.round(e.str*(1+(S.y-1120)*.06)*(.4+.6*rebuilt))}
 export function siegeEnemy(e){const k=owner(e);return{k:k=='liao'?'jin':k,str:Math.round(cityStr(e)*e.wall),loot:Math.round(e.loot*.15),after:'The gates are open. Decide what becomes of the city.'}}
-const mapTile=e=>{const x=Math.floor((e.lon-103.5)/19.5*76),y=Math.floor((40-e.lat)/17.2*66);return[Math.max(0,Math.min(74,x)),Math.max(0,Math.min(64,y))]};
-for(const e of ECITIES)[e.x,e.y]=mapTile(e);
 // border markets: horses are cheap across the border, at peace
 export const HORSE_PRICE=45;
 export function buyHorses(id,cap){const e=ec(id),o=owner(e);if(atWar(o))return`${ONAME[o]} is at war with you. The market is shut.`;if(state(id).held)return'';
@@ -132,10 +124,11 @@ export function buyHorses(id,cap){const e=ec(id),o=owner(e);if(atWar(o))return`$
  const n=Math.min(left,room,Math.floor(S.coin/HORSE_PRICE));if(n<=0)return`A horse costs ${HORSE_PRICE} cash here.`;S.coin-=n*HORSE_PRICE;S.cargo.horse=(S.cargo.horse||0)+n;S.hmkt[k]=(S.hmkt[k]||0)+n;
  return`${n} horse${n>1?'s':''} bought for ${n*HORSE_PRICE} cash. They go with your carts; unload them at home.`}
 export function cityHTML(id,esc,row,canFight){const e=ec(id),s=state(id),o=owner(e);let h=`<h2>${esc(e.n)}</h2><p class="hint">${s.held?'Your holding':ONAME[o]+' city'}</p><p>${esc(e.d)}</p>`;
- if(s.held){h+=row('Garrison',s.gar+' men')+row('Yields each month',`${Math.round(e.inc)} cash, ${e.horses} horses${e.salt?`, ${e.salt} salt`:''}`)+row('Their counter-attack',`strength about ${Math.round(cityStr(e)*.6)}`,s.gar*6<cityStr(e)*.6?'bad':'ok')+
+ if(s.held){h+=`<p><button class="btn red" data-act="war" data-w="visit" data-c="${id}">Walk into ${esc(e.n)}</button></p>`+row('Garrison',s.gar+' men')+row('Yields each month',`${Math.round(e.inc)} cash, ${e.horses} horses${e.salt?`, ${e.salt} salt`:''}`)+row('Their counter-attack',`strength about ${Math.round(cityStr(e)*.6)}`,s.gar*6<cityStr(e)*.6?'bad':'ok')+
   `<p><button class="mini" data-act="war" data-w="egar" data-c="${id}" data-n="5">Leave 5 more men</button> <button class="mini" data-act="war" data-w="egar" data-c="${id}" data-n="-5">Take 5 men back</button></p><p class="hint">Each man of the garrison counts 6 behind these walls. Horses and income reach Qingshui every month.</p>`;return h}
  if(s.sacked&&now()-s.sacked<24)h+=`<p class="bad">Still half in ruins from your sack ${now()-s.sacked} months ago.</p>`;
  h+=row('Defenders',`about ${cityStr(e)}`)+row('Walls',`x${e.wall} for attackers`)+row('Spoils if taken',`about ${e.loot} cash and horses`);
+ if(!atWar(o))h+=`<p><button class="btn red" data-act="war" data-w="visit" data-c="${id}">Walk into ${esc(e.n)}</button></p>`;
  if(!atWar(o))h+=`<h3>Border market</h3><p>Drovers sell horses here for <b>${HORSE_PRICE} cash</b> each (they cost about ${Math.round(S.price.horse||110)} in Song). Up to 4 a month.</p><p><button class="btn" data-act="war" data-w="hbuy" data-c="${id}">Buy horses</button></p>`;
  else h+=`<p class="bad">At war with ${ONAME[o]} for ${(S.war[o]-now())} more months: no market.</p>`;
  h+=`<h3>Attack</h3>`+(canFight?`<p><button class="btn red" data-act="war" data-w="siege" data-c="${id}">Lay siege to ${esc(e.n)}</button></p><p class="hint">Attacking means war with ${ONAME[o]} for two years${o=='xia'?' and anger at the Tangut court':o=='jin'?' and a bolder Jin':''}.${o=='liao'?' The court sanctions war on the Liao under the alliance with the Jin.':''}</p>`:'<p class="hint">Only a soldier, or a merchant with a private army, can lead an attack.</p>');return h}
@@ -151,6 +144,12 @@ export function hold(id){const e=ec(id);const m=takeMen(10);if(!m)return'You nee
 export function sack(id){const e=ec(id);const cash=Math.round(e.loot*1.5),hs=e.horses*4;S.coin+=cash;S.cargo.horse=(S.cargo.horse||0)+hs;E()[id]={sacked:now()};const rw=Math.round(e.loot*.1);S.coin+=rw;S.merit=(S.merit||0)+Math.round(e.str/40);
  S.rep.people=Math.max(0,(S.rep.people||50)-6);S.rep.court=Math.max(0,(S.rep.court||50)-2);S.wins++;log(`You sacked ${e.n}: ${cash} cash and ${hs} horses.`);bus.emit('realmChanged');
  return`${e.n} burns. You carry off ${cash} cash and ${hs} horses (on your carts); the court adds ${rw}.`}
+// a bannered army takes a city without you (v0.95): hold it with men from the army, or sack it
+export function armyTakes(id,gar,pol){const e=ec(id);
+ if(pol=='hold'){E()[id]={held:1,gar,since:now()};const rw=Math.round(e.loot*.3);S.coin+=rw;S.merit=(S.merit||0)+Math.round(e.str/25);S.rep.court=Math.min(100,(S.rep.court||50)+8);S.wins++;bus.emit('realmChanged');return`It is held by ${gar} of your men. The court sends ${rw} cash and merit for land recovered.`}
+ const cash=Math.round(e.loot*1.2),hs=e.horses*3;S.coin+=cash;S.armyHorses=(S.armyHorses||0)+hs;E()[id]={sacked:now()};S.rep.people=Math.max(0,(S.rep.people||50)-6);S.merit=(S.merit||0)+Math.round(e.str/50);S.wins++;bus.emit('realmChanged');
+ return`The city is sacked: ${cash} cash, and ${hs} horses are driven home to your stores.`}
+bus.on('monthHome',()=>{if(S.armyHorses>0){addGood('horse',S.armyHorses);S.armyHorses=0}});
 export function addGar(id,n){const s=state(id);if(n>0){const m=takeMen(n);if(!m)return'No men to spare.';s.gar+=n}else{if(s.gar+n<5)return'Keep at least 5 men there.';s.gar+=n;P().yamen+= -n}return''}
 // holdings pay every month (home town is swapped in), and the enemy tries to win them back
 bus.on('monthHome',()=>{for(const e of held()){const s=state(e.id);S.coin+=e.inc;if(S.rep_last)S.rep_last.towns=(S.rep_last.towns||0)+e.inc;addGood('horse',e.horses);if(e.salt)addGood('salt',e.salt);

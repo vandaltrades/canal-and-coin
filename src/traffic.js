@@ -2,6 +2,7 @@
 // Kaifeng, troops march to the frontiers, tribute carts roll north, foreign envoys come in from the borders and,
 // while Fang La is up, rebel bands roam Zhejiang. Bandits on the map waylay merchants who pass too close.
 // It is all drawn in real time (paused with the game) and touches the economy only lightly.
+import * as GEO from './geo.js';
 import {S,bus,log} from './state.js';
 import {TOWNS} from './data.js';
 import {realmPath,bandList,rat,passable} from './realm.js';
@@ -36,7 +37,7 @@ function pick(){const L=live();if(!L.length)return;const r=Math.random();const k
   const toJin=(S.jk||{}).buyback;spawn('tribute',gate(kf),[kf.x+Math.floor(Math.random()*6)-3,2],toJin?'Tribute to the Jin':'Silver and silk to the Liao')}
  else if(r<.92){// envoys from beyond the borders
   const o=Math.random();if(kfOk&&o<.4){const m=spawn('foreign',[kf.x+2,2],gate(kf),(S.jk||{}).liao?'Jin envoys':'Liao envoys');if(m&&!(S.jk||{}).liao)m.tint=1}
-  else if(kfOk&&o<.75){let st=null;for(let x=18;x<40&&!st;x++)if(passable(x,24))st=[x,24];const s=st&&spawn('foreign',st,gate(kf),'Xia envoys');if(s)s.xia=1}
+  else if(kfOk&&o<.75){let st=null;{const yy=Math.round(GEO.ty(34.8));for(let x=Math.round(GEO.tx(105.5));x<GEO.tx(111)&&!st;x++)if(passable(x,yy))st=[x,yy]}const s=st&&spawn('foreign',st,gate(kf),'Xia envoys');if(s)s.xia=1}
   else{const g=tw('mingzhou');if(g&&!g.jin&&kfOk)spawn('envoy',gate(g),gate(kf),'Goryeo envoys')}}
  else{const c=S.court;if(c&&c.f.fangla&&c.f.fangla.on){const h=tw('linan');if(h){const a=[h.x+Math.floor(Math.random()*8)-4,h.y+Math.floor(Math.random()*6)];const b=[h.x+Math.floor(Math.random()*8)-4,h.y+Math.floor(Math.random()*6)-2];spawn('rebels',a,b)}}}}
 bus.on('envoyOut',e=>{const m=spawn('envoy',gate(e.from),gate(e.to),e.label);if(m)m.spd*=.8});

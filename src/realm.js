@@ -6,6 +6,7 @@ import {lv} from './quests.js';
 import {S,log,bus,save} from './state.js';
 import {RW,RH,TOWNS,LAIRS,BASE,PATHS,GN} from './data.js';
 import * as GEO from './geo.js';
+import {ECITIES} from './ecities.js';
 import * as MK from './market.js';
 import {vn} from './ground.js';
 import {rnd} from './art.js';
@@ -22,20 +23,21 @@ const segD=(px,py,[ax,ay],[bx,by])=>{const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy;let t
 const tp=pts=>pts.map(([lo,la])=>GEO.P(lo,la));
 export function genRealm(){RT.length=0;const g=rnd(20240);for(let i=0;i<RW*RH;i++)RT.push({t:'P',v:Math.floor(g()*4),reg:0});
  const sea=tp(GEO.SEA),isles=GEO.ISLES.map(i=>({p:tp(i.pts),realm:i.realm})),xia=tp(GEO.XIA);
- const [,liaoY]=GEO.P(0,GEO.LIAO_LAT),[liaoX]=GEO.P(111.5,0),[liaoX1]=GEO.P(119.6,0);
- for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const c=A(x,y),px=x+.5,py=y+.5,lon=103.5+px/RW*19.5,lat=40-py/RH*17.2;
-  if(inPoly(px,py,sea)){c.t='S';for(const i of isles)if(inPoly(px,py,i.p)){c.t=i.realm=='liao'?'N':'F';c.realm=i.realm}continue}
-  if(inPoly(px,py,xia)){c.t='N';c.realm='xia'}else if(py<liaoY&&px>liaoX&&px<liaoX1+2){c.t='N';c.realm='liao'}else if(GEO.DALI(lon,lat)){c.t='N';c.realm='dali'}}
+ const [,liaoY]=GEO.P(0,GEO.LIAO_LAT),[liaoX]=GEO.P(111.5,0);
+ for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const c=A(x,y),px=x+.5,py=y+.5,lon=GEO.lonAt(px),lat=GEO.latAt(py);
+  if(inPoly(px,py,sea)){c.t='S';for(const i of isles)if(inPoly(px,py,i.p)){c.t='P';c.realm=i.realm}continue}
+  // neighbour lands keep real terrain (steppe 'N' where it is dry), marked with whose they are
+  if(inPoly(px,py,xia)){c.t=lat>39.6||lon<103?'N':'P';c.realm='xia'}else if(GEO.JINLAND(lon,lat)){c.realm='jin'}else if(GEO.STEPPE(lon,lat)){c.t='N';c.realm='liao'}else if(py<liaoY&&px>liaoX){c.realm='liao'}else if(GEO.DALI(lon,lat)){c.t='N';c.realm='dali'}else if(GEO.TUBO(lon,lat)){c.t=g()<.5?'m':'H';c.realm='tubo'}}
  // mountains: a wild band along each range with impassable peaks along the spine, broken by passes
- for(const r of GEO.RANGES){const pts=tp(r);for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const c=A(x,y);if(c.t=='S'||c.realm=='liao')continue;let d=1e9;for(let i=0;i<pts.length-1;i++)d=Math.min(d,segD(x+.5,y+.5,pts[i],pts[i+1]));
+ for(const r of GEO.RANGES){const pts=tp(r);for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const c=A(x,y);if(c.t=='S'||c.realm=='dali')continue;let d=1e9;for(let i=0;i<pts.length-1;i++)d=Math.min(d,segD(x+.5,y+.5,pts[i],pts[i+1]));
    const n=vn(x*9,y*9,30,5);d+=(n-.5)*1.4;if(d<.75&&n>.42)c.t='M';else if(d<2&&c.t!='M')c.t='m'}}
- for(const[lo,la,rad]of GEO.HILLS){const[cx,cy]=GEO.P(lo,la),rr=rad*RW/19.5;for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const c=A(x,y);if(c.t=='P'&&Math.hypot(x+.5-cx,y+.5-cy)+g()*1.2<rr)c.t='H'}}
+ for(const[lo,la,rad]of GEO.HILLS){const[cx,cy]=GEO.P(lo,la),rr=rad*GEO.KX;for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const c=A(x,y);if(c.t=='P'&&Math.hypot(x+.5-cx,y+.5-cy)+g()*1.2<rr)c.t='H'}}
  // woods: thick in the warm south, thin on the dry northern plain; rolling hills on the edges of ranges
- for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const c=A(x,y);if(c.t!='P')continue;const n=vn(x*7,y*7,40,11),lat=40-(y+.5)/RH*17.2,near=[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>{const o=rat(x+dx,y+dy);return o&&(o.t=='m'||o.t=='M')});
+ for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const c=A(x,y);if(c.t!='P')continue;const n=vn(x*7,y*7,40,11),lat=GEO.latAt(y+.5),near=[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>{const o=rat(x+dx,y+dy);return o&&(o.t=='m'||o.t=='M')});
   if(n>(lat<30?.52:lat<33?.64:.78))c.t='F';else if(near&&g()<.45)c.t=g()<.5?'F':'H'}
  for(const r of GEO.RIVERS)line(tp(r).map(([x,y])=>[Math.floor(x),Math.floor(y)]),'R');
  for(const r of GEO.CANALS)line(tp(r).map(([x,y])=>[Math.floor(x),Math.floor(y)]),'C');
- for(const[lo,la,rx,ry]of GEO.LAKES){const[cx,cy]=GEO.P(lo,la),ax=rx*RW/19.5+.5,ay=ry*RH/17.2+.5;for(let y=0;y<RH;y++)for(let x=0;x<RW;x++)if(((x+.5-cx)/ax)**2+((y+.5-cy)/ay)**2<=1&&A(x,y).t!='S')A(x,y).t='L'}
+ for(const[lo,la,rx,ry]of GEO.LAKES){const[cx,cy]=GEO.P(lo,la),ax=rx*GEO.KX+.5,ay=ry*GEO.KY+.5;for(let y=0;y<RH;y++)for(let x=0;x<RW;x++)if(((x+.5-cx)/ax)**2+((y+.5-cy)/ay)**2<=1&&A(x,y).t!='S')A(x,y).t='L'}
  for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const c=A(x,y);if((c.t=='P'||c.t=='f'||c.t=='H')&&!c.realm&&[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>{const o=rat(x+dx,y+dy);return o&&o.t=='S'}))c.t='B'}
  for(const tw of TOWNS)for(let y=tw.y-3;y<tw.y+5;y++)for(let x=tw.x-3;x<tw.x+5;x++){const c=rat(x,y);if(c&&(c.t=='P'||c.t=='F')&&!c.realm&&g()<.5)c.t='f'}
  // wild regions: highland round each lair stays dangerous until you clear the lair
@@ -49,6 +51,11 @@ export function genRealm(){RT.length=0;const g=rnd(20240);for(let i=0;i<RW*RH;i+
  for(const a of TOWNS){const b=TOWNS.filter(t=>t!=a).sort((p,q)=>dd(a,p)-dd(a,q))[0];links.add(key(a,b))}
  const T=id=>TOWNS.find(t=>t.id==id);
  for(const l of links){const[ta,tb]=l.split('|').map(T);const path=cheapest([ta.x,ta.y],[tb.x,tb.y],cost);if(path)for(const[x,y]of path){const c=A(x,y);if(c.t!='T')c.road=1}}
+ // foreign cities: their own tiles, and a road from each to the nearest town or city already on the network (through their own lands)
+ for(const e of ECITIES)for(let y=e.y;y<e.y+2;y++)for(let x=e.x;x<e.x+2;x++){const c=A(x,y);c.ecity=e.id;c.t='P'}
+ const fcost=c=>c.ecity||c.t=='T'?1:c.road?.3:c.t=='M'||c.t=='S'||c.t=='L'||c.realm=='dali'||c.realm=='tubo'?1e9:(c.t=='R'||c.t=='C')?8:c.t=='m'?10:(c.t=='F'||c.t=='H')?3:1;
+ const net=[...TOWNS];for(const e of [...ECITIES].sort((a,b)=>b.y-a.y)){const near=net.filter(o=>o!==e).sort((p,q)=>Math.hypot(e.x-p.x,e.y-p.y)-Math.hypot(e.x-q.x,e.y-q.y))[0];
+  const path=near&&cheapest([e.x,e.y],[near.x,near.y],fcost);if(path)for(const[x,y]of path){const c=A(x,y);if(c.t!='T'&&!c.ecity)c.road=1}net.push(e)}
  // the hero sets out from a road tile beside each town
  for(const tw of TOWNS)tw.gate=gateOf(tw)}
 export function gateOf(tw){let best=null;for(let y=tw.y-1;y<=tw.y+2;y++)for(let x=tw.x-1;x<=tw.x+2;x++){const c=rat(x,y);if(!c||c.t=='T'||!passable(x,y))continue;const s=(c.road?0:5)+(y==tw.y+2?0:1);if(!best||s<best[2])best=[x,y,s]}return best?[best[0],best[1]]:[tw.x,tw.y+2]}
@@ -62,8 +69,13 @@ export function cheapest(a,b,costf){const N=RW*RH,dist=new Float64Array(N).fill(
 export const cleared=reg=>!reg||(S.lairs||{})[LAIRS.find(l=>l.reg==reg).id];
 // an army of 20 or more may cross into Western Xia to make war (Alvin); enemy city tiles can always be reached
 export const armed=()=>{const p=S.party||{};return(p.yamen||0)+(p.army||0)+(p.merc||0)+(p.biaoju||0)+(p.priv||0)+Object.values(S.troops||{}).reduce((a,b)=>a+b,0)};
-export function passable(x,y){const c=rat(x,y);if(!c)return false;if(c.road||c.t=='T'||c.ecity)return true;if(c.realm&&c.realm!='liao'&&!(c.realm=='xia'&&armed()>=20&&(S.path=='wu'||S.path=='fu')))return false;if(c.t=='M'||c.t=='S'||c.t=='L'||c.t=='R'||c.t=='C')return false;if(c.t=='m'&&!cleared(c.reg)&&!c.lair)return false;return true}
-export function blockedWhy(x,y){const c=rat(x,y);if(!c)return'';if(c.ecity)return'';if(c.realm&&!c.road)return{xia:armed()>=20&&(S.path=='wu'||S.path=='fu')?'Western Xia: enemy land':'Western Xia: the border is closed. Lead 20 fighting men to cross',dali:'Kingdom of Dali',liao:'Liao lands',liuqiu:'Liuqiu, across the strait'}[c.realm];if(c.t=='m'&&!cleared(c.reg))return'Wild highlands: clear the lair nearby to open them';if(c.t=='M')return'Sheer peaks';if(c.t=='R'||c.t=='C')return'Find a bridge';if(c.t=='S'||c.t=='L')return'Water';return''}
+// foreign lands (v0.95): the crumbling Liao is open; the Jin let travellers through while the Alliance at Sea holds;
+// the Xia border is shut unless you lead 20 fighting men; Dali and the Tibetan highlands stay closed
+export const realmOpen=r=>!r||r=='liao'||r=='jin'&&!((S.war||{}).jin>(S.y*12+S.m))&&!S.inv||r=='xia'&&armed()>=20&&(S.path=='wu'||S.path=='fu');
+// someone already inside a closed land may always take the road back out
+const heroIn=r=>{const h=rat(Math.round(S.hero.rx),Math.round(S.hero.ry));return h&&(h.realm==r||h.ecity&&ECITIES.find(e=>e.id==h.ecity).st==(r=='xia'?'xia':'north'))};
+export function passable(x,y){const c=rat(x,y);if(!c)return false;if(c.t=='T'||c.ecity)return true;if(c.realm&&!realmOpen(c.realm)&&!(c.road&&heroIn(c.realm)))return false;if(c.road)return true;if(c.t=='M'||c.t=='S'||c.t=='L'||c.t=='R'||c.t=='C')return false;if(c.t=='m'&&!cleared(c.reg)&&!c.lair)return false;return true}
+export function blockedWhy(x,y){const c=rat(x,y);if(!c)return'';if(c.ecity)return'';if(c.realm&&!realmOpen(c.realm))return{xia:armed()>=20&&(S.path=='wu'||S.path=='fu')?'Western Xia: enemy land':'Western Xia: the border is closed. Lead 20 fighting men to cross',dali:'Kingdom of Dali',liao:'Liao lands',jin:realmOpen('jin')?'Jin lands':'Jin lands: closed by war',tubo:'Tibetan highlands of the Qingtang tribes',liuqiu:'Liuqiu, across the strait'}[c.realm];if(c.t=='m'&&!cleared(c.reg))return'Wild highlands: clear the lair nearby to open them';if(c.t=='M')return'Sheer peaks';if(c.t=='R'||c.t=='C')return'Find a bridge';if(c.t=='S'||c.t=='L')return'Water';return''}
 export function realmPath(a,b){const g=rat(b[0],b[1]);if(!g||!(passable(b[0],b[1])||g.lair))return null;if(a[0]==b[0]&&a[1]==b[1])return[];
  const p=cheapest(a,b,(c,x,y)=>passable(x,y)?dayCost(x,y):1e9);return p?p.slice(1):null}
 // the hero on the road
@@ -83,13 +95,18 @@ export function grace(t=6){graceT=t}
 export function bandsUpdate(dt){spawnT-=dt;graceT-=dt;if(spawnT<=0){spawnT=3;
   const wantJin=S.jin>35?Math.min(4,1+Math.floor((S.jin-35)/20)):0,wantB=S.truce>0?0:S.rep.outlaw<30?3:2,wantA=8;
   const n=k=>bands.filter(b=>b.k==k).length,nA=()=>bands.filter(b=>['wolf','tiger','boar','bear'].includes(b.k)).length;const spot=f=>{for(let i=0;i<50;i++){const x=Math.floor(Math.random()*RW),y=Math.floor(Math.random()*RH);if(passable(x,y)&&!rat(x,y).town&&f(x,y)&&Math.hypot(x-S.hero.rx,y-S.hero.ry)>8)return[x,y]}return null};
-  if(n('jin')<wantJin){const s=spot((x,y)=>y<6);if(s)bands.push({k:'jin',x:s[0],y:s[1],tx:s[0],ty:s[1],t:0,str:50+S.inv*25+(S.y-1120)*5,area:y=>y<(S.jin>70?24:12)})}
-  if(n('xia')<2){const s=spot((x,y)=>x<24&&y>14&&y<34&&!rat(x,y).realm);if(s)bands.push({k:'xia',x:s[0],y:s[1],tx:s[0],ty:s[1],t:0,str:40+(S.y-1120)*4,area:(y,x)=>x<26&&y>12&&y<36})}
+  // Jin raiders north of the old frontier once the threat rises (v0.95: on the larger map, by latitude)
+  const Y=GEO.ty,X=GEO.tx;
+  if(n('jin')<wantJin){const s=spot((x,y)=>y<Y(39.6)&&x>X(112));if(s)bands.push({k:'jin',x:s[0],y:s[1],tx:s[0],ty:s[1],t:0,str:50+S.inv*25+(S.y-1120)*5,area:(y,x)=>y<Y(S.jin>70?33.8:37)&&x>X(110)})}
+  if(n('xia')<2){const s=spot((x,y)=>x<X(109.7)&&x>X(103)&&y>Y(36.4)&&y<Y(31.2)&&!rat(x,y).realm);if(s)bands.push({k:'xia',x:s[0],y:s[1],tx:s[0],ty:s[1],t:0,str:40+(S.y-1120)*4,area:(y,x)=>x<X(110.2)&&x>X(102.5)&&y>Y(36.9)&&y<Y(30.7)})}
+  // peaceful border patrols (v0.95): Jin riders in their own and the Liao lands, Tangut horsemen in the Xia. Meeting one is a parley, not a battle
+  if(n('jinp')<3+Math.min(3,S.y-1120)){const s=spot((x,y)=>{const c=rat(x,y);return c.realm=='jin'||c.realm=='liao'&&y<Y(40.2)});if(s)bands.push({k:'jinp',x:s[0],y:s[1],tx:s[0],ty:s[1],t:0,str:40,area:(y,x)=>{const c=rat(x,y);return c&&(c.realm=='jin'||c.realm=='liao')}})}
+  if(n('xiap')<3){const s=spot((x,y)=>rat(x,y).realm=='xia');if(s)bands.push({k:'xiap',x:s[0],y:s[1],tx:s[0],ty:s[1],t:0,str:40,area:(y,x)=>{const c=rat(x,y);return c&&c.realm=='xia'}})}
   if(n('bandit')<wantB+openLairs()){// bandits haunt the roads under the mountains and around camps nobody has broken
-   const s=spot((x,y)=>y>12&&!rat(x,y).realm&&nearHills(x,y)&&(rat(x,y).road||Math.random()<.4));if(s){const cx=s[0],cy=s[1];bands.push({k:'bandit',x:cx,y:cy,tx:cx,ty:cy,t:0,cx,cy,str:20+Math.floor(Math.random()*25)+(S.y-1120)*3,area:(y,x)=>y>12&&Math.hypot(x-cx,y-cy)<6})}}
-  if(nA()<wantA){const s=spot((x,y)=>{const c=rat(x,y);return !c.realm&&(c.t=='F'||c.t=='H'||c.t=='m')});if(s){const r=Math.random(),k=r<.35?'wolf':r<.55?'tiger':r<.75?'boar':'bear';const cx=s[0],cy=s[1];bands.push({k,x:cx,y:cy,tx:cx,ty:cy,t:0,pack:k=='wolf'?3:k=='boar'?2:1,str:{wolf:18,tiger:30,boar:14,bear:28}[k]+Math.floor(Math.random()*14),area:(y,x)=>y>6&&Math.hypot(x-cx,y-cy)<7})}}}
+   const s=spot((x,y)=>y>Y(36.9)&&!rat(x,y).realm&&nearHills(x,y)&&(rat(x,y).road||Math.random()<.4));if(s){const cx=s[0],cy=s[1];bands.push({k:'bandit',x:cx,y:cy,tx:cx,ty:cy,t:0,cx,cy,str:20+Math.floor(Math.random()*25)+(S.y-1120)*3,area:(y,x)=>y>Y(36.9)&&Math.hypot(x-cx,y-cy)<6})}}
+  if(nA()<wantA){const s=spot((x,y)=>{const c=rat(x,y);return !c.realm&&(c.t=='F'||c.t=='H'||c.t=='m')});if(s){const r=Math.random(),k=r<.35?'wolf':r<.55?'tiger':r<.75?'boar':'bear';const cx=s[0],cy=s[1];bands.push({k,x:cx,y:cy,tx:cx,ty:cy,t:0,pack:k=='wolf'?3:k=='boar'?2:1,str:{wolf:18,tiger:30,boar:14,bear:28}[k]+Math.floor(Math.random()*14),area:(y,x)=>y>Y(38.4)&&Math.hypot(x-cx,y-cy)<7})}}}
  const[hx,hy]=heroPos();
- for(const b of bands){b.t+=dt*(b.k=='jin'||b.k=='xia'?1.6:1.1);if(b.t>=1){b.t=0;b.x=b.tx;b.y=b.ty;let opts=[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy])=>passable(b.x+dx,b.y+dy)&&!rat(b.x+dx,b.y+dy).town&&b.area(b.y+dy,b.x+dx));
+ for(const b of bands){b.t+=dt*(['jin','xia','jinp','xiap'].includes(b.k)?1.6:1.1);if(b.t>=1){b.t=0;b.x=b.tx;b.y=b.ty;let opts=[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy])=>passable(b.x+dx,b.y+dy)&&!rat(b.x+dx,b.y+dy).town&&b.area(b.y+dy,b.x+dx));
    const chase=Math.hypot(hx-b.x,hy-b.y)<6&&b.k!='wolf';if(chase&&opts.length){opts.sort((p,q)=>Math.hypot(b.x+p[0]-hx,b.y+p[1]-hy)-Math.hypot(b.x+q[0]-hx,b.y+q[1]-hy));opts=[opts[0]]}
    if(opts.length){const[dx,dy]=opts[Math.floor(Math.random()*opts.length)];b.tx=b.x+dx;b.ty=b.y+dy;b.dir=dx<0?-1:dx>0?1:b.dir}}
   const bx=b.x+(b.tx-b.x)*b.t,by=b.y+(b.ty-b.y)*b.t;if(graceT<=0&&Math.hypot(bx-hx,by-hy)<.7){graceT=4;hero.path=[];bus.emit('encounter',b);break}}}

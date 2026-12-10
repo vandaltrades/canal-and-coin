@@ -1,5 +1,10 @@
 // main.js: boots Phaser, registers the hand-drawn textures, and runs the clock
 import Phaser from 'phaser';
+// performance (v0.95, Alvin: "lagging badly"): Phaser draws every object in the scene each frame, on screen or not.
+// Skip images, sprites and text that lie wholly outside the camera's view (plus a margin), so a big town draws only what you see.
+{const M=96;for(const C of[Phaser.GameObjects.Image,Phaser.GameObjects.Sprite,Phaser.GameObjects.Text]){const WR=C.prototype.willRender;
+ C.prototype.willRender=function(cam){if(!WR.call(this,cam))return false;if(this.parentContainer||this.scrollFactorX!==1||this.scrollFactorY!==1)return true;const v=cam.worldView;if(!v.width)return true;
+  const w=this.displayWidth,h=this.displayHeight,l=this.x-this.originX*w,t=this.y-this.originY*h;return l<v.right+M&&l+w>v.x-M&&t<v.bottom+M&&t+h>v.y-M}}}
 import {S,load,save,bus,log} from './state.js';
 import {MONTH_S,BASE as BASE0} from './data.js';
 const fixPrices=()=>{S.price=S.price||{};for(const g in BASE0)if(!isFinite(S.price[g]))S.price[g]=BASE0[g];if(!isFinite(S.coin))S.coin=0;if(S.price.horse<80)S.price.horse=BASE0.horse};// horses got scarcer (Alvin)
@@ -15,6 +20,9 @@ import {sparkle,checkAch,offerFor} from './quests.js';
 import {waterTex} from './ground.js';
 import {update as econ} from './town.js';
 import * as town from './town.js';
+import * as GEOM from './geo.js';
+import * as ARMM from './armies.js';
+import * as ENCM from './encounters.js';
 import {monthTick,jinTick,invasion} from './game.js';window.INV=invasion;window.MT=monthTick;
 import * as TH from './teahouse.js';
 import * as AU from './audio.js';window.AU=AU;
@@ -25,7 +33,7 @@ addEventListener('click',e=>{if(e.target.closest('button'))AU.SFX.click()},true)
 import * as HO from './hosting.js';window.HO=HO;
 import * as RS from './restaurant.js';window.RS=RS;
 import * as CT from './carts.js';window.CT=CT;bus.on('monthHome',()=>CT.collect());
-import {genRealm,walk,bandsUpdate,rat,passable,grace} from './realm.js';
+import {genRealm,walk,bandsUpdate,rat,passable,grace,hero} from './realm.js';
 import {ui,initUI,chooseHTML} from './ui.js';
 import TownScene from './scenes/TownScene.js';
 import RealmScene from './scenes/RealmScene.js';
@@ -38,13 +46,15 @@ class Boot extends Phaser.Scene{constructor(){super('boot')}
 class Clock extends Phaser.Scene{constructor(){super('clock')}
  update(t,delta){if(!S.town||ui.modalOpen||!ui.speed)return;let dt=Math.min(.1,delta/1000)*ui.speed;
   // on the realm map time is turn-based: it stands still until you move, then runs by the days the road takes
-  if(ui.mode=='realm'){const days=walk(Math.min(.1,delta/1000));if(!days)return;dt=days*MONTH_S/30;bandsUpdate(days*.35)}
-  jinTick(dt,ui.mode=='town'&&!S.visiting);CV.tick(dt*30/MONTH_S);if(!S.visiting)econ(dt);S.mt=(S.mt||0)+dt;if(S.mt>=MONTH_S){S.mt=0;monthTick()}}}
+  if(ui.mode=='realm'){const days=walk(Math.min(.1,delta/1000));if(!days)return;dt=days*MONTH_S/30;bandsUpdate(days*.35);const ek=ENCM.tick(days);if(ek){hero.path=[];ui.modal(ENCM.html(ek))}}
+  jinTick(dt,ui.mode=='town'&&!S.visiting);CV.tick(dt*30/MONTH_S);ARMM.tick(dt*30/MONTH_S);if(!S.visiting)econ(dt);S.mt=(S.mt||0)+dt;if(S.mt>=MONTH_S){S.mt=0;monthTick()}}}
 {const v=document.getElementById('ver');if(v)v.textContent=__VERSION__}window.S=S;window.bus=bus;window.dbg=town;window.ui=ui;window.game=new Phaser.Game({type:Phaser.AUTO,parent:'view',pixelArt:true,roundPixels:true,backgroundColor:'#2f75a8',scale:{mode:Phaser.Scale.RESIZE,width:'100%',height:'100%'},scene:[Boot,Clock,TownScene,RealmScene],disableContextMenu:true});
 function go(scene){const g=window.game;for(const k of['town','realm'])if(g.scene.isActive(k)||g.scene.isSleeping(k))g.scene.stop(k);g.scene.start(scene)}
-function start(fresh){fixPrices();S.hero.mode=S.hero.mode||'town';if(fresh)VEN.starter();if(growTown(S.town)){S.hero.x=Math.min(S.hero.x||24,70);log('Your prefecture has been granted more land to the east and south.')}if(S.home)growTown(S.home.town);JK.applyFallen();if(S.geo!=1120){S.geo=1120;[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}go(S.hero.mode=='realm'?'realm':'town');ui.refresh()}
+function start(fresh){fixPrices();S.hero.mode=S.hero.mode||'town';if(fresh)VEN.starter();if(growTown(S.town)){S.hero.x=Math.min(S.hero.x||24,70);log('Your prefecture has been granted more land to the east and south.')}if(S.home)growTown(S.home.town);JK.applyFallen();if(S.geo==1120){// v0.95 the realm grew north and west: move everything placed on the old map by the same offset
+ const sh=o=>{if(o&&typeof o.x=='number'){o.x+=GEOM.DX;o.y+=GEOM.DY}};if(S.hero.rx!=null){S.hero.rx+=GEOM.DX;S.hero.ry+=GEOM.DY}(S.sites||[]).forEach(sh);(S.leads||[]).forEach(sh);for(const c of S.convoys||[])if(c.path)c.path=c.path.map(([x,y])=>[x+GEOM.DX,y+GEOM.DY]);S.geo=1121}
+ if(S.geo!=1121){S.geo=1121;[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}go(S.hero.mode=='realm'?'realm':'town');ui.refresh()}
 bus.on('booted',()=>{initUI(start);if(sessionStorage.getItem('cc-autoload')){sessionStorage.removeItem('cc-autoload');if(load()){start(false);ui.toast('Game loaded');return}}ui.title(load()?{path:S.path,y:S.y}:null)});
-bus.on('leaveTown',()=>{if(ui.mode!='town')return;S.hero.mode='realm';if(S.visiting){const tw=TW.find(t=>t.id==S.visiting);goHome();[S.hero.rx,S.hero.ry]=tw.gate}else{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}save();grace();go('realm')});
+bus.on('leaveTown',()=>{if(ui.mode!='town')return;S.hero.mode='realm';if(S.visiting){const tw=TW.find(t=>t.id==S.visiting)||WARM.ec(S.visiting);goHome();[S.hero.rx,S.hero.ry]=tw.gate||RM.gateOf(tw)}else{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}save();grace();go('realm')});
 // visiting a great city: swap its map and people in, keep your own town safe in S.home
 function goHome(){if(!S.visiting)return;S.xt[S.visiting]={town:S.town,people:S.people,v:CITY_V};S.town=S.home.town;S.people=S.home.people;delete S.home;delete S.visiting}
 bus.on('enterCity',id=>{S.xt=S.xt||{};if(!S.xt[id]||(S.xt[id].v||1)<CITY_V&&S.visiting!=id)S.xt[id]=genCity(id);if(!S.visiting){S.home={town:S.town,people:S.people};S.town=S.xt[id].town;S.people=S.xt[id].people;S.visiting=id}S.hero.mode='town';S.hero.x=26;S.hero.y=33;ui.ctx=null;save();go('town')});
@@ -71,3 +81,5 @@ bus.on('month',()=>{fixPrices();S.coin=Math.round(S.coin)});
 import * as YMOD from './yamen.js';window.YMOD=YMOD;
 import * as WARM from './war.js';import {TOWNS as TOWNS_W} from './data.js';WARM.setTowns(TOWNS_W);window.WAR=WARM;
 import {PEOPLE as PEOPLE_X} from './chars.js';window.PEOPLE=PEOPLE_X;
+
+window.ARM=ARMM;window.ENC=ENCM;ENCM.setUI(ui);

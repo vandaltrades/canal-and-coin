@@ -127,7 +127,13 @@ export const TOWNS=[
  {id:'reedbank',n:'Reed Bank',...at(117.6,33.0),own:1,c:400,inc:4,def:2,tier:'hamlet',spr:'c_hamlet',pro:['fish'],dem:['rice','salt','logs'],act:[],d:'A few reed huts on the Huai. Fishermen with little to sell and less to spend.'},
  {id:'pineridge',n:'Pine Ridge',...at(115.2,31.0),own:1,c:350,inc:3,def:2,tier:'hamlet',spr:'c_hamlet',pro:['logs','game','hide'],dem:['salt','rice'],act:[],d:'Charcoal burners and hunters in the Dabie hills.'},
  {id:'saltmarsh',n:'Salt Marsh',...at(120.6,33.4),own:1,c:450,inc:5,def:2,tier:'hamlet',spr:'c_hamlet',pro:['salt'],dem:['rice','logs'],act:[],d:'Salt boilers on the grey Huainan shore, poor as the mud they work.'},
- {id:'teacliff',n:'Tea Cliff',...at(117.9,27.8),own:1,c:380,inc:4,def:2,tier:'hamlet',spr:'c_hamlet',pro:['tea'],dem:['salt','rice'],act:[],d:'A cluster of farms on the Wuyi rock terraces, picking fine tea for others to sell.'},];
+ {id:'teacliff',n:'Tea Cliff',...at(117.9,27.8),own:1,c:380,inc:4,def:2,tier:'hamlet',spr:'c_hamlet',pro:['tea'],dem:['salt','rice'],act:[],d:'A cluster of farms on the Wuyi rock terraces, picking fine tea for others to sell.'},
+ // v0.95 frontier: Song towns facing the Xia, the Tibetan tribes and the Liao. 'border' means a tea-for-horses market (que chang)
+ {id:'lanzhou',n:'Lanzhou',...at(103.83,36.06),own:1,c:2500,inc:40,def:70,spr:'c_town',pro:['stock','hide'],dem:['tea','silk','salt'],act:['border','merc'],frontier:'tubo',d:'Song fortress on the Yellow River, won from the Xia in 1081. Tibetan and Uyghur traders bring horses to its tea market.'},
+ {id:'xining',n:'Xining',...at(101.78,36.62),own:1,c:1800,inc:30,def:50,spr:'c_town',pro:['horse','hide'],dem:['tea','silk'],act:['border'],frontier:'tubo',d:'Shanzhou, the Qingtang city of the Tsongkha, taken by the Song in 1104. The tea-for-horses market of the west.'},
+ {id:'yanan',n:"Yan'an",...at(109.49,36.6),own:1,c:3000,inc:45,def:90,spr:'c_town',pro:['stock','iron'],dem:['rice','tea','salt'],act:['merc','escort'],d:'Fan Zhongyan\'s old command, the bastion facing the Xia across the loess hills.'},
+ {id:'daizhou',n:'Daizhou',...at(112.86,39.07),own:1,c:2000,inc:30,def:80,spr:'c_town',pro:['stock'],dem:['tea','silk','salt'],act:['border','merc'],frontier:'liao',d:'Garrison town below Yanmen pass, the old gate between the Song and the Liao.'},
+ {id:'xiongzhou',n:'Xiongzhou',...at(116.1,38.99),own:1,c:2600,inc:45,def:60,spr:'c_town',pro:['horse','hide'],dem:['tea','silk','porcelain'],act:['border','escort'],frontier:'liao',d:'The great border market on the Baigou river, where Song tea and silk cross for Khitan horses and furs.'}];
 export const LAIRS=[
  {id:'tiger1',n:'Tiger den of the Tianmu hills',...at(119.0,30.55),k:'tiger',str:40,loot:150,reg:1},
  {id:'band1',n:'Bandit fort at Black Pine Pass',...at(118.2,27.7),k:'bandit',str:70,loot:400,reg:2},

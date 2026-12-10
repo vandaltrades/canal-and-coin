@@ -2,8 +2,13 @@
 // The map spans 103.5°E to 123°E and 40°N to 22.8°N. Rivers follow their Song courses: the Yellow River
 // still runs north to the sea near Tianjin (its 1048-1128 course), the Huai reaches the sea on its own,
 // and the Bian canal links Kaifeng to the Huai, the Yangzi and the Jiangnan canal down to Hangzhou.
-export const RW=76,RH=66;
-const LON0=103.5,LON1=123,LAT0=40,LAT1=22.8;
+// v0.95 (Alvin: the realm can be bigger): the map now reaches 97.3°E and 44.2°N, taking in the Hexi corridor,
+// the Ordos, the Yinshan and the Liao and Jin lands beyond the Yan mountains. The old map sits inside it,
+// shifted by DX,DY tiles, so old saves move their realm positions by that much.
+export const RW=100,RH=82,DX=24,DY=16;
+export const LON0=103.5-24*19.5/76,LON1=123,LAT0=40+16*17.2/66,LAT1=22.8;
+export const KX=RW/(LON1-LON0),KY=RH/(LAT0-LAT1);// tiles per degree
+export const lonAt=x=>LON0+x/KX,latAt=y=>LAT0-y/KY,ty=lat=>(LAT0-lat)*KY,tx=lon=>(lon-LON0)*KX;
 export const P=(lon,lat)=>[(lon-LON0)/(LON1-LON0)*RW,(LAT0-lat)/(LAT0-LAT1)*RH];
 export const tile=(lon,lat)=>{const[x,y]=P(lon,lat);return[Math.max(0,Math.min(RW-2,Math.floor(x))),Math.max(0,Math.min(RH-2,Math.floor(y)))]};
 
@@ -11,17 +16,27 @@ export const tile=(lon,lat)=>{const[x,y]=P(lon,lat);return[Math.max(0,Math.min(R
 export const SEA=[[119.6,40.2],[119.0,39.4],[118.3,39.1],[117.7,38.9],[117.6,38.4],[118.2,38.0],[118.9,37.4],[119.3,37.1],[119.8,37.2],[120.3,37.6],[120.9,37.8],[121.6,37.45],[122.5,37.4],
  [122.4,36.9],[121.4,36.7],[120.7,36.3],[120.1,35.9],[119.5,35.4],[119.2,34.8],[119.6,34.4],[120.3,34.0],[120.6,33.2],[120.9,32.6],[121.4,32.1],[121.9,31.7],[121.9,31.1],[121.4,30.8],[120.9,30.55],
  [120.6,30.35],[121.2,30.2],[121.8,30.0],[122.1,29.7],[121.9,29.1],[121.6,28.6],[121.3,28.2],[120.9,27.7],[120.5,27.2],[120.1,26.7],[119.7,26.2],[119.6,25.6],[119.1,25.2],[118.7,24.8],[118.2,24.5],
- [117.6,24.0],[117.0,23.6],[116.4,23.2],[115.8,22.9],[115.5,22.5],[123.5,22.5],[123.5,40.2]];
+ [117.6,24.0],[117.0,23.6],[116.4,23.2],[115.8,22.9],[115.5,22.5],[123.5,22.5],[123.5,39.6],[122.4,39.6],[122.2,40.6],[121.6,40.9],[121.0,41.0],[120.4,40.6],[119.9,40.3]];
 export const ISLES=[// Liaodong (Liao) and Liuqiu (Taiwan), land inside the sea
- {pts:[[121.2,40.2],[121.0,39.4],[121.5,38.8],[122.3,39.3],[123.2,39.8],[123.2,40.2]],realm:'liao'},
+ {pts:[[121.6,40.75],[121.3,40.2],[121.0,39.4],[121.5,38.8],[122.3,39.3],[123.6,39.7],[123.6,40.75]],realm:'jin'},
  {pts:[[121.0,25.3],[121.9,25.0],[121.6,24.0],[121.0,23.0],[120.7,22.6],[120.1,23.0],[120.2,23.8],[120.7,24.6]],realm:'liuqiu'}];
 // neighbouring states
-export const XIA=[[103.0,35.8],[105.5,36.6],[107.0,36.9],[108.5,37.6],[110.2,38.7],[110.9,39.4],[111.5,40.5],[103.0,40.5]];
+// the Western Xia: the Hexi corridor, the Helan and the Ordos inside the Yellow River loop. Lanzhou and Xining are Song.
+export const XIA=[[97.0,40.0],[98.2,39.3],[100.0,38.3],[101.6,37.5],[102.6,36.9],[103.4,36.55],[105.5,36.6],[107.0,36.9],[108.5,37.6],[110.2,38.7],[110.9,39.4],[111.2,40.3],[111.0,41.3],[108.0,41.6],[105.0,42.3],[103.0,43.0],[97.0,43.0]];
 export const LIAO_LAT=39.1;// the Baigou river line; north of it from 111.5°E lies the Liao
+// beyond the Xia and north of the Yinshan: the steppe of the Zubu tribes under the Liao
+export const STEPPE=(lon,lat)=>lat>41.4&&lon<117.6||lat>40.6&&lon>=103&&lon<111.5;
+// the Jurchen Jin: Liaodong (taken 1116) and the Liao Supreme Capital (taken in 1120). The rest of the north is Liao until it falls.
+export const JINLAND=(lon,lat)=>lon>121.3&&lat>40.6||lat>43.2&&lon>117.6;
 export const DALI=(lon,lat)=>lat<26.6&&lon<105.6;
+// the Tibetan highlands of the Qingtang and Tubo tribes, beyond the Song frontier at Xining and the Sichuan basin
+export const TUBO=(lon,lat)=>lon<102.8&&lat<35.2||lon<100.6||lon<103.3&&lat<31.2;
 
 export const RIVERS=[
- [[107.2,40.2],[106.6,38.8],[106.1,37.6],[105.0,36.6],[103.5,36.1]],// upper Yellow River through Xia lands
+ [[100.3,35.6],[101.8,35.9],[102.8,35.9],[103.8,36.1],[105.0,36.6],[106.1,37.6],[106.4,38.5],[106.8,39.6],[107.2,40.5],[108.2,40.9],[109.6,40.65],[110.6,40.45],[111.2,40.2],[111.0,39.4],[110.5,38.5]],// Yellow River from Qinghai round the Ordos loop
+ [[101.0,36.6],[101.8,36.65],[102.8,36.3],[103.6,36.1]],// Huangshui past Xining
+ [[112.6,39.4],[113.6,39.95],[114.6,40.4],[115.6,40.3],[116.4,39.6]],// Sanggan
+ [[117.4,43.3],[119.5,43.4],[121.5,43.5],[122.6,43.3],[123.0,42.6],[122.6,41.4],[122.2,40.75]],// Xar Moron and the Liao river
  [[110.6,40.2],[110.5,38.5],[110.4,36.8],[110.4,35.6],[111.2,34.8],[112.4,34.85],[113.6,34.95],[114.3,35.05],[114.8,35.6],[115.4,36.4],[116.2,37.4],[116.8,38.3],[117.6,38.9]],// Yellow River, northern course
  [[104.6,34.6],[106.2,34.4],[107.8,34.3],[108.9,34.35],[109.8,34.5],[110.4,34.6]],// Wei
  [[106.5,33.1],[108.0,32.8],[109.5,32.6],[110.8,32.5],[111.6,32.3],[112.2,32.0],[112.6,31.2],[113.4,30.7],[114.3,30.6]],// Han
@@ -39,8 +54,14 @@ export const CANALS=[
  [[114.35,34.8],[114.9,34.6],[115.65,34.42],[116.4,34.1],[116.9,33.8],[117.6,33.6],[118.3,33.45]],// Bian canal
  [[119.1,33.55],[119.2,33.0],[119.42,32.45],[119.42,32.25]],// Huai-Yangzhou canal
  [[119.45,32.15],[119.9,31.8],[120.3,31.55],[120.62,31.3],[120.5,30.8],[120.2,30.35]]];// Jiangnan canal
-export const LAKES=[[120.2,31.2,.32,.28],[116.3,29.1,.35,.42],[112.9,29.2,.42,.28],[117.4,31.6,.22,.18],[118.8,33.3,.25,.2],[116.1,35.8,.25,.22]];// Tai, Poyang, Dongting, Chao, Hongze, Liangshan marsh
+export const LAKES=[[100.2,36.9,.6,.22],[101.1,42.3,.3,.15],[116.7,43.1,.25,.15],[120.2,31.2,.32,.28],[116.3,29.1,.35,.42],[112.9,29.2,.42,.28],[117.4,31.6,.22,.18],[118.8,33.3,.25,.2],[116.1,35.8,.25,.22]];// Tai, Poyang, Dongting, Chao, Hongze, Liangshan marsh
 export const RANGES=[
+ [[97.5,39.2],[99.5,38.4],[101.5,37.6],[102.8,37.0]],// Qilian
+ [[105.8,38.0],[106.0,38.9],[106.5,39.6]],// Helan
+ [[106.6,41.3],[108.5,41.35],[110.5,41.15],[112.2,41.0],[113.5,41.2]],// Yinshan
+ [[114.6,40.5],[116.0,40.55],[117.5,40.35],[119.0,40.15]],// Yan mountains, the old wall line
+ [[118.6,44.1],[119.3,43.0],[119.6,42.2]],// Greater Khingan foothills
+ [[99.0,36.0],[100.5,35.3],[102.2,35.0]],// Anyemaqen foothills, the Tibetan rim
  [[104.4,34.0],[106.5,33.9],[108.5,33.8],[110.5,33.9],[111.5,33.6]],[[106.0,32.2],[108.5,31.8],[110.0,31.6]],[[113.3,35.2],[113.7,36.5],[114.0,37.8],[114.4,39.0]],
  [[111.0,36.0],[111.3,37.5],[111.6,38.8]],[[111.5,33.7],[112.6,33.6],[113.2,33.4]],[[114.2,31.6],[115.4,31.2],[116.4,30.9]],[[116.6,26.6],[117.4,27.3],[118.2,27.9],[118.8,28.4]],
  [[117.6,29.9],[118.3,30.1],[119.3,30.4]],[[110.2,25.3],[111.8,25.2],[113.2,25.1],[114.5,24.9],[116.0,24.8]],[[109.6,28.8],[110.5,27.8],[110.9,26.8]],
