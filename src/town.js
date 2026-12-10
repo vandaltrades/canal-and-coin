@@ -101,7 +101,7 @@ export function why(k,x,y){if(S.visiting)return'You can only build in your own t
   if(k=='mpath'){if(c.road)return'Already a path';if(c.t!='H'&&c.t!='K')return'Mountain paths are cut through hills and rock';continue}
   if(k=='road'){if(c.road)return'Already a road';if(c.t=='H'||c.t=='K')return'Too steep for a road: cut a mountain path';if(c.t=='S')return'Cannot pave the sea';if(c.t=='F')return'Clear the forest first'}
   else if(k=='canal'){if(c.road)return'There is a road here';if(c.t!='G'&&c.t!='B')return'Dig canals in open ground'}
-  else{if(c.road)return'There is a road here';if(k=='mine'&&c.t=='H'){}else if(k=='tea'){if(c.t!='H')return'Tea grows only on hills'}else if(c.t!='G'&&c.t!='B')return c.t=='H'?'Hills are for tea and quarries':c.t=='F'?'Clear the forest first':c.t=='K'?'Rocky ground: build a quarry beside it':'Needs dry ground'}}
+  else{if(c.road)return'There is a road here';if(k=='mine'&&(c.t=='H'||c.t=='K')){}else if(k=='tea'){if(c.t!='H')return'Tea grows only on hills'}else if(c.t!='G'&&c.t!='B')return c.t=='H'?'Hills are for tea and quarries':c.t=='F'?'Clear the forest first':c.t=='K'?'Rocky ground: build a quarry beside it':'Needs dry ground'}}
  const fake={x,y,w,h};
  if(k=='paddy'||k=='clay'||k=='wharf'||k=='lotus'){if(!adjT(fake,isW))return'Must touch a river or canal'}
  if(k=='saltw'||k=='port'){if(!adjT(fake,c=>c.t=='S'))return'Must touch the sea'}
@@ -153,8 +153,11 @@ function needs(){const out=[];
 function assign(p){const d0={x:p.x,y:p.y};
  // 1. deliver to whoever needs something
  for(const n of needs()){const src=n.fromStore?stores().filter(s=>door(s)&&avail(s,n.g)>(n.dst.k=='wharf'||n.dst.k=='port'?0:0)).sort((a,b)=>dist(a,n.dst)-dist(b,n.dst))[0]:sourceFor(n.g,n.dst);if(!src)continue;if(start(p,src,n.dst,n.g))return true}
- // 2. haul finished goods from producers to the nearest store with room
- for(const b of blds()){if(!done(b)||!B[b.k].out||B[b.k].kind=='store'||!door(b))continue;const g=outOf(b);if(b.out-(b.res[g]||0)<=0)continue;const dst=stores().filter(s=>door(s)&&used(s)<B[s.k].cap).sort((a,c)=>dist(a,b)-dist(c,b))[0];if(dst&&start(p,b,dst,g))return true}
+ // 2. haul what is left over from producers into storage: the warehouse first (Alvin), any store with room after that
+ const room=s=>door(s)&&used(s)<B[s.k].cap,wh=()=>stores().filter(s=>s.k=='warehouse'&&room(s));
+ for(const b of blds()){if(!done(b)||!B[b.k].out||B[b.k].kind=='store'||!door(b))continue;const g=outOf(b);if(b.out-(b.res[g]||0)<=0)continue;const dst=(wh().sort((a,c)=>dist(a,b)-dist(c,b))[0])||stores().filter(room).sort((a,c)=>dist(a,b)-dist(c,b))[0];if(dst&&start(p,b,dst,g))return true}
+ // 3. nothing else to do: move overflow from a crowded stockpile or yard into a warehouse with space
+ for(const s0 of stores()){if(s0.k=='warehouse'||!door(s0)||used(s0)<B[s0.k].cap*.6)continue;const dst=wh().sort((a,c)=>dist(a,s0)-dist(c,s0))[0];if(!dst)break;const g=Object.keys(s0.st).filter(g=>avail(s0,g)>0).sort((a,c)=>s0.st[c]-s0.st[a])[0];if(g&&start(p,s0,dst,g))return true}
  return false}
 function start(p,src,dst,g){const a=[Math.round(p.x),Math.round(p.y)],sd=door(src),dd=door(dst);const p1=roadPath(a,sd);if(!p1)return false;if(!roadPath(sd,dd))return false;
  src.res[g]=(src.res[g]||0)+1;dst.inc[g]=(dst.inc[g]||0)+1;p.job={src:src.id,dst:dst.id,g,stage:0};p.path=p1;return true}
@@ -230,8 +233,9 @@ let syncT=0,assignT=0;
 let stT=0;
 export function update(dt){if(!S.town)return;if((stT-=dt)<=0){stT=2;staffNow()}const staff0=S.staff??1;syncBuilders();for(const w of builders)builderUpdate(w,dt);
  for(const b of blds()){const D=B[b.k];
-  if(b.site){const s=b.site;if(s.prog>=1){delete b.site;b.prog=0;log('Finished building: '+D.n+'.');bus.emit('finished',b)}continue}
-  if(b.upg&&b.upg.prog>=1){b.l=b.upg.to;delete b.upg;log(b.k=='manor'?'Your residence has been rebuilt and enlarged.':'A house was rebuilt with a tile roof.');bus.emit('finished',b)}
+  if(b.site){const s=b.site;if(s.prog>=1){delete b.site;b.prog=0;b.prio=0;// Alvin: a finished priority site drops its star
+log('Finished building: '+D.n+'.');bus.emit('finished',b)}continue}
+  if(b.upg&&b.upg.prog>=1){b.l=b.upg.to;delete b.upg;b.prio=0;log(b.k=='manor'?'Your residence has been rebuilt and enlarged.':'A house was rebuilt with a tile roof.');bus.emit('finished',b)}
   if(!D.w||!door(b))continue;
   if(D.kind=='farm'){const sf=D.seas?SEAS[D.seas][S.m]:1;if(b.mul==null)b.mul=mulOf(b);const og=outOf(b);if(b.out<4)b.prog+=dt*D.rate/PROD_S*(b.prio?S.staffP??1:staff0)*sf*b.mul;if(b.work>0){b.work-=dt;if(b.work<=0){b.work=0;b.out++;S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}else if(b.prog>=1){b.prog-=1;b.work=HARVEST_S;bus.emit('harvest',{b,g:og,dur:HARVEST_S})}}
   else if(D.kind=='gather')gatherUpdate(b,dt,b.prio?S.staffP??1:staff0);

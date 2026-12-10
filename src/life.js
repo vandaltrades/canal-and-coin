@@ -6,7 +6,12 @@ import {S} from './state.js';
 import {T} from './art.js';
 import {face} from './chars.js';
 import {W,H,at,isW,blds,done,door,roadPath,pop,bld} from './town.js';
-import {residents,visitor,ensureTex,lookOf} from './villagers.js';
+import {residents,visitor,traveller,ensureTex,lookOf} from './villagers.js';
+import {TOWNS} from './data.js';
+import * as PA from './pacts.js';
+// places a traveller comes to see
+const VENUES=['teahouse','jiulou','qinglou','inn','market','nightmkt','den','shopf','silkshop','chinashop','teashop','wineshop','pharmacy','moneychg','temple','bunshop','wuguan'];
+const trips=[];
 
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const BUBBLES=['dots','dots','note','heart','coin','tea','bang'];
@@ -33,16 +38,30 @@ export default class Life{
   if(lane.length<4)return;const dir=Math.random()<.5?1:-1;const img=sc.add.image(0,0,'l_sampan0').setOrigin(.5,.7);if(canal)img.setAngle(0);
   this.boats.push({img,lane,k:dir>0?0:lane.length-1,dir,f:Math.random(),spd:.25+Math.random()*.15,canal})}
  roads(){if(this.roadsAt>0&&this.t-this.roadsAt<8)return this.rd;this.roadsAt=this.t;this.rd=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(at(x,y).road)this.rd.push([x,y]);
+  // the way in from the wider world: road tiles at the map edge, or else the road nearest to an edge
+  this.gates=this.rd.filter(([x,y])=>x<=0||y<=0||x>=W-1||y>=H-1);if(!this.gates.length&&this.rd.length){const e=([x,y])=>Math.min(x,y,W-1-x,H-1-y);const m=Math.min(...this.rd.map(e));this.gates=this.rd.filter(r=>e(r)==m)}
+  this.venues=blds().filter(b=>done(b)&&VENUES.includes(b.k)&&door(b));
   this.poi=[];for(const b of blds()){if(!done(b))continue;const d=door(b);if(!d)continue;const w=b.k=='market'||b.k=='teahouse'?4:b.k=='house'?1:2;for(let i=0;i<w;i++)this.poi.push({d,b})}return this.rd}
  // the cast: every resident of a finished house, plus a few visitors passing through
- cast(){const res=residents(blds().filter(b=>b.k=='house'&&done(b)));const nv=Math.max(4,10-Math.floor(res.length/2))+Math.min(10,Math.round((S.diners||0)/6));const vis=[];for(let i=0;i<nv;i++)vis.push(visitor(i));return res.concat(vis)}
- spawn(person){const rd=this.roads();if(!rd.length)return null;let start=null;const h=person.home&&bld(person.home);if(h){const d=door(h);if(d)start=d}if(!start)start=rnd(rd);
+ cast(){const res=residents(blds().filter(b=>b.k=='house'&&done(b)));const nv=Math.max(2,6-Math.floor(res.length/3));const vis=[];for(let i=0;i<nv;i++)vis.push(visitor(i));
+  if(S.visiting)return res.concat(vis);
+  // travellers: more as the town grows, as trade contracts link it to other towns, and as its venues draw custom
+  this.roads();const nt=this.venues&&this.venues.length?Math.min(24,2+Math.floor(pop()/40)+Object.keys(S.pacts||{}).length*2+Math.round((S.diners||0)/6)+this.venues.length):0;
+  const from=this.fromList();for(let i=0;i<nt;i++){trips[i]=trips[i]||0;vis.push(traveller(i,trips[i],from[(i*7+trips[i]*3)%from.length]))}return res.concat(vis)}
+ // where travellers come from: towns you trade with first, then the nearest towns on the realm map
+ fromList(){if(this._from&&this.t-this._fromT<20)return this._from;const home=TOWNS.find(t=>t.home);const near=TOWNS.filter(t=>!t.home).sort((a,b)=>Math.hypot(a.x-home.x,a.y-home.y)-Math.hypot(b.x-home.x,b.y-home.y)).slice(0,6);
+  const pk=TOWNS.filter(t=>!t.home&&(S.pacts||{})[t.id]);this._from=[...pk,...pk,...near].map(t=>t.n);this._fromT=this.t;return this._from}
+ spawn(person){const rd=this.roads();if(!rd.length)return null;let start=null;if(person.traveller&&this.gates.length)start=rnd(this.gates);const h=person.home&&bld(person.home);if(h){const d=door(h);if(d)start=d}if(!start)start=rnd(rd);
   const key='v'+person.id;ensureTex(this.sc,key,lookOf(person));const[x,y]=start;const img=this.sc.add.image(x*T+16,y*T+22,'c_'+key+'_downi').setOrigin(.5,1);
-  return{person,key,x:x*T+16,y:y*T+22,tile:[x,y],path:[],wait:Math.random()*2,img,spd:32+Math.random()*18,lane:(Math.random()-.5)*14,bub:null,bt:0,vx:0,vy:0,walkT:Math.random()*999,inside:0}}
+  return{person,key,x:x*T+16,y:y*T+22,tile:[x,y],path:[],wait:person.traveller?.2:Math.random()*2,visits:0,img,spd:32+Math.random()*18,lane:(Math.random()-.5)*14,bub:null,bt:0,vx:0,vy:0,walkT:Math.random()*999,inside:0}}
  pick(f){const rd=this.roads();const h=f.person.home&&bld(f.person.home);let goal;
+  if(f.person.traveller){const want=2+(f.person.seed%2);let g2=null;if(f.visits<want&&this.venues.length){const b=rnd(this.venues);g2={d:door(b),b,venue:1}}else if(this.gates.length)g2={d:rnd(this.gates),leave:1};
+   if(g2){const p=roadPath(f.tile,g2.d);if(p&&p.length>1){f.path=p.slice(1);f.goal=g2;return}if(g2.leave||!p){f.goal={leave:1};f.path=[];this.leave(f);return}}f.wait=1;return}
   if(S.night&&Math.random()<.55){const nm=blds().find(b=>b.k=='nightmkt'&&done(b));const d=nm&&door(nm);if(d){const p=roadPath(f.tile||[Math.round(f.x/T-.5),Math.round(f.y/T-.7)],d);if(p&&p.length){f.path=p;f.goal={b:nm};return}}}
   if(h&&Math.random()<.3){const d=door(h);if(d)goal={d,home:1}}if(!goal){if(this.poi.length&&Math.random()<.7)goal=rnd(this.poi);else goal={d:rnd(rd)}}
   const p=roadPath(f.tile,goal.d);if(p&&p.length>1){f.path=p.slice(1);f.goal=goal}else if(goal.home&&p){f.goal=goal;f.inside=4+Math.random()*8;f.img.setVisible(false)}else f.wait=1+Math.random()*2}
+ // a traveller walks off the map: the next one from that slot sets out from another town
+ leave(f){f.img.setVisible(false);f.inside=1e9;f.gone=1;trips[f.person.slot]=(trips[f.person.slot]||0)+1;this.castT=Math.min(this.castT,.5)}
  // who is under the pointer?
  at(wx,wy){let best=null,bd=1e9;for(const f of this.folk){if(!f.img.visible)continue;const dx=wx-f.x,dy=wy-(f.y-14);const d=Math.abs(dx)*1.2+Math.abs(dy);if(Math.abs(dx)<12&&Math.abs(dy)<18&&d<bd){bd=d;best=f}}return best}
  say(f,k,secs=2.2){if(f.bub)f.bub.destroy();f.bub=this.sc.add.image(f.x,f.y-46,'l_b_'+k).setOrigin(.5,1).setDepth(9e5-1);f.bt=secs}
@@ -59,6 +78,8 @@ export default class Life{
    if(f.wait>0){f.wait-=dt;if(f.wait<=0&&!f.path.length)this.pick(f)}
    else if(f.path.length){const[tx,ty]=f.path[0];const last=f.path.length==1;if(last&&f.jx==null){f.jx=f.goal&&f.goal.home?0:(Math.random()-.5)*22;f.jy=f.goal&&f.goal.home?-4:(Math.random()-.5)*10}const gx=tx*T+16+(last?f.jx:f.lane*(ty!=f.tile[1]?1:0)),gy=ty*T+22+(last?f.jy:f.lane*.5*(tx!=f.tile[0]?1:0));const dx=gx-f.x,dy=gy-f.y,d=Math.hypot(dx,dy);
     if(d<4){f.tile=[tx,ty];f.path.shift();if(!f.path.length){f.jx=f.jy=null;f.wait=2+Math.random()*5;const g=f.goal||{},b=g.b;
+     if(g.leave){this.leave(f);continue}
+     if(g.venue){f.visits++;f.inside=4+Math.random()*7;f.img.setVisible(false);f.vx=f.vy=0;continue}
      if(g.home){f.inside=5+Math.random()*10;f.img.setVisible(false);f.vx=f.vy=0}
      else if(b){if(b.k=='market')this.say(f,Math.random()<.6?'coin':'dots');else if(b.k=='teahouse')this.say(f,'tea');else if(Math.random()<.3)this.say(f,'dots')}}}
     else{tvx=dx/d*f.spd;tvy=dy/d*f.spd}}

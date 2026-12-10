@@ -58,9 +58,12 @@ export function portrait(look){const F=chibi(look);return F.downi.toDataURL()}
 
 // the people of your town: one record per visible resident, kept in the save
 export function residents(houses){S.people=S.people||{};const out=[];for(const h of houses){if(!h.p)continue;const n=Math.min(4,Math.ceil(h.p/7));for(let i=0;i<n;i++){const id=(S.town.salt?S.town.salt*1000:0)+h.id*10+i;if(!S.people[id]){const city=S.town.city;const p=genPerson(id*7919+(S.seed||1)+(S.town.salt||0),city);S.people[id]={id,city,home:h.id,name:p.name,job:p.job,temper:p.temper,mood:55+Math.floor(Math.random()*20),met:0,gift:0,seed:p.seed}}out.push(S.people[id])}}return out}
-export function lookOf(p){return genPerson(p.seed,p.city).look}
+export function lookOf(p){const L=genPerson(p.seed,p.city).look;if(!p.traveller)return L;const r=p.seed%4;return Object.assign({},L,{hat:r<2?'bamboo':L.hat,pole:r==0||p.job=='peddler'?1:0,basket:r==1||p.job=='pilgrim'?1:0,purse:p.job=='merchant'?1:L.purse,len:p.job=='scholar'?'long':L.len})}
 // visitors wander through even an empty town: peddlers, pilgrims, farmhands from nearby hamlets
 export function visitor(i){const seed=900000+i*7717+(S.seed||1);const p=genPerson(seed);return{id:'x'+i,home:null,name:p.name,job:i%3==0?'peddler':i%3==1?'pilgrim':'farmhand',temper:p.temper,mood:60,met:0,seed}}
+// travellers from other towns (Alvin): they come in by the road at the edge of town, visit the eateries, shops, inn,
+// teahouse and courtesan house, and go home again. They dress for the road: rain hats, carrying poles, back baskets.
+export function traveller(i,trip,from){const seed=700000+i*7717+trip*131+(S.seed||1);const p=genPerson(seed);return{id:'y'+i+'t'+trip,home:null,name:p.name,job:['merchant','pilgrim','scholar','peddler','drover'][(i+trip)%5],temper:p.temper,mood:60,met:0,seed,from,traveller:1,slot:i}}
 
 // ---- what people say: shaped by their temper, their trade and the state of the town ----
 const OPEN={cheerful:['A fine day, prefect!','Ha! Good to see you about.'],grumpy:['What now?','Hmph. Another official.'],shy:['Oh! Prefect... good day.','...Yes?'],proud:['You may address me.','I am busy, but speak.'],

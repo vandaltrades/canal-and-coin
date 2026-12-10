@@ -11,7 +11,11 @@ export const SHOPS={
  wineshop:{g:'wine',n:'Wine shop',sell:4,mult:1.5},
  pharmacy:{g:'herbs',n:'Pharmacy',sell:2,mult:1.8,mood:2},
  moneychg:{n:'Money-changer'},
- inn:{n:'Inn',g:'rice',sell:3,mult:1.2}};
+ inn:{n:'Inn',g:'rice',sell:3,mult:1.2},
+ // Alvin: too many look-alike eateries. The teahouse now sells leaf tea over its counter and the wine restaurant sells
+ // wine by the jar, so the separate tea and wine shops are gone from the build menu (old ones keep trading)
+ teahouse:{n:'Teahouse counter',g:'tea',sell:4,mult:1.5},
+ jiulou:{n:'Wine counter',g:'wine',sell:4,mult:1.5}};
 export function earn(b){const D=SHOPS[b.k];if(!D)return null;const P=pop();
  if(b.k=='moneychg')return{cash:Math.round(30+P*.2+((S.rep_last&&S.rep_last.trade)||0)*.1),sold:0};
  const cap=Math.min(D.sell,Math.max(1,Math.floor(P/20)));const have=totals()[D.g]||0;const n=Math.min(cap,have);
