@@ -12,8 +12,9 @@ const shade=(c,f)=>{const n=parseInt(c.slice(1),16);const ch=k=>Math.max(0,Math.
 //     armor, beizi:color, belt, pole, weapon:'spear'|'saber'|'staff', fan, purse, jade, basket}
 export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],hr=o.hair||'#2a1a10',hrl=shade(hr,1.7),rb=o.robe,rbd=shade(rb,.7),rbl=shade(rb,1.2),tr=o.trim||shade(rb,.55),lg=o.legs||'#3a2a20',len=o.len||'knee';
  // Slim proportions: about 1.3 tiles tall, head under a third of the height, narrow shoulders, long legs.
- const draw=(dir,f)=>mk(32,50,(D)=>{const X=4,Y=8;const st=f=='i'?0:[1,0,-1,0][f],oy=f=='i'||f%2==0?0:-1,side=dir=='side',back=dir=='up';
-  const r=(x,y,w,h,c)=>D.r(x+X,y+oy+Y,w,h,c),p=(x,y,c)=>D.p(x+X,y+oy+Y,c),rl=(x,y,w,h,c)=>D.r(x+X,y+Y,w,h,c),pl=(x,y,c)=>D.p(x+X,y+Y,c);D.el(16,38+Y,6,2,'rgba(0,0,0,.26)');
+ // pose: a fighting frame drawn side-on on a wider sheet (88px, body centred) with the arm and weapon really moving
+ const draw=(dir,f,pose)=>mk(pose?88:32,50,(D)=>{const X=pose?32+(pose.lean||0):4,Y=8;const st=pose?pose.st||0:f=='i'?0:[1,0,-1,0][f],oy=pose?(pose.dip||0):f=='i'||f%2==0?0:-1,side=pose?true:dir=='side',back=pose?false:dir=='up';
+  const r=(x,y,w,h,c)=>D.r(x+X,y+oy+Y,w,h,c),p=(x,y,c)=>D.p(x+X,y+oy+Y,c),rl=(x,y,w,h,c)=>D.r(x+X,y+Y,w,h,c),pl=(x,y,c)=>D.p(x+X,y+Y,c);D.el(pose?X+12:16,38+Y,6,2,'rgba(0,0,0,.26)');
   // ---- legs and feet (not bobbing) ----
   const hem=len=='long'?35:len=='knee'?30:26;const shoe=o.boots||'#1d140e',lgd=shade(lg,.75);
   if(side){const a=10+st*2,b=12-st*2;rl(b,hem-1,2,37-hem,lgd);rl(a,hem-1,2,37-hem,lg);rl(a,37,3,1,shoe);rl(b,37,3,1,shoe);rl(a,36,2,1,shoe);rl(b,36,2,1,shoe);if(o.boots){rl(a,34,2,2,shoe);rl(b,34,2,2,shoe)}}
@@ -36,7 +37,7 @@ export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],
   if(o.mirror&&!back&&!side){r(11,16,2,3,o.mirror);r(10,17,4,1,o.mirror);p(11,16,'#ffffff');p(12,18,shade(o.mirror,.6))}
   if(o.scarf&&!back){r(9,13,6,2,o.scarf);if(!side){p(12,15,shade(o.scarf,.7));r(11,16,1,3,o.scarf);r(13,16,1,2,o.scarf)}}
   // ---- arms (swing opposite the legs) ----
-  if(side){const ax=11+st*-2;r(ax,15,3,7,rbd);r(ax,15,1,7,rb);r(ax,22,3,2,sk)}else{const al=-st,ar=st;r(6,15+al,2,7,o.armor&&o.armor!='leather'?(o.armor=='gold'?'#a07818':'#6a7078'):rb);r(16,15+ar,2,7,o.armor&&o.armor!='leather'?(o.armor=='gold'?'#806010':'#5a6068'):rbd);r(6,22+al,2,2,sk);r(16,22+ar,2,2,skd)}
+  if(side&&pose){}else if(side){const ax=11+st*-2;r(ax,15,3,7,rbd);r(ax,15,1,7,rb);r(ax,22,3,2,sk)}else{const al=-st,ar=st;r(6,15+al,2,7,o.armor&&o.armor!='leather'?(o.armor=='gold'?'#a07818':'#6a7078'):rb);r(16,15+ar,2,7,o.armor&&o.armor!='leather'?(o.armor=='gold'?'#806010':'#5a6068'):rbd);r(6,22+al,2,2,sk);r(16,22+ar,2,2,skd)}
   if(o.pads){const pc=o.pads,pd=shade(pc,.6);if(side){r(10,14,4,3,pc);p(13,15,pd)}else if(!back){r(5,14,3,3,pc);r(16,14,3,3,pc);p(6,15,pd);p(17,15,pd);p(5,16,'#ffffff');p(18,16,'#ffffff')}else{r(5,14,3,3,pc);r(16,14,3,3,pc)}}
   // ---- head ----
   const fs=o.face||'round',bald=o.style=='bald'||o.style=='jurchen'||o.style=='tangut';
@@ -81,6 +82,7 @@ export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],
   if(h=='turban'){r(6,-2,12,6,'#f0ece0');r(7,-1,10,1,'#d8d0c0');r(6,1,12,1,'#d8d0c0');r(6,3,12,1,'#c8c0b0');r(11,-3,2,2,'#c8a040')}
   if(h=='fur'){r(6,-1,12,5,'#8a6a48');r(7,-1,10,1,'#a88a68');for(let x=7;x<17;x+=2)p(x,3,'#6a4a30');r(5,3,2,6,'#8a6a48');r(17,3,2,6,'#8a6a48');if(back)r(11,4,2,10,'#2a1a10')}
   // ---- carried things ----
+  if(pose){drawPose(r,p,pose,o,{rb,rbd,sk,skd});if(pose.ouch&&!o.beard){p(15,11,'#7a2a20')}return}
   if(o.pole){r(-2,14,28,1,'#8a5a32');r(-2,15,5,5,'#a5703f');r(21,15,5,5,'#a5703f');r(-2,15,5,1,'#c8a070');r(21,15,5,1,'#c8a070');r(0,13,1,2,'#6b4430');r(23,13,1,2,'#6b4430')}
   if(o.basket&&!back){r(2,20,4,4,'#c9a860');r(2,20,4,1,'#e2c682');p(3,19,'#8a6a40')}
   if(o.weapon=='spear'){r(20,-1,1,38,'#6b4430');r(19,-4,3,3,'#c8ccd0');p(20,-5,'#e8ecf0');r(19,-1,3,2,'#c2412d')}
@@ -88,7 +90,32 @@ export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],
   if(o.weapon=='saber'){r(19,15,1,12,'#c8ccd0');r(18,25,3,1,'#6b4430')}if(o.weapon=='staff')r(20,2,1,35,'#8a5a32');if(o.sheath&&!back){r(side?7:5,21,1,9,'#2a1a10');p(side?7:5,20,'#e0a63a');r(side?6:4,22,3,1,'#c8a050')}if(o.baton&&!back){r(side?15:17,17,1,6,'#e0a63a');p(side?15:17,16,'#fff0a0');p(side?15:17,23,'#c2412d')}if(o.sash&&!back&&!side){p(9,15,o.sash);p(10,16,o.sash);p(11,17,o.sash);p(12,18,o.sash);p(13,19,o.sash);p(14,20,o.sash)}
   if(o.fan&&!back){r(17,19+(-st>0?1:0),4,3,'#f4ecd0');p(18,20,'#3b5590');p(20,21,'#8a5a32')}
   if(o.abacus&&!back){r(1,18,5,4,'#6b4430');r(2,19,3,2,'#3a2a1c');p(2,19,'#e0a63a');p(4,20,'#e0a63a')}},1);
- for(const dir of['down','up','side']){for(let f=0;f<4;f++)F[dir+f]=draw(dir,f);F[dir+'i']=draw(dir,'i')}return F}
+ for(const dir of['down','up','side']){for(let f=0;f<4;f++)F[dir+f]=draw(dir,f);F[dir+'i']=draw(dir,'i')}
+ if(!o.nofight){const w=weaponOf(o),P=POSES[w];for(let i=0;i<4;i++)F['a'+i]=draw('side',0,{...P[i],w});F.h=draw('side',0,{...POSES.hit,w,ouch:1});F.k=draw('side',0,{...POSES.block,w})}return F}
+
+// ---------- fighting poses (Alvin: the fights must read properly) ----------
+// Each weapon gets four attack frames: wind-up, strike, follow-through, recover; plus a flinch (h) and a block (k).
+// lean shifts the body, st sets the stance (1 = front foot forward), H is the hand, a the weapon angle in degrees.
+export const weaponOf=o=>o.weapon||(o.sheath||o.baton?'saber':'fist');
+const POSES={
+ spear:[{lean:-2,st:-1,H:[7,20],a:-4},{lean:2,st:1,dip:1,H:[18,19],a:0},{lean:4,st:1,dip:1,H:[22,19],a:2},{lean:1,st:0,H:[13,20],a:0}],
+ saber:[{lean:-1,st:-1,H:[8,8],a:-125},{lean:1,st:1,H:[16,11],a:-35},{lean:3,st:1,dip:1,H:[20,20],a:40},{lean:1,st:0,H:[15,22],a:80}],
+ staff:[{lean:-1,st:-1,H:[8,16],a:-25},{lean:2,st:1,H:[18,17],a:5},{lean:3,st:1,dip:1,H:[20,19],a:25},{lean:1,st:0,H:[14,19],a:-5}],
+ fist:[{lean:-1,st:0,H:[9,18],a:0},{lean:2,st:1,H:[20,16],a:0},{lean:3,st:1,H:[22,16],a:0},{lean:1,st:0,H:[14,19],a:0}],
+ hit:{lean:-3,st:-1,H:[14,13],a:-80},block:{lean:-1,st:-1,H:[17,15],a:-88}};
+function line(p,x0,y0,x1,y1,c,t=1){const n=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)));for(let i=0;i<=n;i++){const x=Math.round(x0+(x1-x0)*i/n),y=Math.round(y0+(y1-y0)*i/n);p(x,y,c);if(t>1)p(x,y+1,c)}}
+function drawPose(r,p,P,o,C){const[hx,hy]=P.H,a=(P.a||0)*Math.PI/180,ux=Math.cos(a),uy=Math.sin(a),w=P.w,arm=o.armor&&o.armor!='leather'?(o.armor=='gold'?'#a07818':'#6a7078'):C.rbd;
+ // weapon behind the hand first, then the arms over it
+ if(w=='spear'){line(p,hx-ux*14,hy-uy*14,hx+ux*26,hy+uy*26,'#6b4430');line(p,hx-ux*14,hy-uy*14+1,hx+ux*26,hy+uy*26+1,'#4a2e1a');
+  for(let k=26;k<32;k++){const x=Math.round(hx+ux*k),y=Math.round(hy+uy*k);p(x,y,k>29?'#f4f6f8':'#c8ccd4');if(k<30)p(x,y-1,'#d8dce4');if(k<29)p(x,y+1,'#8a8e96')}
+  for(let k=22;k<25;k++){p(Math.round(hx+ux*k),Math.round(hy+uy*k)+2,'#c2412d');p(Math.round(hx+ux*k),Math.round(hy+uy*k)+3,'#a8352a')}}
+ else if(w=='saber'){p(Math.round(hx-ux),Math.round(hy-uy),'#4a2a1a');p(Math.round(hx+uy),Math.round(hy-ux),'#c8a040');p(Math.round(hx-uy),Math.round(hy+ux),'#c8a040');
+  for(let k=1;k<13;k++){const bend=k>8?(k-8)*.35:0;const x=hx+ux*k-uy*bend,y=hy+uy*k+ux*bend;p(Math.round(x),Math.round(y),k>10?'#ffffff':'#d8dce4');if(k<11)p(Math.round(x+uy),Math.round(y-ux),'#8a8e96')}}
+ else if(w=='staff'){line(p,hx-ux*16,hy-uy*16,hx+ux*18,hy+uy*18,'#8a5a32');line(p,hx-ux*16,hy-uy*16+1,hx+ux*18,hy+uy*18+1,'#6b4430')}
+ // the far arm reaches for the shaft on two-handed weapons; the near arm runs from the shoulder to the hand
+ if(w=='spear'||w=='staff'){const bx=hx-ux*7,by=hy-uy*7;line(p,10,16,bx,by,shade(arm,.8),2);r(Math.round(bx)-1,Math.round(by),2,2,C.skd)}
+ line(p,12,15,hx,hy,arm,2);line(p,12,16,hx,hy+1,arm);r(hx-1,hy-1,3,3,C.sk);p(hx+1,hy-1,C.skd);
+ if(o.pads)r(10,14,4,3,o.pads)}
 
 // a cast of townsfolk and the named sprites the game uses
 export const PEOPLE={};

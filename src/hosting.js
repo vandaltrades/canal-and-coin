@@ -12,7 +12,7 @@ export const VENUES={
 const missing=need=>Object.entries(need).filter(([g,n])=>total(g)<n).map(([g,n])=>`${n-Math.max(0,total(g))} ${GN[g].toLowerCase()}`);
 export function options(){return Object.entries(VENUES).map(([k,v])=>({k,...v,built:count(k)>0,miss:count(k)?missing(v.need):[]}))}
 export function host(k){const v=VENUES[k];if(!v||!S.guest||S.guest.host)return'';if(!count(k))return'You have no such place.';const m=missing(v.need);if(m.length)return'Not enough in store: '+m.join(', ');
- for(const[g,n]of Object.entries(v.need))takeGood(g,n);S.guest.host=v.tier;S.favor=S.favor||{};S.favor[S.guest.id]=Math.max(S.favor[S.guest.id]||0,v.tier);
+ for(const[g,n]of Object.entries(v.need))takeGood(g,n,false,'Hosting guests');S.guest.host=v.tier;S.favor=S.favor||{};S.favor[S.guest.id]=Math.max(S.favor[S.guest.id]||0,v.tier);
  S.inf+=v.tier*3;S.happy=Math.min(100,S.happy+v.tier);if(k=='qinglou'){S.rep.court=(S.rep.court||0)+2;const cl=S.fac&&Object.values(S.fac).flat().find(f=>f.type=='clan');if(cl)cl.att=Math.max(0,cl.att-4)}
  log(`You received your guest: ${v.n.toLowerCase()}.`);return''}
 // the favour a well-hosted guest grants on top of their own offer
@@ -25,7 +25,7 @@ export function hostHTML(esc){let h='<h3>Where will you receive them?</h3><p cla
  return h}
 // monthly trade at the restaurant and courtesan house, only on goods in store
 const TRADE={qinglou:{per:{wine:3,tea:1,silk:1},cash:260}};
-export function monthly(){for(const k in TRADE){const n=count(k);if(!n)continue;const t=TRADE[k];let runs=0;for(let i=0;i<n*2;i++){if(Object.entries(t.per).every(([g,q])=>total(g)>=q)){for(const[g,q]of Object.entries(t.per))takeGood(g,q);runs++}}
+export function monthly(){for(const k in TRADE){const n=count(k);if(!n)continue;const t=TRADE[k];let runs=0;for(let i=0;i<n*2;i++){if(Object.entries(t.per).every(([g,q])=>total(g)>=q)){for(const[g,q]of Object.entries(t.per))takeGood(g,q,false,'Courtesan house');runs++}}
   const cash=runs*t.cash/2;S.coin+=cash;if(S.rep_last)S.rep_last.com=(S.rep_last.com||0)+cash;
   if(runs)log(`The ${k=='jiulou'?'wine restaurant':'courtesan house'} took ${cash} cash this month.`);else log(`The ${k=='jiulou'?'wine restaurant':'courtesan house'} stood idle: nothing in store to serve (${Object.keys(t.per).map(g=>GN[g].toLowerCase()).join(', ')}).`)}}
 export function venueHTML(k,esc,row){const v=VENUES[k];if(k=='jiulou')return`<h2>The wine restaurant</h2><p>Waiters shout orders up the stairs; private rooms look over the street.</p><p class="hint">Famous guests can be received here: ${esc(v.n.toLowerCase())} (needs ${Object.entries(v.need).map(([g,n])=>n+' '+GN[g].toLowerCase()).join(', ')}).</p>`;const t=TRADE[k];return`<h2>${k=='jiulou'?'The wine restaurant':'The courtesan house'}</h2><p>${k=='jiulou'?'Waiters shout orders up the stairs; private rooms look over the street.':'Pipa and flute drift from behind painted screens. Poems are pinned to the pillars.'}</p>`+

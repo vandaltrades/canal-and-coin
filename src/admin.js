@@ -15,11 +15,11 @@ export const GIFTS=[
 export function giveGift(i){if(S.path!='wen')return'Only the scholar path sends these gifts.';const G=GIFTS[i];if(!G)return'';
  if((S.giftT||0)>=mi())return'You have already sent a gift this month. Too many looks like bribery.';
  for(const g in G.need)if(total(g)<G.need[g])return`You need ${Object.entries(G.need).map(([g2,n])=>n+' '+GN[g2].toLowerCase()).join(' and ')}.`;
- for(const g in G.need)takeGood(g,G.need[g]);S.inf=(S.inf||0)+G.inf;S.rep.court=Math.min(100,S.rep.court+G.court);S.giftT=mi();log(`Gift sent: ${G.n}. Influence +${G.inf}.`);return`Received with thanks. Influence +${G.inf}, court favour +${G.court}.`}
+ for(const g in G.need)takeGood(g,G.need[g],false,'Gifts to officials');S.inf=(S.inf||0)+G.inf;S.rep.court=Math.min(100,S.rep.court+G.court);S.giftT=mi();log(`Gift sent: ${G.n}. Influence +${G.inf}.`);return`Received with thanks. Influence +${G.inf}, court favour +${G.court}.`}
 // tribute in goods to a faction at court
 export function tribute(id){if(S.path!='wen')return'';const need=(CO.st(id).inf>20)?{silk:3,porcelain:1}:{silk:2};
  for(const g in need)if(total(g)<need[g])return`A worthy tribute needs ${Object.entries(need).map(([g2,n])=>n+' '+GN[g2].toLowerCase()).join(' and ')}.`;
- for(const g in need)takeGood(g,need[g]);CO.reg(id,14);S.inf=(S.inf||0)+3;return'Your tribute is accepted. They will remember it.'}
+ for(const g in need)takeGood(g,need[g],false,'Tribute to court factions');CO.reg(id,14);S.inf=(S.inf||0)+3;return'Your tribute is accepted. They will remember it.'}
 // espionage
 export const MISSIONS=[
  {id:'jin',n:'Watch the Jin frontier',cash:40,d:'Agents in the river towns read the Jin\'s plans.',fx:()=>{S.jin=Math.max(0,S.jin-4);return'Your agents report Jin scouting parties and their routes. The threat eases a little (Jin -4).'}},

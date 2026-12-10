@@ -37,7 +37,7 @@ const known=()=>Object.keys(S.fac||{});
 function effects(twid,f,home){const k=f.st=='yours'?2:f.st=='ally'?1:f.st=='feud'?-1:0;if(!k)return;
  if(f.type=='guild'){S.coin+=k>0?40*k*(home?2:1):-30}
  if(f.type=='clan'&&home){if(k>0){addGood('rice',3*k);S.happy=Math.min(100,S.happy+.6*k)}else S.happy=Math.max(0,S.happy-1.2)}
- if(f.type=='gang'){if(k>0){S.coin+=50*k;S.rep.court=Math.max(0,S.rep.court-.6)}else if(home&&Math.random()<.5){const gs=['silk','salt','wine','tea','porcelain','rice'];const gg=gs[Math.floor(Math.random()*gs.length)];if(takeGood(gg,3,true))log(`Thieves of the ${f.n} broke into your stores and took ${GN[gg].toLowerCase()}.`)}}
+ if(f.type=='gang'){if(k>0){S.coin+=50*k;S.rep.court=Math.max(0,S.rep.court-.6)}else if(home&&Math.random()<.5){const gs=['silk','salt','wine','tea','porcelain','rice'];const gg=gs[Math.floor(Math.random()*gs.length)];if(takeGood(gg,3,true,'Stolen by a gang'))log(`Thieves of the ${f.n} broke into your stores and took ${GN[gg].toLowerCase()}.`)}}
  if(f.type=='clerks'){if(home){S.coin+=k>0?30*k:-45;if(k>0)S.inf+=.3*k}}
  if(f.type=='bureau'&&k<0&&Math.random()<.2)log(`The ${f.n} let bandits know your caravans' routes.`)}
 export const facStr=()=>known().reduce((s,t)=>s+of(t).filter(f=>f.type=='bureau'&&(f.st=='ally'||f.st=='yours')).reduce((a,f)=>a+(f.st=='yours'?20:10),0),0);

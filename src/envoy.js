@@ -28,7 +28,7 @@ export const ROUTES={
 export const missions=()=>(S.envoys=S.envoys||[]);
 export function why(k){const R=ROUTES[k];if(missions().some(m=>m.k==k))return'A mission is already on its way.';if(S.visiting)return'Send it from home.';
  for(const[n,f]of R.need)if(!f())return'Not secured: '+n.toLowerCase()+'.';for(const g in R.gifts)if(total(g)<R.gifts[g])return`Gifts needed: ${R.gifts[g]} ${GN[g].toLowerCase()}.`;if(S.coin<R.cash)return`Travel costs ${R.cash} cash.`;return''}
-export function send(k){const w=why(k);if(w)return w;const R=ROUTES[k];for(const g in R.gifts)takeGood(g,R.gifts[g]);S.coin-=R.cash;const m={k,back:now()+R.months,junk:R.sea?1:0};if(R.sea)SH.fleet().junk--;missions().push(m);
+export function send(k){const w=why(k);if(w)return w;const R=ROUTES[k];for(const g in R.gifts)takeGood(g,R.gifts[g],false,'Envoy gifts');S.coin-=R.cash;const m={k,back:now()+R.months,junk:R.sea?1:0};if(R.sea)SH.fleet().junk--;missions().push(m);
  log(`Your envoys set out for ${R.n} by way of ${T(R.via).n}.`);bus.emit('envoyOut',{from:TOWNS.find(t=>t.home),to:T(R.via),label:'Your envoys to '+R.n});return`The mission leaves for ${R.n}. Expect it back in about ${R.months} months.`}
 export function monthly(){for(const m of missions().slice()){if(now()<m.back)continue;const R=ROUTES[m.k];missions().splice(missions().indexOf(m),1);if(m.junk)SH.fleet().junk++;
   const lost=Math.random()<(R.sea?.12:.08)*(esc()>=30?.5:1);

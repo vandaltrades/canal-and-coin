@@ -50,7 +50,7 @@ export function genPerson(seed,city){const F=FOLK[city];const g=R(seed+11);const
 
 // textures are built lazily the first time a person is seen
 const made=new Set();
-export function ensureTex(scene,key,look){if(made.has(key)&&scene.textures.exists('c_'+key+'_downi'))return;const F=chibi(look);for(const f in F){const k='c_'+key+'_'+f;if(!scene.textures.exists(k))scene.textures.addCanvas(k,F[f])}made.add(key)}
+export function ensureTex(scene,key,look){if(made.has(key)&&scene.textures.exists('c_'+key+'_downi'))return;const F=chibi(Object.assign({nofight:1},look));for(const f in F){const k='c_'+key+'_'+f;if(!scene.textures.exists(k))scene.textures.addCanvas(k,F[f])}made.add(key)}
 // drop the sprite frames of people from towns you have left, so visiting many cities does not pile up textures
 export function pruneTex(scene,people){const keep=new Set();for(const P of people)for(const id in P||{})keep.add('v'+(P[id].id??id));
  for(const key of [...made]){if(key[0]!='v'||keep.has(key))continue;for(const f of['down','up','side'])for(const s of['0','1','2','3','i']){const k='c_'+key+'_'+f+s;if(scene.textures.exists(k))scene.textures.remove(k)}made.delete(key)}}

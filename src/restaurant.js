@@ -28,7 +28,7 @@ export const draws=d=>d.common?[]:neighbours().filter(t=>!d.known.includes(t.id)
 export function monthly(){const n=count('jiulou');if(!n)return;const t=on();const items=DISHES.filter(d=>t.menu[d.k]);let cash=0,served=0,diners=0;const from={},out=[];
  for(const d of items){// local diners, then travellers who come for a dish their town lacks
   let want=Math.round(4+S.happy/20)*n;const pull=draws(d);want+=pull.length*3;let fed=0;
-  while(fed<want){if(!has(d)){out.push(d.n);break}for(const g in d.in)takeGood(g,d.in[g]);fed+=8}
+  while(fed<want){if(!has(d)){out.push(d.n);break}for(const g in d.in)takeGood(g,d.in[g],false,'Wine restaurant dishes');fed+=8}
   const got=Math.min(fed,want),local=Math.min(got,Math.round(4+S.happy/20)*n),trav=got-local;served+=got;diners+=trav;cash+=local*d.p+trav*d.p*1.3;
   if(trav>0)for(const tw of pull)from[tw.n]=(from[tw.n]||0)+Math.round(trav/pull.length)}
  cash=Math.round(cash);S.coin+=cash;if(S.rep_last)S.rep_last.com=(S.rep_last.com||0)+cash;S.diners=diners;if(diners)S.qfame=(S.qfame||0)+Math.min(3,diners/20);

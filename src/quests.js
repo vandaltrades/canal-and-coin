@@ -77,7 +77,7 @@ function reward(q,p){const r=q.rw||{};const ch=1+lv('charm')*.1;if(r.coin){S.coi
  if(r.rep)for(const k in r.rep)S.rep[k]=Math.max(0,Math.min(100,S.rep[k]+r.rep[k]));S.rep.people=Math.min(100,S.rep.people+(p?1:0));S.qdone=(S.qdone||0)+1;S.qfame=(S.qfame||0)+(r.fame||1);
  S.quests=active().filter(x=>x!==q);log('Errand done: '+q.ask+(r.coin?' (+'+r.coin+' cash)':''));bus.emit('toast','Errand done'+(r.stat?': '+STATS[r.stat].n+' +'+(r.xp||5):''));bus.emit('quests');checkAch()}
 // hand in to the villager who asked; returns their line
-export function handIn(q,p){if(!ready(q))return null;if(q.kind=='fetch'){if(q.city){if((S.cargo[q.g]||0)<q.n)return null;S.cargo[q.g]-=q.n}else if(!takeGood(q.g,q.n))return null}reward(q,p);
+export function handIn(q,p){if(!ready(q))return null;if(q.kind=='fetch'){if(q.city){if((S.cargo[q.g]||0)<q.n)return null;S.cargo[q.g]-=q.n}else if(!takeGood(q.g,q.n,false,'Errands for villagers'))return null}reward(q,p);
  return{fetch:'Thank you, prefect! I will tell everyone how kind the yamen is.',build:'I saw it go up with my own eyes. You listen to us!',find:'My '+q.item+'! I thought it was gone forever. Thank you, thank you.',letter:'He got it? Heaven bless you. Here, for your trouble.'}[q.kind]}
 export function drop(q){S.quests=active().filter(x=>x!==q);const p=S.people&&S.people[q.giver];if(p)p.mood=Math.max(0,p.mood-6);log('Errand abandoned: '+q.ask);bus.emit('quests')}
 // called from the town scene every frame with the hero's tile

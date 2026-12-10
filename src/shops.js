@@ -21,7 +21,7 @@ export function earn(b){const D=SHOPS[b.k];if(!D)return null;const P=pop();
  const cap=Math.min(D.sell,Math.max(1,Math.floor(P/20)));const have=totals()[D.g]||0;const n=Math.min(cap,have);
  let cash=Math.round(n*BASE[D.g]*D.mult);if(b.k=='inn')cash+=40+Math.round(P*.3);return{cash,sold:n}}
 export function monthly(){let tot=0;const L=[];for(const b of blds()){if(!SHOPS[b.k]||!done(b)||!door(b)){if(SHOPS[b.k])b.last=null;continue}const r=earn(b);if(!r)continue;const D=SHOPS[b.k];
- if(r.sold)takeGood(D.g,r.sold);if(D.mood&&r.sold)S.happy=Math.min(100,S.happy+D.mood);b.last=r;tot+=r.cash}
+ if(r.sold)takeGood(D.g,r.sold,false,'Sold in your shops');if(D.mood&&r.sold)S.happy=Math.min(100,S.happy+D.mood);b.last=r;tot+=r.cash}
  if(tot){S.coin+=tot;if(S.rep_last)S.rep_last.shops=tot}}
 export function html(b,row){const D=SHOPS[b.k];if(!D)return'';let h='';
  if(b.k=='moneychg')h+=row('Earns','30 + 0.2 a citizen + a tenth of your boat and ship trade each month');

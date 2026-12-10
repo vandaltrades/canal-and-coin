@@ -17,7 +17,7 @@ const has=it=>Object.entries(it.in).every(([g,n])=>spareFood(g)>=n);// families 
 // once a month, at home: guests by population and mood, spread over the dishes on the menu
 export function monthly(){if(!count('teahouse'))return;const t=on();const items=MENU.filter(m=>t.menu[m.k]);if(!items.length){t.last={cash:0,served:0,out:[]};return}
  let guests=Math.round(pop()*.6*(.5+S.happy/100)*count('teahouse'));const per=Math.ceil(guests/items.length);let cash=0,served=0;const out=[],sold={};
- for(const m of items){let want=per;while(want>0){if(!has(m)){out.push(m.n);break}for(const g in m.in)takeGood(g,m.in[g]);const n=Math.min(want,m.serve);want-=n;served+=n;cash+=n*m.p;sold[m.k]=(sold[m.k]||0)+n}}
+ for(const m of items){let want=per;while(want>0){if(!has(m)){out.push(m.n);break}for(const g in m.in)takeGood(g,m.in[g],false,'Teahouse menu');const n=Math.min(want,m.serve);want-=n;served+=n;cash+=n*m.p;sold[m.k]=(sold[m.k]||0)+n}}
  const variety=Object.keys(sold).length;if(variety>=3)S.happy=Math.min(100,S.happy+variety*.5);cash=Math.round(cash*(1+variety*.05));
  S.coin+=cash;if(S.rep_last)S.rep_last.com=(S.rep_last.com||0)+cash;t.last={cash,served,out:[...new Set(out)],sold};
  if(served)log(`The teahouse served ${served} guests this month and took ${cash} cash.`+(out.length?` Ran out of: ${[...new Set(out)].join(', ')}.`:''))}

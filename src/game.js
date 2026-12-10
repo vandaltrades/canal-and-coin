@@ -9,7 +9,7 @@ import {caravanMonthly,notesMonthly,horseStrength,horseCargo} from './trade.js';
 // game.js: a new game, the monthly turn of the wider world, battles, ranks and the throne
 import {S,reset,log,save,bus} from './state.js';
 import {BASE,PATHS,TOWNS,TALES,PETITIONS,MONTH_S,LAIRS} from './data.js';
-import {newTown,monthly,pop,count,totals,takeGood,addGood,blds} from './town.js';
+import {newTown,monthly,pop,count,totals,takeGood,addGood,blds,foodClose} from './town.js';
 import {ZONES,early} from './town.js';
 import * as YM from './yamen.js';
 import * as TRP from './troops.js';
@@ -80,7 +80,7 @@ export function nextTarget(){const z=ZONES.find(z=>!(S.zones||{})[z.id]);if(z&&z
 export function ranks(){const pa=PATHS[S.path];while(S.rank<pa.ranks.length-1&&pa.ranks[S.rank+1][1]()){S.rank++;const rw=200*S.rank;S.coin+=rw;S.rep.court+=5;const t=pa.ranks[S.rank][0];log('Promoted to '+t+'. The court grants '+rw+' cash.');bus.emit('story',`<h2>Promoted: ${t}</h2><p>${S.rank==pa.ranks.length-1?'You stand at the top of your path. Few in the realm can match you now.':'The court has taken notice of you.'} It grants ${rw} strings of cash.</p><button class="btn red" data-close>Continue</button>`)}}
 
 // the wider world's turn, once a month
-export function monthTick(){let away=null;if(S.visiting){away={town:S.town,people:S.people};S.town=S.home.town;S.people=S.home.people}try{monthly();const d=caravanMonthly(null);if(d){S.coin+=d.cash;if(S.rep_last)S.rep_last.trade+=d.cash}notesMonthly();bus.emit('monthHome');if(count('nightmkt')){const nb=Math.round(pop()*.15*(S.tax/.1));S.coin+=nb;S.happy=Math.min(100,S.happy+1);if(S.rep_last)S.rep_last.com+=nb}}finally{if(away){S.town=away.town;S.people=away.people}}S.happy=Math.min(100,S.happy+lv('learning')*.3);checkAch();const rep=S.rep_last;
+export function monthTick(){let away=null;if(S.visiting){away={town:S.town,people:S.people};S.town=S.home.town;S.people=S.home.people}try{monthly();const d=caravanMonthly(null);if(d){S.coin+=d.cash;if(S.rep_last)S.rep_last.trade+=d.cash}notesMonthly();bus.emit('monthHome');foodClose();if(count('nightmkt')){const nb=Math.round(pop()*.15*(S.tax/.1));S.coin+=nb;S.happy=Math.min(100,S.happy+1);if(S.rep_last)S.rep_last.com+=nb}}finally{if(away){S.town=away.town;S.people=away.people}}S.happy=Math.min(100,S.happy+lv('learning')*.3);checkAch();const rep=S.rep_last;
  rep.towns=S.towns.reduce((a,i)=>a+TOWNS[i].inc,0);S.coin+=rep.towns;
  S.inf+=(pop()/250+count('temple')*.5+count('academy')*2)*(S.path=='wen'?2:1)*(S.rep.court/50);
  if(S.party.biaoju>0){S.party.bjT--;if(S.party.bjT<=0){log('Your biaoju escorts finished their contract and went home.');S.party.biaoju=0}}

@@ -98,7 +98,7 @@ export function afterBattle(win,r){const c=CAMPS.find(x=>x.id==S.camp.id);const 
  return`The campaign is won. The court grants ${rw} cash and ${c.merit} merit.`}
 export function quit(){if(!S.camp)return'';const c=CAMPS.find(x=>x.id==S.camp.id);S.campDone=S.campDone||{};S.campDone[c.id]=1;delete S.camp;S.rep.court=Math.max(0,(S.rep.court||50)-5);return'You withdraw your column. The marshal notes it, and so does the court.'}
 export function supply(id){const c=CAMPS.find(x=>x.id==id);S.campHelp=S.campHelp||{};if(S.campHelp[id])return'You have supplied this campaign already.';const n=Math.min(40,total('rice'));if(n<10)return'You need at least 10 rice in your stores.';
- takeGood('rice',n);const cash=Math.round(n*(S.price.rice||6)*2);S.coin+=cash;S.traded=(S.traded||0)+cash;S.rep.merch=Math.min(100,(S.rep.merch||50)+4);S.rep.court=Math.min(100,(S.rep.court||50)+3);S.campHelp[id]=1;
+ takeGood('rice',n,false,'Sold to the army');const cash=Math.round(n*(S.price.rice||6)*2);S.coin+=cash;S.traded=(S.traded||0)+cash;S.rep.merch=Math.min(100,(S.rep.merch||50)+4);S.rep.court=Math.min(100,(S.rep.court||50)+3);S.campHelp[id]=1;
  return`${n} sacks of rice go north with the army. The commissariat pays ${cash} cash.`}
 export function commission(id){S.campHelp=S.campHelp||{};if(S.campHelp[id])return'You have served this campaign already.';S.campHelp[id]=1;S.inf+=8;S.rep.court=Math.min(100,(S.rep.court||50)+4);S.mt=(S.mt||0)+20;
  return'You audit the army\'s grain and pay rolls and report to the court. Influence +8.'}

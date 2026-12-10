@@ -80,7 +80,7 @@ function patrons(){for(const f of active()){const s=st(f.id);if(s.inf<20)continu
 
 // ---------- envoys: offers and demands ----------
 const have=(g,n)=>!S.visiting&&(totals()[g]||0)>=n;
-const give=(g,n)=>!S.visiting&&takeGood(g,n);
+const give=(g,n)=>!S.visiting&&takeGood(g,n,false,'Court requests');
 // each: title, text, options [label, test()->bool, effect()->result text]
 const ENVOY={
  cai:()=>({t:'A post, for a price',p:'A secretary of the Council of State calls, polite and in no hurry. "The Councillor admires men of ability. An appointment could be arranged. The usual gratitude is 300 strings."',o:[

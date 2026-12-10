@@ -32,7 +32,7 @@ const TC={ref:null,key:-1,regions:[]};bus.on('ground',e=>{if(e&&e.x!=null)TC.reg
 const DRAG={road:1,canal:1,house:1,paddy:1,wheat:1,soy:1,greens:1,lotus:1,pepper:1,tea:1,mulberry:1,bull:1};
 export default class TownScene extends Phaser.Scene{
  constructor(){super('town')}
- create(){this.dead=0;this.heroFX=null;this.gst=null;this.tsp=null;try{pruneTex(this,[S.people,S.home&&S.home.people])}catch(e){console.warn(e)}this.qimg={};this.bSpr=null;this.train=null;this.unloading=0;this.events.once('shutdown',()=>{this.dead=1});this.leaving=0;this.ground=this.textures.exists('tground')?this.textures.get('tground'):this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};this.famS={};
+ create(){this.dead=0;this.heroFX=null;this.sq=null;this.vlab=null;this.gst=null;this.tsp=null;try{pruneTex(this,[S.people,S.home&&S.home.people])}catch(e){console.warn(e)}this.qimg={};this.bSpr=null;this.train=null;this.unloading=0;this.events.once('shutdown',()=>{this.dead=1});this.leaving=0;this.ground=this.textures.exists('tground')?this.textures.get('tground'):this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};this.famS={};
   this.cameras.main.setBounds(-64,-64,W*T+128,H*T+128);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
   this.waterL=this.add.tileSprite(0,0,W*T,H*T,'water').setOrigin(0).setDepth(-2);this.add.image(0,0,'tground').setOrigin(0).setDepth(0);this.props={};this.lastMv=[0,1];
   this.hl=this.add.rectangle(0,0,T,T,0xfff0b4,.35).setOrigin(0).setDepth(9e5).setVisible(false);
@@ -150,7 +150,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
    else if(this.walkable(tx,cy,cx,cy)&&sx){this.hp.x=nx;V[1]*=.5}else if(this.walkable(cx,ty,cx,cy)&&sy){this.hp.y=ny;V[0]*=.5}else{V[0]=V[1]=0}
    moving=sp>14;if(sp>20)this.lastMv=[V[0],V[1]]}
   this.heroC.setPosition(Math.round(this.hp.x),Math.round(this.hp.y)).setDepth(this.hp.y+1);
-  {const fr=face(heroKey(S),this.lastMv[0],this.lastMv[1],moving,this.walkT=(this.walkT||0)+dt*1000*Math.max(.6,sp/MAX));this.heroS.setTexture(fr.k).setFlipX(fr.flip);const hf=this.heroFX;if(hf&&(hf.atk||hf.rec)){const[ox,oy,oa]=FX.offset(hf,this.time.now);this.heroS.setPosition(Math.round(ox),Math.round(oy)).setAngle(oa)}else if(this.heroS.x||this.heroS.y||this.heroS.angle)this.heroS.setPosition(0,0).setAngle(0)}
+  {const fr=(this.heroFX&&FX.frame(this.heroFX,'hero',this.time.now))||face(heroKey(S),this.lastMv[0],this.lastMv[1],moving,this.walkT=(this.walkT||0)+dt*1000*Math.max(.6,sp/MAX));this.heroS.setTexture(fr.k).setFlipX(fr.flip);const hf=this.heroFX;if(hf&&(hf.atk||hf.rec)){const[ox,oy,oa]=FX.offset(hf,this.time.now);this.heroS.setPosition(Math.round(ox),Math.round(oy)).setAngle(oa)}else if(this.heroS.x||this.heroS.y||this.heroS.angle)this.heroS.setPosition(0,0).setAngle(0)}
   const tx=Math.floor(this.hp.x/T),ty=Math.floor((this.hp.y-4)/T);S.hero.x=tx;S.hero.y=ty;
   if(moving){const l=this.trail[this.trail.length-1];if(!l||Math.hypot(l[0]-this.hp.x,l[1]-this.hp.y)>10){this.trail.push([this.hp.x,this.hp.y]);if(this.trail.length>20)this.trail.shift()}}
   const nf=Math.min(4,Math.ceil((S.party.yamen+S.party.biaoju+S.party.merc+S.party.army)/10));this.follow.forEach((f,i)=>{const p=this.trail[this.trail.length-3-i*3];f.setVisible(i<nf&&!!p);if(p){f.setPosition(Math.round(p[0]),Math.round(p[1])).setDepth(p[1]);{const q=this.trail[this.trail.length-2-i*3]||p;const fr=face('soldier',q[0]-p[0],q[1]-p[1],moving,this.time.now+i*70);f.setTexture(fr.k).setFlipX(fr.flip)}}});
@@ -175,6 +175,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
  move(p){const t=this.tile(p);this.hover=t;if(ui.tool){const e=why(ui.tool,t.x,t.y);this.hl.setPosition(t.x*T,t.y*T).setFillStyle(e?0xc2412d:0xfff0b4,.4).setVisible(true);const sz=B[ui.tool].sz||[1,1];this.hl.setSize(sz[0]*T,sz[1]*T);ui.tip(e||B[ui.tool].n,p);const r=B[ui.tool].r;this.ring.setVisible(!!r);if(r)this.ring.setPosition(t.x*T+16,t.y*T+16).setRadius(r*T)}else{this.hl.setVisible(false);this.ring.setVisible(false)}
   // travellers from other towns say where they are from when you point at them (Alvin)
   if(!ui.tool&&this.life){const w=this.cameras.main.getWorldPoint(p.x,p.y),who=this.life.at(w.x,w.y);if(!this.vlab)this.vlab=this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'11px',color:'#fff',backgroundColor:'rgba(43,27,20,.88)',padding:{x:4,y:2}}).setOrigin(.5,1).setDepth(9e5+2).setResolution(3);
+   const q=this.sq;if(q&&q.img.visible&&Math.abs(w.x-q.x)<14&&w.y<q.y+4&&w.y>q.y-54){this.vlab.setText(this.squadParts().map(([k,v])=>k+' '+v).join(' · ')).setPosition(Math.round(q.x),Math.round(q.y-64)).setVisible(true)}else
    if(who&&who.person.traveller)this.vlab.setText(`${who.person.name}, a ${who.person.job} from ${who.person.from}`).setPosition(Math.round(who.x),Math.round(who.y-52)).setVisible(true);else this.vlab.setVisible(false)}
   if(!p.isDown||!this.dragStart)return;const dx=p.x-this.dragStart.x,dy=p.y-this.dragStart.y;
   if(ui.tool&&p.button==0&&DRAG[ui.tool]){const key=t.x+','+t.y;if(key!=this.painting){this.painting=key;place(ui.tool,t.x,t.y);ui.refresh()}return}
@@ -248,7 +249,15 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
    const x=a.x*T+16+side*14,y=a.y*T+26+(work?4:0);s.c.setPosition(Math.round(x),Math.round(y)).setDepth(y+2);s.it.setVisible(!!a.carry);s.c.setVisible(a.st!='idle');
    if(!work){const fr=face(s.gk||'woodcutter',a.dir||1,0,true,time);s.w.setTexture(fr.k).setFlipX(fr.flip);s.w.y=0;s.tl.clear()}
    else{const dir=-side;s.w.setTexture('c_'+(s.gk||'woodcutter')+'_sidei').setFlipX(dir<0);this.choreAnim(s,dir,time,a)}}
-  this.famUpdate(dt,time);this.life.update(dt,time);this.cartUpdate(time)}
+  this.famUpdate(dt,time);this.life.update(dt,time);this.cartUpdate(time);this.squadUpdate(time)}
+ // Alvin: the men who follow you show as one squad with its head count; in a fight they split into bodies
+ squadParts(){const P=S.party,t=S.troops||{};return[['Yamen soldiers',P.yamen],['Army',P.army],['Trained troops',(t.archer||0)+(t.spear||0)+(t.xbow||0)+(t.cav||0)],['Retainers',P.priv],['Mercenaries',P.merc],['Escorts',P.biaoju]].filter(x=>x[1]>0)}
+ squadUpdate(time){const n=this.squadParts().reduce((a,x)=>a+x[1],0);const hide=!n||S.visiting||this.raid||(this.wild&&this.wild.squadOut);
+  if(!this.sq){this.sq={img:this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1),flag:this.add.image(0,0,'fx_banner').setOrigin(0,1),txt:this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'10px',fontStyle:'bold',color:'#fff4d8',backgroundColor:'rgba(122,40,24,.9)',padding:{x:3,y:1}}).setOrigin(.5,1).setResolution(3),x:this.hp.x,y:this.hp.y}}
+  const q=this.sq;for(const o of[q.img,q.flag,q.txt])o.setVisible(!hide);if(hide){q.x=this.hp.x;q.y=this.hp.y;return}
+  const lm=this.lastMv||[0,1],L=Math.hypot(lm[0],lm[1])||1,tx=this.hp.x-lm[0]/L*22,ty=this.hp.y-lm[1]/L*12+2;const dx=tx-q.x,dy=ty-q.y,d=Math.hypot(dx,dy);if(d>1){const k=Math.min(1,.12+d/200);q.x+=dx*k;q.y+=dy*k}
+  const fr=face('soldier',dx||lm[0],dy||lm[1],d>2,time);q.img.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(q.x),Math.round(q.y)).setDepth(q.y);q.flag.setPosition(Math.round(q.x+5),Math.round(q.y-30)).setDepth(q.y+.1);
+  q.txt.setText('×'+n).setPosition(Math.round(q.x),Math.round(q.y-52)).setDepth(9e5)}
  // one swing of an axe, pick or bow every ~0.8s: wind up, strike, and the tree shakes or chips fly
  choreAnim(s,dir,time,a){const g=s.tl;g.clear();const k=s.kind;const cyc=k=='hunter'?2200:820,f=(time%cyc)/cyc;
   if(k=='hunter'){// draw, hold, loose

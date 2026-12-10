@@ -76,19 +76,26 @@ export class Wild{
  strike(b,tgt,time){const K=KINDS[b.k],sc=this.sc;SFX&&SFX.hit&&SFX.hit();
   if(tgt.k=='hero'){this.heroHP-=K.dmg*(S.path=='wu'?.55:.75);FX.recoil(sc,Object.assign(sc.heroFX||(sc.heroFX={}),{x:sc.hp.x,y:sc.hp.y}),b);sc.heroS.setTint(0xff7a6a);sc.time.delayedCall(90,()=>sc.heroS&&sc.heroS.clearTint&&sc.heroS.clearTint());
    if(this.heroHP<=0){const ym=blds().find(x=>x.k=='yamen');if(ym){sc.hp.x=(ym.x+ym.w/2)*T;sc.hp.y=(ym.y+ym.h)*T+30;sc.hpath=[]}bus.emit('heroDown');log(`A ${K.n} mauled you. Your men carried you back to the yamen.`);bus.emit('toast',`The ${K.n} drove you off. Rest and try again with more men.`);this.heroHP=35;for(const x of beasts())if(x.hp>0)x.hp=Math.min(KINDS[x.k].hp,x.hp+KINDS[x.k].hp*.3)}}
-  else if(tgt.k=='help'){tgt.h.hp-=K.dmg;FX.recoil(sc,tgt.h,b);tgt.h.img.setTint(0xff7a6a);sc.time.delayedCall(90,()=>tgt.h.img&&tgt.h.img.clearTint());if(tgt.h.hp<=0){S.party.yamen=Math.max(0,(S.party.yamen||0)-5);log(`A soldier of your yamen fell to a ${K.n}.`);this.say(`A yamen soldier is killed by the ${K.n}!`)}}
+  else if(tgt.k=='help'){tgt.h.hp-=K.dmg;FX.recoil(sc,tgt.h,b);tgt.h.img.setTint(0xff7a6a);sc.time.delayedCall(90,()=>tgt.h.img&&tgt.h.img.clearTint());if(tgt.h.hp<=0){const pl=tgt.h.pool||'yamen';S.party[pl]=Math.max(0,(S.party[pl]||0)-5);log(`A soldier of your yamen fell to a ${K.n}.`);this.say(`A yamen soldier is killed by the ${K.n}!`)}}
   else if(tgt.k=='folk'){const f=tgt.f;const p=f.person;b.rest=time+20000;S.happy=Math.max(0,S.happy-2);if(p){p.mood=Math.max(0,(p.mood||50)-15)}
    const hs=blds().filter(x=>x.k=='house'&&!x.site);const h=hs.sort((a,c)=>Math.hypot(a.x*T-f.x,a.y*T-f.y)-Math.hypot(c.x*T-f.x,c.y*T-f.y))[0];const d=h&&door(h);if(d){f.flee=1;f.fx=d[0]*T+16;f.fy=d[1]*T+18;f.path=[]}
    if(sc.life)sc.life.say(f,'bang',1.4);const nm=p&&p.name||'a villager';log(`A ${K.n} attacked ${nm} at the edge of the wilds.`);this.say(`A ${K.n} attacks ${nm}! Clear the wilds to keep your people safe.`)}
   else if(tgt.k=='gath'){b.rest=time+25000;tgt.g.scare&&tgt.g.scare();S.happy=Math.max(0,S.happy-1);this.say(`A ${K.n} chases off your ${tgt.g.n||'woodcutter'}!`)}}
- helpers(dt,time,fighting,L){const sc=this.sc;const want=fighting&&this.heroHP>0?Math.min(4,Math.ceil((S.party.yamen||0)/5)):0;
-  while(this.help.filter(h=>h.hp>0).length<want&&this.help.length<8){const img=sc.add.image(sc.hp.x,sc.hp.y,'c_soldier_down0').setOrigin(.5,1);this.help.push({img,x:sc.hp.x+(Math.random()-.5)*30,y:sc.hp.y+10,hp:40,cd:0,i:this.help.length})}
-  for(const h of this.help){if(h.hp<=0){if(!h.gone){h.gone=1;sc.tweens.add({targets:h.img,alpha:0,angle:90,duration:500,onComplete:()=>h.img.destroy()})}continue}
-   h.cd-=dt;let tgt=null,bd=160;for(const b of L){if(b.hp<=0)continue;const d=Math.hypot(b.x-h.x,b.y-h.y);if(d<bd){bd=d;tgt=b}}
-   let tx,ty;if(tgt&&fighting){tx=tgt.x-(tgt.x>h.x?16:-16);ty=tgt.y;if(bd<26&&h.cd<=0){h.cd=.9;FX.swing(sc,h,tgt,'soldier');this.hit(tgt,7,time,h)}}else{tx=sc.hp.x+((h.i%2)?-22:22);ty=sc.hp.y+8+Math.floor(h.i/2)*10}
-   const dx=tx-h.x,dy=ty-h.y,d=Math.hypot(dx,dy);const mv=d>3;if(mv){const s=Math.min(d,80*dt);h.x+=dx/d*s;h.y+=dy/d*s}
-   const fr=FX.frame(h,'soldier',time)||face('soldier',dx||1,dy,mv,time+h.i*90);const[hx,hy,ha]=FX.offset(h,time);h.img.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(h.x+hx),Math.round(h.y+hy)).setAngle(ha).setDepth(h.y)}
-  if(!fighting&&!want){for(const h of this.help)if(h.hp>0)h.img.destroy();this.help=[]}}
+ // Alvin: your men follow as one squad marker; in a fight they split into bodies (one per 5 men, up to 10), spread
+ // round the beast on all sides and strike, then walk back and merge into the squad again
+ helpers(dt,time,fighting,L){const sc=this.sc;const P=S.party,men=(P.yamen||0)+(P.army||0)+(P.priv||0)+(P.merc||0)+(P.biaoju||0);const want=fighting&&this.heroHP>0?Math.min(10,Math.ceil(men/5)):0;
+  while(this.help.filter(h=>h.hp>0&&!h.back).length<want&&this.help.length<16){const pool=['yamen','army','priv','merc','biaoju'].find(k=>(P[k]||0)>0)||'yamen';const k=pool=='yamen'||pool=='army'?'soldier':'escort';const i=this.help.length;
+   const img=sc.add.image(sc.hp.x,sc.hp.y,'c_'+k+'_down0').setOrigin(.5,1);this.help.push({img,k,pool,x:sc.hp.x+(Math.random()-.5)*16,y:sc.hp.y+6,hp:40,cd:Math.random()*.5,i,a:i*2.4+Math.random()*.4})}
+  for(const h of this.help){if(h.hp<=0){if(!h.gone){h.gone=1;sc.tweens.add({targets:h.img,y:h.img.y+2,angle:(h.img.flipX?-1:1)*90,duration:380,ease:'Quad.easeIn',onComplete:()=>{FX.dust(sc,h.img.x,h.y+2,5);sc.tweens.add({targets:h.img,alpha:0,delay:700,duration:600,onComplete:()=>h.img.destroy()})}})}continue}
+   h.cd-=dt;let tgt=null,bd=170;if(fighting&&!h.back)for(const b of L){if(b.hp<=0)continue;const d=Math.hypot(b.x-h.x,b.y-h.y);if(d<bd){bd=d;tgt=b}}
+   let tx,ty;if(tgt){tx=tgt.x+Math.cos(h.a)*20;ty=tgt.y+Math.sin(h.a)*9;if(bd<28&&h.cd<=0){h.cd=.8+Math.random()*.4;FX.swing(sc,h,tgt,h.k);sc.time.delayedCall(170,()=>{if(tgt.hp>0&&h.hp>0)this.hit(tgt,7,time,h)})}}
+   else{h.back=1;tx=sc.hp.x-(sc.lastMv&&sc.lastMv[0]>0?14:-14);ty=sc.hp.y+4}
+   const dx=tx-h.x,dy=ty-h.y,d=Math.hypot(dx,dy);const mv=d>3;
+   if(h.back&&d<10){h.img.destroy();h.hp=0;h.gone=1;continue}
+   let sx=0,sy=0;for(const o of this.help){if(o===h||o.hp<=0)continue;const ex=h.x-o.x,ey=(h.y-o.y)*1.6,ed=Math.hypot(ex,ey);if(ed>0&&ed<12){sx+=ex/ed*20;sy+=ey/ed*10}}
+   if(mv||sx||sy){const vx=(mv?dx/d*90:0)+sx,vy=(mv?dy/d*90:0)+sy,vl=Math.hypot(vx,vy)||1,st=Math.min(mv?d:4,95*dt);h.x+=vx/vl*st;h.y+=vy/vl*st}
+   const fr=FX.frame(h,h.k,time)||face(h.k,tgt&&!mv?tgt.x-h.x:dx||1,tgt&&!mv?0:dy,mv,time+h.i*90);const[hx,hy,ha]=FX.offset(h,time);h.img.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(h.x+hx),Math.round(h.y+hy)).setAngle(ha).setDepth(h.y)}
+  this.help=this.help.filter(h=>!(h.gone&&!h.img.active));this.squadOut=this.help.some(h=>h.hp>0)}
  heroFight(dt,time,L){const sc=this.sc,hero=sc.hp;this.heroCD-=dt;
   const near=L.filter(b=>b.hp>0&&Math.hypot(b.x-hero.x,b.y-hero.y)<34).sort((a,b)=>Math.hypot(a.x-hero.x,a.y-hero.y)-Math.hypot(b.x-hero.x,b.y-hero.y))[0];
   if(near&&this.heroCD<=0&&this.heroHP>0&&!sc.raid){this.heroCD=S.path=='wu'?.45:.7;const dmg=((S.path=='wu'?22:12)+eqPow()*.6)*(1+lv('valor')*.15);FX.swing(sc,Object.assign(sc.heroFX||(sc.heroFX={}),{x:hero.x,y:hero.y}),near,'hero');this.hit(near,dmg,time,{x:hero.x,y:hero.y});this.hits=(this.hits||0)+1;

@@ -26,13 +26,13 @@ export function send(o){if(S.visiting)return'Go home first.';const tw=TOWNS.find
  const r=routes(tw),p=o.route=='cut'?r.cut:r.road;if(!p)return'No way there.';
  const es=ESCORT[o.escort];if(S.coin<es.cost)return'Not enough cash for the escort.';let n=0;for(const g in o.cargo)n+=o.cargo[g];if(!n)return'Load some cargo.';if(n>CAP)return'A caravan carries '+CAP+' loads at most.';
  for(const g in o.cargo)if(total(g)<o.cargo[g])return'Not enough '+GN[g].toLowerCase()+' in your stores.';
- for(const g in o.cargo)takeGood(g,o.cargo[g]);S.coin-=es.cost;
+ for(const g in o.cargo)takeGood(g,o.cargo[g],false,'Sent by convoy');S.coin-=es.cost;
  const c={id:(S.cvid=(S.cvid||0)+1),to:tw.id,path:[home().gate,...p],i:0,cargo:{...o.cargo},escort:o.escort,str:es.str+HH.captainEscort()+MA.guard(),st:'out',take:0};convoys().push(c);
  log(`A caravan left Qingshui for ${tw.n} with ${n} loads, ${es.n.toLowerCase()}.`);bus.emit('convoys');return`The caravan sets out. About ${pathDays(p)} days to ${tw.n}.`}
 
 // called with the days that passed
 function sendWater(o,tw,boat,wr){const es=ESCORT[o.escort];const cost=es.cost+wr.toll;if(S.coin<cost)return`You need ${cost} cash for the escort and lock tolls.`;let n=0;for(const g in o.cargo)n+=o.cargo[g];if(!n)return'Load some cargo.';const cap=SH.BOAT[boat].cap;if(n>cap)return`A ${SH.BOAT[boat].n.toLowerCase()} carries ${cap} loads at most.`;
- for(const g in o.cargo)if(total(g)<o.cargo[g])return'Not enough '+GN[g].toLowerCase()+' in your stores.';for(const g in o.cargo)takeGood(g,o.cargo[g]);S.coin-=cost;
+ for(const g in o.cargo)if(total(g)<o.cargo[g])return'Not enough '+GN[g].toLowerCase()+' in your stores.';for(const g in o.cargo)takeGood(g,o.cargo[g],false,'Sent by convoy');S.coin-=cost;
  const h=home();const c={id:(S.cvid=(S.cvid||0)+1),to:tw.id,path:[[h.x,h.y],...wr.path],i:0,cargo:{...o.cargo},escort:o.escort,str:es.str+HH.captainEscort(),st:'out',take:0,water:1,boat,mult:wr.mult,wind:wr.wind};convoys().push(c);
  log(`A ${SH.BOAT[boat].n.toLowerCase()} left Qingshui for ${tw.n} with ${n} loads${wr.locks?`, paying tolls at ${wr.locks} locks`:''}${wr.atSea?`, sailing ${wr.wind=='with'?'with':wr.wind=='against'?'against':'in a lull of'} the monsoon`:''}.`);bus.emit('convoys');
  return`The ${SH.BOAT[boat].n.toLowerCase()} casts off. About ${wr.days} days to ${tw.n}.`}

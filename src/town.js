@@ -81,7 +81,7 @@ export function totals(){const o={};for(const g of GOODS)o[g]=0;for(const b of s
 const used=b=>Object.values(b.st).reduce((a,v)=>a+v,0)+Object.values(b.inc).reduce((a,v)=>a+v,0);
 export function storeCap(){return stores().reduce((a,b)=>a+B[b.k].cap,0)}
 export function addGood(g,n){if(n<0)return takeGood(g,-n,true);for(const b of stores()){const room=B[b.k].cap-used(b);const k=Math.min(room,n);if(k>0){b.st[g]=(b.st[g]||0)+k;n-=k}if(n<=0)return true}return n<=0}
-export function takeGood(g,n,partial){if(!partial&&total(g)<n)return false;for(const b of stores()){const k=Math.min(b.st[g]||0,n);b.st[g]=(b.st[g]||0)-k;n-=k;if(n<=0)break}return true}
+export function takeGood(g,n,partial,why){if(!partial&&total(g)<n)return false;if(FOOD.includes(g)&&homeNow())foodOut(why||S._fc||'Other uses',Math.min(n,total(g)));for(const b of stores()){const k=Math.min(b.st[g]||0,n);b.st[g]=(b.st[g]||0)-k;n-=k;if(n<=0)break}return true}
 export const near=(x,y,d,f)=>{for(let j=-d;j<=d;j++)for(let i=-d;i<=d;i++){const c=at(x+i,y+j);if(c&&f(c,x+i,y+j))return true}return false};
 const adjT=(b,f)=>{for(let j=b.y-1;j<=b.y+b.h;j++)for(let i=b.x-1;i<=b.x+b.w;i++){if((i<b.x||i>=b.x+b.w)&&(j<b.y||j>=b.y+b.h))continue;if(i>=b.x&&i<b.x+b.w&&j>=b.y&&j<b.y+b.h)continue;const c=at(i,j);if(c&&f(c))return true}return false};
 export function door(b){if(b.k=='road')return null;const cands=[];const dx=b.x+Math.floor(b.w/2);if(B[b.k].enter){const c=at(dx,b.y+b.h);return c&&c.road?[dx,b.y+b.h]:null}
@@ -164,7 +164,7 @@ function start(p,src,dst,g){const a=[Math.round(p.x),Math.round(p.y)],sd=door(sr
 function arrive(p){const j=p.job,s=bld(j.src),d=bld(j.dst);
  if(j.stage==0){if(!s||!d){cancel(p);return}s.res[j.g]--;if(B[s.k].kind=='store'){if((s.st[j.g]||0)<=0){d.inc[j.g]--;p.job=null;return}s.st[j.g]--}else{if(s.out<=0){d.inc[j.g]--;p.job=null;return}s.out--}p.carry=j.g;j.stage=1;p.load=1.1;p.act={k:'pick',g:j.g,T:1.1,dx:Math.sign((s.x+s.w/2)-p.x)||1};bus.emit('pickup',{b:s,g:j.g,x:p.x,y:p.y});p.path=roadPath(door(s),door(d))||[];if(!p.path.length){cancel(p)}return}
  if(!d){addGood(j.g,1);p.job=null;p.carry=null;return}d.inc[j.g]--;
- if(d.site)d.site.have[j.g]=(d.site.have[j.g]||0)+1;else if(d.upg&&d.upg.need[j.g])d.upg.have[j.g]=(d.upg.have[j.g]||0)+1;else if(B[d.k].kind=='make')d.inv[j.g]=(d.inv[j.g]||0)+1;else d.st[j.g]=(d.st[j.g]||0)+1;
+ if(d.site)d.site.have[j.g]=(d.site.have[j.g]||0)+1;else if(d.upg&&d.upg.need[j.g])d.upg.have[j.g]=(d.upg.have[j.g]||0)+1;else if(B[d.k].kind=='make'){d.inv[j.g]=(d.inv[j.g]||0)+1;if(FOOD.includes(j.g)&&homeNow())foodOut('Ingredients for the '+B[d.k].n.toLowerCase(),1)}else d.st[j.g]=(d.st[j.g]||0)+1;
  p.carry=null;p.job=null;p.load=1;p.act={k:'drop',g:j.g,T:1,dx:Math.sign((d.x+d.w/2)-p.x)||1};bus.emit('drop',{b:d,g:j.g,x:p.x,y:p.y});bus.emit('delivered',d)}
 function movePorter(p,dt){const spd=(2.4+(S.porterPay?0.6:0))*dt;let left=spd;while(left>0&&p.path.length){const[tx,ty]=p.path[0];const dx=tx-p.x,dy=ty-p.y,dd=Math.hypot(dx,dy);if(dd<=left){p.x=tx;p.y=ty;p.path.shift();left-=dd}else{p.x+=dx/dd*left;p.y+=dy/dd*left;left=0}p.dir=dx<0?-1:dx>0?1:p.dir}
  if(!p.path.length&&p.job)arrive(p)}
@@ -182,7 +182,7 @@ function gatherUpdate(b,dt,staff){let a=gatherers[b.id];if(!a)a=gatherers[b.id]=
   const R=landBFS(b.x,b.y);let best=null;for(const k of R.order){const x=k%W,y=(k/W)|0;const c=at(x,y);if(!c||!ok(c)||c.wild||c.bi>=0||c.res||c.rare)continue;best=[x,y];break}
   if(!best){a.none=1;return}a.none=0;at(best[0],best[1]).res=1;a.tx=best[0];a.ty=best[1];a.path=walkTo(R.prev,best[0],best[1]);a.back=[...a.path].reverse().slice(1).concat([[b.x,b.y]]);a.x=b.x;a.y=b.y;a.st='out'}
  else if(a.st=='out'||a.st=='back'){if(a.st=='back'&&!a.path)a.path=a.back||[[b.x,b.y]];if(stepPath(a,spd,dt)){a.path=null;
-   if(a.st=='out'){a.x=a.tx;a.y=a.ty;a.st='work';a.t=Math.max(6,PROD_S/B[b.k].rate-2*bd(a,b)/spd);bus.emit('gatherStart',{b,at:[a.tx,a.ty]})}else{a.x=b.x;a.y=b.y;a.st='idle';a.carry=0;b.out++;const og=outOf(b);S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}}
+   if(a.st=='out'){a.x=a.tx;a.y=a.ty;a.st='work';a.t=Math.max(6,PROD_S/B[b.k].rate-2*bd(a,b)/spd);bus.emit('gatherStart',{b,at:[a.tx,a.ty]})}else{a.x=b.x;a.y=b.y;a.st='idle';a.carry=0;b.out++;const og=outOf(b);if(FOOD.includes(og))foodIn(1);S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}}
  else if(a.st=='work'){a.t-=dt*Math.max(.25,staff);if(a.t<=0){const c=at(a.tx,a.ty);c.res=0;if((B[b.k].find||'tree')=='tree'){c.wood=(c.wood??4)-1;if(c.wood<=0){bus.emit('treeFell',{x:a.tx,y:a.ty});c.t='G';c.stump=10;c.wood=4;bus.emit('ground',{trees:1})}}bus.emit('harvest',{b,g:outOf(b),at:[a.tx,a.ty]});a.st='back';a.carry=1;a.path=null}}}
 const bd=(a,b)=>Math.hypot(a.tx-b.x,a.ty-b.y);
 
@@ -237,12 +237,29 @@ export function update(dt){if(!S.town)return;if((stT-=dt)<=0){stT=2;staffNow()}c
 log('Finished building: '+D.n+'.');bus.emit('finished',b)}continue}
   if(b.upg&&b.upg.prog>=1){b.l=b.upg.to;delete b.upg;b.prio=0;log(b.k=='manor'?'Your residence has been rebuilt and enlarged.':'A house was rebuilt with a tile roof.');bus.emit('finished',b)}
   if(!D.w||!door(b))continue;
-  if(D.kind=='farm'){const sf=D.seas?SEAS[D.seas][S.m]:1;if(b.mul==null)b.mul=mulOf(b);const og=outOf(b);if(b.out<4)b.prog+=dt*D.rate/PROD_S*(b.prio?S.staffP??1:staff0)*sf*b.mul;if(b.work>0){b.work-=dt;if(b.work<=0){b.work=0;b.out++;S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}else if(b.prog>=1){b.prog-=1;b.work=HARVEST_S;bus.emit('harvest',{b,g:og,dur:HARVEST_S})}}
+  if(D.kind=='farm'){const sf=D.seas?SEAS[D.seas][S.m]:1;if(b.mul==null)b.mul=mulOf(b);const og=outOf(b);if(b.out<4)b.prog+=dt*D.rate/PROD_S*(b.prio?S.staffP??1:staff0)*sf*b.mul;if(b.work>0){b.work-=dt;if(b.work<=0){b.work=0;b.out++;if(FOOD.includes(og))foodIn(1);S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}else if(b.prog>=1){b.prog-=1;b.work=HARVEST_S;bus.emit('harvest',{b,g:og,dur:HARVEST_S})}}
   else if(D.kind=='gather')gatherUpdate(b,dt,b.prio?S.staffP??1:staff0);
-  else if(D.kind=='make'){const ok=Object.keys(D.in).every(g=>(b.inv[g]||0)>=D.in[g]);b.working=ok&&b.out<4;if(b.working){b.prog+=dt*D.rate/PROD_S*(b.prio?S.staffP??1:staff0)*(b.master?1+(b.master.sk-3)*.1:1);if(b.prog>=1){b.prog=0;for(const g in D.in)b.inv[g]-=D.in[g];b.out+=D.n_out||1;S.made[D.out]=1;bus.emit('crafted',b)}}}}
+  else if(D.kind=='make'){const ok=Object.keys(D.in).every(g=>(b.inv[g]||0)>=D.in[g]);b.working=ok&&b.out<4;if(b.working){b.prog+=dt*D.rate/PROD_S*(b.prio?S.staffP??1:staff0)*(b.master?1+(b.master.sk-3)*.1:1);if(b.prog>=1){b.prog=0;for(const g in D.in)b.inv[g]-=D.in[g];b.out+=D.n_out||1;if(FOOD.includes(D.out))foodIn(D.n_out||1);S.made[D.out]=1;bus.emit('crafted',b)}}}}
  syncT-=dt;if(syncT<=0){syncT=1;syncPorters()}
  assignT-=dt;const doAssign=assignT<=0;if(doAssign)assignT=.3;
  for(const p of porters){if(p.load>0){p.load-=dt;continue}if(p.job||p.path.length)movePorter(p,dt);else if(doAssign){if(!assign(p)){p.wait-=.3;if(p.wait<=0){p.wait=2+Math.random()*3;const d=homeDoor();if(d&&Math.random()<.5){const r=roadPath([Math.round(p.x),Math.round(p.y)],d);if(r)p.path=r.slice(0,8)}}}}}}
+
+// ---------- the food ledger (Alvin v0.93: no famine out of nowhere) ----------
+// every food that is made or leaves town is counted this month in S.fl, last month in S.flLast
+const FL=()=>{if(!S.fl)S.fl={made:0,fam:0,uses:{}};return S.fl};
+const homeNow=()=>!S.visiting||!S.home||S.town===S.home.town;
+export function foodIn(n){if(homeNow())FL().made+=n}
+export function foodOut(why,n){if(n<=0)return;const f=FL();if(why=='Families')f.fam+=n;else f.uses[why]=(f.uses[why]||0)+n}
+// food in hand anywhere in town (not on carts or your shop shelves)
+export function foodStock(){const f=foodWhere();return f.stores+f.markets+f.fields+f.workshops}
+// what families need in a month at their current homes
+export function famNeed(){let n=0;for(const h of blds())if(h.k=='house'&&!h.site&&h.p>0)n+=[0,.5,.75,1][h.l||1];return n}
+// stock, last month's flow and months left
+const flUsed=L=>L?L.fam+Object.values(L.uses).reduce((a,b)=>a+b,0):0;
+export function foodStats(){const st=foodStock(),L=S.flLast||null,P=S.flPrev||L,need=famNeed();const made=L?L.made:0,used=flUsed(L);
+ // the trend uses the last two months, so one lumpy month doesn't raise or drop the alarm
+ const trend=L?((L.made+P.made)/2-(used+flUsed(P))/2):0;const net=Math.round(made-used);
+ const left=trend<0?st/(-trend):need>0&&!made?st/need:99;return{stock:Math.round(st),made:Math.round(made),used:Math.round(used),net,trend:Math.round(trend*10)/10,need:Math.round(need*10)/10,left:Math.max(0,Math.round(left*10)/10),fam:L?Math.round(L.fam):0,uses:L?L.uses:{}}}
 
 // ---------- food anywhere in town ----------
 // farms and fisheries keep their harvest in b.out until porters fetch it; workshops keep inputs in b.inv.
@@ -271,7 +288,14 @@ export function foodCause(){const f=foodWhere(),bits=[];
  if(f.shop)bits.push(`${f.shop} food is on your own shop's shelves, which villagers must buy`);
  return t+' '+bits.map(b=>b[0].toUpperCase()+b.slice(1)).join('. ')+'.'}
 // food the restaurants, banquets and exports may use without starving the families
-export function spareFood(g){const t=total(g);if(!FOOD.includes(g))return t;const all=FOOD.reduce((a,x)=>a+total(x),0);const res=Math.ceil(pop()/6)+3;return Math.max(0,Math.min(t,all-res))}
+export function spareFood(g){const t=total(g);if(!FOOD.includes(g))return t;const all=FOOD.reduce((a,x)=>a+total(x),0);const res=Math.max(Math.ceil(pop()/6)+3,Math.ceil(famNeed()*3));return Math.max(0,Math.min(t,all-res))}
+
+// called once the whole month (families, teahouses, restaurants, exports) is done
+export function foodClose(){if(!homeNow())return;S.flPrev=S.flLast||null;S.flLast=FL();S.fl={made:0,fam:0,uses:{}};const f=foodStats();
+ const big=Object.entries(f.uses).sort((a,b)=>b[1]-a[1]).slice(0,2).map(([k,v])=>`${k} ${Math.round(v)}`);
+ const cause=['Families '+f.fam,...big].join(', ');
+ S.foodWarn=null;if(f.trend<0&&f.left<=3){S.foodWarn=`Food is running down: ${f.stock} in hand, about ${-f.trend} more used than made each month, so about ${f.left} month${f.left==1?'':'s'} left. Used: ${cause}.`;
+  const key=S.y*12+S.m;if(f.left<=2&&S.foodWarnAt!=key){S.foodWarnAt=key;log(S.foodWarn);bus.emit('toast','Food running low: about '+f.left+' months left');bus.emit('story',`<h2>Food running low</h2><p>${S.foodWarn}</p><p>Build paddies, fisheries or farms, take dishes off the teahouse and restaurant menus, or stop exporting food.</p>`)}}}
 
 // ---------- the monthly reckoning ----------
 export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:0,trade:0,up:0,trib:0,imp:0,towns:0,sold:{}};const P=pop();
@@ -283,10 +307,13 @@ export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:
  // Alvin: no reach limit for food. Every house eats from the town's stores wherever they stand
  // Alvin (v0.93): a family eats any food anywhere in town. Stores first, then any market, then harvests still
  // waiting in the fields for porters, then the food stocked in workshops. Only when all of that is gone is anyone hungry.
+ // Alvin (v0.93): hunger comes on in stages. Rationing (under a month of food: no growth), then hunger (some go without:
+ // no growth, mood falls), and only after two hungry months in a row a famine where families leave.
+ const ration=foodStock()<famNeed();
  const ALLST=[...blds().filter(b=>['yamen','warehouse','yard'].includes(b.k)&&done(b)),...blds().filter(b=>b.k=='market'&&done(b)),...foodHolders()];
  for(const h of blds()){if(h.k!='house'||h.site)continue;const cx=h.x,cy=h.y;const road=!!door(h);const mk=cover(cx,cy,['market']);const sts=ALLST,st=sts[0]||null,stG=g=>sts.find(b=>(b.st[g]||0)>0);const tm=cover(cx,cy,['temple','academy']);
   const take=(g,amt)=>{h.acc=h.acc||{};h.acc[g]=(h.acc[g]||0)+amt;let ok=true;while(h.acc[g]>=1){let src=null;if(mk&&(mk.st[g]||0)>0)src=mk;else if(FOOD.includes(g)&&stG(g))src=stG(g);let gg=g;if(!src&&FOOD.includes(g)){for(const f of FOOD){if(mk&&(mk.st[f]||0)>0){src=mk;gg=f;break}const t=stG(f);if(t){src=t;gg=f;break}}}// Alvin: any food will do, rice first
-   if(!src){ok=false;h.acc[g]=Math.min(h.acc[g],1.5);break}src.st[gg]--;h.acc[g]-=1;if(src===mk)rep.com+=BASE[gg]*.5*(S.tax/.1)*(S.feeCut>0?.5:1)}return ok};
+   if(!src){ok=false;h.acc[g]=Math.min(h.acc[g],1.5);break}src.st[gg]--;h.acc[g]-=1;if(FOOD.includes(gg))foodOut('Families',1);if(src===mk)rep.com+=BASE[gg]*.5*(S.tax/.1)*(S.feeCut>0?.5:1)}return ok};
   if(h.l==0)h.l=1;const fg=FOOD.find(g=>(mk&&(mk.st[g]||0)>0)||stG(g))||'rice';const fed=h.p==0||take(fg,[0,.5,.75,1][h.l]);let want=1;
   if(fed&&mk&&((mk.st.tea||0)>0||(mk.st.salt||0)>0)){want=2;take((mk.st.tea||0)>=(mk.st.salt||0)?'tea':'salt',.25)}
   if(want==2&&tm&&mk&&(mk.st.silk||0)>0&&(mk.st.wine||0)>0&&h.l>=2){want=3;take('silk',.25);take('wine',.25)}
@@ -294,14 +321,14 @@ export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:
   const p0=h.p;h.why=!road?'road':!fed?(mk||st?'food':'reach'):S.happy<45-15*E?'mood':null;
   // Alvin: people only leave in a real famine (most of the town went hungry last month) or widespread unhappiness.
   // An unfed, roadless or shrunken house simply stops growing.
-  const famine=(S.starve||0)>=.4;// a real famine: the stores in reach were empty for most of the town
-  if(!fed){if(famine)h.p=Math.max(0,h.p-Math.ceil(h.p*.15*(1-.65*E)))}else if(!road){}else if(S.happy>=45-15*E&&h.p<CAP[h.l]){const add=Math.max(1,Math.ceil((CAP[h.l]-h.p)*.3));h.p+=add;const r=Math.min(refugees,CAP[h.l]-h.p);h.p+=Math.max(0,r);refugees-=Math.max(0,r)}
+  const famine=(S.starveRun||0)>=2;// a real famine: most of the town went hungry two months running
+  if(!fed){if(famine)h.p=Math.max(0,h.p-Math.ceil(h.p*.15*(1-.65*E)))}else if(!road){}else if(ration){h.why='ration'}else if(S.happy>=45-15*E&&h.p<CAP[h.l]){const add=Math.max(1,Math.ceil((CAP[h.l]-h.p)*.3));h.p+=add;const r=Math.min(refugees,CAP[h.l]-h.p);h.p+=Math.max(0,r);refugees-=Math.max(0,r)}
   else if(S.happy<35-15*E)h.p=Math.max(0,h.p-Math.max(1,Math.ceil(h.p*.1)));
   if(h.p<p0){const k=!fed?'famine':'mood';rep.left=rep.left||{};rep.left[k]=(rep.left[k]||0)+p0-h.p}
   h.fed=fed;rep.tax+=h.p*RATE[h.l]*(S.tax/.1)*(S.path=='wen'?1.2:1)}
  if(rep.left){const W={famine:'of famine: '+(foodCause().replace(/\.$/,'')||'most of the town went hungry'),mood:'the town is deeply unhappy'};const n=Object.values(rep.left).reduce((a,b)=>a+b,0);rep.leftTxt=`${n} people left: `+Object.entries(rep.left).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${v} because ${W[k]}`).join('; ')+'.';if(n>=3){log(rep.leftTxt);bus.emit('toast','Population fell: '+W[Object.entries(rep.left).sort((a,b)=>b[1]-a[1])[0][0]])}}
  {const un=blds().some(h=>h.k=='house'&&h.p>0&&h.fed===false&&h.why=='food');S.foodWhy=un?foodCause():null}
- S.refugees=refugees;{let hp=0,tp=0;for(const h of blds())if(h.k=='house'&&h.p>0){tp+=h.p;if(h.fed===false)hp+=h.p}S.hungry=tp?hp/tp:0;let sp=0;for(const h of blds())if(h.k=='house'&&h.p>0&&h.fed===false&&h.why=='food')sp+=h.p;S.starve=tp?sp/tp:0;S.famine=S.starve>=.4}
+ S.refugees=refugees;{let hp=0,tp=0;for(const h of blds())if(h.k=='house'&&h.p>0){tp+=h.p;if(h.fed===false)hp+=h.p}S.hungry=tp?hp/tp:0;let sp=0;for(const h of blds())if(h.k=='house'&&h.p>0&&h.fed===false&&h.why=='food')sp+=h.p;S.starve=tp?sp/tp:0;S.starveRun=S.starve>=.4?(S.starveRun||0)+1:0;S.famine=S.starveRun>=2;S.foodStage=S.famine?'famine':hp>0?'hunger':ration?'ration':'ok'}
  // Alvin: every finished market earns at least 50 cash a month in stall rents, on top of what it sells
  rep.mkBase=0;for(const b of blds())if(b.k=='market'&&done(b)){rep.com+=50;rep.mkBase+=50}
  // the prefecture pays its prefect a stipend, and each teahouse pays rent (Alvin: steadier early income)

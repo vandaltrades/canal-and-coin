@@ -12,7 +12,7 @@ export const PRICE={cheap:{n:'Cheap',m:.85,d:1.45},fair:{n:'Fair',m:1.1,d:1},dea
 const shop=()=>blds().find(b=>b.k=='shopf'&&done(b));
 const sh=b=>{b.shop=b.shop||{};b.px=b.px||{};return b};
 const unit=(b,g)=>Math.max(1,Math.round((S.price&&S.price[g]||BASE[g])*PRICE[b.px[g]||'fair'].m));
-export function stock(id,g,n){const b=blds().find(x=>x.id==id);if(!b||!ALLOW.includes(g))return'Only food and finished goods can go on your shelves.';sh(b);const have=total(g);n=n=='all'?have:Math.min(+n,have);const room=60-Object.values(b.shop).reduce((a,c)=>a+c,0);n=Math.min(n,room);if(n<=0)return room<=0?'Your shelves are full (60).':'None in the stores.';if(!takeGood(g,n))return'None in the stores.';b.shop[g]=(b.shop[g]||0)+n;return''}
+export function stock(id,g,n){const b=blds().find(x=>x.id==id);if(!b||!ALLOW.includes(g))return'Only food and finished goods can go on your shelves.';sh(b);const have=total(g);n=n=='all'?have:Math.min(+n,have);const room=60-Object.values(b.shop).reduce((a,c)=>a+c,0);n=Math.min(n,room);if(n<=0)return room<=0?'Your shelves are full (60).':'None in the stores.';if(!takeGood(g,n,false,'Put on your shop shelves'))return'None in the stores.';b.shop[g]=(b.shop[g]||0)+n;return''}
 export function unstock(id,g){const b=blds().find(x=>x.id==id);sh(b);let n=b.shop[g]||0,back=0;while(n>0&&addGood(g,1)){n--;back++}b.shop[g]=n;if(!n)delete b.shop[g];return back?'':'The village stores are full.'}
 export function setPrice(id,g,p){const b=blds().find(x=>x.id==id);sh(b);b.px[g]=p;return''}
 // villagers shop once a month
