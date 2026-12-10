@@ -48,7 +48,7 @@ bus.on('leaveTown',()=>{if(ui.mode!='town')return;S.hero.mode='realm';if(S.visit
 // visiting a great city: swap its map and people in, keep your own town safe in S.home
 function goHome(){if(!S.visiting)return;S.xt[S.visiting]={town:S.town,people:S.people,v:CITY_V};S.town=S.home.town;S.people=S.home.people;delete S.home;delete S.visiting}
 bus.on('enterCity',id=>{S.xt=S.xt||{};if(!S.xt[id]||(S.xt[id].v||1)<CITY_V&&S.visiting!=id)S.xt[id]=genCity(id);if(!S.visiting){S.home={town:S.town,people:S.people};S.town=S.xt[id].town;S.people=S.xt[id].people;S.visiting=id}S.hero.mode='town';S.hero.x=26;S.hero.y=33;ui.ctx=null;save();go('town')});
-bus.on('enterTown',()=>{goHome();S.hero.mode='town';S.hero.x=26;S.hero.y=30;save();go('town')});
+bus.on('enterTown',()=>{goHome();S.tradeLoad={};S.hero.mode='town';S.hero.x=26;S.hero.y=30;save();go('town')});
 bus.on('sendHome',()=>{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate});
 setInterval(()=>{if(S.town)checkAch()},3000);
 import * as Q from './quests.js';window.Q=Q;window.TOWNS=TW;window.offerTest=offerFor;

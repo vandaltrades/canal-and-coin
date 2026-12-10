@@ -1,4 +1,5 @@
 import {SFX} from './audio.js';
+import * as FX from './fightfx.js';
 // raid.js: bandits come in person. They march in from the edge of the map, go for your stores and houses,
 // cut down anyone they catch, and run off with what they carry. Villagers flee indoors; yamen soldiers and
 // escorts pour out of the yamen; the hero fights anyone who comes within reach.
@@ -9,7 +10,7 @@ import {W,H,at,blds,done,takeGood,totals,bld} from './town.js';
 import {lv,grow} from './quests.js';
 
 const SLASH=(()=>{const c=document.createElement('canvas');c.width=22;c.height=22;const x=c.getContext('2d');x.strokeStyle='#ffffff';x.lineWidth=2;x.beginPath();x.arc(11,11,8,-2.4,.2);x.stroke();x.strokeStyle='rgba(255,230,160,.8)';x.lineWidth=1;x.beginPath();x.arc(11,11,6,-2.2,0);x.stroke();return c})();
-export function raidTextures(add){add('fx_slash',SLASH);const g=document.createElement('canvas');g.width=g.height=48;const x=g.getContext('2d');const gr=x.createRadialGradient(24,24,1,24,24,24);gr.addColorStop(0,'rgba(255,200,110,.9)');gr.addColorStop(.35,'rgba(255,140,60,.35)');gr.addColorStop(1,'rgba(255,120,40,0)');x.fillStyle=gr;x.fillRect(0,0,48,48);add('fx_glow',g)}
+export function raidTextures(add){add('fx_slash',SLASH);FX.fightTextures(add);const g=document.createElement('canvas');g.width=g.height=48;const x=g.getContext('2d');const gr=x.createRadialGradient(24,24,1,24,24,24);gr.addColorStop(0,'rgba(255,200,110,.9)');gr.addColorStop(.35,'rgba(255,140,60,.35)');gr.addColorStop(1,'rgba(255,120,40,0)');x.fillStyle=gr;x.fillRect(0,0,48,48);add('fx_glow',g)}
 
 export class Raid{
  constructor(sc,en){this.sc=sc;this.en=en;this.t=0;this.units=[];this.kills=0;this.lost=0;this.stolen={};this.dead=[];this.over=false;this.heroCD=0;this.heroHP=100;
@@ -37,9 +38,10 @@ export class Raid{
  shoot(u,f){const sc=this.sc;const sx=u.x,sy=u.y-26,tx=f.x,ty=f.y-20;SFX.bow&&SFX.bow();const ar=sc.add.rectangle(sx,sy,8,1,0xe8e0c8).setDepth(9e5).setRotation(Math.atan2(ty-sy,tx-sx));
   sc.tweens.add({targets:ar,x:tx,y:ty,duration:Math.max(150,Math.hypot(tx-sx,ty-sy)*2.4),onComplete:()=>{ar.destroy();if(f.hp>0&&Math.hypot(f.x-tx,f.y-20-ty)<30)this.hit(f,u.dmg*.6,u)}})}
  foes(u){return this.units.filter(v=>v.hp>0&&v.side!=u.side)}
+ num(v,dmg){const t=this.sc.add.text(v.x+(Math.random()-.5)*8,v.y-46,''+Math.round(dmg),{fontFamily:'monospace',fontSize:'10px',color:'#ffe0c0',stroke:'#3a1408',strokeThickness:3}).setOrigin(.5).setDepth(9e5+2);this.sc.tweens.add({targets:t,y:t.y-14,alpha:0,duration:650,onComplete:()=>t.destroy()})}
  nearest(u,list){let b=null,bd=1e9;for(const v of list){const d=Math.hypot(v.x-u.x,v.y-u.y);if(d<bd){bd=d;b=v}}return[b,bd]}
- hit(v,dmg,from){v.hp-=dmg;SFX.clash();v.img.setTintFill(0xffffff);this.sc.time.delayedCall(80,()=>v.img&&v.img.active&&v.img.clearTint());const s=this.sc.add.image((v.x+from.x)/2,v.y-18,'fx_slash').setDepth(9e5).setFlipX(from.x>v.x);this.sc.tweens.add({targets:s,alpha:0,duration:220,onComplete:()=>s.destroy()});
-  if(v.hp<=0){v.bar.destroy();const hadMount=!!v.mount;if(v.mount){const m=v.mount;this.sc.tweens.add({targets:m,alpha:0,x:m.x+(Math.random()<.5?-40:40),duration:900,onComplete:()=>m.destroy()});v.mount=null}this.sc.tweens.add({targets:v.img,angle:v.x<from.x?-90:90,alpha:.0,y:v.y+4,duration:900,delay:300,onComplete:()=>v.img.destroy()});
+ hit(v,dmg,from){v.hp-=dmg;SFX.clash();v.img.setTintFill(0xffffff);this.sc.time.delayedCall(70,()=>{if(v.img&&v.img.active){v.img.setTint(0xff8a7a);this.sc.time.delayedCall(110,()=>v.img&&v.img.active&&v.img.clearTint())}});FX.recoil(this.sc,v,from);this.num(v,dmg);const s=this.sc.add.image((v.x+from.x)/2,v.y-18,'fx_slash').setDepth(9e5).setFlipX(from.x>v.x);this.sc.tweens.add({targets:s,alpha:0,duration:220,onComplete:()=>s.destroy()});
+  if(v.hp<=0){v.bar.destroy();const hadMount=!!v.mount;if(v.mount){const m=v.mount;this.sc.tweens.add({targets:m,alpha:0,x:m.x+(Math.random()<.5?-40:40),duration:900,onComplete:()=>m.destroy()});v.mount=null}v.dying=1;const dir=v.x<from.x?-1:1;this.sc.tweens.add({targets:v.img,x:v.img.x+dir*8,y:v.y-6,angle:dir*20,duration:160,ease:'Quad.easeOut',onComplete:()=>{this.sc.tweens.add({targets:v.img,y:v.y+2,angle:dir*90,duration:240,ease:'Quad.easeIn',onComplete:()=>{FX.dust(this.sc,v.img.x,v.y+2,6);this.sc.tweens.add({targets:v.img,alpha:0,duration:700,delay:900,onComplete:()=>v.img.destroy()})}})}});
    if(v.side==0){this.kills++;if(v.carry)for(const g in v.loot||{})this.stolen[g]=(this.stolen[g]||0)-v.loot[g]}else{this.lost++;if(v.pool)S.party[v.pool]=Math.max(0,S.party[v.pool]-v.per);if(hadMount&&!v.pool)takeGood('horse',1)}}}
  target(u){// bandits go for the richest building: stores first, then houses
   const st=blds().filter(b=>done(b)&&(b.k=='yard'||b.k=='warehouse'||b.k=='yamen'||b.k=='market'||b.k=='house'));if(!st.length)return null;let best=null,bd=1e9;for(const b of st){const cx=(b.x+b.w/2)*T,cy=(b.y+b.h)*T+6;const w=b.k=='house'?1.6:1;const d=Math.hypot(cx-u.x,cy-u.y)*w;if(d<bd){bd=d;best={b,x:cx,y:cy}}}return best}
@@ -48,7 +50,7 @@ export class Raid{
    // the hero counts as a defender
    if(u.side==0&&this.heroHP>0){const hd=Math.hypot(hero.x-u.x,hero.y-u.y);if(hd<fd){f={x:hero.x,y:hero.y,hero:1};fd=hd}}
    if(u.side==0&&u.state=='flee'){mx=this.edge[0]-u.x;my=this.edge[1]-u.y;if(Math.hypot(mx,my)<20){u.hp=0;u.img.destroy();u.bar.destroy();if(u.mount){u.mount.destroy();u.mount=null}u.gone=1;continue}}
-   else if(f&&fd<22){if(u.cd<=0){u.cd=.8+Math.random()*.3;if(f.hero){this.heroHP-=u.dmg*.6;this.sc.heroS.setTintFill(0xff6060);this.sc.time.delayedCall(90,()=>this.sc.heroS.clearTint());if(this.heroHP<=0){const ym=blds().find(b=>b.k=='yamen');if(ym){hero.x=(ym.x+ym.w/2)*T;hero.y=(ym.y+ym.h)*T+20}log('You are struck down and carried to the yamen.');bus.emit('heroDown');bus.emit('toast','You are wounded! The fight goes on without you.')}}else{this.hit(f,u.dmg*(u.charge?2.2:1),u);if(u.charge){u.charge=0;SFX.thud&&SFX.thud()}}}}
+   else if(f&&fd<22){mx=(f.x-u.x)*.01;my=(f.y-u.y)*.01;if(u.cd<=0){u.cd=.8+Math.random()*.3;FX.swing(this.sc,u,f,u.k);if(f.hero){this.heroHP-=u.dmg*.6;this.sc.heroS.setTint(0xff7a6a);FX.recoil(this.sc,Object.assign(this.sc.heroFX||(this.sc.heroFX={}),{x:hero.x,y:hero.y}),u);this.sc.time.delayedCall(90,()=>this.sc.heroS.clearTint());if(this.heroHP<=0){const ym=blds().find(b=>b.k=='yamen');if(ym){hero.x=(ym.x+ym.w/2)*T;hero.y=(ym.y+ym.h)*T+20}log('You are struck down and carried to the yamen.');bus.emit('heroDown');bus.emit('toast','You are wounded! The fight goes on without you.')}}else{this.hit(f,u.dmg*(u.charge?2.2:1),u);if(u.charge){u.charge=0;SFX.thud&&SFX.thud()}}}}
    else if(f&&u.bow&&fd<130&&!f.hero&&u.cd<=0){u.cd=1.3+Math.random()*.5;this.shoot(u,f);mx=f.x-u.x;my=f.y-u.y}
    else if(f&&(u.side==1||fd<(u.mount?110:70))){mx=f.x-u.x;my=f.y-u.y}
    else if(u.side==0){// go loot
@@ -56,11 +58,11 @@ export class Raid{
      if(u.lt>1.2){u.lt=0;const t=totals();const gs=Object.keys(t).filter(g=>t[g]>0);if(gs.length&&u.carry<6){const g=gs[Math.floor(Math.random()*gs.length)];if(takeGood(g,1)){u.carry++;u.loot=u.loot||{};u.loot[g]=(u.loot[g]||0)+1;this.stolen[g]=(this.stolen[g]||0)+1}}else u.carry=6;
       if(u.goal.b.k=='house'&&u.goal.b.p>0&&Math.random()<.25){u.goal.b.p=Math.max(0,u.goal.b.p-1);this.dead.push(1)}if(u.carry>=6)u.state='flee'}}}}
    const d=Math.hypot(mx,my);if(d>1){const v=Math.min(d,u.spd*dt*(u.carry?.8:1));u.x+=mx/d*v;u.y+=my/d*v}
-   const fr=face(u.k,mx,my,d>1,time+u.x);u.img.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(u.x),Math.round(u.y)-(u.mount?9:0)).setDepth(u.y+1);if(u.mount){u.mount.setPosition(Math.round(u.x),Math.round(u.y)+4).setFlipX(mx<0).setDepth(u.y).setTexture('l_horse'+(d>1?Math.floor(time/200)%2:0))}u.bar.setPosition(Math.round(u.x),Math.round(u.y-50)).setScale(Math.max(0,u.hp/u.max),1)}
+   const fr=face(u.k,mx,my,d>1&&!u.atk,time+u.x);const[ox,oy,oa]=FX.offset(u,time);u.img.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(u.x+ox),Math.round(u.y+oy)-(u.mount?9:0)).setAngle(u.mount?oa*.4:oa).setDepth(u.y+1);if(u.mount){u.mount.setPosition(Math.round(u.x+ox*.6),Math.round(u.y+oy*.6)+4).setFlipX(mx<0).setDepth(u.y).setTexture('l_horse'+(d>1?Math.floor(time/200)%2:0))}u.bar.setPosition(Math.round(u.x),Math.round(u.y-50)).setScale(Math.max(0,u.hp/u.max),1)}
   if(!this.hbar){this.hbg=this.sc.add.rectangle(0,0,26,4,0x000000,.5).setDepth(9e5);this.hbar=this.sc.add.rectangle(0,0,24,2,0x4fc0ff).setOrigin(0,.5).setDepth(9e5+1)}
   this.hbg.setPosition(Math.round(hero.x),Math.round(hero.y-56));this.hbar.setPosition(Math.round(hero.x-12),Math.round(hero.y-56)).setScale(Math.max(0,this.heroHP/100),1);
   // the hero strikes anyone in reach
-  this.heroCD-=dt;if(this.heroHP>0&&this.heroCD<=0){const bs=this.units.filter(u=>u.hp>0&&u.side==0);const[b,bd]=this.nearest(hero,bs);if(b&&bd<34){this.heroCD=S.path=='wu'?.45:.7;const dmg=(S.path=='wu'?22:12)*(1+lv('valor')*.15);this.hit(b,dmg,hero);this.heroHits=(this.heroHits||0)+1}}
+  this.heroCD-=dt;if(this.heroHP>0&&this.heroCD<=0){const bs=this.units.filter(u=>u.hp>0&&u.side==0);const[b,bd]=this.nearest(hero,bs);if(b&&bd<34){this.heroCD=S.path=='wu'?.45:.7;const dmg=(S.path=='wu'?22:12)*(1+lv('valor')*.15);FX.swing(this.sc,Object.assign(this.sc.heroFX||(this.sc.heroFX={}),{x:hero.x,y:hero.y}),b,'hero');this.hit(b,dmg,hero);this.heroHits=(this.heroHits||0)+1}}
   // bandits whose comrades have fallen lose heart
   const bl=this.units.filter(u=>u.hp>0&&u.side==0),start=this.units.filter(u=>u.side==0).length;if(bl.length&&bl.length<=start*(this.jin?.25:.35))for(const u of bl)u.state='flee';
   const df=this.units.filter(u=>u.hp>0&&u.side==1).length;if(!bl.length||this.t>150||(this.jin&&!df&&this.heroHP<=0))this.end()}

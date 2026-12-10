@@ -157,15 +157,17 @@ const bd=(a,b)=>Math.hypot(a.tx-b.x,a.ty-b.y);
 export const builders=[];
 // a save loaded in place (no page reload): forget the walkers of the previous game
 export function resetRuntime(){porters.length=0;builders.length=0;for(const k in gatherers)delete gatherers[k]}
-export const crewSize=()=>(S.crew??2)+YM.corveeCrew()+Object.values(S.people||{}).filter(p=>p.hired=='builder').length;
+// town crew: at least a fifth of the citizens are on call as builders (Alvin), never fewer than the starting two
+export const baseCrew=()=>Math.min(60,Math.max(S.crew??2,Math.floor(pop()*.2)));
+export const crewSize=()=>baseCrew()+YM.corveeCrew()+Object.values(S.people||{}).filter(p=>p.hired=='builder').length;
 const ready=b=>{const j=b.site||b.upg;return j&&Object.keys(j.need).every(g=>(j.have[g]||0)>=j.need[g])};
 export const jobOf=b=>b.site||b.upg;
 function syncBuilders(){const want=crewSize(),d=homeDoor();if(!d)return;const hired=Object.values(S.people||{}).filter(p=>p.hired=='builder');
  while(builders.length<want)builders.push({x:d[0],y:d[1],path:[],job:null,st:'idle',i:builders.length});while(builders.length>want)builders.pop();
- builders.forEach((w,i)=>{w.person=i<(S.crew??2)?null:hired[i-(S.crew??2)]})}
+ {const bc=baseCrew()+YM.corveeCrew();builders.forEach((w,i)=>{w.person=i<bc?null:hired[i-bc]})}}
 function builderUpdate(w,dt){const spd=2.2*dt;
  if(w.job&&!S.town.bl[w.job]){w.job=null;w.st='idle';w.path=[]}
- if(w.st=='idle'){const free=blds().filter(b=>jobOf(b)&&door(b)&&builders.filter(o=>o.job==b.id).length<3);free.sort((a,c)=>(ready(c)-ready(a))||(Math.abs(a.x-w.x)+Math.abs(a.y-w.y))-(Math.abs(c.x-w.x)+Math.abs(c.y-w.y)));
+ if(w.st=='idle'){const free=blds().filter(b=>jobOf(b)&&door(b)&&builders.filter(o=>o.job==b.id).length<Math.max(3,b.w*b.h));free.sort((a,c)=>(ready(c)-ready(a))||(Math.abs(a.x-w.x)+Math.abs(a.y-w.y))-(Math.abs(c.x-w.x)+Math.abs(c.y-w.y)));
   const b=free[0];if(b){const p=roadPath([Math.round(w.x),Math.round(w.y)],door(b));if(p){w.job=b.id;w.path=p;w.st='go'}}else{const d=homeDoor();if(d&&(Math.round(w.x)!=d[0]||Math.round(w.y)!=d[1])&&!w.path.length){const p=roadPath([Math.round(w.x),Math.round(w.y)],d);if(p){w.path=p;w.st='home'}}}}
  if(w.path.length){let left=spd;while(left>0&&w.path.length){const[tx,ty]=w.path[0];const dx=tx-w.x,dy=ty-w.y,dd=Math.hypot(dx,dy);if(dd<=left){w.x=tx;w.y=ty;w.path.shift();left-=dd}else{w.x+=dx/dd*left;w.y+=dy/dd*left;left=0}w.dx=dx;w.dy=dy}
   if(!w.path.length){if(w.st=='go')w.st='work';else if(w.st=='home')w.st='idle'}return}
@@ -208,7 +210,7 @@ export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:
  if(S.imp&&count('port')){const n=4*count('port'),pr=S.price.arom*.7;if(S.coin>n*pr&&addGood('arom',n))rep.imp=n*pr}
  for(const g of GOODS)S.price[g]=Math.max(BASE[g]*.5,Math.min(BASE[g]*1.8,S.price[g]+(BASE[g]-S.price[g])*.1+BASE[g]*(Math.random()-.5)*.1));
  for(const b of blds())if(done(b)&&B[b.k].w)rep.up+=(B[b.k].kind=='service'?3:1)*(1+S.infl);
- rep.up+=porters.length*(S.porterPay?.3:.15)+Object.values(S.people||{}).filter(p=>p.hired=='builder').length*3+(S.crew??2)*2+S.party.yamen*.3+S.party.merc*1.2+S.party.army*.6;
+ rep.up+=porters.length*(S.porterPay?.3:.15)+Object.values(S.people||{}).filter(p=>p.hired=='builder').length*3+(S.crew??2)*2+Math.max(0,baseCrew()-(S.crew??2))*.5+S.party.yamen*.3+S.party.merc*1.2+S.party.army*.6;
  for(const c of S.town.t)if(c.stump){c.stump--;if(c.stump<=0){c.t='F';c.stump=0;bus.emit('ground',{trees:1})}}
  S.traded+=rep.trade;S.coin+=rep.tax+rep.com+rep.trade-rep.up-rep.imp;S.rep_last=rep;
  if(S.feeCut>0)S.feeCut--;if(S.truce>0)S.truce--;
