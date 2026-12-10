@@ -31,7 +31,7 @@ export const rel=(a,b)=>court().rel[key(a,b)]||0;
 const relAdd=(a,b,n)=>{const c=court(),k=key(a,b);c.rel[k]=Math.max(-100,Math.min(100,(c.rel[k]||0)+n))};
 const clamp=v=>Math.max(0,Math.min(100,v));
 const inf=(id,n)=>{const s=st(id);s.inf=clamp(s.inf+n)};
-const reg=(id,n)=>{const s=st(id);s.reg=Math.max(-100,Math.min(100,s.reg+n))};
+export const reg=(id,n)=>{const s=st(id);s.reg=Math.max(-100,Math.min(100,s.reg+n))};
 export function active(){return FACS.filter(f=>st(f.id).on)}
 function news(t){const c=court();c.log.unshift(`${S.y}.${S.m+1}: ${t}`);c.log.length=Math.min(c.log.length,14);log(t)}
 export function stance(id){const r=st(id).reg;return r>=40?'Patron':r>=15?'Friendly':r>-15?'Wary':r>-40?'Cold':'Hostile'}

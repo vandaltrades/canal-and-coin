@@ -318,6 +318,9 @@ BLD.wuguan=shop({bw:22,props:(d,W,H)=>{const{r,p}=d;r(10,H-24,3,20,'#8a5a32');r(
 BLD.clanhall=shop({bw:20,props:(d,W,H)=>{const{r,p}=d;r(20,H-14,24,8,'#8a2a1a');r(20,H-14,24,1,'#b8443a');for(let x=23;x<42;x+=4){r(x,H-20,2,6,'#2a1a10');p(x,H-21,'#e0b040')}d.el(32,H-5,4,2,'#6b4430');r(31,H-12,1,6,'#d8d0c0');p(31,H-14,'#c8c0b0');p(32,H-16,'#c8c0b0');
  for(const x of[8,56]){d.el(x,H-26,3,4,'#d8443a');p(x,H-27,'#f8a070');r(x,H-30,1,2,'#3a2418')}}});
 // smithy: a glowing forge with bellows, an anvil, a rack of blades and a water trough
+// the scholar's offices: a records hall full of shelves, and a quiet back-room teahouse for informants
+BLD.archive=shop({bw:22,open:(d,x,y,w,h)=>{const{r}=d;r(x,y,w,h,'#3a2a1c');for(let k=0;k<3;k++){r(x+1,y+2+k*6,w-2,1,'#8a5a32');for(let i=x+2;i<x+w-2;i+=3)r(i,y+k*6-1+2-2,2,4,['#efe3c0','#d8c8a0','#c9b48a'][(i+k)%3])}}});
+BLD.spyhall=shop({bw:22,open:(d,x,y,w,h)=>{const{r,p}=d;r(x,y,w,h,'#2a1a10');r(x+2,y+h-8,w-4,2,'#6b4430');p(x+6,y+h-11,'#e8e0cc');p(x+w-8,y+h-11,'#e8e0cc');r(x+w/2-1,y+2,3,4,'#e0a63a')}});
 // soldier workshops and the stable (Alvin: the soldier path gets its own trades)
 BLD.bowyer=shop({bw:22,props:(d,W,H)=>{const{r,p}=d;for(let k=0;k<3;k++){for(let y=0;y<14;y++)p(8+k*6+Math.round(2*Math.sin(y/13*Math.PI)),H-22+y,'#8a5a32');r(8+k*6,H-22,1,14,'#e8e0c8')}r(4,H-8,24,2,'#6b4430')}});
 BLD.spearsmith=shop({bw:22,props:(d,W,H)=>{const{r,p}=d;r(4,H-28,22,2,'#6b4430');for(let k=0;k<4;k++){r(7+k*5,H-34,1,26,'#8a6a48');r(6+k*5,H-37,3,4,'#c8ccd0');p(7+k*5,H-30,'#c2412d')}}});
