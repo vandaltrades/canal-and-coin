@@ -152,7 +152,7 @@ function needs(){const out=[];
  return out.sort((a,b)=>((b.dst.prio?1:0)-(a.dst.prio?1:0))||a.pr-b.pr)}
 function assign(p){const d0={x:p.x,y:p.y};
  // 1. deliver to whoever needs something
- for(const n of needs()){const src=n.fromStore?stores().filter(s=>door(s)&&avail(s,n.g)>(n.dst.k=='wharf'||n.dst.k=='port'?0:0)).sort((a,b)=>dist(a,n.dst)-dist(b,n.dst))[0]:sourceFor(n.g,n.dst);if(!src)continue;if(start(p,src,n.dst,n.g))return true}
+ for(const n of needs()){if(FOOD.includes(n.g)&&B[n.dst.k].kind=='make'&&spareFood(n.g)<=0){const pr=sourceFor(n.g,n.dst,true);if(pr&&start(p,pr,n.dst,n.g))return true;continue}const src=n.fromStore?stores().filter(s=>door(s)&&avail(s,n.g)>(n.dst.k=='wharf'||n.dst.k=='port'?0:0)).sort((a,b)=>dist(a,n.dst)-dist(b,n.dst))[0]:sourceFor(n.g,n.dst);if(!src)continue;if(start(p,src,n.dst,n.g))return true}
  // 2. haul what is left over from producers into storage: the warehouse first (Alvin), any store with room after that
  const room=s=>door(s)&&used(s)<B[s.k].cap,wh=()=>stores().filter(s=>s.k=='warehouse'&&room(s));
  for(const b of blds()){if(!done(b)||!B[b.k].out||B[b.k].kind=='store'||!door(b))continue;const g=outOf(b);if(b.out-(b.res[g]||0)<=0)continue;const dst=(wh().sort((a,c)=>dist(a,b)-dist(c,b))[0])||stores().filter(room).sort((a,c)=>dist(a,b)-dist(c,b))[0];if(dst&&start(p,b,dst,g))return true}
@@ -244,6 +244,35 @@ log('Finished building: '+D.n+'.');bus.emit('finished',b)}continue}
  assignT-=dt;const doAssign=assignT<=0;if(doAssign)assignT=.3;
  for(const p of porters){if(p.load>0){p.load-=dt;continue}if(p.job||p.path.length)movePorter(p,dt);else if(doAssign){if(!assign(p)){p.wait-=.3;if(p.wait<=0){p.wait=2+Math.random()*3;const d=homeDoor();if(d&&Math.random()<.5){const r=roadPath([Math.round(p.x),Math.round(p.y)],d);if(r)p.path=r.slice(0,8)}}}}}}
 
+// ---------- food anywhere in town ----------
+// farms and fisheries keep their harvest in b.out until porters fetch it; workshops keep inputs in b.inv.
+// Houses may eat from both, so food lying around never counts as a famine (Alvin v0.93).
+function foodHolders(){const out=[];for(const b of blds()){if(!done(b)||b.site)continue;const D=B[b.k];
+ if(D.kind=='farm'||D.kind=='gather'){const g=outOf(b);if(FOOD.includes(g)&&b.out-(b.res[g]||0)>0)out.push({k:b.k,st:{get [g](){return b.out-(b.res[g]||0)},set [g](v){b.out=v+(b.res[g]||0)}}})}
+ else if(D.kind=='make'&&b.inv&&Object.keys(b.inv).some(g=>FOOD.includes(g)&&b.inv[g]>0))out.push({k:b.k,st:b.inv})}return out}
+// what food the town has and where, by place
+export function foodWhere(){const r={stores:0,markets:0,fields:0,workshops:0,shop:0,carts:0,growing:[]};
+ for(const b of blds()){if(b.site)continue;const D=B[b.k];
+  if(D.kind=='store'&&done(b))for(const g of FOOD)r.stores+=b.st[g]||0;
+  else if(b.k=='market')for(const g of FOOD)r.markets+=b.st[g]||0;
+  else if(b.k=='shopf'&&b.shop)for(const g of FOOD)r.shop+=b.shop[g]||0;
+  else if((D.kind=='farm'||D.kind=='gather')&&FOOD.includes(outOf(b))){r.fields+=Math.max(0,b.out);if(D.kind=='farm'&&b.out<4){const sf=D.seas?SEAS[D.seas][S.m]:1;r.growing.push({g:outOf(b),idle:sf<=0,seas:D.seas})}}
+  else if(D.kind=='make'&&b.inv)for(const g of FOOD)r.workshops+=b.inv[g]||0}
+ if(S.cargo)for(const g of FOOD)r.carts+=S.cargo[g]||0;return r}
+// a plain sentence on why the stores ran out, naming where food actually is
+export function foodCause(){const f=foodWhere(),bits=[];
+ if(f.stores+f.markets+f.fields+f.workshops>0)return'';
+ const idle=f.growing.filter(x=>x.idle),grow=f.growing.filter(x=>!x.idle);
+ let t='Every store, market and field is out of food.';
+ if(grow.length)bits.push(`${grow.length} field${grow.length>1?'s are':' is'} still growing and not yet harvested`);
+ if(idle.length)bits.push(`${idle.length} field${idle.length>1?'s are':' is'} out of season this month (rice ripens late summer to autumn)`);
+ if(!f.growing.length)bits.push('the town has no paddy, farm or fishery producing food');
+ if(f.carts)bits.push(`${f.carts} food sits on your carts: lead them to a store to unload`);
+ if(f.shop)bits.push(`${f.shop} food is on your own shop's shelves, which villagers must buy`);
+ return t+' '+bits.map(b=>b[0].toUpperCase()+b.slice(1)).join('. ')+'.'}
+// food the restaurants, banquets and exports may use without starving the families
+export function spareFood(g){const t=total(g);if(!FOOD.includes(g))return t;const all=FOOD.reduce((a,x)=>a+total(x),0);const res=Math.ceil(pop()/6)+3;return Math.max(0,Math.min(t,all-res))}
+
 // ---------- the monthly reckoning ----------
 export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:0,trade:0,up:0,trib:0,imp:0,towns:0,sold:{}};const P=pop();
  staffNow();
@@ -252,7 +281,9 @@ export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:
  // early on the prefecture sends relief grain when the town runs short
  if(E>0){const t=totals(),fd=FOOD.reduce((a,g)=>a+(t[g]||0),0);if(fd<Math.max(6,pop()/4)){const n=Math.round(8+pop()/5);if(addGood('rice',n)){log(`The prefecture sent ${n} sacks of relief grain to help the new town through a lean month.`);bus.emit('toast','Relief grain arrived from the prefecture')}}}
  // Alvin: no reach limit for food. Every house eats from the town's stores wherever they stand
- const ALLST=blds().filter(b=>['yamen','warehouse','yard'].includes(b.k)&&done(b));
+ // Alvin (v0.93): a family eats any food anywhere in town. Stores first, then any market, then harvests still
+ // waiting in the fields for porters, then the food stocked in workshops. Only when all of that is gone is anyone hungry.
+ const ALLST=[...blds().filter(b=>['yamen','warehouse','yard'].includes(b.k)&&done(b)),...blds().filter(b=>b.k=='market'&&done(b)),...foodHolders()];
  for(const h of blds()){if(h.k!='house'||h.site)continue;const cx=h.x,cy=h.y;const road=!!door(h);const mk=cover(cx,cy,['market']);const sts=ALLST,st=sts[0]||null,stG=g=>sts.find(b=>(b.st[g]||0)>0);const tm=cover(cx,cy,['temple','academy']);
   const take=(g,amt)=>{h.acc=h.acc||{};h.acc[g]=(h.acc[g]||0)+amt;let ok=true;while(h.acc[g]>=1){let src=null;if(mk&&(mk.st[g]||0)>0)src=mk;else if(FOOD.includes(g)&&stG(g))src=stG(g);let gg=g;if(!src&&FOOD.includes(g)){for(const f of FOOD){if(mk&&(mk.st[f]||0)>0){src=mk;gg=f;break}const t=stG(f);if(t){src=t;gg=f;break}}}// Alvin: any food will do, rice first
    if(!src){ok=false;h.acc[g]=Math.min(h.acc[g],1.5);break}src.st[gg]--;h.acc[g]-=1;if(src===mk)rep.com+=BASE[gg]*.5*(S.tax/.1)*(S.feeCut>0?.5:1)}return ok};
@@ -268,7 +299,8 @@ export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:
   else if(S.happy<35-15*E)h.p=Math.max(0,h.p-Math.max(1,Math.ceil(h.p*.1)));
   if(h.p<p0){const k=!fed?'famine':'mood';rep.left=rep.left||{};rep.left[k]=(rep.left[k]||0)+p0-h.p}
   h.fed=fed;rep.tax+=h.p*RATE[h.l]*(S.tax/.1)*(S.path=='wen'?1.2:1)}
- if(rep.left){const W={famine:'of famine: most of the town went hungry',mood:'the town is deeply unhappy'};const n=Object.values(rep.left).reduce((a,b)=>a+b,0);rep.leftTxt=`${n} people left: `+Object.entries(rep.left).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${v} because ${W[k]}`).join('; ')+'.';if(n>=3){log(rep.leftTxt);bus.emit('toast','Population fell: '+W[Object.entries(rep.left).sort((a,b)=>b[1]-a[1])[0][0]])}}
+ if(rep.left){const W={famine:'of famine: '+(foodCause().replace(/\.$/,'')||'most of the town went hungry'),mood:'the town is deeply unhappy'};const n=Object.values(rep.left).reduce((a,b)=>a+b,0);rep.leftTxt=`${n} people left: `+Object.entries(rep.left).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${v} because ${W[k]}`).join('; ')+'.';if(n>=3){log(rep.leftTxt);bus.emit('toast','Population fell: '+W[Object.entries(rep.left).sort((a,b)=>b[1]-a[1])[0][0]])}}
+ {const un=blds().some(h=>h.k=='house'&&h.p>0&&h.fed===false&&h.why=='food');S.foodWhy=un?foodCause():null}
  S.refugees=refugees;{let hp=0,tp=0;for(const h of blds())if(h.k=='house'&&h.p>0){tp+=h.p;if(h.fed===false)hp+=h.p}S.hungry=tp?hp/tp:0;let sp=0;for(const h of blds())if(h.k=='house'&&h.p>0&&h.fed===false&&h.why=='food')sp+=h.p;S.starve=tp?sp/tp:0;S.famine=S.starve>=.4}
  // Alvin: every finished market earns at least 50 cash a month in stall rents, on top of what it sells
  rep.mkBase=0;for(const b of blds())if(b.k=='market'&&done(b)){rep.com+=50;rep.mkBase+=50}

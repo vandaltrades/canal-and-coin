@@ -2,7 +2,7 @@
 // powdered tea, seasonal infusions, wine, buns, noodles and small dishes, alongside the storytellers. You choose
 // the menu; each month customers come in by the town's size and mood, and every dish eats real goods from stores.
 import {S,log} from './state.js';
-import {takeGood,total,pop,count} from './town.js';
+import {takeGood,total,pop,count,spareFood} from './town.js';
 export const MENU=[
  {k:'diancha',n:'Whipped tea (diancha)',d:'Powdered cake tea whisked to a white froth in a black Jian bowl.',in:{tea:1},serve:12,p:3},
  {k:'herbtea',n:'Seasonal herb infusion',d:'Plum, ginger or chrysanthemum steeped for the weather.',in:{herbs:1},serve:12,p:4},
@@ -13,7 +13,7 @@ export const MENU=[
  {k:'wine',n:'Warm rice wine',d:'Poured from a pewter flagon set in hot water.',in:{wine:1},serve:10,p:3}];
 const on=()=>{S.tea=S.tea||{menu:{buns:1},last:null};return S.tea};
 export const toggle=k=>{const t=on();t.menu[k]=t.menu[k]?0:1;return''};
-const has=it=>Object.entries(it.in).every(([g,n])=>total(g)>=n);
+const has=it=>Object.entries(it.in).every(([g,n])=>spareFood(g)>=n);// families eat first (Alvin v0.93)
 // once a month, at home: guests by population and mood, spread over the dishes on the menu
 export function monthly(){if(!count('teahouse'))return;const t=on();const items=MENU.filter(m=>t.menu[m.k]);if(!items.length){t.last={cash:0,served:0,out:[]};return}
  let guests=Math.round(pop()*.6*(.5+S.happy/100)*count('teahouse'));const per=Math.ceil(guests/items.length);let cash=0,served=0;const out=[],sold={};

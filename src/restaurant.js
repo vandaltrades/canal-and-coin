@@ -2,7 +2,7 @@
 // raise decides what you can serve. Dishes that a neighbouring town does not know draw diners from there: they
 // travel in, eat, pay well and spread your name.
 import {S,log} from './state.js';
-import {total,takeGood,count} from './town.js';
+import {total,takeGood,count,spareFood} from './town.js';
 import {TOWNS,GN} from './data.js';
 // known: towns where the dish is already a local staple (so it draws no one from there)
 export const DISHES=[
@@ -23,7 +23,7 @@ const home=()=>TOWNS.find(t=>t.home);
 export function neighbours(){const h=home();if(!h)return[];return TOWNS.filter(t=>!t.home&&!t.jin&&Math.hypot(t.x-h.x,t.y-h.y)<=16)}
 const on=()=>{S.rest=S.rest||{menu:{noodles:1,tofu:1},last:null};return S.rest};
 export const toggle=k=>{const t=on();t.menu[k]=t.menu[k]?0:1;return''};
-const has=d=>Object.entries(d.in).every(([g,n])=>total(g)>=n);
+const has=d=>Object.entries(d.in).every(([g,n])=>spareFood(g)>=n);// families eat first (Alvin v0.93)
 export const draws=d=>d.common?[]:neighbours().filter(t=>!d.known.includes(t.id));
 export function monthly(){const n=count('jiulou');if(!n)return;const t=on();const items=DISHES.filter(d=>t.menu[d.k]);let cash=0,served=0,diners=0;const from={},out=[];
  for(const d of items){// local diners, then travellers who come for a dish their town lacks
