@@ -307,6 +307,7 @@ export function initUI(start){
    if(w=='drill')msg=WAR.drill();else if(w=='priv')msg=WAR.hirePriv();else if(w=='inspect'){ui.modal(WAR.inspectHTML(esc,strengthParts));return}
    else if(w=='cjoin')msg=WAR.join(cid);else if(w=='cquit')msg=WAR.quit();else if(w=='csupply')msg=WAR.supply(cid);else if(w=='ccomm')msg=WAR.commission(cid);
    else if(w=='cfight'){const c=WAR.CAMPS.find(x=>x.id==S.camp.id),en=WAR.stageEnemy(c,S.camp.stage);battleModal(c.n+': '+en.n,{...en,after:'The marshal sends your column on to the next battle.'},null,'The imperial army fights beside you: this is the enemy facing your column.',r=>WAR.afterBattle(r.win,r));return}
+   else if(w=='ebuy')msg=WAR.buyCity(cid)||'The city is yours.';
    else if(w=='hbuy')msg=WAR.buyHorses(cid,()=>Math.max(0,cargoCap()-cargoUsed()));
    else if(w=='siege'){const e=WAR.ec(cid);WAR.declare(e);battleModal('The siege of '+e.n,{...WAR.siegeEnemy(e),capture:cid},null,'Walls make the defenders count for more. Scouting first finds a weak gate.');return}
    else if(w=='egar')msg=WAR.addGar(cid,+b.dataset.n)||'Garrison changed.'}

@@ -129,9 +129,19 @@ export function cityHTML(id,esc,row,canFight){const e=ec(id),s=state(id),o=owner
  if(s.sacked&&now()-s.sacked<24)h+=`<p class="bad">Still half in ruins from your sack ${now()-s.sacked} months ago.</p>`;
  h+=row('Defenders',`about ${cityStr(e)}`)+row('Walls',`x${e.wall} for attackers`)+row('Spoils if taken',`about ${e.loot} cash and horses`);
  if(!atWar(o))h+=`<p><button class="btn red" data-act="war" data-w="visit" data-c="${id}">Walk into ${esc(e.n)}</button></p>`;
+ if(canBuy(e))h+=`<h3>Buy the city</h3><p>The Jin governor will hand over ${esc(e.n)} for <b>${buyPrice(e)} cash</b>. You need 10 men to man its walls. A bought city pays ${Math.round(e.inc)} cash and ${e.horses} horses a month and is safe from counter-attack for two years.</p><p><button class="btn red" data-act="war" data-w="ebuy" data-c="${id}" ${S.coin<buyPrice(e)?'disabled':''}>Buy ${esc(e.n)}</button></p>`;
+ else if(!atWar(o))h+=`<p class="hint">The ${ONAME[o]} will not sell its cities${o=='liao'?'. The Jin may, once they hold the north (from 1123)':''}.</p>`;
  if(!atWar(o))h+=`<h3>Border market</h3><p>Drovers sell horses here for <b>${HORSE_PRICE} cash</b> each (they cost about ${Math.round(S.price.horse||110)} in Song). Up to 4 a month.</p><p><button class="btn" data-act="war" data-w="hbuy" data-c="${id}">Buy horses</button></p>`;
  else h+=`<p class="bad">At war with ${ONAME[o]} for ${(S.war[o]-now())} more months: no market.</p>`;
  h+=`<h3>Attack</h3>`+(canFight?`<p><button class="btn red" data-act="war" data-w="siege" data-c="${id}">Lay siege to ${esc(e.n)}</button></p><p class="hint">Attacking means war with ${ONAME[o]} for two years${o=='xia'?' and anger at the Tangut court':o=='jin'?' and a bolder Jin':''}.${o=='liao'?' The court sanctions war on the Liao under the alliance with the Jin.':''}</p>`:'<p class="hint">Only a soldier, or a merchant with a private army, can lead an attack.</p>');return h}
+// v1.00 (Alvin: "allow me to get ownership of another city through buying outright, although with a price"):
+// the Jin, short of silver after taking the Liao lands, will sell border cities back for a fortune, as the Song really
+// bought back Yanjing in 1123. Only at peace, never their own capitals; a bought city keeps a two-year truce.
+export const buyPrice=e=>Math.round((e.str*18+e.inc*40)*(S.path=='fu'?.7:1)/10)*10;
+export function canBuy(e){const o=owner(e);return o=='jin'&&!atWar('jin')&&!S.inv&&!['shangjing','zhongjing','dongjing'].includes(e.id)}
+export function buyCity(id){const e=ec(id);if(!canBuy(e))return'The Jin will not sell this city.';const pr=buyPrice(e);if(S.coin<pr)return`You need ${pr} cash.`;
+ const m=takeMen(10);if(!m)return'You need 10 men to take over its walls.';S.coin-=pr;E()[id]={held:1,gar:10,since:now(),truce:now()+24,bought:1};S.jin=Math.max(0,S.jin-3);S.rep.court=Math.min(100,(S.rep.court||50)+5);
+ log(`You paid the Jin ${pr} cash for ${e.n}. Its keys are yours, and the Jin swear two years of peace on its walls.`);bus.emit('cargo');return''}
 export function declare(e){const o=owner(e);S.war=S.war||{};S.war[o]=now()+24;if(o=='xia')reg('xia',-25);if(o=='jin')S.jin=Math.min(100,S.jin+10)}
 // the city falls: hold it or sack it
 export function captured(id){const e=ec(id);return`<h2>${e.n} has fallen</h2><p>Your men are on the walls. The elders kneel at the gate. What becomes of the city?</p>
@@ -153,6 +163,6 @@ bus.on('monthHome',()=>{if(S.armyHorses>0){addGood('horse',S.armyHorses);S.armyH
 export function addGar(id,n){const s=state(id);if(n>0){const m=takeMen(n);if(!m)return'No men to spare.';s.gar+=n}else{if(s.gar+n<5)return'Keep at least 5 men there.';s.gar+=n;P().yamen+= -n}return''}
 // holdings pay every month (home town is swapped in), and the enemy tries to win them back
 bus.on('monthHome',()=>{for(const e of held()){const s=state(e.id);S.coin+=e.inc;if(S.rep_last)S.rep_last.towns=(S.rep_last.towns||0)+e.inc;addGood('horse',e.horses);if(e.salt)addGood('salt',e.salt);
-  const o=owner(e);const p=.06+(atWar(o)?.06:0);if(Math.random()>p)continue;const atk=Math.round(cityStr(e)*.6*(.7+Math.random()*.6)),def=s.gar*6;
+  if(s.truce&&now()<s.truce)continue;const o=owner(e);const p=.06+(atWar(o)?.06:0);if(Math.random()>p)continue;const atk=Math.round(cityStr(e)*.6*(.7+Math.random()*.6)),def=s.gar*6;
   if(def>=atk){const l=Math.min(s.gar-1,Math.round(s.gar*.15));s.gar-=l;ST.post(`${e.n} holds`,`<h2>${e.n} holds</h2><p>A ${ONAME[o]} army of about ${atk} came to retake ${e.n}. Your ${s.gar+l} men on the walls drove them off${l?`, losing ${l}`:''}.</p><button class="btn" data-close>Good</button>`)}
   else{delete E()[e.id];ST.post(`${e.n} is lost`,`<h2>${e.n} is lost</h2><p>A ${ONAME[o]} army of about ${atk} stormed ${e.n}. Your garrison of ${s.gar} is dead or scattered.</p><button class="btn" data-close>Close</button>`);bus.emit('realmChanged')}}});
