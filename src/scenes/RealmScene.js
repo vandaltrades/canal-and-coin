@@ -7,7 +7,7 @@ import {P} from '../geo.js';
 import {SP,seasonOf,T} from '../art.js';
 import {armed as RM_armed,RT,rat,passable,realmPath,pathDays,hero,heroPos,bands,cleared,blockedWhy} from '../realm.js';
 import {ui,armyModal} from '../ui.js';
-import {realmStart,realmStep,realmFlush,realmReady,realmNearDone} from '../painter.js';
+import {realmStart,realmStep,realmFlush,realmReady,realmNearDone,realmTiles,realmDirty} from '../painter.js';
 import {face,heroKey} from '../chars.js';
 import * as CV from '../convoy.js';
 import * as TF from '../traffic.js';
@@ -20,7 +20,7 @@ import * as RL from '../realmlife.js';
 export default class RealmScene extends Phaser.Scene{
  constructor(){super('realm')}
  create(){this.dead=0;this.armSpr=null;this.cvSpr=null;this.tfSpr=null;this.sqTxt=null;this.events.once('shutdown',()=>{this.dead=1});this.ground=realmStart(this.textures);realmStep(300,{x:S.hero.rx??64,y:S.hero.ry??51,r:24});realmFlush();this.wf=0;this.season=-1;this.over={};this.bandSpr=new Map();
-  this.waterL=this.add.tileSprite(0,0,RW*T,RH*T,'water').setOrigin(0).setDepth(-2);this.add.image(0,0,'rground').setOrigin(0).setDepth(0);this.cameras.main.setBounds(0,0,RW*T,RH*T);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
+  this.waterL=this.add.tileSprite(0,0,RW*T,RH*T,'water').setOrigin(0).setDepth(-2);for(const t of realmTiles(this.textures))this.add.image(t.x,t.y,t.k).setOrigin(0).setDepth(0);this.cameras.main.setBounds(0,0,RW*T,RH*T);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
   this.heroC=this.add.container(0,0);this.heroS=this.add.image(0,0,'c_'+heroKey(S)+'_down0').setOrigin(.5,1);this.heroC.add(this.heroS);this.follow=[];for(let i=0;i<3;i++)this.follow.push(this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1).setVisible(false));
   this.dest=this.add.rectangle(0,0,T,T).setStrokeStyle(2,0xe0a63a).setOrigin(0).setDepth(9e5).setVisible(false);
   this.label=this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'11px',color:'#fff',backgroundColor:'rgba(43,27,20,.85)',padding:{x:4,y:2}}).setDepth(9e5+1).setVisible(false).setResolution(3);
@@ -62,13 +62,19 @@ export default class RealmScene extends Phaser.Scene{
    this.over['ef'+e.id]=this.add.image(e.x*T+50,e.y*T-6,'sp_flag').setOrigin(0,1).setDepth((e.y+2)*T+1).setTint(st.held?0xffffff:o=='xia'?0xe8e0c8:0x3a3a44);
    this.over['en'+e.id]=this.add.text(e.x*T+32,(e.y+2)*T+2,e.n,{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:st.held?'#d8f0c0':'#f4c0b0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,0).setDepth(9e5).setResolution(3)}
   // borders of the neighbour states (v0.95): a dashed line in each state's colour, and its name across its land
-  {const g=this.add.graphics().setDepth(9e5-10);this.over.borders=g;const COL={xia:0xd8b060,liao:0x6a8ab0,jin:0x2a2a30,tubo:0x9a6ab0,dali:0x5aa070};
+  {const segs=[];const g={lineStyle:(w,c,a)=>{g.w=w;g.c=c;g.a=a},lineBetween:(x1,y1,x2,y2)=>segs.push([g.w,g.c,g.a,x1,y1,x2,y2])};const COL={xia:0xd8b060,liao:0x6a8ab0,jin:0x2a2a30,tubo:0x9a6ab0,dali:0x5aa070};
    const who=(x,y)=>{const c=rat(x,y);if(!c||c.t=='S')return null;return c.ecity?WAR.realmOf(c.ecity):c.t=='T'?'':(c.realm=='liuqiu'?null:c.realm||'')};
    for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const a=who(x,y);if(a==null)continue;for(const[dx,dy]of[[1,0],[0,1]]){const b=who(x+dx,y+dy);if(b==null||a==b)continue;const r=a||b;const col=COL[a&&b?a:r]??0xffffff;for(const[w,cc,al]of[[8,0x2b1b14,.55],[4,col,1]]){g.lineStyle(w,cc,al);if(dx)g.lineBetween((x+1)*T,y*T+6,(x+1)*T,(y+1)*T-6);else g.lineBetween(x*T+6,(y+1)*T,(x+1)*T-6,(y+1)*T)}}}
+   // v1.14 perf: the border lines are baked into 512px canvas tiles (a live Graphics with thousands of lines was rebuilt every frame)
+   {const TS=512,sig=segs.length+':'+segs.reduce((h,q)=>(h*31+q[1]+q[3]*7+q[4]*13)>>>0,0),bk={};
+    for(const q of segs){const i0=Math.floor((Math.min(q[3],q[5])-4)/TS),i1=Math.floor((Math.max(q[3],q[5])+4)/TS),j0=Math.floor((Math.min(q[4],q[6])-4)/TS),j1=Math.floor((Math.max(q[4],q[6])+4)/TS);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)(bk[i+'_'+j]=bk[i+'_'+j]||[]).push(q)}
+    for(const id in bk){const k='rb_'+id;const[i,j]=id.split('_').map(Number);if(this.textures.exists(k)&&this.textures.get(k).customData&&this.textures.get(k).customData.sig==sig){}else{if(this.textures.exists(k))this.textures.remove(k);const ct=this.textures.createCanvas(k,TS,TS),c=ct.getContext();c.lineCap='butt';
+      for(const q of bk[id]){c.lineWidth=q[0];c.strokeStyle='rgba('+(q[1]>>16&255)+','+(q[1]>>8&255)+','+(q[1]&255)+','+q[2]+')';c.beginPath();c.moveTo(q[3]-i*TS,q[4]-j*TS);c.lineTo(q[5]-i*TS,q[6]-j*TS);c.stroke()}ct.customData={sig};ct.refresh()}
+     this.over['bd'+id]=this.add.image(i*TS,j*TS,k).setOrigin(0).setDepth(9e5-10)}}
    const LBL=[['WESTERN XIA',105.2,40.2,'#e8c880'],['LIAO',113.5,42.6,'#b8c8e0'],['JIN',121.6,42.9,'#f0b0a0'],['QINGTANG TRIBES',99.5,34.0,'#d0b8e0'],['DALI',103.8,24.6,'#b8e0b8'],['GREAT SONG',113.5,31.6,'#fff0c0']];
    for(const[t,lo,la,c]of LBL){const[px,py]=P(lo,la);this.over['lb'+t]=this.add.text(px*T,py*T,t,{fontFamily:'serif',fontSize:'44px',fontStyle:'bold',color:c,stroke:'#2b1b14',strokeThickness:6}).setOrigin(.5).setAlpha(.55).setDepth(9e5-9).setResolution(2)}}
   for(const L of LAIRS){if(S.lairs[L.id])continue;this.over['l'+L.id]=this.add.image(L.x*T,(L.y+1)*T,L.k=='bandit'?'sp_lair_b':'sp_lair_t').setOrigin(0,1).setDepth((L.y+1)*T)}}
- update(time,delta){if(this.dead)return;if(!ui.speed&&!ui.modalOpen)return;const dt=Math.min(.1,delta/1000);{const cm=this.cameras.main,v=cm.worldView,near={x:(v.x+v.width/2)/32,y:(v.y+v.height/2)/32,r:Math.hypot(v.width,v.height)/64+5};if(realmStep(8,near))this._pd=1;if(this._pd&&(time-(this._fl||0)>500||realmNearDone(near))){this._fl=time;this._pd=0;realmFlush()}}this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
+ update(time,delta){if(this.dead)return;if(!ui.speed&&!ui.modalOpen)return;const dt=Math.min(.1,delta/1000);{const cm=this.cameras.main,v=cm.worldView,near={x:(v.x+v.width/2)/32,y:(v.y+v.height/2)/32,r:Math.hypot(v.width,v.height)/64+5};realmStep(6,near);if(realmDirty()&&(time-(this._fl||0)>150||realmNearDone(near))){this._fl=time;realmFlush(3)}}this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
   const k=this.keys;if(!hero.path.length&&!ui.modalOpen){const mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(mx||my){const nx=S.hero.rx+(mx||0),ny=S.hero.ry+(mx?0:my);if(passable(nx,ny)||(rat(nx,ny)&&rat(nx,ny).lair)){hero.path=[[nx,ny]];hero.k=0;this.cameras.main.startFollow(this.heroC,true,.12,.12)}}}
   {const L=(S.leads||[]).filter(l=>l.kind!='market').concat(TR.maps().map(id=>TR.RUINS.find(r=>r.id==id)).filter(r=>r&&r.x!=null)),k=L.map(l=>l.id).join(',');if(k!==this.leadKey){this.leadKey=k;(this.leadSpr||[]).forEach(s=>s.destroy());this.leadSpr=L.map(l=>this.add.image(l.x*T+16,(l.y+1)*T-2,'q_lead0').setOrigin(.5,1).setDepth((l.y+1)*T+5))}
    const f=Math.floor(time/500)%2;for(const s of this.leadSpr)s.setTexture('q_lead'+f)}
