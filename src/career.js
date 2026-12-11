@@ -7,6 +7,7 @@ import * as EX from './exam.js';
 import {nextTarget,tnow,armyOpen} from './game.js';
 import {cdLeft,whenAt} from './realm.js';
 import * as LD from './leads.js';
+import * as PROMO from './promo.js';
 
 const tick=(ok,t)=>`<div class="cr ${ok?'ok':''}">${ok?'&#10003;':'&#9675;'} ${t}</div>`;
 function homeTotals(){if(S.visiting&&S.home){const t=S.town;S.town=S.home.town;try{return totals()}finally{S.town=t}}return totals()}
@@ -27,5 +28,5 @@ export function html(esc){if(!S.town||S.path=='fu')return'';const pa=PATHS[S.pat
    else if(r==3)h+=tick(S.wins>=8,`Win 8 battles (${S.wins})`)+tick((S.cleared||0)>=3,`Clear 3 lairs (${S.cleared||0})`)+tick(P>=300,`300 people (${P})`);
    else h+=tick(S.wins>=14,`Win 14 battles (${S.wins})`)+tick((S.jinBeaten||0)>=1,'Beat a Jin army');
    if(!armyOpen())h+=`<p class="hint">At Garrison commander the court lets you levy an army.</p>`;h+='<p class="hint">Leads:</p>'+LD.leadsList(LD.wuLeads())}
-  const t=nextTarget();h+=`<p><b>Next target:</b> ${esc(t.t)}<br><small>${esc(t.d)}</small></p>`}
+  if(S.commission){const cl=PROMO.commissionLine();if(cl)h+=`<p class="ok"><b>${esc(cl)}</b></p>`}const t=nextTarget();h+=`<p><b>Next target:</b> ${esc(t.t)}<br><small>${esc(t.d)}</small></p>`}
  return h}

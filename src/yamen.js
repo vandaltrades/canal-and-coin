@@ -32,16 +32,26 @@ const CASES=[
  {t:'The poisoned well',q:'Half a lane fell sick after drinking from the well. Someone had thrown in a bundle of herbs.',
   roles:['a herbalist','a landlord who wants the lane cleared','a widow who lives by the well'],
   says:['I sell remedies, not poison.','My tenants are dear to me.','I drink from that well myself.'],
-  key:['His herbs are the kind that cure, not harm; he treated the sick for free.','His steward bought the herb from a market in the next county, and the tenants refused to leave.','She was sick herself for three days.'],culprit:1}];
+  key:['His herbs are the kind that cure, not harm; he treated the sick for free.','His steward bought the herb from a market in the next county, and the tenants refused to leave.','She was sick herself for three days.'],culprit:1},
+ // v1.07: the consequential cases that come with a scholar's promotion (never drawn at random)
+ {t:'The dyke funds of Willow Bend',big:1,q:'The Willow Bend dyke broke in the spring floods. Forty households lost their fields, and the money paid for its repair three years ago cannot be found. Whoever you name must rebuild it, and the fields of the guilty go back to the flooded families.',
+  roles:['the dyke overseer','a landlord who sat on the repair board','the village headman'],
+  says:['I reported the cracks twice. Nobody sent me stone.','The board spent every string honestly. Ask the overseer where it went.','We gave our corvee days. We were never told the money had come.'],
+  key:['His two reports are in the yamen archive, dated and sealed, with no reply.','The stone merchant\'s ledger shows the repair money paid for rammed earth and lime for his own new granary.','He signed for the corvee labour and nothing else; his family lost fields too.'],culprit:1},
+ {t:'The salt quota of the coastal villages',big:2,q:'Six salt villages failed their quota and their headmen face the cangue. The villages say the salt intendant\'s measures are false; the intendant says the villages smuggle. A whole coast waits on your verdict.',
+  roles:['the salt intendant\'s clerk','a smuggler captain caught last winter','the eldest headman'],
+  says:['Our measures are the measures of the Salt Commission.','I carried salt, yes, but for the clerk, not for the villages.','We boil the same pans our grandfathers did, and we come up short every year now.'],
+  key:['His measuring scoop holds a fifth more than the standard bronze measure kept in your yamen.','His story fits the dates in the harbour log, but he would say anything to save himself.','The village pans and firewood tallies are honest and match past years.'],culprit:0}];
+const NORMAL=5;
 // later cases are harder: a lying witness, a suspect with powerful kin, a superior demanding a quick verdict,
 // or evidence too thin to read at first look
 const TWISTS=['conflict','influential','pressure','murky'];
 // only a scholar who has risen to county magistrate sits in judgement and runs the yamen's duties (Alvin)
 export const can=()=>S.path=='wen'&&(S.rank||0)>=1;
 export function lockWhy(){return S.path=='wen'?'Court cases and yamen duties are for the magistrate. Pass the palace examination and rise to county magistrate to take them on.':S.path=='wu'?'Cases and civil duties belong to the civil magistrate, not a military officer. Your yamen still hires and trains soldiers.':'A merchant has no standing in the magistrate\'s court. The yamen still stores goods and hires soldiers.'}
-export function newCase(){if(S.visiting||!can())return;const g=R(now()*13+(S.seed||3));const c=CASES[Math.floor(g()*CASES.length)];
- const n=S.cases||0;const tw=n<1?null:TWISTS[Math.floor(g()*TWISTS.length)];const inn=[0,1,2].filter(i=>i!=c.culprit);
- S.case={k:CASES.indexOf(c),names:c.roles.map(()=>name(g)),seen:[false,false,false],at:now(),tw,dec:inn[Math.floor(g()*2)],kin:g()<.5?c.culprit:inn[0],due:tw=='pressure'?now()+1:null,deep:[false,false,false],conf:false};
+export function newCase(){if(S.visiting||!can())return;const g=R(now()*13+(S.seed||3));const big=S.bigCase&&CASES.find(x=>x.big==S.bigCase);delete S.bigCase;const c=big||CASES[Math.floor(g()*NORMAL)];
+ const n=S.cases||0;const tw=big||n<1?null:TWISTS[Math.floor(g()*TWISTS.length)];const inn=[0,1,2].filter(i=>i!=c.culprit);
+ S.case={k:CASES.indexOf(c),names:c.roles.map(()=>name(g)),seen:[false,false,false],at:now(),tw,dec:inn[Math.floor(g()*2)],kin:g()<.5?c.culprit:inn[0],due:tw=='pressure'?now()+1:null,deep:[false,false,false],conf:false,big:big?big.big:0};
  if(tw=='influential'){const f=FA.of(FA.homeId()).find(x=>x.type=='clan'||x.type=='guild');S.case.fac=f?f.n:'the great families';S.case.lead=f?f.leader:'an elder'}}
 export const caseOf=()=>S.case?CASES[S.case.k]:null;
 export function examine(i){if(!can())return lockWhy();const c=S.case;if(!c||c.seen[i])return'';if(c.tw=='pressure'&&c.seen.some(x=>x))return'There is no time: the superior prefecture wants a verdict now. You can only look into one suspect.';
@@ -53,6 +63,10 @@ export function bribe(){if(!can())return lockWhy();const c=S.case,C=caseOf();if(
 export function clue(i){const c=S.case,C=caseOf();if(!c.seen[i])return null;if(c.tw=='murky'&&!c.deep[i])return'The trail is muddy: neighbours contradict each other and nothing is certain.';return C.key[i]}
 export function judge(i){if(!can())return lockWhy();const c=S.case,C=caseOf();if(!c)return'';const ok=i==C.culprit;S.case=null;S.cases=(S.cases||0)+1;let extra='';
  if(c.tw=='influential'&&i==c.kin){const f=FA.of(FA.homeId()).find(x=>x.n==c.fac);if(f)f.att=Math.max(0,f.att-15);extra=` ${c.fac} will not forget that you sentenced one of their own.`}
+ if(ok&&c.big){S.judged=(S.judged||0)+1;S.inf=(S.inf||0)+12;S.happy=Math.min(100,S.happy+10);S.rep.court=Math.min(100,S.rep.court+6);S.rep.people=Math.min(100,(S.rep.people||50)+8);S.coin+=300;S.qfame=(S.qfame||0)+8;
+  const life=c.big==1?`The landlord's granary is sold to rebuild the dyke, and his fields at Willow Bend go back to the forty flooded households. By autumn rice stands where the flood lay. Mood +10, the people +8, influence +12, court favour +6, and 300 cash of the stolen funds recovered for the yamen.`:`The false scoop is broken in the market square and the headmen are freed from the cangue. The salt villages meet their quota by the true measure, and the coast sings your name. Mood +10, the people +8, influence +12, court favour +6, and 300 cash in back duties recovered.`;
+  log(`Great case closed: ${C.t}. ${c.names[i]} is found guilty.`);bus.emit('promoNews',`<h2>Judgement: ${C.t}</h2><p>${c.names[i]} is found guilty before a packed hall.</p><p class="ok"><b>What changes:</b> ${life}</p><p class="hint"><b>Next ambition:</b> rise to the next rank on your career card. Its leads show the way.</p><button class="btn red" data-close>Continue</button>`);return`${c.names[i]} is found guilty. ${life}`}
+ if(!ok&&c.big){S.happy=Math.max(0,S.happy-8);S.rep.people=Math.max(0,(S.rep.people||50)-8);S.rep.court=Math.max(0,S.rep.court-4);log(`Great case closed badly: ${C.t}.`);return`${c.names[i]} is sentenced, but the evidence never fit. The guilty party goes free and the families who lost everything see no justice. Mood -8, the people -8, court favour -4.`}
  if(ok){const inf=S.path=='wen'?4:2;S.inf=(S.inf||0)+inf;S.happy=Math.min(100,S.happy+4);S.rep.court=Math.min(100,S.rep.court+2+(c.tw?2:0));S.rep.people=Math.min(100,(S.rep.people||50)+3+(c.tw=='influential'&&i==c.kin?3:0));S.judged=(S.judged||0)+1;log(`Case closed: ${C.t}. ${c.names[i]} confesses. The town praises your judgement.`);return`${c.names[i]} breaks down and confesses. The lane cheers your judgement. Influence +${inf}, court favour +${2+(c.tw?2:0)}: the record of a just magistrate is noted at court.${extra}`}
  S.happy=Math.max(0,S.happy-6);S.rep.people=Math.max(0,(S.rep.people||50)-4);log(`Case closed badly: ${C.t}. ${c.names[i]} was sentenced, but whispers say the wrong one.`);return`${c.names[i]} is flogged and sentenced. Within a week the town whispers that you punished the wrong one.`}
 
@@ -67,7 +81,7 @@ export function duty(k){if(!can())return lockWhy();const D=DUTIES[k];if(!D||!D.o
 export const corveeCrew=()=>S.corvee>=now()?3:0;
 export const raidMult=()=>S.bounty>=now()?.3:1;
 export function monthly(){if(!can()){S.case=null;return}const c=S.case;if(c&&c.due&&now()>c.due){S.case=null;S.cases=(S.cases||0)+1;S.rep.court=Math.max(0,S.rep.court-4);log(`The superior prefecture took the case of ${caseOf()?caseOf().t.toLowerCase():'the plaintiffs'} out of your hands. Court favour falls.`)}
- if(!S.case&&Math.random()<.5)newCase()}
+ if(!S.case&&(S.bigCase||Math.random()<.5))newCase()}
 
 export function html(esc,row){if(!can())return`<h3>The court</h3><p class="hint">${esc(lockWhy())}</p>`;let h='';const C=caseOf();
  h+='<h3>The court</h3>';
