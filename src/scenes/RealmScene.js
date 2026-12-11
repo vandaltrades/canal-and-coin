@@ -32,7 +32,14 @@ export default class RealmScene extends Phaser.Scene{
    if(p.isDown&&this.ds){const dx=p.x-this.ds.x,dy=p.y-this.ds.y;if(Math.abs(dx)+Math.abs(dy)>6){this.ds.m=1;this.cameras.main.stopFollow();this.cameras.main.setScroll(this.ds.sx-dx/this.cameras.main.zoom,this.ds.sy-dy/this.cameras.main.zoom)}}});
   this.input.on('pointerup',p=>{const ds=this.ds;this.ds=null;if(!ds||ds.m||ui.modalOpen)return;const w=this.cameras.main.getWorldPoint(p.x,p.y);let x=Math.floor(w.x/T),y=Math.floor(w.y/T);const c=rat(x,y);if(!c)return;
    {const a=(S.armies||[]).find(a=>Math.abs(a.x-x)<=0&&(a.y==y||a.y==y+1));if(a){armyModal(a.id);return}}
-   if(c.town){const tw=TOWNS.find(t=>t.id==c.town);x=tw.x;y=tw.y+1}else if(c.ecity){const e=WAR.ec(c.ecity);x=e.x;y=e.y+1}const path=realmPath([S.hero.rx,S.hero.ry],[x,y]);if(path){hero.path=path;hero.k=0;if(path.length>3)ui.toast('About '+pathDays(path)+' days on the road');this.dest.setPosition(x*T,y*T).setVisible(true);this.cameras.main.startFollow(this.heroC,true,.12,.12)}else ui.toast(blockedWhy(x,y)||'No way there from here')});
+   // v1.07: when more than one place shares the tile, ask which one you mean instead of guessing
+   const opts=[];if(c.town){const tw=TOWNS.find(t=>t.id==c.town);opts.push({k:'town',n:tw.n,x:tw.x,y:tw.y+1})}if(c.ecity){const e=WAR.ec(c.ecity);opts.push({k:'ecity',n:e.n||'the city',x:e.x,y:e.y+1})}
+   if(c.lair){const L=LAIRS.find(l=>l.id==c.lair);opts.push({k:'lair',n:L?L.n:'the lair',x,y})}if(c.fort)opts.push({k:'fort',n:'the outlaw fortress',x,y});if(c.ruin)opts.push({k:'ruin',n:(TR.RUINS.find(r=>r.id==c.ruin)||{}).n||'the ruin',x,y});
+   if(c.site)opts.push({k:'site',n:'your outpost',x,y});{const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==x&&l.y==y);if(ld)opts.push({k:'lead',n:ld.title||'a rumour',x,y})}
+   const go=(o)=>{hero.want=o?o.k:null;const gx=o?o.x:x,gy=o?o.y:y;const path=realmPath([S.hero.rx,S.hero.ry],[gx,gy]);if(path){hero.path=path;hero.k=0;if(!path.length&&o){hero.path=[[gx,gy]];}if(path.length>3)ui.toast('About '+pathDays(path)+' days on the road');this.dest.setPosition(gx*T,gy*T).setVisible(true);this.cameras.main.startFollow(this.heroC,true,.12,.12)}else ui.toast(blockedWhy(gx,gy)||'No way there from here')};
+   if(opts.length>1){ui.modal('<h2>Which place?</h2><p>Several places share this spot on the map.</p>'+opts.map((o,i)=>`<p><button class="btn ${i?'':'red'}" data-rgo="${i}">${o.n}</button></p>`).join('')+'<button class="btn" data-close>Cancel</button>');
+    document.querySelectorAll('#modal [data-rgo]').forEach(b=>b.onclick=()=>{ui.close();go(opts[+b.dataset.rgo])});return}
+   go(opts[0]||null)});
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
   const offs=[bus.on('month',()=>{if(this.season!=seasonOf(S.m))this.redraw()}),bus.on('lairCleared',()=>this.redraw()),bus.on('realmChanged',()=>this.redraw()),bus.on('leads',()=>{for(const r of TR.RUINS)if(this.over['r'+r.id])this.over['r'+r.id].setAlpha(TR.explored(r.id)?.55:1)})];this.events.once('shutdown',()=>offs.forEach(f=>f&&f()));
   bus.emit('scene','realm')}

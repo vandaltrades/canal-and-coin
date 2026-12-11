@@ -30,7 +30,7 @@ const now=()=>S.y*12+S.m;
 export function sites(){if(!S.sites)gen();for(const x of S.sites)if(OLDK[x.k])x.k=OLDK[x.k];return S.sites}
 function gen(){S.sites=[];let id=0;const taken=[];const far=(x,y)=>TOWNS.every(t=>Math.hypot(t.x-x,t.y-y)>4)&&taken.every(([a,b])=>Math.hypot(a-x,b-y)>5);
  for(const k in PLAN){const K=KINDS[k];let n=PLAN[k];for(let tries=0;tries<4000&&n>0;tries++){const x=Math.floor(Math.random()*76),y=Math.floor(Math.random()*66);const c=rat(x,y);
-   if(!c||(c.realm&&!(k=='horses'&&c.realm=='liao'))||c.town||c.lair||c.fort||c.ruin||!passable(x,y)||!K.ok(c,x,y)||!far(x,y))continue;taken.push([x,y]);n--;
+   if(!c||(c.realm&&!(k=='horses'&&c.realm=='liao'))||c.town||c.ring||c.ecity||c.lair||c.fort||c.ruin||!passable(x,y)||!K.ok(c,x,y)||!far(x,y))continue;taken.push([x,y]);n--;
    const held=K.occ=='jin'||Math.random()<.6;const beast=K.occ=='jin'?'jin':K.occ=='beast'?(Math.random()<.5?'tiger':Math.random()<.5?'wolf':'bear'):'bandit';
    S.sites.push({id:id++,k,x,y,own:0,gar:0,st:{},fort:0,cart:0,occ:held?{k:beast,str:beast=='jin'?60+Math.floor(Math.random()*30):beast=='bandit'?25+Math.floor(Math.random()*30)+(K.coin>200?20:0):18+Math.floor(Math.random()*24)}:null})}}}
 // mark the tiles so the hero stops there, like lairs and ruins

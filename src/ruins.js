@@ -25,7 +25,7 @@ export const RELICS={
  armour:{n:'Gilt lamellar of a Shu general',d:'Valor +10, and your men fight harder. +5% strength.'}};
 let placed=false;
 // each ruin sits on the nearest open tile to its real place
-export function ruinTiles(){if(!placed){for(const r of RUINS){const[fx,fy]=P(...r.ll);let best=null;for(let y=Math.floor(fy)-4;y<=fy+4;y++)for(let x=Math.floor(fx)-4;x<=fx+4;x++){const c=rat(x,y);if(!c||c.town||c.lair||c.road||c.realm||!passable(x,y))continue;const d=Math.hypot(x-fx,y-fy);if(!best||d<best[2])best=[x,y,d]}
+export function ruinTiles(){if(!placed){for(const r of RUINS){const[fx,fy]=P(...r.ll);let best=null;for(let y=Math.floor(fy)-4;y<=fy+4;y++)for(let x=Math.floor(fx)-4;x<=fx+4;x++){const c=rat(x,y);if(!c||c.town||c.ring||c.ecity||c.lair||c.fort||c.road||c.realm||!passable(x,y))continue;const d=Math.hypot(x-fx,y-fy);if(!best||d<best[2])best=[x,y,d]}
   if(best){r.x=best[0];r.y=best[1];const c=rat(r.x,r.y);c.ruin=r.id}}placed=true}return RUINS.filter(r=>r.x!=null)}
 export const maps=()=>(S.maps=S.maps||[]);
 export const explored=id=>!!(S.ruins&&S.ruins[id]);

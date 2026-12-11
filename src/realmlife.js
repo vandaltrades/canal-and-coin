@@ -27,7 +27,7 @@ let PL=null;
 // places are laid out once per map from fixed hashes, so they stay put between visits and saves
 export function places(){if(PL)return PL;PL=[];const far=(x,y,d)=>TOWNS.every(t=>Math.hypot(t.x-x,t.y-y)>d)&&WAR.ECITIES.every(e=>Math.hypot(e.x-x,e.y-y)>d)&&PL.every(p=>Math.hypot(p.x-x,p.y-y)>5);
  const add=(k,x,y,o)=>{PL.push({id:k+x+'_'+y,k,x,y,...o})};
- for(let y=2;y<RH-2;y++)for(let x=2;x<RW-2;x++){const c=rat(x,y);if(!c||c.road||c.town||c.ecity||c.lair||c.site||c.ruin||c.fort)continue;const h=hsh(x,y,7),lat=GEO.latAt(y+.5);
+ for(let y=2;y<RH-2;y++)for(let x=2;x<RW-2;x++){const c=rat(x,y);if(!c||c.road||c.ring||c.town||c.ecity||c.lair||c.site||c.ruin||c.fort)continue;const h=hsh(x,y,7),lat=GEO.latAt(y+.5);
   if(!c.realm&&['P','f','F','H'].includes(c.t)&&h<.016&&far(x,y,4)){const near=t=>{for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const n=rat(x+i,y+j);if(n&&n.t==t)return 1}return 0};
    const g=near('R')||near('L')||near('C')||near('S')?'fish':c.t=='F'?'logs':c.t=='H'?'stone':lat>34.5?'wheat':'rice';
    add('hamlet',x,y,{n:SYL[Math.floor(hsh(x,y,1)*SYL.length)]+' '+SUF[Math.floor(hsh(x,y,2)*SUF.length)],g,cost:90+Math.floor(h*3000)});continue}

@@ -43,7 +43,13 @@ export function genRealm(){RT.length=0;const g=rnd(20240);for(let i=0;i<RW*RH;i+
  // wild regions: highland round each lair stays dangerous until you clear the lair
  for(const L of LAIRS)for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const c=A(x,y);if(c.t=='m'&&Math.hypot(x-L.x,y-L.y)<5&&!c.reg)c.reg=L.reg}
  for(const tw of TOWNS)for(let y=tw.y;y<tw.y+2;y++)for(let x=tw.x;x<tw.x+2;x++){const c=A(x,y);c.t='T';c.town=tw.id;delete c.realm}
- for(const L of LAIRS){const c=A(L.x,L.y);c.t='m';c.lair=L.id;delete c.realm}
+ // v1.07 placement checks (Alvin: Black Pine Pass sat inside Tea Cliff): every settlement keeps its 2x2 footprint plus a
+ // one-tile ring for its gate clear; lairs that fall on a footprint, a ring or another lair move to the nearest open tile.
+ for(const o of[...TOWNS,...ECITIES])for(let y=o.y-1;y<o.y+3;y++)for(let x=o.x-1;x<o.x+3;x++){const c=rat(x,y);if(c&&!c.town&&!(x>=o.x&&x<o.x+2&&y>=o.y&&y<o.y+2))c.ring=1}
+ const inFoot=(x,y)=>[...TOWNS,...ECITIES].some(o=>x>=o.x&&x<o.x+2&&y>=o.y&&y<o.y+2);const lairAt=new Set();
+ for(const L of LAIRS){if(L.x0==null){L.x0=L.x;L.y0=L.y}const bad=(x,y)=>{const c=rat(x,y);return!c||c.ring||c.town||inFoot(x,y)||lairAt.has(x+','+y)||['S','L','R','C','M'].includes(c.t)||c.road};
+  if(bad(L.x0,L.y0)){let best=null;for(let r=1;r<8&&!best;r++)for(let y=L.y0-r;y<=L.y0+r;y++)for(let x=L.x0-r;x<=L.x0+r;x++){if(bad(x,y))continue;const d=Math.hypot(x-L.x0,y-L.y0)+(rat(x,y).t=='m'?0:.3);if(!best||d<best[2])best=[x,y,d]}if(best){L.x=best[0];L.y=best[1]}}else{L.x=L.x0;L.y=L.y0}
+  lairAt.add(L.x+','+L.y);const c=A(L.x,L.y);c.t='m';c.lair=L.id;delete c.realm}
  // roads: a spanning tree of the cheapest links between towns, plus each town's nearest neighbour; river crossings become bridges
  const cost=c=>c.t=='T'?1:c.road?.3:c.t=='M'||c.t=='S'||c.t=='L'||c.realm?1e9:(c.t=='R'||c.t=='C')?8:c.t=='m'?14:(c.t=='F'||c.t=='H')?3:1;
  const dd=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),links=new Set(),key=(a,b)=>[a.id,b.id].sort().join('|');
@@ -57,7 +63,12 @@ export function genRealm(){RT.length=0;const g=rnd(20240);for(let i=0;i<RW*RH;i+
  const net=[...TOWNS];for(const e of [...ECITIES].sort((a,b)=>b.y-a.y)){const near=net.filter(o=>o!==e).sort((p,q)=>Math.hypot(e.x-p.x,e.y-p.y)-Math.hypot(e.x-q.x,e.y-q.y))[0];
   const path=near&&cheapest([e.x,e.y],[near.x,near.y],fcost);if(path)for(const[x,y]of path){const c=A(x,y);if(c.t!='T'&&!c.ecity)c.road=1}net.push(e)}
  // the hero sets out from a road tile beside each town
- for(const tw of TOWNS)tw.gate=gateOf(tw)}
+ for(const tw of TOWNS)tw.gate=gateOf(tw)
+ // v1.07: every lair gets a hill trail from the nearest road, so a dangerous highland always has a way in (the trail
+ // is walkable; the rest of the highland stays closed until the lair is cleared). Rivers on the way get a ford.
+ const tcost=c=>c.road||c.t=='T'?1:c.t=='M'||c.t=='S'||c.t=='L'||c.realm=='dali'||c.realm=='tubo'||c.realm=='xia'?1e9:(c.t=='R'||c.t=='C')?6:c.t=='m'?2:1;
+ for(const L of LAIRS){let best=null;for(let r=1;r<14&&!best;r++)for(let y=L.y-r;y<=L.y+r;y++)for(let x=L.x-r;x<=L.x+r;x++){const c=rat(x,y);if(c&&c.road&&!c.ecity){const d=Math.hypot(x-L.x,y-L.y);if(!best||d<best[2])best=[x,y,d]}}
+  if(!best)continue;const path=cheapest([best[0],best[1]],[L.x,L.y],tcost);if(path)for(const[x,y]of path){const c=A(x,y);if(c.lair||c.road||c.town)continue;if(c.t=='R'||c.t=='C')c.road=1;else c.trail=1}}}
 export function gateOf(tw){let best=null;for(let y=tw.y-1;y<=tw.y+2;y++)for(let x=tw.x-1;x<=tw.x+2;x++){const c=rat(x,y);if(!c||c.t=='T'||!passable(x,y))continue;const s=(c.road?0:5)+(y==tw.y+2?0:1);if(!best||s<best[2])best=[x,y,s]}return best?[best[0],best[1]]:[tw.x,tw.y+2]}
 export function cheapest(a,b,costf){const N=RW*RH,dist=new Float64Array(N).fill(1e18),prev=new Int32Array(N).fill(-1),k0=a[1]*RW+a[0],goal=b[1]*RW+b[0];dist[k0]=0;
  const h=[[0,k0]];const push=e=>{h.push(e);let i=h.length-1;while(i>0){const p=(i-1)>>1;if(h[p][0]<=h[i][0])break;[h[p],h[i]]=[h[i],h[p]];i=p}};
@@ -74,7 +85,7 @@ export const armed=()=>{const p=S.party||{};return(p.yamen||0)+(p.army||0)+(p.me
 export const realmOpen=r=>!r||r=='liao'||r=='jin'&&!((S.war||{}).jin>(S.y*12+S.m))&&!S.inv||r=='xia'&&armed()>=20&&(S.path=='wu'||S.path=='fu');
 // someone already inside a closed land may always take the road back out
 const heroIn=r=>{const h=rat(Math.round(S.hero.rx),Math.round(S.hero.ry));return h&&(h.realm==r||h.ecity&&ECITIES.find(e=>e.id==h.ecity).st==(r=='xia'?'xia':'north'))};
-export function passable(x,y){const c=rat(x,y);if(!c)return false;if(c.t=='T'||c.ecity)return true;if(c.realm&&!realmOpen(c.realm)&&!(c.road&&heroIn(c.realm)))return false;if(c.road)return true;if(c.t=='M'||c.t=='S'||c.t=='L'||c.t=='R'||c.t=='C')return false;if(c.t=='m'&&!cleared(c.reg)&&!c.lair)return false;return true}
+export function passable(x,y){const c=rat(x,y);if(!c)return false;if(c.t=='T'||c.ecity)return true;if(c.realm&&!realmOpen(c.realm)&&!(c.road&&heroIn(c.realm)))return false;if(c.road)return true;if(c.t=='M'||c.t=='S'||c.t=='L'||c.t=='R'||c.t=='C')return false;if(c.t=='m'&&!cleared(c.reg)&&!c.lair&&!c.trail)return false;return true}
 export function blockedWhy(x,y){const c=rat(x,y);if(!c)return'';if(c.ecity)return'';if(c.realm&&!realmOpen(c.realm))return{xia:armed()>=20&&(S.path=='wu'||S.path=='fu')?'Western Xia: enemy land':'Western Xia: the border is closed. Lead 20 fighting men to cross',dali:'Kingdom of Dali',liao:'Liao lands',jin:realmOpen('jin')?'Jin lands':'Jin lands: closed by war',tubo:'Tibetan highlands of the Qingtang tribes',liuqiu:'Liuqiu, across the strait'}[c.realm];if(c.t=='m'&&!cleared(c.reg))return'Wild highlands: clear the lair nearby to open them';if(c.t=='M')return'Sheer peaks';if(c.t=='R'||c.t=='C')return'Find a bridge';if(c.t=='S'||c.t=='L')return'Water';return''}
 export function realmPath(a,b){const g=rat(b[0],b[1]);if(!g||!(passable(b[0],b[1])||g.lair))return null;if(a[0]==b[0]&&a[1]==b[1])return[];
  const p=cheapest(a,b,(c,x,y)=>passable(x,y)?dayCost(x,y):1e9);return p?p.slice(1):null}
@@ -86,7 +97,7 @@ export function heroTown(){const c=rat(Math.round(S.hero.rx),Math.round(S.hero.r
 export const dayCost=(x,y)=>{const c=rat(x,y);if(!c)return 1;if(c.road||c.t=='T')return .5;if(c.t=='F'||c.t=='H'||c.t=='m')return 2;return 1};
 export const pathDays=p=>Math.ceil(p.reduce((a,[x,y])=>a+dayCost(x,y),0));
 export function walk(dt){if(!hero.path.length)return 0;const c=rat(S.hero.rx,S.hero.ry);const spd=(c&&c.road?5:3)*dt;const[tx,ty]=hero.path[0];const days=spd*dayCost(tx,ty);hero.k+=spd;hero.dir=tx<S.hero.rx?-1:tx>S.hero.rx?1:hero.dir;
- if(hero.k>=1){hero.k=0;S.hero.rx=tx;S.hero.ry=ty;hero.path.shift();const n=rat(tx,ty);const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==tx&&l.y==ty);if(ld){hero.path=[];bus.emit('lead',ld)}else if(n.lair){hero.path=[];bus.emit('lair',LAIRS.find(l=>l.id==n.lair))}else if(n.fort){hero.path=[];bus.emit('fort')}else if(n.site&&!hero.path.length){bus.emit('site',n.site-1)}else if(n.ruin&&!hero.path.length){bus.emit('ruin',n.ruin)}else if(n.rpl&&!hero.path.length){bus.emit('rpl',n.rpl)}else if(n.town&&!hero.path.length){bus.emit('arrive',TOWNS.find(t=>t.id==n.town))}else if(n.ecity&&!hero.path.length){bus.emit('ecity',n.ecity)}}return days}
+ if(hero.k>=1){hero.k=0;S.hero.rx=tx;S.hero.ry=ty;hero.path.shift();const n=rat(tx,ty);const want=hero.path.length?null:hero.want;if(!hero.path.length)hero.want=null;const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==tx&&l.y==ty);if(want=='town'&&n.town){bus.emit('arrive',TOWNS.find(t=>t.id==n.town))}else if(want=='ecity'&&n.ecity){bus.emit('ecity',n.ecity)}else if(want=='site'&&n.site){bus.emit('site',n.site-1)}else if(want=='ruin'&&n.ruin){bus.emit('ruin',n.ruin)}else if(want=='fort'&&n.fort){hero.path=[];bus.emit('fort')}else if(ld){hero.path=[];bus.emit('lead',ld)}else if(n.lair){hero.path=[];bus.emit('lair',LAIRS.find(l=>l.id==n.lair))}else if(n.fort){hero.path=[];bus.emit('fort')}else if(n.site&&!hero.path.length){bus.emit('site',n.site-1)}else if(n.ruin&&!hero.path.length){bus.emit('ruin',n.ruin)}else if(n.rpl&&!hero.path.length){bus.emit('rpl',n.rpl)}else if(n.town&&!hero.path.length){bus.emit('arrive',TOWNS.find(t=>t.id==n.town))}else if(n.ecity&&!hero.path.length){bus.emit('ecity',n.ecity)}}return days}
 export function heroPos(){if(!hero.path.length)return[S.hero.rx,S.hero.ry];const[tx,ty]=hero.path[0];return[S.hero.rx+(tx-S.hero.rx)*hero.k,S.hero.ry+(ty-S.hero.ry)*hero.k]}
 
 // roaming dangers: Jin riders in the north, bandits on the roads, beasts near the wilds

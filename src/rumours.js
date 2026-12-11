@@ -42,7 +42,7 @@ export function rumourFor(tw){if(!tw||tw.jin)return null;S.heard=S.heard||{};con
   return{kind,x:s[0],y:s[1],from:tw.id,key:k,str,title:KINDS[kind].title+' near '+tw.n,text:KINDS[kind].say(tw,d)}}
  return null}
 function spotNear(tw,f,g,rad){const from=tw.gate||[tw.x,tw.y+2];for(let i=0;i<60;i++){const x=tw.x+Math.round((g()*2-1)*rad),y=tw.y+Math.round((g()*2-1)*rad);if(Math.hypot(x-tw.x,y-tw.y)<3)continue;const c=rat(x,y);
-  if(!c||c.town||c.lair||c.realm||!passable(x,y)||!f(c))continue;if(leads().some(l=>l.x==x&&l.y==y))continue;const p=realmPath(from,[x,y]);if(p&&p.length<rad*3)return[x,y]}return null}
+  if(!c||c.town||c.ring||c.ecity||c.lair||c.fort||c.ruin||c.site||c.realm||!passable(x,y)||!f(c))continue;if(leads().some(l=>l.x==x&&l.y==y))continue;const p=realmPath(from,[x,y]);if(p&&p.length<rad*3)return[x,y]}return null}
 
 export function follow(tw){const r=rumourFor(tw);if(!r)return'';S.heard[r.key]=1;r.id=(S.lid=(S.lid||0)+1);r.exp=mi()+(r.kind=='market'?3:6);leads().push(r);
  if(r.kind=='market'){S.tips=S.tips||{};S.tips[r.town+':'+r.g]=r.exp}

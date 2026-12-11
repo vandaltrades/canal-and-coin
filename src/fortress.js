@@ -9,7 +9,7 @@ import {mk} from './art.js';
 export const FORT={n:'Black Reed Water Fortress',chief:'Qu Tong, the "Iron Oar"',at:[49,18]};
 export function fort(){if(!S.fort)S.fort={str:170,reg:0,fund:0,gone:0,amnesty:0,last:0};return S.fort}
 let spot=null;
-export function place(){if(spot)return spot;const[x0,y0]=FORT.at;let best=null,bd=1e9;for(let y=y0-6;y<=y0+6;y++)for(let x=x0-6;x<=x0+6;x++){const c=rat(x,y);if(!c||c.town||c.lair||!passable(x,y))continue;
+export function place(){if(spot)return spot;const[x0,y0]=FORT.at;let best=null,bd=1e9;for(let y=y0-6;y<=y0+6;y++)for(let x=x0-6;x<=x0+6;x++){const c=rat(x,y);if(!c||c.town||c.ring||c.ecity||c.lair||c.ruin||!passable(x,y))continue;
   let wet=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const o=rat(x+dx,y+dy);if(o&&(o.t=='L'||o.t=='R'||o.t=='C'))wet++}const d=Math.hypot(x-x0,y-y0)-wet*1.5;if(d<bd){bd=d;best=[x,y]}}
  spot=best;if(spot&&!fort().gone)rat(spot[0],spot[1]).fort=1;return spot}
 export function tex(add){add('sp_fort',mk(64,56,({r,p})=>{// reed beds, palisade on an island, watchtower, banner of righteousness
