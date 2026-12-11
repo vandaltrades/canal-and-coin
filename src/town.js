@@ -9,6 +9,9 @@ import * as LM from './landmark.js';
 export const W=72,H=54;
 const SX=W/48,SY=H/36;// the map was first laid out at 48x36; everything placed by hand scales with it
 export const DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
+// v1.12 (Alvin's save): roads painted by a quick diagonal drag only touch at the corners; they look joined, so
+// porters, builders and villagers may step corner to corner between two road tiles
+const RDIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
 export const at=(x,y)=>x>=0&&y>=0&&x<W&&y<H?S.town.t[y*W+x]:null;
 export const isW=t=>t&&(t.t=='R'||t.t=='C');
 export const bld=id=>S.town.bl[id];
@@ -135,12 +138,17 @@ export function place(k,x,y){const e=why(k,x,y);if(e)return e;const c=at(x,y);
 // road networks: each road tile gets the id of the connected network it belongs to (recomputed at most twice a
 // second), so a source on another network is never chosen over one that can actually reach the building
 let compT=0,comp=null;function comps(){const now=Date.now();if(comp&&now-compT<500&&comp.length==W*H)return comp;compT=now;comp=new Int32Array(W*H).fill(-1);let id=0;
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(!c||!c.road||comp[y*W+x]>=0)continue;const q=[y*W+x];comp[q[0]]=id;for(let h=0;h<q.length;h++){const k=q[h],kx=k%W,ky=(k/W)|0;for(const[dx,dy]of DIRS){const nx=kx+dx,ny=ky+dy,o=at(nx,ny);if(!o||!o.road)continue;const nk=ny*W+nx;if(comp[nk]<0){comp[nk]=id;q.push(nk)}}}id++}return comp}
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(!c||!c.road||comp[y*W+x]>=0)continue;const q=[y*W+x];comp[q[0]]=id;for(let h=0;h<q.length;h++){const k=q[h],kx=k%W,ky=(k/W)|0;for(const[dx,dy]of RDIRS){const nx=kx+dx,ny=ky+dy,o=at(nx,ny);if(!o||!o.road)continue;const nk=ny*W+nx;if(comp[nk]<0){comp[nk]=id;q.push(nk)}}}id++}return comp}
+// v1.12 (Alvin's save): older versions placed road only under the pointer, so a quick drag left one-tile gaps in a
+// straight road. Once per save, an empty grass tile with road on both opposite sides becomes road.
+export function mendRoads(t){if(!t||t.roadMend)return 0;let n=0;const A=(x,y)=>t.t&&x>=0&&y>=0&&x<W&&y<H?t.t[y*W+x]:null;
+ for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const c=A(x,y);if(!c||c.road||(c.bi!=null&&c.bi>=0)||c.wild||!['G','D','f'].includes(c.t))continue;const r=(i,j)=>{const o=A(i,j);return o&&o.road};
+  if(r(x-1,y)&&r(x+1,y)||r(x,y-1)&&r(x,y+1)){c.road=1;n++}}t.roadMend=1;comp=null;return n}
 export function linked(a,b){const C=comps(),A=new Set(doors(a).map(([x,y])=>C[y*W+x]));return doors(b).some(([x,y])=>A.has(C[y*W+x]))}
 export function roadsChanged(){comp=null}
 // a and b may each be one tile or a list of tiles (all the doors of a building): the path joins the nearest pair
 export function roadPath(a,b){if(!a||!b)return null;const A=Array.isArray(a[0])?a:[a],Bs=Array.isArray(b[0])?b:[b];if(!A.length||!Bs.length)return null;const key=(x,y)=>y*W+x,prev=new Int32Array(W*H).fill(-2);const q=[];for(const t of A){const k=key(t[0],t[1]);if(prev[k]==-2){prev[k]=-1;q.push(k)}}const goals=new Set(Bs.map(t=>key(t[0],t[1])));let goal=-1;
- for(let h=0;h<q.length;h++){const k=q[h];if(goals.has(k)){goal=k;break}const x=k%W,y=(k/W)|0;for(const[dx,dy]of DIRS){const nx=x+dx,ny=y+dy,c=at(nx,ny);if(!c||!c.road)continue;const nk=key(nx,ny);if(prev[nk]!=-2)continue;prev[nk]=k;q.push(nk)}}
+ for(let h=0;h<q.length;h++){const k=q[h];if(goals.has(k)){goal=k;break}const x=k%W,y=(k/W)|0;for(const[dx,dy]of RDIRS){const nx=x+dx,ny=y+dy,c=at(nx,ny);if(!c||!c.road)continue;const nk=key(nx,ny);if(prev[nk]!=-2)continue;prev[nk]=k;q.push(nk)}}
  if(goal<0)return null;const path=[];for(let k=goal;k!=-1;k=prev[k])path.push([k%W,(k/W)|0]);return path.reverse()}
 
 // ---------- rare finds in the town's own mountains: jade seams, silver, and medicinal herbs ----------
@@ -270,8 +278,18 @@ function builderUpdate(w,dt){const spd=2.2*dt;
   // v0.99 (Alvin: "they are just not going to the sites"): try each site in turn, not only the first; a builder standing
   // off the road network walks back to the yamen first
   if(free.length){if((w.retry=(w.retry||0)-dt)>0)return;const a=[Math.round(w.x),Math.round(w.y)];let went=0;
-   for(const b of free.slice(0,8)){const p=roadPath(a,doors(b));if(p){w.job=b.id;w.path=p;w.st='go';went=1;break}}
-   if(!went){const d=homeDoor();if(d&&!roadPath(a,free[0]&&door(free[0]))){const h=roadPath(a,d);if(h&&h.length){w.path=h;w.st='home'}else{w.x=d[0];w.y=d[1]}}w.retry=1.5}}else{const d=homeDoor();if(d&&(Math.round(w.x)!=d[0]||Math.round(w.y)!=d[1])&&!w.path.length){const p=roadPath([Math.round(w.x),Math.round(w.y)],d);if(p){w.path=p;w.st='home'}}}}
+   // v1.12 (Alvin's save): only the first 8 sites were tried, and his starred and ready tea fields sat on another road,
+   // so 39 builders stood at the yamen while a ready smithy and tile kiln waited. Now one search over every site's doors
+   // finds the nearest site the builder can actually walk to: starred first, then ready ones, then any.
+   const pick=L=>{if(!L.length)return null;const goals=[],own=new Map();for(const b of L)for(const d of doors(b)){goals.push(d);own.set(d[0]+','+d[1],b)}const p=roadPath(a,goals);if(!p)return null;const e=p[p.length-1];return{b:own.get(e[0]+','+e[1]),p}};
+   const pr=free.filter(b=>b.prio);let hit=pick(pr);if(!hit&&pr.length){const b=pr[0],dd=doors(b);if(dd.length){w.x=dd[0][0];w.y=dd[0][1];w.job=b.id;w.path=[];w.st='work';went=1}}
+   if(!went&&!hit)hit=pick(free.filter(b=>ready(b)))||pick(free);if(hit){w.job=hit.b.id;w.path=hit.p;w.st='go';went=1}
+   // v1.12 (Alvin: "builders are still not going to my building"): the builder may stand on a road stub by the yamen
+   // that joins nothing. Try from every road tile around the yamen; failing that, a builder who lives nearer the site
+   // starts at its door. A site whose road reaches no other road at all is still served this way.
+   if(!went){const ym=blds().find(x=>x.k=='yamen');for(const b of free.slice(0,8)){const p=ym&&roadPath(doors(ym),doors(b));if(p){w.x=p[0][0];w.y=p[0][1];w.job=b.id;w.path=p.slice(1);w.st='go';went=1;break}}}
+   if(!went){const b=free[0],dd=doors(b);if(dd.length){w.x=dd[0][0];w.y=dd[0][1];w.job=b.id;w.path=[];w.st='work';went=1}}
+   if(!went)w.retry=1.5}else{const d=homeDoor();if(d&&(Math.round(w.x)!=d[0]||Math.round(w.y)!=d[1])&&!w.path.length){const p=roadPath([Math.round(w.x),Math.round(w.y)],d);if(p){w.path=p;w.st='home'}}}}
  if(w.path.length){let left=spd;while(left>0&&w.path.length){const[tx,ty]=w.path[0];const dx=tx-w.x,dy=ty-w.y,dd=Math.hypot(dx,dy);if(dd<=left){w.x=tx;w.y=ty;w.path.shift();left-=dd}else{w.x+=dx/dd*left;w.y+=dy/dd*left;left=0}w.dx=dx;w.dy=dy}
   if(!w.path.length){if(w.st=='go')w.st='work';else if(w.st=='home')w.st='idle'}return}
  if(w.st=='work'){const b=bld(w.job);const j=b&&jobOf(b);if(!j){w.job=null;w.st='idle';return}
