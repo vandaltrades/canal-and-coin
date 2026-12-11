@@ -37,9 +37,14 @@ export default class Life{
   for(let i=0;i<Math.min(4,Math.floor(water.length/25));i++){const[x,y]=rnd(water);this.extra.push({k:'fish',img:sc.add.image(x*T+16,y*T+20,'l_fish0').setOrigin(.5,1).setVisible(false),x:x*T+16,y:y*T+20,t:2+Math.random()*8,ph:0,cells:water})}
   // boats on the river and the Grand Canal
   this.water=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(c.t=='R'||c.t=='C')this.water.push([x,y])}
-  for(let i=0;i<3;i++)this.spawnBoat(i)}
- spawnBoat(i){const sc=this.sc;const canal=i==0;const lane=[];if(canal){for(let y=0;y<H;y++){const c=at(12,y);if(c&&c.t=='C')lane.push([12,y])}}else{for(let x=0;x<W;x++){let best=null;for(let y=18;y<H;y++){const c=at(x,y);if(c&&c.t=='R'){best=[x,y];if(Math.abs(y-25)<3)break}}if(best)lane.push(best)}}
-  if(lane.length<4)return;const dir=Math.random()<.5?1:-1;const img=sc.add.image(0,0,'l_sampan0').setOrigin(.5,.7);if(canal)img.setAngle(0);
+  for(let i=0;i<5;i++)this.spawnBoat(i);
+  // v1.04 moored covered boats tied up beside streets and steps (static images, no per-frame cost)
+  this.moored=[];const isWt=c=>c&&(c.t=='R'||c.t=='C')&&!c.road;const taken=new Set();
+  for(const[x,y]of this.water){if(this.moored.length>=8)break;const c=at(x,y);if(!isWt(c)||Math.random()<.6)continue;if([[1,0],[-1,0],[0,1],[0,-1]].every(([a,b])=>{const n=at(x+a,y+b);return!n||!n.road||isW(n)}))continue;
+   let near=0;for(const k of taken){const[a,b]=k.split(',').map(Number);if(Math.abs(a-x)+Math.abs(b-y)<5)near=1}if(near)continue;taken.add(x+','+y);
+   const ew=isWt(at(x-1,y))&&isWt(at(x+1,y));const img=sc.add.image(x*T+16,y*T+(ew?24:30),ew?'l_wupengm':'l_wupengmv').setOrigin(.5,.8).setDepth(y*T).setFlipX(Math.random()<.5);this.moored.push(img)}}
+ spawnBoat(i){const sc=this.sc;const canal=i==0||i==3;const lane=[];if(canal){for(let y=0;y<H;y++){const c=at(12,y);if(c&&c.t=='C')lane.push([12,y])}}else{for(let x=0;x<W;x++){let best=null;for(let y=18;y<H;y++){const c=at(x,y);if(c&&c.t=='R'){best=[x,y];if(Math.abs(y-25)<3)break}}if(best)lane.push(best)}}
+  if(lane.length<4)return;const dir=Math.random()<.5?1:-1;const img=sc.add.image(0,0,canal?'l_wupengv0':'l_wupeng0').setOrigin(.5,.7);
   this.boats.push({img,lane,k:dir>0?0:lane.length-1,dir,f:Math.random(),spd:.25+Math.random()*.15,canal})}
  roads(){if(this.roadsAt>0&&this.t-this.roadsAt<8)return this.rd;this.roadsAt=this.t;this.rd=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(at(x,y).road)this.rd.push([x,y]);
   // the way in from the wider world: road tiles at the map edge, or else the road nearest to an edge
@@ -117,7 +122,7 @@ export default class Life{
   // ---- boats ----
   for(const b of this.boats){b.f+=dt*b.spd;while(b.f>=1){b.f-=1;b.k+=b.dir;if(b.k<=0||b.k>=b.lane.length-1){b.dir*=-1;b.k=Math.max(0,Math.min(b.lane.length-1,b.k))}}
    const a=b.lane[b.k],n=b.lane[Math.max(0,Math.min(b.lane.length-1,b.k+b.dir))];const x=(a[0]+(n[0]-a[0])*b.f)*T+16,y=(a[1]+(n[1]-a[1])*b.f)*T+20+Math.sin(time/500+b.k)*1.2;
-   b.img.setPosition(Math.round(x),Math.round(y)).setDepth(y-10).setTexture('l_sampan'+(Math.floor(time/600)%2)).setFlipX(b.canal?false:b.dir<0);if(b.canal)b.img.setAngle(90*b.dir)}
+   b.img.setPosition(Math.round(x),Math.round(y)).setDepth(y-10).setTexture((b.canal?'l_wupengv':'l_wupeng')+(Math.floor(time/600)%2)).setFlipX(b.canal?false:b.dir<0).setFlipY(b.canal&&b.dir<0)}
   // ---- chimney smoke ----
   this.smokeT-=dt;if(this.smokeT<=0){this.smokeT=.35;const hs=blds().filter(b=>(b.k=='house'&&b.p>0&&b.l<=2)||(b.working&&['kiln','brew','teawk','saltw'].includes(b.k)));if(hs.length){const h=rnd(hs);const x=h.x*T+(h.k=='house'?28:16),y=h.y*T-6;
    const p=sc.add.image(x,y,'l_smoke').setDepth(9e5-5).setAlpha(.7).setScale(.6);sc.tweens.add({targets:p,y:y-30,x:x+8+Math.random()*6,alpha:0,scale:1.6,duration:2600,onComplete:()=>p.destroy()})}}
@@ -141,5 +146,5 @@ export default class Life{
     w.clap-=dt;if(w.clap<=0){w.clap=7;const t=sc.add.text(w.x,w.y-46,'tok tok!',{fontFamily:'Nunito',fontSize:'10px',fontStyle:'bold',color:'#ffe8b0',stroke:'#2a1a10',strokeThickness:3}).setOrigin(.5,1).setDepth(9e5).setResolution(2);sc.tweens.add({targets:t,y:t.y-14,alpha:0,duration:1400,onComplete:()=>t.destroy()});
      if(sc.cameras.main.worldView.contains(w.x,w.y)&&SFX.clap)SFX.clap()}}}
   else if(this.watch){this.watch.img.destroy();this.watch.lamp.destroy();this.watch=null}}
- destroy(){if(this.watch){this.watch.img.destroy();this.watch.lamp.destroy();this.watch=null}for(const f of this.folk)if(f.umb)f.umb.destroy();for(const f of this.folk){f.img.destroy();if(f.bub)f.bub.destroy()}for(const e of this.extra)e.img.destroy();for(const b of this.boats)b.img.destroy();for(const o of this.birds){o.b.destroy();o.sh.destroy()}this.folk=[];this.extra=[];this.boats=[];this.birds=[]}
+ destroy(){(this.moored||[]).forEach(m=>m.destroy());this.moored=[];if(this.watch){this.watch.img.destroy();this.watch.lamp.destroy();this.watch=null}for(const f of this.folk)if(f.umb)f.umb.destroy();for(const f of this.folk){f.img.destroy();if(f.bub)f.bub.destroy()}for(const e of this.extra)e.img.destroy();for(const b of this.boats)b.img.destroy();for(const o of this.birds){o.b.destroy();o.sh.destroy()}this.folk=[];this.extra=[];this.boats=[];this.birds=[]}
 }

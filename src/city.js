@@ -43,15 +43,16 @@ export function genCity(id){const P=CITIES[id];const keep={town:S.town,people:S.
 // v0.95: frontier towns and the cities of the Xia, Liao and Jin can be walked into
 for(const id of['lanzhou','xining','yanan','daizhou','xiongzhou'])CITIES[id]={plan:'frontier',north:1,land:{a:'pasture',b:id=='xining'||id=='lanzhou'?'river':'mountain',inland:1},size:1,spec:['garrison','ranch','market','escort','temple']};
 for(const e of ECITIES)CITIES[e.id]={plan:e.str>380?'grid':'frontier',gap:6,north:1,foreign:e.st=='xia'?'xia':'north',land:{a:'pasture',b:e.st=='xia'?'mountain':'river',inland:1},size:e.str>380?2:1,spec:['garrison','ranch','ranch','market','temple',e.salt?'saltw':'escort']};
-export const CITY_V=4;
+export const CITY_V=5;
 const LANDJOBS={fertile:['mulberry','paddy'],river:['fishery','clay'],forest:['woodcut','hunter','saw'],mountain:['quarry','mine'],pasture:['ranch','ranch']};
 function build(P){const id=S.town.city0;const[x0,y0,x1,y1]=P.plan=='river'?[8,10,42,19]:P.plan=='frontier'?[12,5,40,23]:P.plan=='port'?[11,5,39,20]:(BOX[P.size]||BOX[1]);const cx=26,cy=14;
  const h=[...(id||'x')].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7)>>>0;const rr=(n)=>((h>>>(n%24))+n*2654435761>>>0)%1000/1000;
- const road=(a,b,c,d)=>{for(let y=b;y<=d;y++)for(let x=a;x<=c;x++){const t=at(x,y);if(!t||t.t=='S'||t.bi>=0)continue;if(t.t=='C'||t.t=='R'){t.bridge=1}if(t.t=='F'||t.t=='H'||t.t=='K'){t.t='G'}t.road=1}};
+ const road=(a,b,c,d)=>{for(let y=b;y<=d;y++)for(let x=a;x<=c;x++){const t=at(x,y);if(!t||t.t=='S'||t.bi>=0)continue;if(t.t=='C'||t.t=='R'){t.stoneBr=1}if(t.t=='F'||t.t=='H'||t.t=='K'){t.t='G'}t.road=1}};
  const dig=(a,b,c,d)=>{for(let y=b;y<=d;y++)for(let x=a;x<=c;x++){const t=at(x,y);if(!t||t.bi>=0||t.t=='S')continue;t.road=0;t.t='C';t.wild=0}};
  const lake=(a,b,c,d)=>{for(let y=b;y<=d;y++)for(let x=a;x<=c;x++){const t=at(x,y);if(!t||t.bi>=0)continue;const ex=(x-(a+c)/2)/((c-a)/2+.5),ey=(y-(b+d)/2)/((d-b)/2+.5);if(ex*ex+ey*ey<=1){t.t='R';t.road=0}}};
  for(let y=0;y<H;y++)for(let x=0;x<W;x++)at(x,y).wild=0;
- const put=(k,x,y)=>{const e=why(k,x,y);if(e&&!e.startsWith('Needs'))return null;S.coin=1e6;return add(k,x,y,true)};
+ // v1.04: 'Needs dry ground' used to slip through, so homes were built over the canals
+ const put=(k,x,y)=>{const e=why(k,x,y);if(e&&!/^Needs (\d+ people|1 stone)/.test(e))return null;S.coin=1e6;return add(k,x,y,true)};
  const near=(k,px,py,rad=6)=>{for(let r=0;r<=rad;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!=r)continue;const b=put(k,px+dx,py+dy);if(b)return b}return null};
  // ---- the street plan, by the kind of city ----
  const homesAt=[];// rectangles where houses may go, with a density step

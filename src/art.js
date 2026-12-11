@@ -22,7 +22,7 @@ const GP=[{b:'#7dbb55',d:'#67a344',l:'#9cd26c',t:'#4e8a35',f:['#f6e46a','#f7a8c0
 const NPAL=[{b:'#c2b46a',d:'#a8984f',l:'#dacb84',t:'#8a7a3e'},{b:'#bfae5e',d:'#a39248',l:'#d6c678',t:'#857536'},{b:'#c9a95a',d:'#ae8e44',l:'#e0c272',t:'#8a6a30'},{b:'#e4e8e2',d:'#cdd3cc',l:'#f8faf8',t:'#9a9a88'}];
 const LEAF=[{d:'#3d8a45',m:'#5aa856',l:'#86c96a',h:'#b6e48a'},{d:'#2c7038',m:'#3f8c46',l:'#62ad58',h:'#8ccc70'},{d:'#a8501f',m:'#d0782e',l:'#eaa244',h:'#f8d070'},null];
 const PINE=[{d:'#2a5e3a',m:'#3a7a48',l:'#5a9a5a'},{d:'#255436',m:'#356e42',l:'#4f8c52'},{d:'#2a5636',m:'#3a6e44',l:'#58885a'},{d:'#2a5038',m:'#3a6646',l:'#ffffff'}];
-const ROOF={grey:{b:'#5d6873',d:'#3a424b',l:'#8592a0'},dark:{b:'#47515b',d:'#2a3036',l:'#66737f'},green:{b:'#3e7d64',d:'#285444',l:'#62a388'},gold:{b:'#d9a832',d:'#a07418',l:'#f4d26a'},brown:{b:'#6e5644',d:'#4a382c',l:'#8f7560'},thatch:{b:'#c9973f',d:'#9a7028',l:'#e2b65e'}};
+const ROOF={grey:{b:'#4d545d',d:'#2c3137',l:'#737d88'},dark:{b:'#40474f',d:'#24292e',l:'#5e6872'},green:{b:'#3e7d64',d:'#285444',l:'#62a388'},gold:{b:'#d9a832',d:'#a07418',l:'#f4d26a'},brown:{b:'#6e5644',d:'#4a382c',l:'#8f7560'},thatch:{b:'#c9973f',d:'#9a7028',l:'#e2b65e'}};
 
 // building kit: walls, roofs, windows, people
 function kit({r,p,el,ci}){return{
@@ -187,6 +187,23 @@ const IDRAW={
  barge:({r,p})=>{r(0,6,12,3,'#8a5a32');r(1,9,10,1,'#5a3a22');r(0,6,12,1,'#b5844f');r(3,3,5,3,'#d8c38a');r(3,3,5,1,'#a5703f');r(9,1,1,5,'#5a3a22');p(1,5,'#8a5a32');p(11,5,'#8a5a32')},
  cart:({r,p})=>{r(1,4,9,3,'#a5703f');r(1,4,9,1,'#c8a070');r(2,2,3,2,'#d8c8a0');r(6,2,3,2,'#c9a46a');r(9,5,3,1,'#6b4430');for(const[x,c]of[[3,'#4a2f22']]){r(x-1,7,4,4,c);p(x,8,'#a5703f');p(x+1,9,'#a5703f')}r(0,6,1,1,'#6b4430')},
  horse:({r,p})=>{r(2,5,7,3,'#8a5a32');r(2,5,7,1,'#a87040');r(8,2,2,4,'#8a5a32');r(9,2,2,2,'#6b4430');p(10,1,'#6b4430');r(2,8,1,3,'#4a2f22');r(4,8,1,3,'#4a2f22');r(6,8,1,3,'#4a2f22');r(8,8,1,3,'#4a2f22');r(1,5,1,3,'#2a1a10');r(8,2,1,4,'#2a1a10')}};
+// v1.04 cargo look (Alvin's resource sheet): rope-bound log bundles, tied hemp rice sacks, woven tea baskets,
+// blue-and-white porcelain, red-sealed wine jars, rolled silk bolts, boat-shaped silver ingots, stacked gold bars.
+Object.assign(IDRAW,{
+ logs:({r,p,el})=>{for(const[x,y]of[[0,6],[5,6],[2,2],[7,2]]){r(x+1,y,5,4,'#7a4a28');r(x+1,y,5,1,'#a5703f');el(x+1,y+2,1,2,'#d8b080');p(x+1,y+2,'#b08050');p(x,y+2,'#e0c090')}r(4,1,1,10,'#c8a860');r(9,1,1,10,'#c8a860');p(4,1,'#e8d090')},
+ planks:({r,p})=>{for(let k=0;k<4;k++){const y=8-k*2,o=k%2;r(o,y,11,2,k%2?'#c89a5a':'#d8aa68');r(o,y,11,1,k%2?'#e0b878':'#f0c888');p(o,y+1,'#8a6438');p(o+10,y+1,'#9a7040')}r(3,2,1,9,'#6b4430');r(8,2,1,9,'#6b4430')},
+ stone:({r,p})=>{const b=(x,y,w,h)=>{r(x,y,w,h,'#a8a69e');r(x,y,w,1,'#d6d4cc');r(x+w-1,y,1,h,'#7e7c74');r(x,y+h-1,w,1,'#6e6c66')};b(0,6,6,5);b(6,6,6,5);b(3,2,6,5)},
+ tiles:({r,p})=>{for(let k=0;k<4;k++){const y=8-k*2;r(1,y,10,2,'#b8584a');r(1,y,10,1,'#d8806a');for(let x=2;x<11;x+=3)p(x,y+1,'#7a3428')}r(1,2,10,1,'#e89a80')},
+ rice:({r,p})=>{r(2,4,8,7,'#c8b088');r(1,6,10,4,'#c8b088');r(2,4,8,1,'#e0cca4');r(3,5,2,4,'#dcc49c');r(9,6,1,4,'#a08860');r(4,2,4,2,'#f4f0e4');p(5,1,'#ffffff');p(6,1,'#ece6d6');r(3,4,6,1,'#8a6a40');p(6,3,'#8a6a40');r(2,10,8,1,'#8a7450');p(5,7,'#a08860');p(7,8,'#a08860')},
+ tea:({r,p})=>{r(1,6,10,5,'#b08a50');r(1,6,10,1,'#d4b070');for(let x=1;x<11;x+=2){p(x,8,'#8a6a38');p(x+1,9,'#8a6a38')}r(2,10,8,1,'#7a5a30');for(const[x,y]of[[2,4],[4,3],[6,4],[8,3],[3,5],[7,5],[5,5]]){r(x,y,2,2,'#3f7a3a');p(x,y,'#7ab45a')}p(9,2,'#5a9a4a');p(10,3,'#5a9a4a')},
+ silk:({r,p})=>{const roll=(x,y,c,l,d)=>{r(x,y,9,3,c);r(x,y,9,1,l);r(x,y+2,9,1,d);p(x,y+1,l);p(x+9,y+1,d);p(x+9,y,d)};roll(1,7,'#b02840','#e8607a','#7a1a2c');roll(2,4,'#2f7a52','#62b080','#1e5236');roll(1,1,'#3b4f90','#6a80c8','#26346a');p(5,8,'#e0a63a');p(6,5,'#e0a63a');p(5,2,'#e0a63a')},
+ porcelain:({r,p})=>{r(5,0,2,1,'#f4f6f2');r(4,1,4,1,'#e4ece8');r(5,2,2,1,'#f4f6f2');r(3,3,6,6,'#f4f6f2');r(2,4,8,4,'#f4f6f2');r(4,9,4,1,'#e4ece8');r(4,10,4,1,'#b8c4c0');r(8,4,2,4,'#c8d4d0');r(4,5,4,1,'#2f4a9a');p(3,6,'#2f4a9a');p(8,6,'#2f4a9a');p(5,7,'#4a68b8');p(6,4,'#4a68b8');r(4,8,4,1,'#2f4a9a');p(4,3,'#ffffff');p(3,4,'#ffffff')},
+ wine:({r,p,el})=>{el(6,7,4,4,'#7a4a2c');el(5,6,2,2,'#a06a40');r(3,1,6,2,'#c8302a');r(2,2,8,1,'#a82420');p(3,3,'#c8302a');p(8,3,'#c8302a');r(4,3,4,1,'#c8a860');r(3,6,6,2,'#f0e6c8');r(5,6,2,2,'#c8302a');p(9,8,'#4a2f22');p(4,9,'#5a3420')},
+ gold:({r,p})=>{const bar=(x,y)=>{r(x,y,5,3,'#c8961c');r(x+1,y-1,4,1,'#f4d050');r(x,y,5,1,'#f0c840');p(x+1,y,'#fff4b0');r(x,y+2,5,1,'#8a6410')};bar(0,8);bar(6,8);bar(3,5);bar(3,2)},
+ silver:({r,p})=>{const ing=(x,y)=>{r(x,y+2,6,2,'#a8acb4');r(x-1,y+1,2,2,'#c8ccd4');r(x+5,y+1,2,2,'#c8ccd4');r(x+2,y,2,2,'#dfe2e8');p(x+2,y,'#ffffff');p(x-1,y+1,'#ffffff');r(x,y+3,6,1,'#7a7e88')};ing(2,6);ing(5,2)},
+ salt:({r,p})=>{r(2,4,8,7,'#c8b088');r(1,6,10,4,'#c8b088');r(2,4,8,1,'#e0cca4');r(3,2,6,2,'#ffffff');p(4,1,'#f0f0ec');p(7,1,'#f0f0ec');r(3,4,6,1,'#8a6a40');r(2,10,8,1,'#8a7450');r(4,6,4,3,'#e8e4d8');p(5,7,'#ffffff')},
+ cocoon:({r,p,el})=>{for(const[x,c,l]of[[3,'#e8d070','#fff0a0'],[8,'#f0ece0','#ffffff']]){el(x,6,2,4,c);for(let y=3;y<10;y+=2)p(x-1,y,l);p(x+1,4,l);p(x,10,c)}r(2,5,8,1,'#c8a040')},
+ fish:({r,p})=>{r(1,8,10,3,'#a8824c');r(1,8,10,1,'#c8a060');for(const y of[4,6]){r(2,y,7,2,'#7a98a8');r(2,y,7,1,'#c8dce4');r(9,y-1,2,1,'#7a98a8');r(9,y+2,2,1,'#7a98a8');p(3,y,'#1a1a1a')}}});
 for(const k in IDRAW)ITEM[k]=mk(12,12,IDRAW[k],1);
 
 // walkers: little townsfolk, porters with shoulder poles, soldiers

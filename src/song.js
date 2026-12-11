@@ -5,7 +5,8 @@
 // straight-bar lattice windows (zhiling chuang), hip-and-gable (xieshan) roofs on important halls.
 import {mk,BLD,BIG,ROOFGEN} from './art.js';
 
-const C={tile:'#59636e',tileD:'#363d45',tileL:'#8a96a3',tileH:'#a9b5c1',ridge:'#2c3238',wall:'#efe7d4',wallS:'#d6cbb2',wood:'#6b4430',woodD:'#4a2f22',woodL:'#8e6040',red:'#a8352a',redD:'#7a2520',redL:'#c8503e',stone:'#a8a294',stoneL:'#c8c2b4',stoneD:'#7f7a6e',gold:'#e0a63a',paper:'#f4ecd0',reed:'#c9a860',reedD:'#a08040',reedL:'#e2c682',thatch:'#c9973f',thatchD:'#94681f',thatchL:'#e6bb62'};
+// v1.04 canal-town palette: charcoal tiles, lime-washed walls, dark lacquered timber
+const C={tile:'#4b525b',tileD:'#2b3036',tileL:'#717b86',tileH:'#8f9aa5',ridge:'#22262b',wall:'#f6f2e9',wallS:'#dbd4c4',wood:'#5e3a28',woodD:'#3e261b',woodL:'#87593b',red:'#a8352a',redD:'#7a2520',redL:'#c8503e',stone:'#a8a294',stoneL:'#c8c2b4',stoneD:'#7f7a6e',gold:'#e0a63a',paper:'#f4ecd0',reed:'#c9a860',reedD:'#a08040',reedL:'#e2c682',thatch:'#c9973f',thatchD:'#94681f',thatchL:'#e6bb62'};
 const mix=(a,b,t)=>{const A=parseInt(a.slice(1),16),B=parseInt(b.slice(1),16);const c=k=>Math.round(((A>>k)&255)*(1-t)+((B>>k)&255)*t);return'#'+((c(16)<<16)|(c(8)<<8)|c(0)).toString(16).padStart(6,'0')};
 
 // a Song tile roof seen from the front and above. type 'gable' (xuanshan, overhanging ends) or 'xieshan' (hip-and-gable).
@@ -44,7 +45,7 @@ function wall(d,x,y,w,h,o={}){const{r,p}=d;r(x,y,w,h,o.c||C.wall);r(x,y,w,2,mix(
  r(x-1,y+h-3,w+2,3,C.stone);r(x-1,y+h-3,w+2,1,C.stoneL);r(x-1,y+h-1,w+2,1,C.stoneD)}
 const zwin=(d,x,y,w,h)=>{const{r}=d;r(x,y,w,h,C.woodD);r(x+1,y+1,w-2,h-2,'#3a2a1c');for(let i=x+1;i<x+w-1;i+=2)r(i,y+1,1,h-2,C.woodL);r(x,y+h-1,w,1,C.wood)};// zhiling: straight vertical bars
 const door=(d,x,y,w,h,c=C.red)=>{const{r,p}=d;r(x,y,w,h,C.woodD);r(x+1,y+1,w-2,h-1,c);r(x+(w>>1),y+1,1,h-1,C.woodD);for(let yy=y+3;yy<y+h-2;yy+=3){p(x+2,yy,C.gold);p(x+w-3,yy,C.gold)}};
-const lant=(d,x,y)=>{const{r,p}=d;p(x+1,y-1,C.woodD);r(x,y,3,4,'#d8402a');r(x,y+1,3,1,'#f08a5a');p(x+1,y+4,C.gold)};
+const lant=(d,x,y)=>{const{r,p}=d;p(x+1,y-2,C.woodD);p(x+1,y-1,C.woodD);r(x,y,3,1,C.gold);r(x-1,y+1,5,4,'#d8352a');r(x,y+5,3,1,'#d8352a');r(x-1,y+2,1,2,'#a82a20');r(x+3,y+2,1,2,'#a82a20');p(x,y+2,'#f6a070');p(x+1,y+1,'#f08a5a');r(x,y+6,3,1,C.gold);p(x+1,y+7,'#c8402a');p(x+1,y+8,'#c8402a')};
 const shadow=(d,cx,cy,rx,ry)=>d.el(cx,cy,rx,ry,'rgba(0,0,0,.24)');
 const col=(d,x,y,h)=>{const{r}=d;r(x,y,2,h,C.red);r(x+1,y,1,h,C.redD);r(x-1,y+h-2,4,2,C.stone)};
 function dougong(d,x,y,w){const{r,p}=d;r(x,y,w,3,C.redD);for(let i=x+1;i<x+w-2;i+=5){r(i,y-1,3,2,'#3f6e5c');p(i+1,y-2,'#62a388');r(i+1,y+1,1,2,C.gold)}r(x,y+3,w,1,C.woodD)}

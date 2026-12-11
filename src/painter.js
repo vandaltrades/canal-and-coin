@@ -1,5 +1,5 @@
 // painter.js: paints the realm map in small chunks so travel never freezes, and keeps the painted canvas between visits.
-import {paint,sprinkle,K,vn} from './ground.js';
+import {paint,sprinkle,K,vn,setTownStyle} from './ground.js';
 import {RW,RH} from './data.js';
 import {rat,cleared,passable} from './realm.js';
 import {S} from './state.js';
@@ -25,7 +25,7 @@ export function realmStart(textures){if(!R.tex)R.tex=textures.exists('rground')?
 export const realmNearDone=near=>!R.queue.some(q=>Math.hypot(q[0]+2-near.x,q[1]+2-near.y)<=near.r);
 export function realmStep(ms,near){if(!R.queue.length||!R.tex)return false;const g=R.tex.getContext(),t0=performance.now(),s=R.season;let did=0;
  while(R.queue.length&&performance.now()-t0<ms){let i=0;if(near){i=R.queue.findIndex(q=>Math.hypot(q[0]+2-near.x,q[1]+2-near.y)<=near.r);if(i<0)break}did=1;const[x0,y0]=R.queue.splice(i,1)[0],x1=Math.min(RW,x0+4),y1=Math.min(RH,y0+4);
-  paint(g,RW,RH,T,rClass,s,x0,y0,x1,y1,wild,rHeight);sprinkle(g,RW,RH,T,rClass,s,x0,y0,x1,y1);
+  setTownStyle(0);paint(g,RW,RH,T,rClass,s,x0,y0,x1,y1,wild,rHeight);sprinkle(g,RW,RH,T,rClass,s,x0,y0,x1,y1);
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const c=rat(x,y);if(c.road&&isWater(c)){const h=passable(x-1,y)&&!isWater(rat(x-1,y));g.drawImage(h?SP.bridgeH:SP.bridgeV,x*T,y*T)}}R.dirty=1}
  if(!R.queue.length)R.key=R.want;return !!did}
 export function realmFlush(){if(R.dirty&&R.tex){R.tex.refresh();R.dirty=0}}
