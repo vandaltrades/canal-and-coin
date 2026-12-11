@@ -15,7 +15,7 @@ export function rHeight(px,py){if(!hd)heights();const fx=px/T-.5,fy=py/T-.5,x=Ma
  const a=v(x,y),b=v(x+1,y),c=v(x,y+1),d=v(x+1,y+1);return a+(b-a)*tx+(c-a)*ty+(a-b-c+d)*tx*ty+(vn(px,py,22,41)-.5)*1.1+(vn(px,py,7,43)-.5)*.3}
 const wild=(x,y)=>{const c=rat(x,y);return c&&c.t=='m'&&!cleared(c.reg)};
 
-// v1.12 perf (Alvin: realm lag): the map is painted into one offscreen canvas, but the GPU gets it as 512px tiles and only the
+// v1.13 perf (Alvin: realm lag): the map is painted into one offscreen canvas, but the GPU gets it as 512px tiles and only the
 // tiles a new chunk touched are re-sent. Before, every flush re-uploaded the whole 3200x2624 texture (60-100 ms hitches twice a second while walking).
 const TS=512,M=40;
 const R={cv:null,g:null,tiles:null,key:'',want:'',queue:[],dirty:new Set()};
