@@ -217,7 +217,7 @@ table.loss{border-collapse:collapse;margin:4px 0 8px;font-size:13px}table.loss t
 
 #top .chip.warn b{color:#ffd27a}#top .chip.food small{font-size:10px;margin-left:3px;opacity:.85}#top .chip.food.bad small{color:#ff9c84}#top .chip.food .gi img{width:14px;height:14px}
 .ownbox{border:2px solid #c9973f;background:#fff6e0;border-radius:6px;padding:4px 8px 6px;margin:6px 0}.ownbox h3{margin-top:2px}
-#btlcv{display:block;width:800px;max-width:100%;height:auto;image-rendering:pixelated;border:3px solid #5c2d12;border-radius:4px;margin:6px auto;background:#9cc4e4}
+#btlcv{display:block;width:840px;max-width:100%;height:auto;image-rendering:pixelated;border:3px solid #5c2d12;border-radius:4px;margin:6px auto;background:#9cc4e4}
 .btl-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 8px}
 .btl-bar span{flex:1;display:flex;align-items:center;gap:6px}.btl-bar span:last-child{justify-content:flex-end}
 .btl-hp{display:inline-block;width:110px;height:8px;background:#2a1a10;border-radius:2px;overflow:hidden}.btl-hp i{display:block;height:100%;transition:width .2s}
