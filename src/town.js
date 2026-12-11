@@ -13,6 +13,10 @@ export const at=(x,y)=>x>=0&&y>=0&&x<W&&y<H?S.town.t[y*W+x]:null;
 export const isW=t=>t&&(t.t=='R'||t.t=='C');
 export const bld=id=>S.town.bl[id];
 export const blds=()=>Object.values(S.town.bl);
+// v1.07 (Alvin): progression is earned at home. While you visit a city, S.town is that city; every rank, deed, goal and
+// marriage check runs against your own town through atHome().
+export function atHome(fn){if(!(S.visiting&&S.home&&S.home.town))return fn();const t=S.town,pp=S.people;S.town=S.home.town;S.people=S.home.people;try{return fn()}finally{S.town=t;S.people=pp}}
+export const homePop=()=>atHome(()=>pop());
 export const done=b=>!b.site;
 const sz=k=>B[k].sz||[1,1];
 

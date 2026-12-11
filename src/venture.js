@@ -60,7 +60,7 @@ const due=d=>d.due?` by the ${['1st','2nd','3rd','4th','5th','6th','7th','8th','
 export function orderLine(esc,short){const d=S.deal;if(!d||d.done)return'';const tw=TOWNS.find(t=>t.id==d.to);if(!tw)return'';const n=left(),g=GN[d.g].toLowerCase();
  const have=Math.min(n,S.cargo[d.g]||0),src=d.from?TOWNS.find(t=>t.id==d.from):null;
  return`<b>Order for ${esc(tw.n)}</b><p><b>${n}</b> of ${d.n} ${g} still to deliver${due(d)} (${d.sold||0} delivered). Bonus <b class="ok">${d.bonus} cash</b> when it is filled.`+
-  (have>=n?` You carry all ${n}.`:have?` You carry ${have}; ${n-have} more needed${src?`, cheap in ${esc(src.n)}`:''}.`:src?` Buy them in ${esc(src.n)}.`:'')+`</p>`+(short?'':`<button class="mini" data-opp="${tw.id}">Show the road to ${esc(tw.n)}</button>`)}
+  (have>=n?` You carry all ${n}.`:have?` You carry ${have}; ${n-have} more needed${src?`, cheap in ${esc(src.n)}`:''}.`:src?` Buy them in ${esc(src.n)}.`:'')+`</p>`+(short||S.visiting==d.to?'':`<button class="mini" data-opp="${tw.id}">Show the road to ${esc(tw.n)}</button>`)}
 function orderRow(esc){const d=S.deal;if(!d||d.done)return'';return`<div class="row"><span>Order still owed in ${esc((TOWNS.find(t=>t.id==d.to)||{}).n||'')}</span><span><b>${left()}</b> of ${d.n} ${GN[d.g].toLowerCase()}</span></div>`}
 // how many of a good a town's market will take beyond its usual appetite because of your order
 export const reserved=(tw,g)=>{const d=S.deal;return d&&!d.done&&d.to==tw.id&&d.g==g?left():0};

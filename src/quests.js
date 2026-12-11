@@ -2,7 +2,7 @@
 // notice-board tasks in other towns. Everything here is plain data in S so it saves with the game.
 import {S,log,bus} from './state.js';
 import {GN,TOWNS,B,BASE} from './data.js';
-import {total,takeGood,count,blds,pop,at,W,H,isW} from './town.js';
+import {total,takeGood,count,blds,pop,at,W,H,isW,atHome} from './town.js';
 
 // ---------- the hero's four virtues ----------
 export const STATS={valor:{n:'Valor',cn:'勇',d:'Each level adds 10% to your party strength.'},learning:{n:'Learning',cn:'學',d:'Each level lifts town mood a little every month.'},
@@ -48,7 +48,7 @@ export const ACH=[
 export const fame=()=>ACH.reduce((a,x)=>a+(S.ach&&S.ach[x[0]]?x[4]:0),0)+(S.qfame||0);
 export const TITLES=[[0,'Unknown newcomer'],[20,'Known in the county'],[60,'Talked of in the prefecture'],[120,'Famous in the circuit'],[220,'Renowned across the realm']];
 export const title=()=>{const f=fame();let t=TITLES[0][1];for(const[n,s]of TITLES)if(f>=n)t=s;return t};
-export function checkAch(){S.ach=S.ach||{};for(const[id,n,d,f,pts]of ACH){if(S.ach[id])continue;let ok=false;try{ok=f()}catch(e){}if(ok){S.ach[id]=S.y*12+S.m;log('Deed: '+n+'. '+d+'.');bus.emit('toast','Deed: '+n+' (+'+pts+' renown)')}}}
+export function checkAch(){S.ach=S.ach||{};for(const[id,n,d,f,pts]of ACH){if(S.ach[id])continue;let ok=false;try{ok=atHome(f)}catch(e){}if(ok){S.ach[id]=S.y*12+S.m;log('Deed: '+n+'. '+d+'.');bus.emit('toast','Deed: '+n+' (+'+pts+' renown)')}}}
 
 // ---------- errands from villagers ----------
 const R=s=>{let x=s|0;return()=>{x=(x*1103515245+12345)&0x7fffffff;return x/0x7fffffff}};

@@ -2,7 +2,7 @@
 // Each comes once, stays two months, and offers a choice. Some are real figures of 1120, some are types of the age.
 import {S,bus,log} from './state.js';
 import {fame,grow} from './quests.js';
-import {count,pop} from './town.js';
+import {count,pop,atHome} from './town.js';
 import {ranks} from './game.js';
 import * as HO from './hosting.js';
 
@@ -45,7 +45,7 @@ export const GUESTS=[
 
 export const visiting=()=>S.guest&&S.guest.until>=mi()?GUESTS.find(g=>g.id==S.guest.id):null;
 export function monthly(){if(S.guest&&S.guest.until<mi()){const g=GUESTS.find(x=>x.id==S.guest.id);if(g&&!S.guest.met)log(g.n+' left Qingshui without meeting you.');S.guest=null}
- if(S.guest)return;S.guests=S.guests||{};const pool=GUESTS.filter(g=>!S.guests[g.id]&&g.need());if(!pool.length||Math.random()>.18+fame()/500)return;
+ if(S.guest)return;S.guests=S.guests||{};const pool=GUESTS.filter(g=>!S.guests[g.id]&&atHome(g.need));if(!pool.length||Math.random()>.18+fame()/500)return;
  const g=pool[Math.floor(Math.random()*pool.length)];S.guests[g.id]=1;S.guest={id:g.id,until:mi()+2};log(`${g.n}, ${g.role.toLowerCase()}, has arrived in Qingshui.`);bus.emit('toast',`A famous guest: ${g.n} has come to Qingshui`);bus.emit('guest')}
 export function meetHTML(){const g=visiting();if(!g)return'';if(S.guest.met)return`<h2>${g.n} ${g.cn}</h2><p>${g.role}. You have already spoken. ${g.n} stays a little longer before moving on.</p><button class="btn red" data-close>Close</button>`;
  const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

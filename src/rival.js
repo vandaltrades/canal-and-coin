@@ -5,7 +5,7 @@ import * as FAM from './family.js';
 import {S,bus,log} from './state.js';
 import {TOWNS,GN,EXPORTS} from './data.js';
 import {fame} from './quests.js';
-import {pop} from './town.js';
+import {pop,homePop} from './town.js';
 import {ranks} from './game.js';
 import * as HH from './household.js';
 
@@ -16,7 +16,7 @@ export const stance=r=>r.allied?'Allied by marriage':r.ruined?'Ruined':r.hate>70
 
 // the marriage alliance asks a lot of the groom's side
 export const MARRY=[['Rank','Reach the third rank of your path',()=>S.rank>=2],['Renown','Renown of 60 or more',()=>fame()>=60],
- ['Wealth','5,000 cash for the betrothal gifts',()=>S.coin>=5000],['Household','A town of 120 people or more',()=>pop()>=120],['Goodwill','The Shen must not hate you (hostility under 40)',()=>rival().hate<40]];
+ ['Wealth','5,000 cash for the betrothal gifts',()=>S.coin>=5000],['Household','A home town of 120 people or more',()=>homePop()>=120],['Goodwill','The Shen must not hate you (hostility under 40)',()=>rival().hate<40]];
 export const canMarry=()=>MARRY.every(m=>m[2]());
 
 export function monthly(){const r=rival();if(r.ruined||r.allied){if(r.allied){const share=Math.round(r.wealth*.01);S.coin+=share;S.inf+=1}return}
