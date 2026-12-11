@@ -93,7 +93,7 @@ export function tex(add){
 export const HOLD={bandit:[0xc2412d,'Held by bandits'],beast:[0xd08a2a,'Wild beasts roam it'],own:[0x3f9a4a,'Yours'],free:[0x4a8ac8,'Unclaimed: yours to claim']};
 export const holder=s=>s.own?'own':s.occ?(s.occ.k=='bandit'||s.occ.k=='jin'?'bandit':'beast'):'free';
 const SHORT={copper:'Copper',iron:'Iron',salt:'Salt',herbs:'Herbs',horses:'Horses',jade:'Jade',silver:'Silver',gold:'Gold'};
-// v1.13 perf: the round badge is baked once per colour (a live Graphics was re-triangulated every frame for every site)
+// v1.14 perf: the round badge is baked once per colour (a live Graphics was re-triangulated every frame for every site)
 function badge(sc,col){const k='og_'+col.toString(16);if(sc.textures.exists(k))return k;const g=sc.make.graphics({x:0,y:0},false);g.fillStyle(0x000000,.35).fillEllipse(21,36,34,10);g.fillStyle(col,1).fillCircle(21,22,17);g.fillStyle(0xf6ecd0,1).fillCircle(21,22,12);g.lineStyle(2,0x2a1a10,1).strokeCircle(21,22,17);g.generateTexture(k,42,44);g.destroy();return k}
 export function draw(sc,T,over){for(const s of sites()){const y=(s.y+1)*T,x=s.x*T+16;const h=HOLD[holder(s)];
  const g=sc.add.image(x,y,badge(sc,h[0])).setOrigin(21/42,38/44).setDepth(4e5+y);over['og'+s.id]=g;

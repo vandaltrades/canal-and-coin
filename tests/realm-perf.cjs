@@ -1,4 +1,4 @@
-// v1.13: walk the realm toward Kaifeng and report frame times, long tasks and where the time goes (map tile uploads should be small)
+// v1.14: walk the realm toward Kaifeng and report frame times, long tasks and where the time goes (map tile uploads should be small)
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1400,height:900}});const errs=[];p.on('pageerror',e=>errs.push(e.stack.slice(0,300)));
 const U='http://localhost:4173/';
