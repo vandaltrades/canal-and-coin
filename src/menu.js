@@ -1,5 +1,5 @@
 // menu.js: title screen with an ink-wash landscape, animated hero cards, icon chips and a sorted build tray.
-import {slotMeta,SLOTS} from './state.js';
+import {slotMeta,SLOTS,slotPrevMeta,backupMeta} from './state.js';
 import {PEOPLE} from './chars.js';
 import {vn} from './ground.js';
 import {PATHS} from './data.js';
@@ -40,11 +40,15 @@ const PERKS={wen:['Round-collar robe and winged futou of the civil service','Cli
 const PN={wen:'Scholar',wu:'Soldier',fu:'Merchant'};
 export function slotsHTML(inGame){let h='<div class="slots">';for(let i=1;i<=SLOTS;i++){const m=slotMeta(i);
  h+=`<div class="slot"><b>Slot ${i}</b><span>${m?`${PN[m.path]||''}, ${m.when}, ${Number(m.coin).toLocaleString()} cash<small>saved ${new Date(m.saved).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}</small>`:'<em>Empty</em>'}</span>`+
-  (inGame?`<button class="btn" data-saveslot="${i}">${m?'Overwrite':'Save here'}</button>`:'')+(m?`<button class="btn red" data-loadslot="${i}">Load</button>`:'')+'</div>'}return h+'</div>'}
+  (inGame?`<button class="btn" data-saveslot="${i}">${m?'Overwrite':'Save here'}</button>`:'')+(m?`<button class="btn red" data-loadslot="${i}">Load</button>`:'')+(slotPrevMeta(i)?`<button class="mini" data-undoslot="${i}" title="Put back the save this slot held before it was last overwritten">Undo overwrite</button>`:'')+'</div>'}return h+'</div>'+fileHTML(inGame)}
+// v1.07: save files and the rolling backup
+export const ago=t=>{if(!t)return'not yet';const s=Math.round((Date.now()-t)/1000);return s<10?'just now':s<60?s+' seconds ago':s<3600?Math.round(s/60)+' min ago':new Date(t).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})};
+export function fileHTML(inGame){const b=backupMeta();return`<div class="slots files"><div class="slot"><b>Save file</b><span>Keep a copy of your game on your computer, or load one back.<small>Loading a file keeps your current game as the backup.</small></span>${inGame?'<button class="btn" data-export>Download save</button>':''}<button class="btn" data-import>Load from file</button><input type="file" id="importFile" accept=".json,application/json" style="display:none"></div>`+
+ (b?`<div class="slot"><b>Backup</b><span>${PN[b.path]||''}, ${['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'][b.m]||''} ${b.y}, ${Number(b.coin).toLocaleString()} cash<small>autosave from ${ago(b.saved)}</small></span><button class="btn" data-restorebak>Restore backup</button></div>`:'')+'</div>'}
 export function titleHTML(save){return`<div class="title"><canvas id="ttl"></canvas><div class="tt-ver">Version ${__VERSION__}</div><div class="tt-in">
  <h1>Canal and Coin<span>運河與錢</span></h1><p class="tt-sub">1120, the Xuanhe years. Emperor Huizong rules from Kaifeng. Beyond the Liao frontier the Jurchen Jin are rising. You arrive in Qingshui, a river town by the sea. Choose who you are. Every path can end on the Dragon Throne.</p>
  ${save?`<div class="tt-save"><span>Welcome back, ${save.path=='wen'?'scholar':save.path=='wu'?'commander':'merchant'}. It is ${save.y}.</span><button class="btn red" data-continue>Continue</button></div>`:''}
- ${[1,2,3].some(i=>slotMeta(i))?`<details class="tt-load"><summary>Load a saved game</summary>${slotsHTML(false)}</details>`:''}
+ <details class="tt-load"><summary>Load a saved game</summary>${slotsHTML(false)}</details>
  <div class="pick">${Object.entries(PATHS).map(([k,v])=>`<button class="pc" data-path="${k}"><div class="pc-art"><img data-anim="hero_${k}" alt=""></div><b>${v.n}<em>${CN[k]}</em></b><span>${v.p}</span><ul>${PERKS[k].map(t=>`<li>${t}</li>`).join('')}</ul><small>${v.bonus}</small></button>`).join('')}</div></div></div>`}
 // cycle the walk frames on the hero cards
 let animT=null;const urls={};
