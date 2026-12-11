@@ -1,7 +1,7 @@
 // quests.js: the hero's growth (four virtues), deeds (achievements), errands from villagers and
 // notice-board tasks in other towns. Everything here is plain data in S so it saves with the game.
 import {S,log,bus} from './state.js';
-import {GN,TOWNS,B,BASE} from './data.js';
+import {GN,TOWNS,B,BASE,qty} from './data.js';
 import {total,takeGood,count,blds,pop,at,W,H,isW,atHome} from './town.js';
 
 // ---------- the hero's four virtues ----------
@@ -70,7 +70,7 @@ export function offerFor(p){if(!p||!p.home||p.hired)return null;if(questOf(p)||a
  // fetch: something the town can make now
  const can=['logs','stone','clay','rice','planks','tiles','fish','game','stock','tea','salt','wine'].filter(x=>S.made[x]||x=='logs'||x=='rice');const gd=pick(g,can);const n=gd=='logs'||gd=='stone'||gd=='rice'?6+Math.floor(g()*6):3+Math.floor(g()*3);
  const why={logs:'Our roof beam cracked in the rain.',stone:'I want to pave the yard before my daughter marries.',clay:'I make toys and stoves from clay.',rice:'My cousins came from the flooded villages. So many mouths!',planks:'A new bed for the baby.',tiles:'The thatch leaks on my old father.',fish:'A feast for my mother\'s sixtieth birthday!',game:'A feast for the village elders.',stock:'Our ox died. We cannot plough.',tea:'Guests are coming from the city.',salt:'For pickling vegetables before winter.',wine:'For my son\'s wedding.'}[gd];
- const tw=S.visiting&&TOWNS.find(t=>t.id==S.visiting);return{kind:'fetch',g:gd,n,giver:p.id,gname:p.name,text:why+(tw?` Could you bring me ${n} ${GN[gd].toLowerCase()} in your carts?`:` Could the yamen spare ${n} ${GN[gd].toLowerCase()}?`),ask:tw?`Bring ${n} ${GN[gd].toLowerCase()} in your carts to ${p.name} in ${tw.n}.`:`Bring ${n} ${GN[gd].toLowerCase()} from your stores.`,rw:{coin:Math.round(n*4*mood),stat:pick(g,['charm','acumen']),xp:6,mood:15}}}
+ const tw=S.visiting&&TOWNS.find(t=>t.id==S.visiting);return{kind:'fetch',g:gd,n,giver:p.id,gname:p.name,text:why+(tw?` Could you bring me ${qty(n,gd)} in your carts?`:` Could the yamen spare ${qty(n,gd)}?`),ask:tw?`Bring ${qty(n,gd)} in your carts to ${p.name} in ${tw.n}.`:`Bring ${qty(n,gd)} from your stores.`,rw:{coin:Math.round(n*4*mood),stat:pick(g,['charm','acumen']),xp:6,mood:15}}}
 export function accept(q){q.id=(S.qid=(S.qid||0)+1);if(S.visiting&&q.giver!=null&&!String(q.giver).startsWith('t_'))q.city=S.visiting;q.start=S.y*12+S.m;if(q.kind=='build')q.base=count(q.k);active().push(q);S.qlast=S.qlast||{};S.qlast[q.giver]=season();log('Errand taken: '+q.ask);bus.emit('quests')}
 export function ready(q){if(q.kind=='fetch')return q.city?(S.cargo[q.g]||0)>=q.n:total(q.g)>=q.n;if(q.kind=='build')return count(q.k)>q.base;if(q.kind=='find')return!!q.found;if(q.kind=='letter'||q.kind=='parcel')return!!q.delivered;if(q.kind=='supply')return(S.cargo[q.g]||0)>=q.n;if(q.kind=='bandit')return S.wins>q.base;return false}
 function reward(q,p){const r=q.rw||{};const ch=1+lv('charm')*.1;if(r.coin){S.coin+=r.coin}if(r.stat)grow(r.stat,r.xp||5);if(p&&r.mood)p.mood=Math.min(100,(p.mood||50)+Math.round(r.mood*ch));
@@ -87,7 +87,7 @@ export function questTick(tx,ty){for(const q of active())if(q.kind=='find'&&!q.f
 // ---------- notice boards in other towns ----------
 export function boardFor(tw){if(!tw||tw.home||tw.jin)return null;S.qboard=S.qboard||{};const key=tw.id+':'+season();if(S.qboard[key])return null;if(active().some(q=>q.from==tw.id))return null;
  const g=R(tw.x*977+tw.y*131+season()*7);const k=pick(g,['supply','supply','parcel','bandit']);
- if(k=='supply'){const gd=pick(g,(tw.dem&&tw.dem.length?tw.dem:['rice']));const n=5*(1+Math.floor(g()*3));return{kind:'supply',g:gd,n,from:tw.id,giver:'t_'+tw.id,gname:'the magistrate of '+tw.n,text:`The magistrate of ${tw.n} posts a notice: the town is short of ${GN[gd].toLowerCase()}.`,ask:`Bring ${n} ${GN[gd].toLowerCase()} to ${tw.n} in your carts.`,rw:{coin:n*Math.round(BASE[gd]*(1.3+g()*.3)),stat:'acumen',xp:12,rep:{merch:3},fame:3}}}
+ if(k=='supply'){const gd=pick(g,(tw.dem&&tw.dem.length?tw.dem:['rice']));const n=5*(1+Math.floor(g()*3));return{kind:'supply',g:gd,n,from:tw.id,giver:'t_'+tw.id,gname:'the magistrate of '+tw.n,text:`The magistrate of ${tw.n} posts a notice: the town is short of ${GN[gd].toLowerCase()}.`,ask:`Bring ${qty(n,gd)} to ${tw.n} in your carts.`,rw:{coin:n*Math.round(BASE[gd]*(1.3+g()*.3)),stat:'acumen',xp:12,rep:{merch:3},fame:3}}}
  if(k=='parcel'){const opts=TOWNS.filter(t=>!t.home&&!t.jin&&t.id!=tw.id);const to=pick(g,opts);return{kind:'parcel',town:to.id,from:tw.id,giver:'t_'+tw.id,gname:'a silk dealer of '+tw.n,text:`A silk dealer needs a sealed parcel carried safely to ${to.n}.`,ask:`Carry a sealed parcel from ${tw.n} to ${to.n}.`,rw:{coin:90+Math.round(g()*60),stat:'charm',xp:12,rep:{merch:2},fame:3}}}
  return{kind:'bandit',from:tw.id,giver:'t_'+tw.id,gname:'the militia of '+tw.n,text:`Bandits have been robbing carts on the roads near ${tw.n}. A reward is posted.`,ask:`Defeat a bandit band on the roads, then report to ${tw.n}.`,rw:{coin:150,stat:'valor',xp:15,rep:{people:3},fame:4}}}
 export function takeBoard(tw,q){S.qboard=S.qboard||{};S.qboard[tw.id+':'+season()]=1;q.base=S.wins;accept(q)}
@@ -95,7 +95,7 @@ export function takeBoard(tw,q){S.qboard=S.qboard||{};S.qboard[tw.id+':'+season(
 export function here(tw){return active().filter(q=>((q.kind=='letter'||q.kind=='parcel')&&q.town==tw.id&&!q.delivered)||((q.kind=='supply'||q.kind=='bandit')&&q.from==tw.id))}
 export function finishHere(q,tw){if(q.kind=='letter'){q.delivered=1;log('You delivered the letter in '+tw.n+'. Tell '+q.gname+' when you are home.');bus.emit('quests');return'The shopkeeper reads the letter and weeps with joy.'}
  if(q.kind=='parcel'){q.delivered=1;S.qaway=(S.qaway||0)+1;reward(q,null);return'The parcel is handed over, seal unbroken. You are paid on the spot.'}
- if(!ready(q))return q.kind=='supply'?`You need ${q.n} ${GN[q.g].toLowerCase()} in your carts.`:'You have not beaten a bandit band since you took this task.';
+ if(!ready(q))return q.kind=='supply'?`You need ${qty(q.n,q.g)} in your carts.`:'You have not beaten a bandit band since you took this task.';
  if(q.kind=='supply')S.cargo[q.g]-=q.n;S.qaway=(S.qaway||0)+1;reward(q,null);return q.kind=='supply'?'The magistrate thanks you and pays above market price.':'The militia captain pays the bounty and toasts your name.'}
 
 // ---------- art: the glint of a lost thing ----------

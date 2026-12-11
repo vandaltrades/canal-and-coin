@@ -2,7 +2,7 @@
 // horses: they buy whatever you export and, through the Tea and Horse Agency, swap horses for tea bricks.
 // Also: the day and night clock, the night market, and jiaozi paper money backed by your cash reserve.
 import {S,log,bus} from './state.js';
-import {BASE,EXPORTS,GN} from './data.js';
+import {BASE,EXPORTS,GN,qty} from './data.js';
 import {total,takeGood,addGood,count,blds,done,at,door,roadPath,W,H,pop,spareFood} from './town.js';
 import {PEOPLE,LIFE,chibi,face} from './chars.js';
 import {T} from './art.js';
@@ -40,7 +40,7 @@ export function caravanMonthly(rep){if(pop()<20||!(count('market')||count('wareh
  const tea=total('tea');const nh=Math.min(1,Math.floor(Math.max(0,tea-(S.keep||0))/4));if(nh>0&&takeGood('tea',nh*4)){addGood('horse',nh);deal.horses=nh;deal.tea=nh*4}
  for(const g of EXPORTS){if(!S.exp[g]||g=='horse')continue;const n=Math.min(6,total(g)-(S.keep||0),spareFood(g));if(n<=0)continue;if(!takeGood(g,n,false,'Sold by caravan'))continue;const pr=Math.round(S.price[g]*.9*fu*nb*(1+(S.rep.merch-50)/250)*n);deal.sold[g]=n;deal.cash+=pr;S.price[g]=Math.max(BASE[g]*.5,S.price[g]-BASE[g]*n*.008)}
  if(rep)rep.trade+=deal.cash;S.traded=(S.traded||0)+deal.cash;
- const parts=[];if(deal.horses)parts.push(`swapped ${deal.tea} tea bricks for ${deal.horses} horses`);const sold=Object.entries(deal.sold);if(sold.length)parts.push('bought '+sold.map(([g,n])=>n+' '+GN[g].toLowerCase()).join(', ')+' for '+deal.cash+' cash');
+ const parts=[];if(deal.horses)parts.push(`swapped ${deal.tea} tea bricks for ${deal.horses} horses`);const sold=Object.entries(deal.sold);if(sold.length)parts.push('bought '+sold.map(([g,n])=>qty(n,g)).join(', ')+' for '+deal.cash+' cash');
  log('Horse merchants from the north-west came down the road'+(parts.length?' and '+parts.join(', ')+'.':', but found nothing to buy.'));if(!S.visiting)bus.emit('caravan',deal);return deal}
 export const horseStrength=()=>Math.min(total('horse'),(S.party.yamen||0)+(S.party.army||0)+(S.party.biaoju||0))*2;
 export const horseCargo=()=>Math.min(20,total('horse'))*4;

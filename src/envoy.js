@@ -2,7 +2,7 @@
 // escort for the sea crossings from Mingzhou, cleared passes and hired escorts for the long roads west and
 // south-west. A mission carries gifts, is gone for months, and comes home with exotic goods and goodwill.
 import {S,bus,log} from './state.js';
-import {TOWNS,GN} from './data.js';
+import {TOWNS,GN,qty} from './data.js';
 import {total,takeGood,addGood} from './town.js';
 import * as SH from './shipping.js';
 import * as ST from './story.js';
@@ -27,17 +27,17 @@ export const ROUTES={
   back:{jade:15,horse:8,arom:8},fx:()=>{S.inf+=10;S.rep.court+=5},say:'Khotan jade, Central Asian horses and incense'}};
 export const missions=()=>(S.envoys=S.envoys||[]);
 export function why(k){const R=ROUTES[k];if(missions().some(m=>m.k==k))return'A mission is already on its way.';if(S.visiting)return'Send it from home.';
- for(const[n,f]of R.need)if(!f())return'Not secured: '+n.toLowerCase()+'.';for(const g in R.gifts)if(total(g)<R.gifts[g])return`Gifts needed: ${R.gifts[g]} ${GN[g].toLowerCase()}.`;if(S.coin<R.cash)return`Travel costs ${R.cash} cash.`;return''}
+ for(const[n,f]of R.need)if(!f())return'Not secured: '+n.toLowerCase()+'.';for(const g in R.gifts)if(total(g)<R.gifts[g])return`Gifts needed: ${qty(R.gifts[g],g)}.`;if(S.coin<R.cash)return`Travel costs ${R.cash} cash.`;return''}
 export function send(k){const w=why(k);if(w)return w;const R=ROUTES[k];for(const g in R.gifts)takeGood(g,R.gifts[g],false,'Envoy gifts');S.coin-=R.cash;const m={k,back:now()+R.months,junk:R.sea?1:0};if(R.sea)SH.fleet().junk--;missions().push(m);
  log(`Your envoys set out for ${R.n} by way of ${T(R.via).n}.`);bus.emit('envoyOut',{from:TOWNS.find(t=>t.home),to:T(R.via),label:'Your envoys to '+R.n});return`The mission leaves for ${R.n}. Expect it back in about ${R.months} months.`}
 export function monthly(){for(const m of missions().slice()){if(now()<m.back)continue;const R=ROUTES[m.k];missions().splice(missions().indexOf(m),1);if(m.junk)SH.fleet().junk++;
   const lost=Math.random()<(R.sea?.12:.08)*(esc()>=30?.5:1);
   if(lost){log(`Your mission to ${R.n} did not come back: ${R.sea?'a storm took the gifts, though the junk limped home':'bandits in the passes took the gifts'}.`);ST.post(`The mission to ${R.n} failed`,`<h2>The mission to ${R.n}</h2><p>${R.sea?'A storm caught the junk on the way home. The crew survived; the gifts and the return cargo did not.':'Bandits in the passes fell on the returning caravan. Your envoys escaped with their lives and nothing else.'} The route is still open: you can try again.</p><button class="btn red" data-close>Continue</button>`);continue}
-  const got=[];for(const g in R.back){if(!S.visiting)addGood(g,R.back[g]);got.push(`${R.back[g]} ${GN[g].toLowerCase()}`)}R.fx();S.rep.court+=2;
+  const got=[];for(const g in R.back){if(!S.visiting)addGood(g,R.back[g]);got.push(`${qty(R.back[g],g)}`)}R.fx();S.rep.court+=2;
   log(`Your envoys are home from ${R.n} with ${got.join(', ')}.`);ST.post(`Envoys home from ${R.n}`,`<h2>Envoys home from ${R.n}</h2><p>After ${R.months} months your mission returns with ${R.say}. In your stores: ${got.join(', ')}. The court hears of it.</p><button class="btn red" data-close>Continue</button>`)}}
 export function html(esc2){let h='<h3>Envoy missions</h3><p class="hint">Send gifts to the kingdoms beyond the Song. Each route must be secured first.</p>';
  for(const[k,R]of Object.entries(ROUTES)){const m=missions().find(x=>x.k==k);const w=why(k);
   h+=`<div class="card2"><b>${R.n}</b> <small>via ${T(R.via).n}, ${R.months} months</small><p class="hint">${R.d}</p>`+R.need.map(([n,f])=>`<div class="goal ${f()?'done':''}">${f()?'&#10003;':'&#9675;'} ${n}</div>`).join('')+
-   `<p><small>Gifts: ${Object.entries(R.gifts).map(([g,n])=>n+' '+GN[g].toLowerCase()).join(', ')}, and ${R.cash} cash. Brings back ${Object.entries(R.back).map(([g,n])=>n+' '+GN[g].toLowerCase()).join(', ')}.</small></p>`+
+   `<p><small>Gifts: ${Object.entries(R.gifts).map(([g,n])=>qty(n,g)).join(', ')}, and ${R.cash} cash. Brings back ${Object.entries(R.back).map(([g,n])=>qty(n,g)).join(', ')}.</small></p>`+
    (m?`<p class="ok">On its way: back in the ${['1st','2nd','3rd','4th','5th','6th','7th','8th','9th','10th','11th','12th'][m.back%12]} month of ${Math.floor(m.back/12)}.</p>`:`<button class="mini" data-act="envoy" data-k="${k}" ${w?'disabled':''}>Send the mission</button>${w?`<small class="bad"> ${w}</small>`:''}`)+'</div>'}
  return h}

@@ -4,7 +4,7 @@ import * as FA from './factions.js';
 // realm.js: the Song realm map of 1120, travel, warbands and beasts, and what you can do in each town
 import {lv} from './quests.js';
 import {S,log,bus,save} from './state.js';
-import {RW,RH,TOWNS,LAIRS,BASE,PATHS,GN} from './data.js';
+import {RW,RH,TOWNS,LAIRS,BASE,PATHS,GN,qty} from './data.js';
 import * as GEO from './geo.js';
 import {ECITIES} from './ecities.js';
 import * as MK from './market.js';
@@ -90,14 +90,30 @@ export function blockedWhy(x,y){const c=rat(x,y);if(!c)return'';if(c.ecity)retur
 export function realmPath(a,b){const g=rat(b[0],b[1]);if(!g||!(passable(b[0],b[1])||g.lair))return null;if(a[0]==b[0]&&a[1]==b[1])return[];
  const p=cheapest(a,b,(c,x,y)=>passable(x,y)?dayCost(x,y):1e9);return p?p.slice(1):null}
 // the hero on the road
-export const hero={path:[],k:0,fx:0,fy:0};
+export const hero={path:[],k:0,fx:0,fy:0,goal:null,held:0};
+// v1.16 (Alvin: routes stalled half way with no word why): every journey remembers where it is going. A stop on the
+// way that opens nothing (a cleared lair, a quiet lead) carries straight on; a stop that opens a fight or an event
+// holds the route, and a "Continue" bar takes you on once it is dealt with. A click on water or peaks walks you to
+// the nearest spot you can reach and says why.
+let modalUp=()=>false;export const setModalCheck=f=>{modalUp=f};
+const at=(x,y)=>Math.round(S.hero.rx)==x&&Math.round(S.hero.ry)==y;
+export function nearestReachable(gx,gy,r=5){const from=[Math.round(S.hero.rx),Math.round(S.hero.ry)];const c=[];for(let y=gy-r;y<=gy+r;y++)for(let x=gx-r;x<=gx+r;x++)if(passable(x,y)&&!(x==gx&&y==gy))c.push([Math.hypot(x-gx,y-gy),x,y]);c.sort((a,b)=>a[0]-b[0]);
+ for(const[,x,y]of c.slice(0,24)){const p=realmPath(from,[x,y]);if(p)return[x,y,p]}return null}
+export function travelTo(gx,gy,want,name){const from=[Math.round(S.hero.rx),Math.round(S.hero.ry)];let p=realmPath(from,[gx,gy]),note='';
+ if(!p){const why=blockedWhy(gx,gy)||'No way there from here';const nb=want?null:nearestReachable(gx,gy);if(!nb)return{err:why};note=(why=='Find a bridge'?'No bridge here: rivers are crossed only at bridges and fords':why)+'. Walking to the nearest spot you can reach.';gx=nb[0];gy=nb[1];p=nb[2]}
+ if(!p.length&&want)p=[[gx,gy]];hero.path=p;hero.k=0;hero.want=want||null;hero.goal=p.length?{x:gx,y:gy,want:want||null,n:name||''}:null;hero.held=0;hero.nudge=0;return{path:p,x:gx,y:gy,note}}
+export function resume(){const g=hero.goal;if(!g)return'';if(at(g.x,g.y)){hero.goal=null;hero.held=0;return''}const p=realmPath([Math.round(S.hero.rx),Math.round(S.hero.ry)],[g.x,g.y]);
+ if(!p){const why=blockedWhy(g.x,g.y)||'the way is blocked';hero.held=1;return'Cannot go on to '+(g.n||'your destination')+': '+why}hero.path=p.length?p:[[g.x,g.y]];hero.k=0;hero.want=g.want;hero.held=0;hero.nudge=0;return''}
+export function cancelRoute(){hero.goal=null;hero.held=0;hero.path=[];hero.want=null}
+// called after anything that cleared the path this frame: hold the route if a window opened, carry on if not
+export function afterStop(){const g=hero.goal;if(!g||hero.path.length||hero.nudge)return'';if(at(g.x,g.y)){hero.goal=null;hero.held=0;return''}if(modalUp()){hero.held=1;return''}if(hero.held)return'';return resume()}
 export function heroTown(){const c=rat(Math.round(S.hero.rx),Math.round(S.hero.ry));return c&&c.town?TOWNS.find(t=>t.id==c.town):null}
 // travel is turn-based: the calendar only moves while you are on the road, by the days each tile takes
 // one tile is about 25 km: half a day on a road, a day across open country, two in woods and hills
 export const dayCost=(x,y)=>{const c=rat(x,y);if(!c)return 1;if(c.road||c.t=='T')return .5;if(c.t=='F'||c.t=='H'||c.t=='m')return 2;return 1};
 export const pathDays=p=>Math.ceil(p.reduce((a,[x,y])=>a+dayCost(x,y),0));
 export function walk(dt){if(!hero.path.length)return 0;const c=rat(S.hero.rx,S.hero.ry);const spd=(c&&c.road?5:3)*dt;const[tx,ty]=hero.path[0];const days=spd*dayCost(tx,ty);hero.k+=spd;hero.dir=tx<S.hero.rx?-1:tx>S.hero.rx?1:hero.dir;
- if(hero.k>=1){hero.k=0;S.hero.rx=tx;S.hero.ry=ty;hero.path.shift();const n=rat(tx,ty);const want=hero.path.length?null:hero.want;if(!hero.path.length)hero.want=null;const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==tx&&l.y==ty);if(want=='town'&&n.town){bus.emit('arrive',TOWNS.find(t=>t.id==n.town))}else if(want=='ecity'&&n.ecity){bus.emit('ecity',n.ecity)}else if(want=='site'&&n.site){bus.emit('site',n.site-1)}else if(want=='ruin'&&n.ruin){bus.emit('ruin',n.ruin)}else if(want=='fort'&&n.fort){hero.path=[];bus.emit('fort')}else if(ld){hero.path=[];bus.emit('lead',ld)}else if(n.lair){hero.path=[];bus.emit('lair',LAIRS.find(l=>l.id==n.lair))}else if(n.fort){hero.path=[];bus.emit('fort')}else if(n.site&&!hero.path.length){bus.emit('site',n.site-1)}else if(n.ruin&&!hero.path.length){bus.emit('ruin',n.ruin)}else if(n.rpl&&!hero.path.length){bus.emit('rpl',n.rpl)}else if(n.town&&!hero.path.length){bus.emit('arrive',TOWNS.find(t=>t.id==n.town))}else if(n.ecity&&!hero.path.length){bus.emit('ecity',n.ecity)}}return days}
+ if(hero.k>=1){hero.k=0;S.hero.rx=tx;S.hero.ry=ty;hero.path.shift();const n=rat(tx,ty);const want=hero.path.length?null:hero.want;if(!hero.path.length)hero.want=null;const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==tx&&l.y==ty);if(want=='town'&&n.town){bus.emit('arrive',TOWNS.find(t=>t.id==n.town))}else if(want=='ecity'&&n.ecity){bus.emit('ecity',n.ecity)}else if(want=='site'&&n.site){bus.emit('site',n.site-1)}else if(want=='ruin'&&n.ruin){bus.emit('ruin',n.ruin)}else if(want=='fort'&&n.fort){hero.path=[];bus.emit('fort')}else if(ld&&(!hero.path.length||ld.kind!='und'||(hero.goal&&hero.goal.x==tx&&hero.goal.y==ty))){hero.path=[];bus.emit('lead',ld)}else if(n.lair&&!(S.lairs||{})[n.lair]){hero.path=[];bus.emit('lair',LAIRS.find(l=>l.id==n.lair))}else if(n.fort&&!hero.path.length){bus.emit('fort')}else if(n.site&&!hero.path.length){bus.emit('site',n.site-1)}else if(n.ruin&&!hero.path.length){bus.emit('ruin',n.ruin)}else if(n.rpl&&!hero.path.length){bus.emit('rpl',n.rpl)}else if(n.town&&!hero.path.length){bus.emit('arrive',TOWNS.find(t=>t.id==n.town))}else if(n.ecity&&!hero.path.length){bus.emit('ecity',n.ecity)}if(!hero.path.length){const m=afterStop();if(m)bus.emit('toast',m)}}return days}
 export function heroPos(){if(!hero.path.length)return[S.hero.rx,S.hero.ry];const[tx,ty]=hero.path[0];return[S.hero.rx+(tx-S.hero.rx)*hero.k,S.hero.ry+(ty-S.hero.ry)*hero.k]}
 
 // roaming dangers: Jin riders in the north, bandits on the roads, beasts near the wilds
@@ -131,7 +147,7 @@ export const ENEMY={jin:'Jin riders',xia:'Western Xia raiders',bandit:'Bandits',
 export function priceAt(tw,g){let m=1;if(tw.pro&&tw.pro.includes(g))m=.6;else if(tw.dem&&tw.dem.includes(g))m=1.6;else if(tw.cap)m=1.25;if(S.tips&&S.tips[tw.id+':'+g]>=S.y*12+S.m)m*=1.7;if(S.slump&&S.slump[tw.id+':'+g]>=S.y*12+S.m)m*=.7;m*=MK.mult(tw.id,g)*FA.priceMult(tw.id)*TS.scarce(tw,g);return Math.max(1,Math.round(BASE[g]*m*(1+.12*Math.sin(tnow()/2+tw.x))*(1+(50-S.rep.merch)/300)))}
 import * as VE from './venture.js';
 import * as TS from './townstock.js';
-export function trade(tw,g,buy,n=5){if(!PA.has(tw.id))return'You need a trade contract with this town first.';if(!PA.allows(tw.id,g))return'Your contract here does not cover '+GN[g].toLowerCase()+'.';if(buy){const have=TS.stock(tw,g);if(have<=0)return`${tw.n} has no ${GN[g].toLowerCase()} to sell.`;if(n>have)return`${tw.n} only has ${have} ${GN[g].toLowerCase()} in stock.`;const pr=priceAt(tw,g)*n;if(S.coin<pr)return'Not enough cash';if(cargoUsed()+n>cargoCap())return'Your carts are full. Build more at a cartwright (planks and a horse).';S.coin-=pr;AU.SFX.coin();S.cargo[g]=(S.cargo[g]||0)+n;TS.take(tw,g,n);MK.impact(tw.id,g,n);VE.onBuy(g,n,pr)}
+export function trade(tw,g,buy,n=5){if(!PA.has(tw.id))return'You need a trade contract with this town first.';if(!PA.allows(tw.id,g))return'Your contract here does not cover '+GN[g].toLowerCase()+'.';if(buy){const have=TS.stock(tw,g);if(have<=0)return`${tw.n} has no ${GN[g].toLowerCase()} to sell.`;if(n>have)return`${tw.n} only has ${qty(have,g)} in stock.`;const pr=priceAt(tw,g)*n;if(S.coin<pr)return'Not enough cash';if(cargoUsed()+n>cargoCap())return'Your carts are full. Build more at a cartwright (planks and a horse).';S.coin-=pr;AU.SFX.coin();S.cargo[g]=(S.cargo[g]||0)+n;TS.take(tw,g,n);MK.impact(tw.id,g,n);VE.onBuy(g,n,pr)}
  else{if((S.cargo[g]||0)<n)return'You are not carrying that much';const rm=TS.room(tw,g);if(rm<=0)return`${tw.n} has all the ${GN[g].toLowerCase()} it can use.`;if(n>rm)return`${tw.n} will only take ${rm} more ${GN[g].toLowerCase()}.`;const pr=Math.round(priceAt(tw,g)*.9*n*(1+lv('acumen')*.03));const ord=VE.reserved(tw,g);if(pr>TS.purse(tw)&&n>ord)return`The merchants of ${tw.n} only have ${TS.purse(tw)} cash to spend this month.`;TS.give(tw,g,n,Math.min(pr,TS.purse(tw)));S.coin+=pr;AU.SFX.coin();VE.onSell(tw,g,n,pr,S.cargo[g]);S.cargo[g]-=n;S.traded+=pr;MK.impact(tw.id,g,-n);ranks()}return''}
 export function load(g,toCart,n=5){if(toCart){if(cargoUsed()+n>cargoCap())return'You cannot carry any more. Build carts at a cartwright (planks and a horse).';if(!takeGood(g,n,false,'Loaded on carts'))return'Not enough in your stores';S.cargo[g]=(S.cargo[g]||0)+n}else{if((S.cargo[g]||0)<n)return'Not carrying that much';if(!addGood(g,n))return'Your stores are full';S.cargo[g]-=n}return''}
 export const MODE={cash:{v:'Buy',u:'cash',f:1,p:'fu'},inf:{v:'Persuade',u:'influence',f:1/40,p:'wen'},tr:{v:'Seize',u:'strength',f:1/14,p:'wu'}};

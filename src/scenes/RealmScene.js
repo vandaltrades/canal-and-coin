@@ -5,7 +5,7 @@ import {S,bus} from '../state.js';
 import {RW,RH,TOWNS,LAIRS} from '../data.js';
 import {P} from '../geo.js';
 import {SP,seasonOf,T} from '../art.js';
-import {armed as RM_armed,RT,rat,passable,realmPath,pathDays,hero,heroPos,bands,cleared,blockedWhy} from '../realm.js';
+import {armed as RM_armed,RT,rat,passable,realmPath,travelTo,pathDays,hero,heroPos,bands,cleared,blockedWhy} from '../realm.js';
 import {ui,armyModal} from '../ui.js';
 import {realmStart,realmStep,realmFlush,realmReady,realmNearDone,realmTiles,realmDirty} from '../painter.js';
 import {face,heroKey} from '../chars.js';
@@ -36,7 +36,7 @@ export default class RealmScene extends Phaser.Scene{
    const opts=[];if(c.town){const tw=TOWNS.find(t=>t.id==c.town);opts.push({k:'town',n:tw.n,x:tw.x,y:tw.y+1})}if(c.ecity){const e=WAR.ec(c.ecity);opts.push({k:'ecity',n:e.n||'the city',x:e.x,y:e.y+1})}
    if(c.lair){const L=LAIRS.find(l=>l.id==c.lair);opts.push({k:'lair',n:L?L.n:'the lair',x,y})}if(c.fort)opts.push({k:'fort',n:'the outlaw fortress',x,y});if(c.ruin)opts.push({k:'ruin',n:(TR.RUINS.find(r=>r.id==c.ruin)||{}).n||'the ruin',x,y});
    if(c.site)opts.push({k:'site',n:'your outpost',x,y});{const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==x&&l.y==y);if(ld)opts.push({k:'lead',n:ld.title||'a rumour',x,y})}
-   const go=(o)=>{hero.want=o?o.k:null;const gx=o?o.x:x,gy=o?o.y:y;const path=realmPath([S.hero.rx,S.hero.ry],[gx,gy]);if(path){hero.path=path;hero.k=0;if(!path.length&&o){hero.path=[[gx,gy]];}if(path.length>3)ui.toast('About '+pathDays(path)+' days on the road');this.dest.setPosition(gx*T,gy*T).setVisible(true);this.cameras.main.startFollow(this.heroC,true,.12,.12)}else ui.toast(blockedWhy(gx,gy)||'No way there from here')};
+   const go=(o)=>{const r=travelTo(o?o.x:x,o?o.y:y,o?o.k:null,o?o.n:'');if(r.err){ui.toast(r.err);return}if(!ui.speed){ui.speed=1;ui.refresh()}if(r.note)ui.toast(r.note);else if(r.path.length>3)ui.toast('About '+pathDays(r.path)+' days on the road');this.dest.setPosition(r.x*T,r.y*T).setVisible(true);this.cameras.main.startFollow(this.heroC,true,.12,.12)};
    if(opts.length>1){ui.modal('<h2>Which place?</h2><p>Several places share this spot on the map.</p>'+opts.map((o,i)=>`<p><button class="btn ${i?'':'red'}" data-rgo="${i}">${o.n}</button></p>`).join('')+'<button class="btn" data-close>Cancel</button>');
     document.querySelectorAll('#modal [data-rgo]').forEach(b=>b.onclick=()=>{ui.close();go(opts[+b.dataset.rgo])});return}
    go(opts[0]||null)});
@@ -75,7 +75,7 @@ export default class RealmScene extends Phaser.Scene{
    for(const[t,lo,la,c]of LBL){const[px,py]=P(lo,la);this.over['lb'+t]=this.add.text(px*T,py*T,t,{fontFamily:'serif',fontSize:'44px',fontStyle:'bold',color:c,stroke:'#2b1b14',strokeThickness:6}).setOrigin(.5).setAlpha(.55).setDepth(9e5-9).setResolution(2)}}
   for(const L of LAIRS){if(S.lairs[L.id])continue;this.over['l'+L.id]=this.add.image(L.x*T,(L.y+1)*T,L.k=='bandit'?'sp_lair_b':'sp_lair_t').setOrigin(0,1).setDepth((L.y+1)*T)}}
  update(time,delta){if(this.dead)return;if(!ui.speed&&!ui.modalOpen)return;const dt=Math.min(.1,delta/1000);{const cm=this.cameras.main,v=cm.worldView,near={x:(v.x+v.width/2)/32,y:(v.y+v.height/2)/32,r:Math.hypot(v.width,v.height)/64+5};realmStep(6,near);if(realmDirty()&&(time-(this._fl||0)>150||realmNearDone(near))){this._fl=time;realmFlush(3)}}this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
-  const k=this.keys;if(!hero.path.length&&!ui.modalOpen){const mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(mx||my){const nx=S.hero.rx+(mx||0),ny=S.hero.ry+(mx?0:my);if(passable(nx,ny)||(rat(nx,ny)&&rat(nx,ny).lair)){hero.path=[[nx,ny]];hero.k=0;this.cameras.main.startFollow(this.heroC,true,.12,.12)}}}
+  const k=this.keys;if(!hero.path.length&&!ui.modalOpen){const mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(mx||my){const nx=S.hero.rx+(mx||0),ny=S.hero.ry+(mx?0:my);if(passable(nx,ny)||(rat(nx,ny)&&rat(nx,ny).lair)){hero.path=[[nx,ny]];hero.k=0;hero.nudge=1;if(hero.goal)hero.held=1;this.cameras.main.startFollow(this.heroC,true,.12,.12)}}}
   {const L=(S.leads||[]).filter(l=>l.kind!='market').concat(TR.maps().map(id=>TR.RUINS.find(r=>r.id==id)).filter(r=>r&&r.x!=null)),k=L.map(l=>l.id).join(',');if(k!==this.leadKey){this.leadKey=k;(this.leadSpr||[]).forEach(s=>s.destroy());this.leadSpr=L.map(l=>this.add.image(l.x*T+16,(l.y+1)*T-2,'q_lead0').setOrigin(.5,1).setDepth((l.y+1)*T+5))}
    const f=Math.floor(time/500)%2;for(const s of this.leadSpr)s.setTexture('q_lead'+f)}
   {this.cvSpr=this.cvSpr||new Map();const live=new Set();for(const c of (S.convoys||[])){live.add(c.id);let s=this.cvSpr.get(c.id);if(!s){s={m:this.add.image(0,0,'c_horsemerch_down0').setOrigin(.5,1),h:this.add.image(0,0,'l_horse0').setOrigin(.5,1),f:this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'9px',color:'#fff',backgroundColor:'rgba(122,40,24,.85)',padding:{x:2,y:1}}).setOrigin(.5,1).setResolution(3)};this.cvSpr.set(c.id,s)}
@@ -98,7 +98,7 @@ export default class RealmScene extends Phaser.Scene{
     if(g.cart){const px=(x-dx/L*.9)*T+16,py=(y-dy/L*.9)*T+30;g.cart.setPosition(px,py).setFlipX(dx<0).setDepth(py)}
     if(g.f){g.f.setPosition(x*T+16,y*T-16).setDepth(9e5-1).setText(m.robbed?'Robbed!':m.label)}}
    for(const[id,g]of this.tfSpr)if(!seen.has(id)){g.ppl.forEach(p=>p.destroy());g.hs.forEach(h=>h&&h.destroy());g.cart&&g.cart.destroy();g.f&&g.f.destroy();this.tfSpr.delete(id)}}
-  if(!hero.path.length)this.dest.setVisible(false);
+  if(hero.goal)this.dest.setPosition(hero.goal.x*T,hero.goal.y*T).setVisible(true);else if(!hero.path.length)this.dest.setVisible(false);
   const[hx,hy]=heroPos();const px=hx*T+16,py=hy*T+28;this.heroC.setPosition(Math.round(px),Math.round(py)).setDepth(py+70);if(!this.train){this.train=new CT.Train(this);this.events.once('shutdown',()=>{this.train=null})}this.train.sync(CT.shown());this.train.update(px,py,time,hero.path.length>0);{const m=S.jinMarch;if(m&&!this.jinC){this.jinC=[0,1,2,3,4,5].map(i=>this.add.image(0,0,i<4?'c_jinrider_down0':'c_jinfoot_down0').setOrigin(.5,1));this.jinH=[0,1,2,3].map(()=>this.add.image(0,0,'l_horse0').setOrigin(.5,1).setTint(0x8a909c));this.jinF=this.add.text(0,0,'Jin army',{fontFamily:'monospace',fontSize:'11px',color:'#fff',backgroundColor:'#2a1a1acc',padding:{x:3,y:1}}).setOrigin(.5,1)}
  if(!m&&this.jinC){this.jinC.forEach(c=>c.destroy());this.jinH.forEach(c=>c.destroy());this.jinF.destroy();this.jinC=null}
  if(m&&this.jinC){const hm=TOWNS.find(t=>t.home);const g=hm.gate||[hm.x,hm.y+1];const f=Math.max(0,Math.min(1,1-m.t/m.T));const sx=g[0]+2,sy=g[1]-16;const x=(sx+(g[0]-sx)*f)*T+16,y=(sy+(g[1]-sy)*f)*T+28;

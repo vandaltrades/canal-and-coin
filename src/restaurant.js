@@ -3,7 +3,7 @@
 // travel in, eat, pay well and spread your name.
 import {S,log} from './state.js';
 import {total,takeGood,count,spareFood} from './town.js';
-import {TOWNS,GN} from './data.js';
+import {TOWNS,GN,qty} from './data.js';
 // known: towns where the dish is already a local staple (so it draws no one from there)
 export const DISHES=[
  {k:'noodles',n:'Hand-pulled noodles',d:'Wheat dough stretched and folded into long strands, in a mutton broth.',in:{wheat:1},p:4,known:['kaifeng','luoyang','changan','daming','jiankang']},
@@ -36,6 +36,6 @@ export function monthly(){const n=count('jiulou');if(!n)return;const t=on();cons
  if(served)log(`The wine restaurant fed ${served} diners and took ${cash} cash.`+(diners?` ${diners} came from ${Object.keys(from).join(', ')} for dishes they cannot get at home.`:'')+(out.length?` Ran out of: ${[...new Set(out)].join(', ')}.`:''))
  else log('The wine restaurant stood idle: nothing in store to cook.')}
 export function html(esc,row,home_){const t=on(),nb=neighbours();let h=`<h3>Menu</h3><p class="hint">Neighbouring towns: ${nb.map(x=>esc(x.n)).join(', ')||'none within reach'}. A dish they do not know draws diners from there.</p><div class="menu-t">`;
- for(const d of DISHES){const ok=has(d),sel=!!t.menu[d.k],pull=draws(d);h+=`<div class="dish${sel?' on':''}"><div class="dish-h"><b>${esc(d.n)}</b><span>${d.p} a bowl</span></div><p>${esc(d.d)}</p><small>${Object.entries(d.in).map(([g,n])=>n+' '+GN[g].toLowerCase()).join(' + ')} for 8 servings${!ok?' <em class="bad">not in stores</em>':''}</small>`+
+ for(const d of DISHES){const ok=has(d),sel=!!t.menu[d.k],pull=draws(d);h+=`<div class="dish${sel?' on':''}"><div class="dish-h"><b>${esc(d.n)}</b><span>${d.p} a bowl</span></div><p>${esc(d.d)}</p><small>${Object.entries(d.in).map(([g,n])=>qty(n,g)).join(' + ')} for 8 servings${!ok?' <em class="bad">not in stores</em>':''}</small>`+
   (pull.length?`<small class="ok">Draws diners from ${pull.map(x=>esc(x.n)).join(', ')}</small>`:'')+(home_?`<div><button class="mini${sel?' red':''}" data-act="rmenu" data-k="${d.k}">${sel?'On the menu':'Add to menu'}</button></div>`:'')+'</div>'}
  h+='</div>';const L=t.last;if(home_&&L)h+=row('Last month',`${L.served} diners, ${L.cash} cash`)+(L.diners?`<p class="ok">${L.diners} travelled in from ${esc(Object.keys(L.from).join(', '))}.</p>`:'')+(L.out.length?`<p class="bad">Ran out of ${esc(L.out.join(', '))}.</p>`:'');return h}

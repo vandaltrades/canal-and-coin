@@ -41,7 +41,10 @@ export function partyCap(){return{yamen:10+15*count('garrison'),army:count('garr
 export function armyOpen(){return S.rank>=(S.path=='wu'?2:3)}
 export function defense(){return Math.round(strength()+((S.wuguan&&S.wuguan.grads)||[]).filter(g=>g.role=='guard').length*5+TRP.wallBonus()+count('garrison')*40+(S.wallBonus||0)+S.towns.reduce((a,i)=>a+TOWNS[i].def,0))}
 export function jinPower(){return 220+S.inv*140+(S.y-1120)*20}
-export function cargoCap(){return CT.SHOULDER+CT.carts()*CT.PER+(S.path=='fu'?10:0)+horseCargo()+relicCargo()}
+export function cargoCap(){return cargoParts().reduce((a,p)=>a+p[1],0)}
+// v1.16 (Alvin: 20/70 in one place, "3 carts, 60 loads" in another): one breakdown that every panel quotes
+export function cargoParts(){const n=CT.carts();return[[n+' cart'+(n==1?'':'s')+' x '+CT.PER,n*CT.PER],['merchant\'s pack mules',S.path=='fu'?10:0],['horses in your stores (4 each)',horseCargo()],['sea chart',relicCargo()],['shoulder loads',CT.SHOULDER]].filter(p=>p[1]>0)}
+export const cargoSum=()=>`${cargoUsed()} of ${cargoCap()} loads`+(cargoParts().length>1?` (${cargoParts().map(p=>p[0]+(p[0].includes(' x ')?'':' '+p[1])).join(', ')})`:'')
 export function cargoUsed(){return Object.values(S.cargo).reduce((a,v)=>a+v,0)}
 
 // battles: auto-resolved for now, losses spread across the party

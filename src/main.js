@@ -1,4 +1,5 @@
 // main.js: boots Phaser, registers the hand-drawn textures, and runs the clock
+import {qty as QTY} from './data.js';
 import Phaser from 'phaser';
 // performance (v0.95, Alvin: "lagging badly"): Phaser draws every object in the scene each frame, on screen or not.
 // Skip images, sprites and text that lie wholly outside the camera's view (plus a margin), so a big town draws only what you see.
@@ -36,6 +37,7 @@ import * as HO from './hosting.js';window.HO=HO;
 import * as RS from './restaurant.js';window.RS=RS;
 import * as CT from './carts.js';window.CT=CT;bus.on('monthHome',()=>CT.collect());
 import {genRealm,walk,bandsUpdate,rat,passable,grace,hero} from './realm.js';
+import {tickDay,DAY_S} from './trade.js';
 import {ui,initUI,chooseHTML} from './ui.js';
 import TownScene from './scenes/TownScene.js';
 import {canalTextures,resourceTextures} from './canalart.js';
@@ -46,10 +48,21 @@ class Boot extends Phaser.Scene{constructor(){super('boot')}
   sparkle().forEach((c,i)=>add('q_spark'+i,c));leadTex(add);TR.ruinTex(add);OPM.tex(add);raidTextures(add);wildTextures(add);signTextures(add);CT.cartTex(add);FTM.tex(add);for(const k in SP)add('sp_'+k,SP[k]);for(const k in BLD)add('b_'+k,BLD[k]);for(const k in ITEM)add('i_'+k,ITEM[k]);for(const k in WALK)add('w_'+k,WALK[k]);for(const k in BIG){add('big_'+k+'_in',BIG[k].inner);add('big_'+k+'_roof',BIG[k].roof)}
   for(const n in PEOPLE)for(const f in PEOPLE[n])add('c_'+n+'_'+f,PEOPLE[n][f]);for(const k in PROPS)add('pr_'+k,PROPS[k]);for(const k in LIFE)add('l_'+k,LIFE[k]);add('water',waterTex(false));canalTextures(add);resourceTextures(add);
   genRealm();this.scene.launch('clock');bus.emit('booted')}}
+// v1.16: the route bar says where you are headed, and why you have stopped (a fight, a pause, a closed border)
+let rbLast='';function routeBar(){const el=document.getElementById('route');if(!el)return;const g=hero.goal;let h='';
+ if(ui.mode=='realm'&&S.town&&g&&!ui.modalOpen){const to=g.n||'your destination';
+  if(hero.path.length&&!ui.speed)h=`<span>Paused on the road to <b>${to}</b>.</span><button data-rt="go">Travel on (Space)</button>`;
+  else if(hero.path.length)h=`<span>On the road to <b>${to}</b></span><button data-rt="stop" class="x">Stop</button>`;
+  else if(hero.held)h=`<span>Stopped on the road to <b>${to}</b>.</span><button data-rt="go">Continue (C)</button><button data-rt="stop" class="x">Cancel</button>`}
+ if(h!=rbLast){rbLast=h;el.innerHTML=h;el.style.display=h?'flex':'none'}}
+setInterval(routeBar,250);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#route [data-rt]');if(!b)return;if(b.dataset.rt=='go'){if(!ui.speed){ui.speed=1;ui.refresh()}const m=RM.resume();if(m)ui.toast(m)}else{RM.cancelRoute()}routeBar()});
+addEventListener('keydown',e=>{if((e.key=='c'||e.key=='C')&&ui.mode=='realm'&&!ui.modalOpen&&hero.held&&e.target.tagName!='INPUT'){const m=RM.resume();if(m)ui.toast(m)}});
 class Clock extends Phaser.Scene{constructor(){super('clock')}
  update(t,delta){if(!S.town||ui.modalOpen||!ui.speed)return;let dt=Math.min(.1,delta/1000)*ui.speed;
   // on the realm map time is turn-based: it stands still until you move, then runs by the days the road takes
-  if(ui.mode=='realm'){const days=walk(Math.min(.1,delta/1000));if(!days)return;dt=days*MONTH_S/30;bandsUpdate(days*.35);const ek=ENCM.tick(days);if(ek){hero.path=[];ui.modal(ENCM.html(ek))}}
+  if(ui.mode=='realm'){const days=walk(Math.min(.1,delta/1000));if(!days)return;dt=days*MONTH_S/30;tickDay(days*DAY_S);// v1.16: the hour hand turns with the days on the road (it used to stop at the hour you left)
+  bandsUpdate(days*.35);const ek=ENCM.tick(days);if(ek){hero.path=[];ui.modal(ENCM.html(ek))}if(!hero.path.length&&hero.goal)RM.afterStop()}
   jinTick(dt,ui.mode=='town'&&!S.visiting);CV.tick(dt*30/MONTH_S);SUP.tick(dt);ARMM.tick(dt*30/MONTH_S);if(!S.visiting)econ(dt);S.mt=(S.mt||0)+dt;if(S.mt>=MONTH_S){S.mt=0;monthTick()}}}
 {const v=document.getElementById('ver');if(v)v.textContent=__VERSION__;
  // v0.96: live frame rate beside the version (Alvin's lag reports), and a note when the browser draws without the graphics card
@@ -68,7 +81,7 @@ bus.on('enterTown',()=>{goHome();S.tradeLoad={};S.hero.mode='town';S.hero.x=26;S
 bus.on('sendHome',()=>{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate});
 setInterval(()=>{if(S.town)checkAch()},3000);
 import * as Q from './quests.js';window.Q=Q;window.TOWNS=TW;window.LAIRS=LAIRS0;window.B=B0;window.RWH=[RW0,RH0];window.offerTest=offerFor;
-import * as RM from './realm.js';window.RM=RM;import * as PA from './pacts.js';window.PA=PA;window.TH=TH;
+import * as RM from './realm.js';window.RM=RM;window.QTY=QTY;RM.setModalCheck(()=>ui.modalOpen);import * as PA from './pacts.js';window.PA=PA;window.TH=TH;
 import {leadTex,monthly as leadsMonthly} from './rumours.js';bus.on('month',leadsMonthly);import * as RU from './rumours.js';window.RU=RU;
 import * as CV from './convoy.js';window.CV=CV;import * as SUP from './supply.js';window.SUP=SUP;import * as MK from './market.js';bus.on('month',MK.monthly);window.MK=MK;import * as GU from './guests.js';bus.on('monthHome',GU.monthly);bus.on('monthHome',TH.monthly);bus.on('monthHome',HO.monthly);bus.on('monthHome',RS.monthly);window.GU=GU;import * as TR from './ruins.js';bus.on('month',TR.monthly);window.TR=TR;import * as SE from './secrets.js';bus.on('monthHome',SE.monthly);window.SE=SE;import * as JK from './jingkang.js';bus.on('monthHome',JK.monthly);window.JK=JK;import * as DN from './den.js';bus.on('monthHome',DN.monthly);window.DN=DN;import * as HH from './household.js';bus.on('monthHome',HH.monthly);window.HH=HH;import * as YM from './yamen.js';bus.on('monthHome',YM.monthly);window.YM=YM;import * as FA from './factions.js';bus.on('monthHome',town.rareMonthly);bus.on('month',FA.monthly);bus.on('monthHome',FA.monthlyHome);window.FA=FA;import * as FAM from './family.js';bus.on('monthHome',FAM.monthly);bus.on('monthHome',FAM.linkMonthly);window.FAM=FAM;import * as RV from './rival.js';window.RV=RV;bus.on('month',RV.monthly);
 import * as CO from './court.js';import * as STY from './story.js';window.CO=CO;window.STY=STY;bus.on('month',CO.monthly);
