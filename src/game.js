@@ -11,6 +11,7 @@ import {caravanMonthly,notesMonthly,horseStrength,horseCargo} from './trade.js';
 // game.js: a new game, the monthly turn of the wider world, battles, ranks and the throne
 import {S,reset,log,save,bus} from './state.js';
 import {BASE,PATHS,TOWNS,TALES,PETITIONS,MONTH_S,LAIRS} from './data.js';
+import {rat as RM_rat} from './realm.js';
 import {newTown,monthly,pop,count,totals,takeGood,addGood,blds,foodClose,atHome} from './town.js';
 import {ZONES,early} from './town.js';
 import * as YM from './yamen.js';
@@ -51,19 +52,42 @@ export function cavalryEdge(en){return en&&(en.k=='jin'||en.k=='xia'||en.k=='lia
 // (and fight bandits well), mercenaries hit hard in a quick strike but take a share of the spoils and desert after
 // a defeat, the army and horses are what stand up to Jin and Tangut cavalry.
 export const PLANS={
- scout:{n:'Scout first',d:'Send scouts ahead and pick the ground. Better odds, fewer losses, but it takes about a week.'},
- fast:{n:'Strike at once',d:'Hit them before they know you are coming. Mercenaries and horses shine; catch them with their loot, but expect more losses.'},
- safe:{n:'Go in strong',d:'Hire local militia and guides for this fight. Much safer and fewer losses, but it costs cash and they take a share.'}};
-export function planStats(en,plan='fast'){const P=S.party;const base=strength();const es=Math.round(en.str*cavalryEdge(en));
- const freeScout=P.biaoju>0||S.path=='wu';let you=base,lossMul=1,lootMul=1,cost=0,days=0;
+ scout:{n:'Scout first',d:'Send scouts ahead and pick the ground. Best in hills, forest and mountain lairs, and against horsemen. Takes about a week.'},
+ fast:{n:'Strike at once',d:'Hit them before they know you are coming. Best with plenty of horse, or with a deadline to keep. Takes their loot, but risky in broken ground.'},
+ safe:{n:'Go in strong',d:'Hire local militia and guides. Best when you cannot afford to lose your veterans. Costs cash, and they take a share.'}};
+// v1.07 (Alvin's playtest): each approach shines in circumstances you can recognise, not just by a few percent.
+//  Scouting:  dangerous ground (hills, forest, mountain lairs, the wilds) and enemy horsemen on open ground - you pick the field.
+//  Strike:    a deadline you cannot miss (no week lost) and a cavalry-heavy party; bad in broken ground (ambushes).
+//  Support:   veterans you cannot afford to lose - the hired militia take the front line; guides also blunt bad ground.
+export function battleCtx(en){const c={};let tile=null;try{if(S.hero&&S.hero.mode=='realm'&&S.hero.rx!=null)tile=RM_rat(Math.round(S.hero.rx),Math.round(S.hero.ry))}catch(e){}
+ c.rough=!!(en&&(en.terrain=='rough'||LAIRS.some(l=>l.k==en.k&&l.str==en.str)||['tiger','bear','wolf','boar'].includes(en.k)&&S.hero.mode!='realm'))||!!(tile&&['m','M','H','F'].includes(tile.t));
+ c.open=!c.rough;const P=S.party,men=P.yamen+P.biaoju+P.merc+P.army+(P.priv||0);
+ const cav=((S.troops&&S.troops.cav)||0)+Math.floor(horseStrength()/2);c.cav=cav;c.cavHeavy=men>0&&cav>=Math.max(6,men*.35);
+ c.foeHorse=cavalryEdge(en)>1;
+ const vet=((S.wuguan&&S.wuguan.grads)||[]).filter(g=>g.role=='follow').length+(P.priv||0)+Math.round((P.army||0)*.5);c.vets=vet;c.vetsAtRisk=vet>=3;
+ let due=null;const d=S.deal;if(d&&!d.done&&d.due){const left=(d.due-tnow())*30-Math.round((S.mt||0)/MONTH_S*30);if(left<=40)due={what:'your order for '+((TOWNS.find(t=>t.id==d.to)||{}).n||'a broker'),days:Math.max(0,left)}}
+ if(!due&&S.camp)due={what:'the campaign',days:30};if(!due&&S.jinMarch)due={what:'the Jin march on your town',days:20};c.due=due;return c}
+export function planStats(en,plan='fast'){const P=S.party;const base=strength();const ctx=battleCtx(en);let cavE=cavalryEdge(en);
+ const freeScout=P.biaoju>0||S.path=='wu';let you=base,lossMul=1,lootMul=1,cost=0,days=0;const good=[],bad=[];
  if(en.k=='bandit')you+=P.biaoju*.4;if(en.k=='jin'||en.k=='xia'||en.k=='liao')you+=P.army*.5;you+=TRP.edge(en,plan);
- if(plan=='scout'){you*=1.12;lossMul=.7;days=7;cost=freeScout?0:40}
- else if(plan=='fast'){you=you*.92+P.merc*1.2+horseStrength()*.5;lossMul=1.25;lootMul=1.35}
- else if(plan=='safe'){cost=Math.round(60+en.str*1.2);you*=1.3;lossMul=.5;lootMul=.8}
+ if(plan=='scout'){you*=1.08;lossMul=.75;days=7;cost=freeScout?0:40;
+  if(ctx.rough){you*=1.18;lossMul*=.7;good.push('dangerous ground: your scouts find the paths and the ambush sites')}
+  if(ctx.foeHorse&&ctx.open){cavE=1+(cavE-1)*.35;good.push('you choose ground where their horsemen cannot charge')}
+  if(ctx.due&&ctx.due.days<=10){bad.push(`a week lost: ${ctx.due.what} is due in ${ctx.due.days} days`)}else if(ctx.due)bad.push(`costs a week of the ${ctx.due.days} days left for ${ctx.due.what}`)}
+ else if(plan=='fast'){you=you*.92+P.merc*1.2+horseStrength()*.5;lossMul=1.25;lootMul=1.35;
+  if(ctx.cavHeavy&&ctx.open){you*=1.2;lossMul*=.85;good.push(`your ${ctx.cav} horse ride them down in the open`)}
+  if(ctx.due){you*=1.1;good.push(`no time lost before ${ctx.due.what}`)}
+  if(ctx.rough){you*=.85;lossMul*=1.3;bad.push('rushing into broken ground: expect ambushes')}
+  if(ctx.vetsAtRisk)bad.push(`your ${ctx.vets} veterans lead the charge`)}
+ else if(plan=='safe'){cost=Math.round(60+en.str*1.2);you*=1.2;lossMul=.55;lootMul=.8;
+  if(ctx.vetsAtRisk){lossMul*=.6;good.push(`hired militia take the front line, sparing your ${ctx.vets} veterans`)}
+  if(ctx.rough){lossMul*=.9;good.push('local guides know the ground: fewer losses')}
+  if(S.coin<cost*2)bad.push(`costs ${cost} of your ${Math.floor(S.coin)} cash`)}
+ const es=Math.round(en.str*cavE);
  lossMul*=Math.max(.55,1-P.yamen/(P.yamen+P.merc+P.biaoju+P.army+(P.priv||0)+10)*.5);lossMul*=TRP.armourCut(P.yamen+P.merc+P.biaoju+P.army+(P.priv||0));
  you=Math.round(you);const p=Math.max(.05,Math.min(.95,.5+(you-es)/(2*Math.max(you,es))));
  const lossFrac=Math.min(.5,es/(you*3))*lossMul;const men=P.yamen+P.biaoju+P.merc+P.army+(P.priv||0);
- return{you,es,p,lossMul,lootMul,cost,days,lossEst:Math.round(men*lossFrac),loot:Math.round((en.loot||30+en.str)*lootMul*(P.merc?.8:1)),freeScout}}
+ return{you,es,p,lossMul,lootMul,cost,days,lossEst:Math.round(men*lossFrac),loot:Math.round((en.loot||30+en.str)*lootMul*(P.merc?.8:1)),freeScout,good,bad,ctx}}
 export function fight(en,plan='fast'){const st=planStats(en,plan);if(st.cost){if(S.coin<st.cost)return{win:false,text:'You cannot pay for that plan.',why:'',noop:1};S.coin-=st.cost}
  if(st.days)S.mt=(S.mt||0)+MONTH_S*st.days/30;
  const{you,es,p}=st;const roll=Math.random();const win=roll<p;const P=S.party;

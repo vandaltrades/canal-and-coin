@@ -25,7 +25,7 @@ import * as town from './town.js';
 import * as GEOM from './geo.js';
 import * as ARMM from './armies.js';
 import * as ENCM from './encounters.js';
-import {monthTick,jinTick,invasion} from './game.js';window.INV=invasion;window.MT=monthTick;
+import * as GAMEM from './game.js';import {monthTick,jinTick,invasion} from './game.js';window.INV=invasion;window.MT=monthTick;window.GAME=GAMEM;
 import * as TH from './teahouse.js';
 import * as AU from './audio.js';window.AU=AU;
 setTimeout(()=>{const mb=document.getElementById('musBtn'),sb=document.getElementById('sfxBtn');if(!mb)return;const paint=()=>{mb.classList.toggle('off',!AU.A.on.music);sb.classList.toggle('off',!AU.A.on.sfx)};paint();mb.onclick=()=>{AU.unlock();AU.setPref('music',!AU.A.on.music);paint()};sb.onclick=()=>{AU.unlock();AU.setPref('sfx',!AU.A.on.sfx);paint()}},0);
