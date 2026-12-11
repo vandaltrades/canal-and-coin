@@ -6,10 +6,13 @@
 import {S,bus,log} from './state.js';
 import {TOWNS,GN,BASE,EXPORTS} from './data.js';
 import {priceAt} from './realm.js';
-import {totals,count} from './town.js';
+import {totals,count,spareFood} from './town.js';
 import * as PA from './pacts.js';
 import * as CT from './carts.js';
 import * as ST from './story.js';
+import * as TS from './townstock.js';
+import * as FA from './factions.js';
+import {cargoCap,cargoUsed} from './game.js';
 
 const home=()=>TOWNS.find(t=>t.home);
 const D=t=>{const h=home();return Math.hypot(t.x-h.x,t.y-h.y)};
@@ -26,7 +29,7 @@ export function starter(){if(S.path!='fu'||S.deal)return;let near=live().sort((a
 export const prov=id=>S.pacts&&S.pacts[id]&&S.pacts[id].prov;
 // provisional licences lapse after a year unless signed properly
 // old provisional licences become lasting limited contracts (Alvin)
-export function monthly(){for(const id in S.pacts||{}){const p=S.pacts[id];if(p.prov){const t=TOWNS.find(x=>x.id==id);delete p.prov;delete p.until;p.goods=PA.defGoods(t,S.deal&&S.deal.to==id?S.deal.g:null)}}PA.monthly()}
+export function monthly(){for(const id in S.pacts||{}){const p=S.pacts[id];if(p.prov){const t=TOWNS.find(x=>x.id==id);delete p.prov;delete p.until;p.goods=PA.defGoods(t,S.deal&&S.deal.to==id?S.deal.g:null)}}PA.monthly();const d=S.deal;if(d&&!d.done&&d.due&&now()>d.due){const tw=TOWNS.find(t=>t.id==d.to);log(`The broker in ${tw?tw.n:'the city'} gave up on your order and bought elsewhere.`);bus.emit('toast','Order lapsed: '+(tw?tw.n:''));d.done=1;d.lapsed=1;const nx=nextOrder(d);if(nx){S.deal=nx;ST.post('A new order',`<h2>A new order</h2><p>${orderPitch(nx)}</p><button class="btn" data-close>Noted</button>`)}}}
 
 // ---------- cost basis and the venture ledger ----------
 const V=()=>{S.cbasis=S.cbasis||{};S.fees=S.fees||0;return S};
@@ -35,11 +38,11 @@ export function fee(n){V();S.fees+=n}
 export function onSell(tw,g,n,pr,had){V();bus.emit('sold',tw,g,n);const basis=had>0?Math.round((S.cbasis[g]||0)*n/had):0;S.cbasis[g]=Math.max(0,(S.cbasis[g]||0)-basis);
  let L=S.venture;if(!L||L.tw!=tw.id||now()-L.t>0){L=S.venture={tw:tw.id,t:now(),lines:{},fees:S.fees,bonus:0};S.fees=0}
  const l=L.lines[g]||(L.lines[g]={n:0,cost:0,got:0});l.n+=n;l.cost+=basis;l.got+=pr;
- const d=S.deal;if(d&&!d.done&&d.to==tw.id&&d.g==g){d.sold=(d.sold||0)+n;if(d.sold>=d.n){d.done=1;S.coin+=d.bonus;L.bonus+=d.bonus;log(`The ${tw.n} broker pays your ${d.bonus} cash bonus for the full order.`);bus.emit('toast',`Order filled: +${d.bonus} bonus`)}}}
+ const d=S.deal;if(d&&!d.done&&d.to==tw.id&&d.g==g){d.sold=(d.sold||0)+n;if(d.sold>=d.n){L.bonus+=d.bonus;orderDone(tw,d)}else bus.emit('toast',`Order for ${tw.n}: ${d.n-d.sold} ${GN[g].toLowerCase()} still to deliver`)}}
 export function ventureHTML(tw,esc){const L=S.venture;if(!L||L.tw!=tw.id)return'';let cost=0,got=0;const rows=Object.entries(L.lines).map(([g,l])=>{cost+=l.cost;got+=l.got;return`<tr><td>${GN[g]} x${l.n}</td><td>${l.cost||'free'}</td><td>${l.got}</td><td class="${l.got-l.cost>=0?'ok':'bad'}">${l.got-l.cost>=0?'+':''}${l.got-l.cost}</td></tr>`}).join('');
  const profit=got-cost,net=profit-L.fees+L.bonus;
  return`<div class="card2 venture"><h3>Your venture in ${esc(tw.n)}</h3><table><tr><th>Cargo</th><th>Cost</th><th>Sold for</th><th>Profit</th></tr>${rows}</table>`+
-  `<div class="row"><span>Cargo profit</span><span class="${profit>=0?'ok':'bad'}">${profit>=0?'+':''}${profit}</span></div>`+(L.bonus?`<div class="row"><span>Order bonus</span><span class="ok">+${L.bonus}</span></div>`:'')+
+  `<div class="row"><span>Cargo profit</span><span class="${profit>=0?'ok':'bad'}">${profit>=0?'+':''}${profit}</span></div>`+orderRow(esc)+(L.bonus?`<div class="row"><span>Order bonus</span><span class="ok">+${L.bonus}</span></div>`:'')+
   `<div class="row"><span>Licences and gifts since your last sale</span><span class="bad">-${L.fees}</span></div><div class="row"><b>Net for this run</b><b class="${net>=0?'ok':'bad'}">${net>=0?'+':''}${net}</b></div>`+invest()+'</div>'}
 // what to put the money into next
 export function invest(){const o=[];const cap=CT.carts()*CT.PER;
@@ -49,13 +52,54 @@ export function invest(){const o=[];const cap=CT.carts()*CT.PER;
  o.push('<b>Production at home:</b> build the workshop for a good this town wants, so your next load costs you nothing but labour.');
  return'<p class="hint" style="margin-top:6px">Invest next:</p><ul class="invest">'+o.slice(0,3).map(x=>`<li>${x}</li>`).join('')+'</ul>'}
 
+// ---------- delivery orders (v1.07, Alvin's playtest) ----------
+// The broker's order is reserved in the buyer's market (townstock room/purse), the cart card, market and venture
+// panel show how many loads are still owed, and filling it pays out and hands you the next order at once.
+export const left=()=>{const d=S.deal;return d&&!d.done?Math.max(0,d.n-(d.sold||0)):0};
+const due=d=>d.due?` by the ${['1st','2nd','3rd','4th','5th','6th','7th','8th','9th','10th','11th','12th'][d.due%12]} month of ${Math.floor(d.due/12)}`:'';
+export function orderLine(esc,short){const d=S.deal;if(!d||d.done)return'';const tw=TOWNS.find(t=>t.id==d.to);if(!tw)return'';const n=left(),g=GN[d.g].toLowerCase();
+ const have=Math.min(n,S.cargo[d.g]||0),src=d.from?TOWNS.find(t=>t.id==d.from):null;
+ return`<b>Order for ${esc(tw.n)}</b><p><b>${n}</b> of ${d.n} ${g} still to deliver${due(d)} (${d.sold||0} delivered). Bonus <b class="ok">${d.bonus} cash</b> when it is filled.`+
+  (have>=n?` You carry all ${n}.`:have?` You carry ${have}; ${n-have} more needed${src?`, cheap in ${esc(src.n)}`:''}.`:src?` Buy them in ${esc(src.n)}.`:'')+`</p>`+(short?'':`<button class="mini" data-opp="${tw.id}">Show the road to ${esc(tw.n)}</button>`)}
+function orderRow(esc){const d=S.deal;if(!d||d.done)return'';return`<div class="row"><span>Order still owed in ${esc((TOWNS.find(t=>t.id==d.to)||{}).n||'')}</span><span><b>${left()}</b> of ${d.n} ${GN[d.g].toLowerCase()}</span></div>`}
+// how many of a good a town's market will take beyond its usual appetite because of your order
+export const reserved=(tw,g)=>{const d=S.deal;return d&&!d.done&&d.to==tw.id&&d.g==g?left():0};
+function orderDone(tw,d){d.done=1;S.coin+=d.bonus;S.orders=(S.orders||0)+1;S.rep.merch=Math.min(100,(S.rep.merch||50)+4);
+ const gl=FA.of(tw.id).find(f=>f.type=='guild');if(gl)gl.att=Math.min(100,gl.att+10);
+ log(`The ${tw.n} broker pays your ${d.bonus} cash bonus for the full order.`);bus.emit('toast',`Order filled: +${d.bonus} bonus`);
+ const nx=nextOrder(d);if(nx)S.deal=nx;
+ bus.emit('modal',`<h2>Order filled in ${tw.n}</h2><p>The broker counts the last of the ${d.n} ${GN[d.g].toLowerCase()} off your carts and pays.</p><table class="ld"><tr><td>Order bonus</td><td class="ok">+${d.bonus} cash</td></tr><tr><td>Merchant favour</td><td class="ok">+4 (now ${Math.round(S.rep.merch)})</td></tr>${gl?`<tr><td>${gl.n}</td><td class="ok">regard +10</td></tr>`:''}</table>`+
+  (nx?`<h3>Your next order</h3><p>${orderPitch(nx)}</p><button class="btn red" data-close data-opp-go="${nx.from||nx.to}">${nx.from?'Take it: show the road to '+TOWNS.find(t=>t.id==nx.from).n:'Take it'}</button>`:'<button class="btn red" data-close>Good</button>'))}
+function orderPitch(o){const to=TOWNS.find(t=>t.id==o.to),fr=o.from&&TOWNS.find(t=>t.id==o.from);
+ return`Word of your reliability has spread. A broker in <b>${to.n}</b> orders <b>${o.n} ${GN[o.g].toLowerCase()}</b>${due(o)}, with a <b>${o.bonus} cash</b> bonus. `+(fr?`They sell cheap in ${fr.n} (about ${o.buy} each) and fetch about ${o.sell} in ${to.n}: roughly <b>${o.est} cash</b> on the cargo before the bonus.`:`You have them in your stores; they fetch about ${o.sell} each there.`)}
+// the next order: a route your contracts already cover, sized to your carts and your purse
+export function nextOrder(prev){const T=live().filter(t=>PA.has(t.id));const cap=Math.max(10,cargoCap());let best=null;
+ for(const a of T)for(const b of T){if(a==b)continue;for(const g of EXPORTS){if(prev&&g==prev.g&&b.id==prev.to)continue;if(!PA.allows(a.id,g)||!PA.allows(b.id,g))continue;
+  const buy=priceAt(a,g),sell=Math.round(priceAt(b,g)*.9);const n=Math.min(cap,30,TS.stock(a,g),Math.floor(Math.max(S.coin,300)/buy),TS.room(b,g)+10);if(n<8)continue;const est=(sell-buy)*n;
+  if(est>0&&(!best||est>best.est))best={to:b.id,from:a.id,g,n:Math.max(8,Math.floor(n/2)*2),buy,sell,est}}}
+ if(!best)return null;best.est=(best.sell-best.buy)*best.n;best.bonus=Math.round((60+best.n*5+(S.orders||0)*20)/10)*10;best.y=S.y;best.due=now()+4;best.k=(S.orders||0)+1;return best}
+
 // ---------- the pinned opportunity ----------
-// candidates: loads on your carts, goods in your stores, or buying cheap in one licensed town to sell in another
-export function opportunity(){if(!S.town)return null;const cap=Math.max(1,CT.carts()*CT.PER);const T=live().filter(t=>PA.has(t.id));if(!T.length)return null;let best=null;
- const consider=(g,n,unit,dest,src)=>{if(n<=0)return;const m=Math.round((priceAt(dest,g)*.9-unit)*n);if(m>0&&(!best||m>best.m))best={g,n,m,to:dest,src}};
- for(const g in S.cargo||{}){const n=S.cargo[g];if(n>0)for(const t of T)consider(g,n,(S.cbasis&&S.cbasis[g]||0)/n,t,'cart')}
- if(!best){const st=S.visiting?{}:totals();for(const g of EXPORTS){const n=Math.min(cap,Math.max(0,(st[g]||0)-(S.keep||0)));for(const t of T)consider(g,n,S.price[g]||BASE[g],t,'stores')}}
- if(!best)for(const a of T)for(const b of T)if(a!=b)for(const g of EXPORTS){const buy=priceAt(a,g);consider(g,Math.min(cap,Math.floor(S.coin/buy)),buy,b,'buy:'+a.id)}
+// Every suggestion must be something you can actually do now: the buyer's contract covers the good, the seller has
+// stock, the buyer has room and cash, and the load fits your carts. Where a contract would still need signing,
+// the fee is shown and taken off the estimate.
+let memo={k:'',v:null};
+export function opportunity(){if(!S.town)return null;const key=[S.y,S.m,Math.floor(S.mt||0),Math.floor(S.coin),JSON.stringify(S.cargo),JSON.stringify(S.pacts),S.visiting||''].join('|');if(memo.k==key)return memo.v;memo={k:key,v:opp0()};return memo.v}
+function opp0(){const free=Math.max(0,cargoCap()-cargoUsed());const T=live().filter(t=>PA.has(t.id));if(!T.length)return null;let best=null;
+ const hz=S.hero&&S.hero.rx!=null?[S.hero.rx,S.hero.ry]:null;
+ const signable=live().filter(t=>!T.includes(t)&&PA.accessCost(t,'salt')).sort((a,b)=>hz?Math.hypot(a.x-hz[0],a.y-hz[1])-Math.hypot(b.x-hz[0],b.y-hz[1]):0).slice(0,8);
+ const access=(dest,g)=>{const a=PA.accessCost(dest,g);return a&&a.fee<=S.coin?a.fee:null};
+ const consider=(g,n,unit,dest,src)=>{if(n<=0)return;const fee=access(dest,g);if(fee==null)return;const res=reserved(dest,g);
+  const price=Math.round(priceAt(dest,g)*.9);n=Math.min(n,Math.max(TS.room(dest,g),res));if(res<n)n=Math.min(n,res+Math.floor(TS.purse(dest)/Math.max(1,price)));if(n<=0)return;
+  const m=Math.round((price-unit)*n),net=m-fee;if(net>0&&(fee==0||net>=40)&&(!best||net>best.net))best={g,n,m,fee,net,to:dest,src,unit:Math.round(unit),price}};
+ const dests=[...T,...signable];
+ for(const g in S.cargo||{}){const n=S.cargo[g];if(n>0)for(const t of dests)consider(g,n,(S.cbasis&&S.cbasis[g]||0)/n,t,'cart')}
+ if(!best&&free>0&&!S.visiting){const st=totals();for(const g of EXPORTS){const n=Math.min(free,Math.max(0,Math.min(spareFood(g),(st[g]||0)-(S.keep||0))));for(const t of dests)consider(g,n,S.price[g]||BASE[g],t,'stores')}}
+ if(!best&&free>0)for(const a of T)for(const g of EXPORTS){if(!PA.allows(a.id,g))continue;const buy=priceAt(a,g);const n=Math.min(free,Math.floor(S.coin/buy),TS.stock(a,g));if(n<=0)continue;for(const b of dests)if(a!=b)consider(g,n,buy,b,'buy:'+a.id)}
  return best}
-export function oppHTML(esc){const o=opportunity();if(!o)return'';const src=o.src=='cart'?`on your carts`:o.src=='stores'?'from your stores':`bought in ${esc(TOWNS.find(t=>t.id==o.src.slice(4)).n)}`;
- return`<b>Next opportunity</b><p>${esc(o.to.n)} wants ${GN[o.g].toLowerCase()}. ${o.n} loads ${src}: estimated margin <b class="ok">${o.m} cash</b>.</p><button class="mini" data-opp="${o.to.id}">Show the road</button>`}
+export function oppHTML(esc){const ord=orderLine(esc);const o=opportunity();
+ if(!o)return ord?ord:'<b>Next opportunity</b><p class="hint">Nothing pays right now with the contracts, cash and carts you have. Sign a contract in a town that wants what Qingshui makes, or build another cart.</p>';
+ if(ord&&S.deal&&o.g==S.deal.g&&o.to.id==S.deal.to)return ord;
+ const src=o.src=='cart'?`on your carts`:o.src=='stores'?'from your stores':`bought in ${esc(TOWNS.find(t=>t.id==o.src.slice(4)).n)} at about ${o.unit}`;
+ const fee=o.fee?`<br><small>Cargo margin ${o.m}, minus ${o.fee} in access costs at ${esc(o.to.n)}: ${PA.accessCost(o.to,o.g).parts.join(' and ')}</small>`:'';
+ return(ord?ord+'<hr>':'')+`<b>Next opportunity</b><p>${esc(o.to.n)} will take ${o.n} ${GN[o.g].toLowerCase()} ${src}, selling at about ${o.price}: estimated net <b class="ok">${o.net} cash</b>.${fee}</p><button class="mini" data-opp="${o.src.startsWith('buy:')?o.src.slice(4):o.to.id}">Show the road${o.src.startsWith('buy:')?' to '+esc(TOWNS.find(t=>t.id==o.src.slice(4)).n):''}</button>`}

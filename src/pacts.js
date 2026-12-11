@@ -32,6 +32,9 @@ export function html(tw,esc){const L=limited(tw.id);if(L){const w=why(tw);return
 // improving guild relations sits right beside the locked contract
 function guildBtn(tw,esc){const L=FA.of(tw.id),i=L.findIndex(f=>f.type=='guild'),g=L[i];if(!g||g.att>=25||g.st=='feud')return'';const c=Math.round(g.wealth*.2/10)*10+50;
  return`<div class="row"><span><small>${esc(g.n)} regard ${Math.round(g.att)} of 25 needed</small></span><span><button class="mini" data-act="fac" data-t="${tw.id}" data-i="${i}" data-w="gift" ${S.coin<c?'disabled':''}>Improve guild relations (${c} cash, +15)</button></span></div>`}
+// v1.07: what it would cost in all to deal in a good here: any guild gifts still needed, then the full contract
+export function accessCost(tw,g){if(allows(tw.id,g))return{fee:0,parts:[]};if(tw.jin)return null;const L=FA.of(tw.id),gl=L.find(f=>f.type=='guild');if(gl&&gl.st=='feud')return null;const parts=[];let fee=0;
+ if(gl&&gl.att<25){const k=Math.ceil((25-gl.att)/15),c=Math.round(gl.wealth*.2/10)*10+50;fee+=k*c;parts.push(`${k} gift${k>1?'s':''} to the ${gl.n} (${k*c})`)}const c=cost(tw);fee+=c;parts.push(`the full contract (${c})`);return{fee,parts}}
 export const count=()=>{if(!S.pacts)migrate();return Object.keys(S.pacts).length};
 
 // traders from other towns sometimes ride into Qingshui to propose a contract for a few goods
