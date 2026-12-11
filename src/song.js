@@ -241,16 +241,51 @@ function courtH(m){return mk(104,108,d=>{const{r,p}=d;shadow(d,52,104,46,4);cons
  d.ci(X(90),80,8,'#4f9a52');d.ci(X(87),76,5,'#6cb85a');p(X(92),74,'#86c96a');r(X(90),86,2,7,C.woodD);// courtyard tree
  pot(d,X(4,7),82);pot(d,X(58,7),83,'#c2412d');r(X(64,8),86,8,6,C.reed);r(X(64,8),86,8,1,C.reedL)},1)}
 BLD.H2=courtH(0);BLD.H2m=courtH(1);
+// ---------- v1.05 shopfront dressing (Alvin: "more detail for the shops") ----------
+// striped cloth awning with a scalloped hem, shelves of goods drawn one by one, a counter, hanging signboards,
+// round lanterns, and the crates, baskets, sacks and barrels a shop spills onto the street.
+const AWN=[['#c2412d','#efe3c0'],['#3b5590','#e8e0cc'],['#4f8a4a','#efe3c0'],['#d08a2a','#f4ecd0'],['#7a3a5a','#e8d8c0']];
+function clothAwning(d,x,y,w,ci=0){const{r,p}=d;const[c1,c2]=AWN[ci%AWN.length];for(let k=0;k<6;k++){const xx=x-k,ww=w+2*k;for(let i=0;i<ww;i++){const st=Math.floor((i+k)/4)%2;let c=st?c2:c1;if(k==0)c=mix(c,'#ffffff',.18);else if(k>3)c=mix(c,'#000000',.12);p(xx+i,y+k,c)}}
+ for(let i=x-6;i<x+w+6;i++){const st=Math.floor((i-x+6)/4)%2;p(i,y+6,st?mix(c2,'#000000',.15):mix(c1,'#000000',.15));if((i-x)%4!=3)p(i,y+7,st?mix(c2,'#000000',.25):mix(c1,'#000000',.25));p(i,y+8,'rgba(0,0,0,.18)')}
+ r(x-6,y+6,1,14,C.woodD);r(x+w+5,y+6,1,14,C.woodD);r(x-5,y+1,w+10,1,'rgba(0,0,0,.15)')}
+const GD={// small goods drawn on shelves and counters
+ jar:(d,x,y)=>{const{r,p}=d;r(x,y+1,4,4,'#7a4a2c');r(x+1,y,2,1,'#c2412d');p(x+1,y+2,'#b07a50');r(x,y+5,4,1,'#4a2a18')},
+ bolt:(d,x,y,c)=>{const{r,p}=d;r(x,y+2,5,3,c);r(x,y+2,5,1,mix(c,'#ffffff',.4));p(x+4,y+3,mix(c,'#000000',.4));p(x+2,y+3,'#e0a63a')},
+ vase:(d,x,y)=>{const{r,p}=d;p(x+1,y,'#f4f6f2');r(x,y+1,3,4,'#f4f6f2');r(x,y+2,3,1,'#2f4a9a');p(x+1,y+4,'#2f4a9a');r(x,y+5,3,1,'#b8c4c0')},
+ basket:(d,x,y,c='#5a9a4a')=>{const{r,p}=d;r(x,y+2,5,4,'#b08a50');r(x,y+2,5,1,'#d4b070');p(x+1,y+4,'#8a6a38');p(x+3,y+4,'#8a6a38');p(x+1,y+1,c);p(x+3,y+1,c);p(x+2,y+1,mix(c,'#ffffff',.3))},
+ sack:(d,x,y)=>{const{r,p}=d;r(x,y+1,5,5,'#c8b088');r(x+1,y,3,1,'#e0cca4');p(x+2,y+1,'#8a6a40');r(x,y+5,5,1,'#8a7450')},
+ box:(d,x,y)=>{const{r,p}=d;r(x,y+2,5,4,'#8a1e1e');r(x,y+2,5,1,'#c8402a');p(x+2,y+3,'#e0a63a');r(x,y+5,5,1,'#4a1010')},
+ tea:(d,x,y)=>{const{r,p}=d;r(x,y+1,4,5,'#4a2e1a');r(x,y+1,4,1,'#7a5a3a');r(x+1,y+3,2,1,'#c2412d')},
+ shoe:(d,x,y)=>{const{r}=d;r(x,y+4,5,2,'#2a2a3a');r(x,y+4,5,1,'#4a4a6a')}};
+const KIT={silk:['bolt','bolt','bolt','box'],china:['vase','vase','jar','vase'],tea:['tea','basket','tea','jar'],wine:['jar','jar','jar','box'],herb:['basket','jar','box','basket'],money:['box','sack','box','jar'],grocer:['sack','basket','jar','sack'],mixed:['bolt','vase','basket','jar','box','sack']};
+const BCOL=['#b02840','#2f7a52','#3b4f90','#d08a2a','#7a3a5a','#e8dcc4'];
+function shelves(d,x,y,w,h,kit){const{r,p}=d;r(x,y,w,h,'#3a2a1c');r(x,y,w,1,'#2a1a10');const K=KIT[kit]||KIT.mixed;let n=0;
+ for(let row=0;row*7+6<h-2;row++){const yy=y+2+row*7;r(x+1,yy+6,w-2,1,'#8a5a32');for(let i=x+2;i<x+w-5;i+=6){const g=K[(n++ +row)%K.length];GD[g](d,i,yy,BCOL[(n+row)%BCOL.length],'#5a9a4a')}}}
+function counter(d,x,y,w,kit){const{r,p}=d;r(x,y,w,6,'#6b4430');r(x,y,w,1,'#a5703f');r(x,y+5,w,1,'#3e261b');for(let i=x+3;i<x+w-2;i+=8)r(i,y+1,1,4,'#4a2f22');const K=KIT[kit]||KIT.mixed;let n=0;for(let i=x+1;i<x+w-5;i+=6)GD[K[(n++)%K.length]](d,i,y-6,BCOL[n%BCOL.length])}
+function vsign(d,x,y,h,bg='#1d1d1d',fg=C.gold){const{r,p}=d;r(x-1,y-1,8,h+2,'#6b4430');r(x,y,6,h,bg);r(x,y,6,1,mix(bg,'#ffffff',.25));const G=[[[0,0,4,1],[1,1,1,3],[3,1,1,3],[0,3,4,1]],[[1,0,2,1],[0,1,4,1],[2,2,1,2],[0,3,1,1],[3,3,1,1]],[[0,0,1,4],[1,1,3,1],[3,0,1,2],[1,3,3,1]],[[0,0,4,1],[2,1,1,3],[0,2,4,1]]];for(let k=0;k<Math.floor((h-3)/6);k++){const yy=y+3+k*6;for(const[a,b,c,e]of G[(k+x+h)%G.length])r(x+1+a,yy+b,c,e,fg)}p(x+3,y-2,'#3e261b');p(x+3,y-3,'#3e261b')}
+function rlant(d,x,y){const{r,p}=d;p(x+2,y-3,'#3e261b');p(x+2,y-2,'#3e261b');r(x+1,y-1,3,1,C.gold);r(x,y,5,5,'#d8352a');r(x+1,y-1,3,7,'#d8352a');p(x+1,y+1,'#f6a070');r(x+1,y+2,1,2,'#f08a5a');r(x+4,y+1,1,3,'#a82a20');r(x+1,y+6,3,1,C.gold);p(x+2,y+7,'#c8402a');p(x+2,y+8,'#c8402a')}
+function clutter(d,x,y,seed){const{r,p}=d;const items=[
+ ()=>{r(x,y-7,9,8,'#a5703f');r(x,y-7,9,1,'#c8904f');r(x,y,9,1,'#6a4428');r(x+2,y-7,1,8,'#7a5030');r(x+6,y-7,1,8,'#7a5030');r(x,y-4,9,1,'#7a5030')},// crate
+ ()=>{r(x,y-6,8,6,'#b08a50');r(x,y-6,8,1,'#d4b070');for(let i=x;i<x+8;i+=2)p(i,y-3,'#8a6a38');for(const[a,b,c]of[[1,-8,'#c8402a'],[3,-8,'#e0a63a'],[5,-8,'#c8402a'],[2,-9,'#e0a63a'],[4,-9,'#c8402a']])p(x+a,y+b,c);r(x,y,8,1,'#6a4a28')},// basket of fruit
+ ()=>{for(const[a,b]of[[0,0],[5,0],[2,-4]]){r(x+a,y-5+b,6,5,'#c8b088');r(x+a,y-5+b,6,1,'#e0cca4');p(x+a+3,y-5+b,'#8a6a40')}},// sacks
+ ()=>{r(x+1,y-9,6,9,'#7a5030');r(x,y-7,8,5,'#7a5030');r(x,y-8,8,1,'#3e3e44');r(x,y-3,8,1,'#3e3e44');r(x+1,y-9,6,1,'#a5703f');p(x+2,y-6,'#a5703f')},// barrel
+ ()=>{r(x,y-6,7,6,'#7a4a2c');r(x+1,y-7,5,1,'#5a3420');r(x+2,y-8,3,1,'#c2412d');p(x+2,y-5,'#b07a50');r(x+8,y-4,5,4,'#7a4a2c');r(x+9,y-5,3,1,'#c2412d')},// wine jars
+ ()=>{r(x,y-5,9,5,'#b08a50');r(x,y-5,9,1,'#d4b070');for(let i=x+1;i<x+8;i+=2){p(i,y-6,'#3f7a3a');p(i,y-7,'#7ab45a')}}];// greens basket
+ for(let k=0;k<2;k++)items[(seed+k*3)%items.length]();}
 // two-storey shop-house: open shopfront with goods, awning, balcony with red railings, hip-and-gable roof, a shop flag
-function shopH(m){return mk(104,128,d=>{const{r,p}=d;shadow(d,52,124,46,4);const X=m?(v,w=0)=>104-v-w:(v)=>v;
- plinth(d,8,118,88);wall(d,10,88,84,30,{frame:true});r(15,92,58,20,'#3a2a1c');
- const goods=m?['#a5503a','#efe3c0','#8fc0a6','#e0a63a']:['#c9973f','#d8c8a0','#8a5a32','#efe3c0'];for(let x=17;x<71;x+=5){r(x,100,4,12,goods[(x>>2)%4]);p(x+1,99,'#e8e0cc')}r(16,108,56,4,C.woodL);r(16,108,56,1,'#b08060');
- door(d,X(76,12),94,12,24,'#7a5233');for(const x of[10,48,92])col(d,x,88,30);awning(d,15,84,58);
+function shopH(m){return mk(104,132,d=>{const{r,p}=d;shadow(d,52,128,46,4);const X=m?(v,w=0)=>104-v-w:(v)=>v;
+ plinth(d,8,118,88);wall(d,10,88,84,30,{frame:true});
+ shelves(d,15,91,58,21,m?'wine':'mixed');counter(d,16,107,56,m?'wine':'mixed');
+ door(d,X(76,12),94,12,24,'#7a5233');for(const x of[10,48,92])col(d,x,88,30);clothAwning(d,15,82,58,m?3:0);
  wall(d,12,58,80,24,{c:C.wall});for(let x=16;x<88;x+=12)lattice(d,x,62,8,11);r(10,78,84,3,C.redD);for(let x=11;x<93;x+=3)r(x,74,1,4,C.red);r(10,74,84,1,C.redL);
+ // potted plants and a drying rack of cloth on the balcony
+ for(const x of[18,70]){r(x,70,5,4,'#a5503a');d.ci(x+2,68,2,'#4f9a52')}if(!m){r(40,66,20,1,C.woodD);for(let i=0;i<4;i++)r(41+i*5,67,4,7,BCOL[i])}
  roof(d,3,48,98,12,{type:'gable',lift:2,chiwen:false});roof(d,6,14,92,34,{type:'xieshan',lift:6});
  r(X(36,32),50,32,8,'#1d1d1d');r(X(37,30),51,30,6,'#2a1a10');for(let x=0;x<6;x++)r(X(39)+x*5*(m?-1:1)-(m?2:0),53,2,3,C.gold);
- lant(d,12,82);lant(d,89,82);if(m){wineFlag(d,97,10,72);huanmen(d,X(82),70,18,16)}else{r(97,18,1,62,C.woodD);r(98,20,6,22,C.paper);r(98,20,6,1,C.red);for(let k=0;k<3;k++)r(99,24+k*6,4,3,'#3b5590')}
- crate(d,2,112,7,6);r(95,112,7,7,'#6b4430');r(95,112,7,1,C.red)},1)}
+ rlant(d,12,80);rlant(d,87,80);rlant(d,47,80);
+ if(m){wineFlag(d,97,10,72);huanmen(d,X(82),70,18,16)}else{vsign(d,96,24,40,'#1d1d1d');r(99,64,1,22,C.woodD)}
+ vsign(d,X(4,6),90,22,'#a8352a','#f4d27a');
+ clutter(d,2,130,m?4:0);clutter(d,80,130,m?1:2);r(44,124,14,6,'#6b4430');r(44,124,14,1,'#a5703f');GD.basket(d,45,118);GD.jar(d,52,118)},1)}
 BLD.H3=shopH(0);BLD.H3m=shopH(1);BLD.H1m=BLD.H1;
 // ---------- workshops and civic buildings: a Song building plus the yard props that say what happens there ----------
 function shop(o){const W=(o.w||52)+18,H=(o.h||64)+10;return mk(W,H,d=>{const{r,p}=d;shadow(d,W/2,H-3,W/2-3,3);
@@ -267,8 +302,10 @@ BLD.mill=shop({bw:26,props:(d,W,H)=>{const{r,p}=d;d.ci(32,H-12,8,'#8a8a8a');d.ci
 BLD.bunshop=shop({xs:1,props:(d,W,H)=>{const{r,p}=d;for(let k=0;k<4;k++){r(30,H-10-k*4,12,4,'#c8a070');r(30,H-10-k*4,12,1,'#e2c682')}r(28,H-6,16,4,'#5a5a5a');for(let i=0;i<3;i++)p(32+i*4,H-28-(i%2),'#dddddd');r(46,H-12,6,6,'#8a6a40');p(48,H-14,'#f8f4ea');p(50,H-14,'#f8f4ea')}});
 // the merchant's specialist shops: one shop-house each, its goods on the counter in their own colours
 const SHOPC={silkshop:['#d8a0b0','#c2412d','#e8c860','#7a9ab0'],chinashop:['#f4f4f0','#3b5590','#e8e8f0','#7a9ab0'],teashop:['#4f8a4a','#8aa060','#c9a860','#6b4430'],wineshop:['#8a5a32','#c9973f','#5a3a20','#c2412d'],pharmacy:['#8a6a40','#c9a860','#5a7a3a','#a04030'],moneychg:['#e0a63a','#c8ccd0','#b07a48','#e0a63a'],inn:['#efe3c0','#c2412d','#8a5a32','#d8c8a0']};
-for(const k in SHOPC){const cols=SHOPC[k];BLD[k]=shop({xs:1,open:(d,x,y,w,h)=>{const{r}=d;r(x,y+h-6,w,6,'#8a5a32');r(x,y+h-6,w,1,'#c8a070');for(let i=0;i<5;i++)d.el(x+4+i*((w-8)/5),y+h-8,3,2,cols[i%4]);for(let k2=0;k2<2;k2++)for(let i=x+2;i<x+w-2;i+=4)r(i,y+3+k2*6,3,3,cols[(i+k2)%4])},props:(d,W,H)=>{const{r,p}=d;r(2,H-30,1,22,'#5a3a20');r(3,H-29,7,12,cols[1]);p(5,H-25,'#f4d27a')}})}
-BLD.shopf=shop({xs:1,open:(d,x,y,w,h)=>{const{r,p}=d;r(x,y+h-6,w,6,'#8a5a32');r(x,y+h-6,w,1,'#c8a070');const cols=['#e8c860','#f4f4f0','#4f8a4a','#c2412d','#7a9ab0','#b07a48'];for(let i=0;i<6;i++){d.el(x+3+i*((w-6)/6),y+h-8,3,2,cols[i])}for(let k=0;k<2;k++)for(let i=x+2;i<x+w-2;i+=4)r(i,y+3+k*6,3,3,cols[(i+k)%6])},props:(d,W,H)=>{const{r,p}=d;for(let k=0;k<2;k++)jar(d,30+k*8,H-12);r(44,H-18,8,8,'#c9a860');r(44,H-18,8,1,'#e2c682');p(47,H-20,'#5a9a4a');r(2,H-30,1,22,'#5a3a20');r(3,H-29,7,12,'#c2412d');p(5,H-25,'#f4d27a');p(6,H-22,'#f4d27a')}});
+const SKIT={silkshop:'silk',chinashop:'china',teashop:'tea',wineshop:'wine',pharmacy:'herb',moneychg:'money',inn:'grocer'};
+for(const k in SHOPC){const cols=SHOPC[k],kit=SKIT[k],ai=Object.keys(SHOPC).indexOf(k);BLD[k]=shop({xs:1,h:70,open:(d,x,y,w,h)=>{shelves(d,x,y,w,h-6,kit);counter(d,x,y+h-6,w,kit);clothAwning(d,x+2,y-2,w-4,ai)},
+ props:(d,W,H)=>{const{r,p}=d;vsign(d,43,H-46,28,cols[1]=='#c2412d'?'#a8352a':'#1d1d1d','#f4d27a');rlant(d,-15,H-30);rlant(d,34,H-30);clutter(d,0,H-1,ai);clutter(d,24,H-1,ai+2)}})}
+BLD.shopf=shop({xs:1,h:70,open:(d,x,y,w,h)=>{shelves(d,x,y,w,h-6,'mixed');counter(d,x,y+h-6,w,'mixed');clothAwning(d,x+2,y-2,w-4,1)},props:(d,W,H)=>{const{r,p}=d;for(let k=0;k<2;k++)jar(d,30+k*8,H-12);r(44,H-18,8,8,'#c9a860');r(44,H-18,8,1,'#e2c682');p(47,H-20,'#5a9a4a');r(2,H-30,1,22,'#5a3a20');r(3,H-29,7,12,'#c2412d');p(5,H-25,'#f4d27a');p(6,H-22,'#f4d27a')}});
 BLD.saw=shop({props:(d,W,H)=>{const{r,p}=d;logs(d,36,H-14);planks(d,34,H-22);r(8,H-10,14,2,'#8a5a32');r(9,H-8,1,5,'#6b4430');r(20,H-8,1,5,'#6b4430');r(6,H-14,2,8,'#a5703f');r(22,H-14,2,8,'#a5703f');r(7,H-12,16,1,'#c8ccd0')}});
 BLD.woodcut=shop({thatch:1,bw:26,props:(d,W,H)=>{const{r,p}=d;logs(d,32,H-12,4);r(10,H-12,8,6,'#8a5a32');d.el(14,H-12,4,1,'#c8a070');r(15,H-20,1,9,'#6b4430');r(13,H-21,4,3,'#9aa2aa')}});
 BLD.worm=shop({open:(d,x,y,w,h)=>{const{r,p}=d;for(let k=0;k<3;k++){r(x,y+k*5,w,1,'#a5703f');for(let i=x+1;i<x+w-1;i+=2)p(i,y+k*5-1,'#f4f0e4')}},props:(d,W,H)=>{const{r,p}=d;for(let k=0;k<3;k++){d.el(42,H-10-k*4,6,2,'#c9a860');for(let i=0;i<5;i++)p(38+i*2,H-11-k*4,'#4f9a52')}}});
