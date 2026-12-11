@@ -1,4 +1,5 @@
 // main.js: boots Phaser, registers the hand-drawn textures, and runs the clock
+import {qty as QTY} from './data.js';
 import Phaser from 'phaser';
 // performance (v0.95, Alvin: "lagging badly"): Phaser draws every object in the scene each frame, on screen or not.
 // Skip images, sprites and text that lie wholly outside the camera's view (plus a margin), so a big town draws only what you see.
@@ -80,7 +81,7 @@ bus.on('enterTown',()=>{goHome();S.tradeLoad={};S.hero.mode='town';S.hero.x=26;S
 bus.on('sendHome',()=>{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate});
 setInterval(()=>{if(S.town)checkAch()},3000);
 import * as Q from './quests.js';window.Q=Q;window.TOWNS=TW;window.LAIRS=LAIRS0;window.B=B0;window.RWH=[RW0,RH0];window.offerTest=offerFor;
-import * as RM from './realm.js';window.RM=RM;RM.setModalCheck(()=>ui.modalOpen);import * as PA from './pacts.js';window.PA=PA;window.TH=TH;
+import * as RM from './realm.js';window.RM=RM;window.QTY=QTY;RM.setModalCheck(()=>ui.modalOpen);import * as PA from './pacts.js';window.PA=PA;window.TH=TH;
 import {leadTex,monthly as leadsMonthly} from './rumours.js';bus.on('month',leadsMonthly);import * as RU from './rumours.js';window.RU=RU;
 import * as CV from './convoy.js';window.CV=CV;import * as SUP from './supply.js';window.SUP=SUP;import * as MK from './market.js';bus.on('month',MK.monthly);window.MK=MK;import * as GU from './guests.js';bus.on('monthHome',GU.monthly);bus.on('monthHome',TH.monthly);bus.on('monthHome',HO.monthly);bus.on('monthHome',RS.monthly);window.GU=GU;import * as TR from './ruins.js';bus.on('month',TR.monthly);window.TR=TR;import * as SE from './secrets.js';bus.on('monthHome',SE.monthly);window.SE=SE;import * as JK from './jingkang.js';bus.on('monthHome',JK.monthly);window.JK=JK;import * as DN from './den.js';bus.on('monthHome',DN.monthly);window.DN=DN;import * as HH from './household.js';bus.on('monthHome',HH.monthly);window.HH=HH;import * as YM from './yamen.js';bus.on('monthHome',YM.monthly);window.YM=YM;import * as FA from './factions.js';bus.on('monthHome',town.rareMonthly);bus.on('month',FA.monthly);bus.on('monthHome',FA.monthlyHome);window.FA=FA;import * as FAM from './family.js';bus.on('monthHome',FAM.monthly);bus.on('monthHome',FAM.linkMonthly);window.FAM=FAM;import * as RV from './rival.js';window.RV=RV;bus.on('month',RV.monthly);
 import * as CO from './court.js';import * as STY from './story.js';window.CO=CO;window.STY=STY;bus.on('month',CO.monthly);
