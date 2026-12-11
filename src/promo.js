@@ -4,7 +4,7 @@
 //  Soldier:  a commission of men under your banner and a command: clear a named lair for a bounty.
 //  Scholar:  a consequential case in the yamen whose verdict changes people's lives (and wider powers).
 import {S,bus,log} from './state.js';
-import {TOWNS,LAIRS,GN} from './data.js';
+import {TOWNS,LAIRS,GN,qty} from './data.js';
 import * as PA from './pacts.js';
 import * as VE from './venture.js';
 import * as CT from './carts.js';
@@ -12,7 +12,7 @@ import * as CT from './carts.js';
 const near=(L,o)=>{const h=o||(S.hero&&S.hero.rx!=null?{x:S.hero.rx,y:S.hero.ry}:TOWNS.find(t=>t.home));return L.sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))};
 const home=()=>TOWNS.find(t=>t.home);
 const bigOrder=(mul,months)=>{const o=VE.nextOrder(S.deal&&!S.deal.done?S.deal:null);if(!o)return null;o.n=Math.min(Math.max(o.n*mul,20),80);o.est=(o.sell-o.buy)*o.n;o.bonus=Math.round(o.bonus*mul*1.5/10)*10;o.due=S.y*12+S.m+months;o.big=1;return o};
-const orderTxt=o=>{const to=TOWNS.find(t=>t.id==o.to),fr=TOWNS.find(t=>t.id==o.from);return`<b>${o.n} ${GN[o.g].toLowerCase()}</b> from ${fr.n} to ${to.n} (about ${o.est} cash on the cargo, plus a <b>${o.bonus} cash</b> bonus)`};
+const orderTxt=o=>{const to=TOWNS.find(t=>t.id==o.to),fr=TOWNS.find(t=>t.id==o.from);return`<b>${qty(o.n,o.g)}</b> from ${fr.n} to ${to.n} (about ${o.est} cash on the cargo, plus a <b>${o.bonus} cash</b> bonus)`};
 
 function merchant(r){const out=[];
  if(r==1){const lim=near(TOWNS.filter(t=>PA.limited(t.id)),home())[0];if(lim){delete S.pacts[lim.id].goods;out.push(`<b>Full contract in ${lim.n}.</b> The guild there now lets your carts deal in every good, not only the few on your old licence.`)}

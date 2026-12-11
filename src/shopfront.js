@@ -2,7 +2,7 @@
 // choose what goes on them and at what price. Only food and finished goods may be sold here, never the raw
 // materials the village builds with. Each month villagers come in and buy, more when prices are kind.
 import {S,log} from './state.js';
-import {GN,BASE} from './data.js';
+import {GN,BASE,qty} from './data.js';
 import {takeGood,addGood,total,pop,blds,done} from './town.js';
 import {gName} from './art.js';
 export const FOODS=['buns','rice','wheat','soy','greens','lotus','fish','game','pepper'];
@@ -21,6 +21,6 @@ export function monthly(){const b=shop();if(!b)return;sh(b);const P=pop();let ca
   b.shop[g]-=k;if(!b.shop[g])delete b.shop[g];const c=k*unit(b,g);cash+=c;sold[g]=k;if(FOODS.includes(g)){const pv=b.px[g]||'fair';S.happy=Math.max(0,Math.min(100,S.happy+(pv=='cheap'?.6:pv=='dear'?-.6:0)))}}
  S.coin+=cash;b.last={cash,sold};if(cash)log(`Your shop took ${cash} cash this month.`)}
 export function html(b,esc,row){sh(b);const tot=Object.values(b.shop).reduce((a,c)=>a+c,0);let h=`<h2>Your shop</h2><p>Your own counter and shelves, apart from the village stores. Only food and finished goods are sold here; logs, stone, clay and ores stay with the village.</p>`+row('On the shelves',tot+' / 60');
- if(b.last)h+=row('Last month',b.last.cash+' cash'+(Object.keys(b.last.sold).length?' ('+Object.entries(b.last.sold).map(([g,n])=>n+' '+GN[g].toLowerCase()).join(', ')+')':''));
+ if(b.last)h+=row('Last month',b.last.cash+' cash'+(Object.keys(b.last.sold).length?' ('+Object.entries(b.last.sold).map(([g,n])=>qty(n,g)).join(', ')+')':''));
  h+='<table class="ld"><tr><th>Good</th><th>Shelf</th><th>Store</th><th>Price</th><th></th></tr>'+ALLOW.filter(g=>(b.shop[g]||0)>0||total(g)>0).map(g=>{const pv=b.px[g]||'fair';return`<tr><td>${gName(g,GN[g])}</td><td>${b.shop[g]||0}</td><td>${total(g)}</td><td><small>${unit(b,g)} each</small><br>${Object.keys(PRICE).map(p=>`<button class="mini ${p==pv?'on':''}" data-act="shpx" data-id="${b.id}" data-g="${g}" data-p="${p}">${PRICE[p].n}</button>`).join('')}</td><td><button class="mini" data-act="shst" data-id="${b.id}" data-g="${g}" data-n="5" ${total(g)?'':'disabled'}>+5</button><button class="mini" data-act="shst" data-id="${b.id}" data-g="${g}" data-n="all" ${total(g)?'':'disabled'}>All</button>${b.shop[g]?`<button class="mini" data-act="shun" data-id="${b.id}" data-g="${g}">Take back</button>`:''}</td></tr>`}).join('')+'</table>';
  return h+'<p class="hint">Villagers buy once a month. Cheap food cheers the town; dear food sours it. The more people, the more they buy.</p>'}

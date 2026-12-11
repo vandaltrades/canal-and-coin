@@ -58,7 +58,14 @@ export function newTown(forced){const seed=(Math.random()*1e9)|0,land=forced||la
  const sx=fl?20+dx:28+dx,P0=S._gen?'':S.path;if(P0=='fu'){const mk=add('market',sx,15,true);mk.st={rice:12,tea:6,salt:6,fish:6}}
  else if(P0=='wu'){add('garrison',sx,15,true);S.party.yamen=Math.max(S.party.yamen||0,15)}
  else if(P0=='wen'){add('printer',sx,15,true)}
- S.town.rs=1;seedRare(4);const ym=S.town.bl[1];const ss=startStock(land);ym.st=ss.st;const BON=S._gen?{}:{fu:{logs:10,planks:8,tiles:6,stone:4,rice:15},wen:{paper:12},wu:{}}[S.path]||{};for(const[g,n]of Object.entries(BON))ym.st[g]=(ym.st[g]||0)+n;S.coin+=ss.coin}
+ S.town.rs=1;seedRare(4);const ym=S.town.bl[1];const ss=startStock(land);ym.st=ss.st;const BON=S._gen?{}:{fu:{logs:10,planks:8,tiles:6,stone:4,rice:15},wen:{paper:12},wu:{}}[S.path]||{};for(const[g,n]of Object.entries(BON))ym.st[g]=(ym.st[g]||0)+n;S.coin+=ss.coin;spillStart(ym)}
+// v1.16 (Alvin: storage started at 129/100): the starting stock no longer overfills the yamen. What its 60 cannot hold
+// goes to the storage yard, and any food still left over goes onto the merchant's market stalls.
+function spillStart(ym){const cap=b=>B[b.k].cap,sum=b=>Object.values(b.st).reduce((a,v)=>a+v,0);const yd=blds().find(b=>b.k=='yard');const mk=blds().find(b=>b.k=='market');
+ const order=Object.keys(ym.st).sort((a,b)=>FOOD.includes(a)-FOOD.includes(b));
+ for(const g of order){let over=sum(ym)-cap(ym);if(over<=0)break;if(yd){const k=Math.min(over,ym.st[g],cap(yd)-sum(yd));if(k>0){ym.st[g]-=k;yd.st[g]=(yd.st[g]||0)+k;over-=k}}
+  if(over>0&&mk&&FOOD.includes(g)){const k=Math.min(over,ym.st[g]);ym.st[g]-=k;mk.st[g]=(mk.st[g]||0)+k}}
+ for(const g in ym.st)if(!ym.st[g])delete ym.st[g]}
 // seconds of visible work before a field, pen, pit or mine load is ready to carry
 export const HARVEST_S=7;
 export const outOf=b=>b.ore||B[b.k].out;

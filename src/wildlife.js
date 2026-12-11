@@ -10,7 +10,7 @@ import {W,H,at,blds,ZONES,addGood,door,early} from './town.js';
 import {lv,grow} from './quests.js';
 import {eqPow} from './crafts.js';
 import {SFX} from './audio.js';
-import {GN} from './data.js';
+import {GN,qty} from './data.js';
 import * as FX from './fightfx.js';
 import * as BA from './beastart.js';
 
@@ -105,7 +105,7 @@ export class Wild{
  hit(b,dmg,time,from){b.hp-=dmg;if(from)FX.recoil(this.sc,b,from);b.flash=time+70;b.st='hunt';const s=this.spr.get(b.id);if(s){const t=this.sc.add.text(b.x,b.y-30,String(Math.round(dmg)),{fontFamily:'monospace',fontSize:'11px',color:'#ff6a4a',stroke:'#1d140e',strokeThickness:3}).setOrigin(.5).setDepth(9e5+2);this.sc.tweens.add({targets:t,y:t.y-16,alpha:0,duration:700,onComplete:()=>t.destroy()})}
   if(b.hp<=0)this.kill(b)}
  kill(b){const K=KINDS[b.k];for(const g in K.loot)addGood(g,K.loot[g]);if(b.k=='bandit')S.coin+=15;grow('valor',2);S.qfame=(S.qfame||0)+(K.fame||1);S.rep.people=Math.min(100,(S.rep.people||50)+(K.fame||1));S.kills=S.kills||{};S.kills[b.k]=(S.kills[b.k]||0)+1;
-  log(b.k=='bandit'?'You cut down a bandit in the woods. 15 cash bounty.':`You killed a ${K.n}: ${Object.entries(K.loot).map(([g,n])=>n+' '+GN[g].toLowerCase()).join(' and ')} to your stores, +${K.fame} renown.`);this.spoils(b,K)
+  log(b.k=='bandit'?'You cut down a bandit in the woods. 15 cash bounty.':`You killed a ${K.n}: ${Object.entries(K.loot).map(([g,n])=>qty(n,g)).join(' and ')} to your stores, +${K.fame} renown.`);this.spoils(b,K)
   if(b.zone&&!alive(b.zone).length){const z=ZONES.find(z=>z.id==b.zone);S.zones[z.id]=1;S.cleared=(S.cleared||0)+1;for(const c of S.town.t)if(c.wild==z.id)c.wild=0;S.coin+=z.loot;S.happy=Math.min(100,S.happy+5);
    log(`You cleared the ${z.n.toLowerCase()}. Its stone and timber are yours, and ${z.loot} cash in bounties.`);bus.emit('toast',`${z.n} cleared! +${z.loot} cash`);bus.emit('zoneCleared',z);bus.emit('ground')}}
  // the carcass yields its spoils on the spot: icons pop out and a line of what you gained rises above it

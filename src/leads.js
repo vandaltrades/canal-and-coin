@@ -2,7 +2,7 @@
 // Each unmet requirement on the career card comes with concrete leads: where to go and what it adds.
 // Merchant favour now has three steady sources besides luck: guild orders, a patron's dinner, and army contracts.
 import {S,log,bus} from './state.js';
-import {TOWNS,GN,PATHS,LAIRS} from './data.js';
+import {TOWNS,GN,PATHS,LAIRS,qty} from './data.js';
 import * as PA from './pacts.js';
 import * as FA from './factions.js';
 import * as VE from './venture.js';
@@ -29,8 +29,8 @@ const armyGood=()=>ARMYG.filter(g=>(S.cargo[g]||0)>=10).sort((a,b)=>(S.cargo[b]|
 export function armyWhy(tw){if(!armyTown(tw))return'There is no garrison here to supply.';const cd=cdLeft('army_'+tw.id);if(cd)return'The commissariat has its supplies for now. Again '+whenAt(cd)+'.';
  if(!armyGood())return`Bring at least 10 loads of ${ARMYG.slice(0,4).map(g=>GN[g].toLowerCase()).join(', ')} or other war goods on your carts.`;return''}
 export function army(tw){const w=armyWhy(tw);if(w)return w;const g=armyGood(),n=Math.min(30,S.cargo[g]);const cash=Math.round(priceAt(tw,g)*1.3*n);S.cargo[g]-=n;S.coin+=cash;S.traded=(S.traded||0)+cash;
- S.rep.merch=Math.min(100,(S.rep.merch||50)+5);S.rep.court=Math.min(100,(S.rep.court||50)+2);setCd('army_'+tw.id,6);ranks();log(`You supplied the ${tw.n} garrison with ${n} ${GN[g].toLowerCase()} for ${cash} cash.`);
- return`The ${tw.n} commissariat takes ${n} ${GN[g].toLowerCase()} for ${cash} cash (a third above market). Merchant favour +5, court favour +2.`}
+ S.rep.merch=Math.min(100,(S.rep.merch||50)+5);S.rep.court=Math.min(100,(S.rep.court||50)+2);setCd('army_'+tw.id,6);ranks();log(`You supplied the ${tw.n} garrison with ${qty(n,g)} for ${cash} cash.`);
+ return`The ${tw.n} commissariat takes ${qty(n,g)} for ${cash} cash (a third above market). Merchant favour +5, court favour +2.`}
 
 // the two actions sit in each town's panel, beside the market
 export function townHTML(tw,esc){if(tw.home||tw.jin)return'';let h='';const g=guild(tw);
@@ -39,7 +39,7 @@ export function townHTML(tw,esc){if(tw.home||tw.jin)return'';let h='';const g=gu
  return h?'<h3>Patrons and contracts</h3>'+h:''}
 
 // ---------- leads for each career number ----------
-function merchLeads(){const L=[];const d=S.deal;if(d&&!d.done){const tw=TOWNS.find(t=>t.id==d.to);L.push([`Fill your order for ${tw.n}: ${VE.left()} ${GN[d.g].toLowerCase()} still owed`,'+4',tw.id])}
+function merchLeads(){const L=[];const d=S.deal;if(d&&!d.done){const tw=TOWNS.find(t=>t.id==d.to);L.push([`Fill your order for ${tw.n}: ${qty(VE.left(),d.g)} still owed`,'+4',tw.id])}
  else L.push(['Fill a broker\'s order: one comes after each order you fill, or from your first venture','+4',null]);
  const pat=near(live().filter(t=>PA.has(t.id)&&guild(t))).map(t=>[t,patronWhy(t)]);const okP=pat.find(([,w])=>!w),soonP=pat.find(([t,w])=>w&&!/regard|contract/.test(w));
  if(okP)L.push([`Dine with a patron: ${guild(okP[0]).leader} in ${okP[0].n} (${PATRON_COST} cash)`,'+5',okP[0].id]);

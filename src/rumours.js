@@ -1,7 +1,7 @@
 // rumours.js: talk in teahouses and town squares that points somewhere on the realm map.
 // Follow a rumour and it becomes a lead: a marked place to travel to, where something happens when you arrive.
 import {S,bus,log} from './state.js';
-import {TOWNS,GN} from './data.js';
+import {TOWNS,GN,qty} from './data.js';
 import {rat,passable,realmPath,pathDays} from './realm.js';
 import {grow} from './quests.js';
 import {cargoCap,cargoUsed,ranks} from './game.js';
@@ -57,7 +57,7 @@ export function resolve(l){const done=()=>{S.leads=leads().filter(x=>x!==l);S.le
   return bus.emit('modal',`<h2>Buried silver</h2><p>Under the split rock, just as the boatman said: a clay jar of silver ingots, ${c} cash in all.</p><button class="btn red" data-close>Wonderful</button>`)}
  if(l.kind=='hermit'){grow('learning',14);S.inf+=6;done();log('You studied with a hermit in the hills.');
   return bus.emit('modal',`<h2>The hermit</h2><p>An old man in a grass hut pours you tea. "The court is a river," he says. "Those who fight the current drown, those who float with it rot. Learn where it bends." You stay three days and leave wiser.</p><p class="ok">Learning +14, influence +6</p><button class="btn red" data-close>Bow and leave</button>`)}
- if(l.kind=='wreck'){const room=Math.max(0,cargoCap()-cargoUsed());const gd=g()<.5?'arom':'porcelain',n=Math.min(room,5+Math.floor(g()*6));S.cargo[gd]=(S.cargo[gd]||0)+n;const c=n<5?150:0;S.coin+=c;done();log('You salvaged the wreck: '+n+' '+GN[gd].toLowerCase()+'.');
+ if(l.kind=='wreck'){const room=Math.max(0,cargoCap()-cargoUsed());const gd=g()<.5?'arom':'porcelain',n=Math.min(room,5+Math.floor(g()*6));S.cargo[gd]=(S.cargo[gd]||0)+n;const c=n<5?150:0;S.coin+=c;done();log('You salvaged the wreck: '+qty(n,gd)+'.');
   return bus.emit('modal',`<h2>The wreck</h2><p>Broken ribs of a southern junk lie in the surf. Your men wade out and haul ${n} crates of ${GN[gd].toLowerCase()} onto your carts${c?' and find '+c+' cash in a sea chest':''}.</p><button class="btn red" data-close>Load up</button>`)}
  if(l.kind=='beast')return bus.emit('battle',{title:'The white-browed tiger',en:{k:'tiger',str:l.str,loot:80+l.str*2},extra:'It watches you from the ferns.',onWin:()=>{grow('valor',12);S.rep.people+=4;done();log('You killed the white-browed tiger.')}});
  if(l.kind=='ambush')return bus.emit('battle',{title:'Robbers on the tax road',en:{k:'bandit',str:l.str,loot:200+l.str*3},extra:'You reach the road as the robbers draw their blades on the tax carts.',onWin:()=>{grow('valor',8);S.rep.court+=5;S.rep.people+=3;done();log('You saved the tax carts from robbers.')}})}

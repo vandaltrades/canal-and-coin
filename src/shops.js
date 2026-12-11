@@ -2,7 +2,7 @@
 // your stores every month and sell it to townsfolk and travellers at a markup; the money-changer and the inn earn
 // from trade and traffic. Only a merchant can open them.
 import {S,bus} from './state.js';
-import {BASE,GN} from './data.js';
+import {BASE,GN,qty} from './data.js';
 import {blds,done,pop,takeGood,totals,door} from './town.js';
 export const SHOPS={
  silkshop:{g:'silk',n:'Silk shop',sell:3,mult:1.6},
@@ -25,6 +25,6 @@ export function monthly(){let tot=0;const L=[];for(const b of blds()){if(!SHOPS[
  if(tot){S.coin+=tot;if(S.rep_last)S.rep_last.shops=tot}}
 export function html(b,row){const D=SHOPS[b.k];if(!D)return'';let h='';
  if(b.k=='moneychg')h+=row('Earns','30 + 0.2 a citizen + a tenth of your boat and ship trade each month');
- else h+=row('Sells',`up to ${D.sell} ${GN[D.g].toLowerCase()} a month from your stores at ${Math.round(D.mult*100)}% of the base price`)+(b.k=='inn'?row('Rooms','40 + 0.3 a citizen in lodging, every month'):'')+(D.mood?row('Health','A stocked pharmacy cheers the town'):'');
+ else h+=row('Sells',`up to ${qty(D.sell,D.g)} a month from your stores at ${Math.round(D.mult*100)}% of the base price`)+(b.k=='inn'?row('Rooms','40 + 0.3 a citizen in lodging, every month'):'')+(D.mood?row('Health','A stocked pharmacy cheers the town'):'');
  if(b.last)h+=row('Last month','+'+b.last.cash+' cash'+(b.last.sold?` (${b.last.sold} sold)`:''),'ok');return h}
 bus.on('monthHome',monthly);

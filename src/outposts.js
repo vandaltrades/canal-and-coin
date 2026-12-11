@@ -6,7 +6,7 @@ import * as GEO from './geo.js';
 import {S,bus,log} from './state.js';
 import {rat,passable,bands} from './realm.js';
 import {mk,gName} from './art.js';
-import {TOWNS,GN} from './data.js';
+import {TOWNS,GN,qty} from './data.js';
 import {addGood} from './town.js';
 import * as ST from './story.js';
 import {cargoCap,cargoUsed} from './game.js';
@@ -65,11 +65,11 @@ export function monthly(){const home=TOWNS.find(t=>t.home);
    ST.post(`The ${K.n.toLowerCase()} has fallen`,`<h2>Bandits take the ${K.n.toLowerCase()}</h2><p>A band of about ${str} overran your outpost${st?` and carried off ${st} loads`:''}. Your garrison is dead or scattered. They hold it now: march there with men to take it back.</p><button class="btn" data-close>Close</button>`)}}
  bus.emit('realmChanged')}
 // panel when you stand at a site
-export function html(id,esc,row){const s=get(id),K=KINDS[s.k];const out=Object.entries(K.out).map(([g,n])=>n+' '+GN[g].toLowerCase()).join(', ');let h=`<h2>${esc(K.n)}</h2><p>${esc(K.d)}</p>`+row('Yields each month',out);
+export function html(id,esc,row){const s=get(id),K=KINDS[s.k];const out=Object.entries(K.out).map(([g,n])=>qty(n,g)).join(', ');let h=`<h2>${esc(K.n)}</h2><p>${esc(K.d)}</p>`+row('Yields each month',out);
  if(s.occ){h+=row('Held by',s.occ.k=='jin'?`Jin herdsmen-riders (strength ${s.occ.str})`:s.occ.k=='bandit'?`Bandits (strength ${s.occ.str})`:`A ${s.occ.k=='bear'?'moon bear':s.occ.k} (strength ${s.occ.str})`,'bad')+`<p><button class="btn red" data-act="siteatk" data-s="${s.id}">${s.occ.k=='bandit'||s.occ.k=='jin'?'Drive them out':'Hunt it down'}</button></p>`;return h}
  if(!s.own){const w=why(s);h+=row('Set-up cost',cost(s)+' cash'+(K.permit?(permit()?' (your rank covers the salt permit)':' (includes a 150 cash salt permit)'):''))+row('Garrison needed',K.gar+' men (you have '+guards()+')',guards()<K.gar?'bad':'ok')+`<p><button class="btn red" data-act="siteclaim" data-s="${s.id}" ${w?'disabled':''}>Set up the outpost</button></p>${w?`<p class="hint">${esc(w)}</p>`:''}<p class="hint">Bandits will try to take it back. A bigger garrison and a stockade make it safer.</p>`;return h}
  const tot=Object.values(s.st).reduce((a,b)=>a+b,0);
- h+=row('Garrison',s.gar+' men'+(s.fort?' and a stockade':''),'ok')+row('Defence',defense(s))+row('In stock',tot?Object.entries(s.st).map(([g,n])=>gName(g,n+' '+GN[g].toLowerCase())).join(' '):'nothing yet')+
+ h+=row('Garrison',s.gar+' men'+(s.fort?' and a stockade':''),'ok')+row('Defence',defense(s))+row('In stock',tot?Object.entries(s.st).map(([g,n])=>gName(g,qty(n,g))).join(' '):'nothing yet')+
   `<p><button class="mini" data-act="siteload" data-s="${s.id}" ${tot?'':'disabled'}>Load onto your carts</button> <button class="mini ${s.cart?'on':''}" data-act="sitecart" data-s="${s.id}">${s.cart?'Carters haul to Qingshui (2 cash a load)':'Hire carters to haul home monthly'}</button></p>`+
   `<p><button class="mini" data-act="siteg" data-s="${s.id}" data-n="1" ${guards()?'':'disabled'}>Add a man</button> <button class="mini" data-act="siteg" data-s="${s.id}" data-n="-1">Recall a man</button> ${s.fort?'':`<button class="mini" data-act="sitefort" data-s="${s.id}" ${S.coin<120?'disabled':''}>Build a stockade (120 cash, +30 defence)</button>`}</p>`;return h}
 export function tex(add){

@@ -4,7 +4,7 @@
 // - cost basis on every load, so a sale reports cost, proceeds, cargo profit and licence fees separately
 // - after a sale, a suggestion of what to invest in next
 import {S,bus,log} from './state.js';
-import {TOWNS,GN,BASE,EXPORTS} from './data.js';
+import {TOWNS,GN,BASE,EXPORTS,qty} from './data.js';
 import {priceAt} from './realm.js';
 import {totals,count,spareFood} from './town.js';
 import * as PA from './pacts.js';
@@ -46,7 +46,7 @@ export function ventureHTML(tw,esc){const L=S.venture;if(!L||L.tw!=tw.id)return'
   `<div class="row"><span>Licences and gifts since your last sale</span><span class="bad">-${L.fees}</span></div><div class="row"><b>Net for this run</b><b class="${net>=0?'ok':'bad'}">${net>=0?'+':''}${net}</b></div>`+invest()+'</div>'}
 // what to put the money into next
 export function invest(){const o=[];const cap=CT.carts()*CT.PER;
- if(CT.carts()<5)o.push(`<b>More carrying capacity:</b> a cartwright at home turns planks and a horse into a cart (+${CT.PER} loads). You can haul ${cap} now.`);
+ if(CT.carts()<5)o.push(`<b>More carrying capacity:</b> a cartwright at home turns planks and a horse into a cart (+${CT.PER} loads). You can haul ${cargoCap()} now.`);
  if(!(S.party.biaoju>0))o.push('<b>Protection:</b> hire biaoju escorts at an escort agency so bandits on the mountain roads leave your carts alone.');
  if(!count('boatyard'))o.push('<b>Go by water:</b> a boatyard on your river builds barges that carry 60 loads.');
  o.push('<b>Production at home:</b> build the workshop for a good this town wants, so your next load costs you nothing but labour.');
@@ -60,18 +60,23 @@ const due=d=>d.due?` by the ${['1st','2nd','3rd','4th','5th','6th','7th','8th','
 export function orderLine(esc,short){const d=S.deal;if(!d||d.done)return'';const tw=TOWNS.find(t=>t.id==d.to);if(!tw)return'';const n=left(),g=GN[d.g].toLowerCase();
  const have=Math.min(n,S.cargo[d.g]||0),src=d.from?TOWNS.find(t=>t.id==d.from):null;
  return`<b>Order for ${esc(tw.n)}</b><p><b>${n}</b> of ${d.n} ${g} still to deliver${due(d)} (${d.sold||0} delivered). Bonus <b class="ok">${d.bonus} cash</b> when it is filled.`+
-  (have>=n?` You carry all ${n}.`:have?` You carry ${have}; ${n-have} more needed${src?`, cheap in ${esc(src.n)}`:''}.`:src?` Buy them in ${esc(src.n)}.`:'')+`</p>`+(short||S.visiting==d.to?'':`<button class="mini" data-opp="${tw.id}">Show the road to ${esc(tw.n)}</button>`)}
-function orderRow(esc){const d=S.deal;if(!d||d.done)return'';return`<div class="row"><span>Order still owed in ${esc((TOWNS.find(t=>t.id==d.to)||{}).n||'')}</span><span><b>${left()}</b> of ${d.n} ${GN[d.g].toLowerCase()}</span></div>`}
+  (have>=n?` You carry all ${n}.`:have?` You carry ${have}; ${n-have} more needed${src?`, cheap in ${esc(src.n)}`:''}.`:src?` Buy them in ${esc(src.n)}.`:'')+`</p>`+(short?'':orderStep(esc,d,tw,src,have,n,g))}
+// v1.16 (Alvin): the button points at the next place you actually need to go, not always the buyer
+function orderStep(esc,d,tw,src,have,n,g){const here=S.visiting;
+ if(have>=n)return here==d.to?`<p class="hint">Sell them at the market here.</p>`:`<button class="mini" data-opp="${tw.id}">Take them to ${esc(tw.n)}</button>`;
+ if(src)return here==src.id?`<p class="hint">Buy ${n-have} ${g} at the market here, then take them to ${esc(tw.n)}.</p>`:`<button class="mini" data-opp="${src.id}">Go to ${esc(src.n)} to buy ${g}</button>`;
+ return here==d.to?'':`<button class="mini" data-opp="${tw.id}">Show the road to ${esc(tw.n)}</button>`}
+function orderRow(esc){const d=S.deal;if(!d||d.done)return'';return`<div class="row"><span>Order still owed in ${esc((TOWNS.find(t=>t.id==d.to)||{}).n||'')}</span><span><b>${left()}</b> of ${qty(d.n,d.g)}</span></div>`}
 // how many of a good a town's market will take beyond its usual appetite because of your order
 export const reserved=(tw,g)=>{const d=S.deal;return d&&!d.done&&d.to==tw.id&&d.g==g?left():0};
 function orderDone(tw,d){d.done=1;S.coin+=d.bonus;S.orders=(S.orders||0)+1;S.rep.merch=Math.min(100,(S.rep.merch||50)+4);
  const gl=FA.of(tw.id).find(f=>f.type=='guild');if(gl)gl.att=Math.min(100,gl.att+10);
  log(`The ${tw.n} broker pays your ${d.bonus} cash bonus for the full order.`);bus.emit('toast',`Order filled: +${d.bonus} bonus`);
  const nx=nextOrder(d);if(nx)S.deal=nx;
- bus.emit('modal',`<h2>Order filled in ${tw.n}</h2><p>The broker counts the last of the ${d.n} ${GN[d.g].toLowerCase()} off your carts and pays.</p><table class="ld"><tr><td>Order bonus</td><td class="ok">+${d.bonus} cash</td></tr><tr><td>Merchant favour</td><td class="ok">+4 (now ${Math.round(S.rep.merch)})</td></tr>${gl?`<tr><td>${gl.n}</td><td class="ok">regard +10</td></tr>`:''}</table>`+
+ bus.emit('modal',`<h2>Order filled in ${tw.n}</h2><p>The broker counts the last of the ${qty(d.n,d.g)} off your carts and pays.</p><table class="ld"><tr><td>Order bonus</td><td class="ok">+${d.bonus} cash</td></tr><tr><td>Merchant favour</td><td class="ok">+4 (now ${Math.round(S.rep.merch)})</td></tr>${gl?`<tr><td>${gl.n}</td><td class="ok">regard +10</td></tr>`:''}</table>`+
   (nx?`<h3>Your next order</h3><p>${orderPitch(nx)}</p><button class="btn red" data-close data-opp-go="${nx.from||nx.to}">${nx.from?'Take it: show the road to '+TOWNS.find(t=>t.id==nx.from).n:'Take it'}</button>`:'<button class="btn red" data-close>Good</button>'))}
 function orderPitch(o){const to=TOWNS.find(t=>t.id==o.to),fr=o.from&&TOWNS.find(t=>t.id==o.from);
- return`Word of your reliability has spread. A broker in <b>${to.n}</b> orders <b>${o.n} ${GN[o.g].toLowerCase()}</b>${due(o)}, with a <b>${o.bonus} cash</b> bonus. `+(fr?`They sell cheap in ${fr.n} (about ${o.buy} each) and fetch about ${o.sell} in ${to.n}: roughly <b>${o.est} cash</b> on the cargo before the bonus.`:`You have them in your stores; they fetch about ${o.sell} each there.`)}
+ return`Word of your reliability has spread. A broker in <b>${to.n}</b> orders <b>${qty(o.n,o.g)}</b>${due(o)}, with a <b>${o.bonus} cash</b> bonus. `+(fr?`They sell cheap in ${fr.n} (about ${o.buy} each) and fetch about ${o.sell} in ${to.n}: roughly <b>${o.est} cash</b> on the cargo before the bonus.`:`You have them in your stores; they fetch about ${o.sell} each there.`)}
 // the next order: a route your contracts already cover, sized to your carts and your purse
 export function nextOrder(prev){const T=live().filter(t=>PA.has(t.id));const cap=Math.max(10,cargoCap());let best=null;
  for(const a of T)for(const b of T){if(a==b)continue;for(const g of EXPORTS){if(prev&&g==prev.g&&b.id==prev.to)continue;if(!PA.allows(a.id,g)||!PA.allows(b.id,g))continue;
@@ -102,4 +107,4 @@ export function oppHTML(esc){const ord=orderLine(esc);const o=opportunity();
  if(ord&&S.deal&&o.g==S.deal.g&&o.to.id==S.deal.to)return ord;
  const src=o.src=='cart'?`on your carts`:o.src=='stores'?'from your stores':`bought in ${esc(TOWNS.find(t=>t.id==o.src.slice(4)).n)} at about ${o.unit}`;
  const fee=o.fee?`<br><small>Cargo margin ${o.m}, minus ${o.fee} in access costs at ${esc(o.to.n)}: ${PA.accessCost(o.to,o.g).parts.join(' and ')}</small>`:'';
- return(ord?ord+'<hr>':'')+`<b>Next opportunity</b><p>${esc(o.to.n)} will take ${o.n} ${GN[o.g].toLowerCase()} ${src}, selling at about ${o.price}: estimated net <b class="ok">${o.net} cash</b>.${fee}</p><button class="mini" data-opp="${o.src.startsWith('buy:')?o.src.slice(4):o.to.id}">Show the road${o.src.startsWith('buy:')?' to '+esc(TOWNS.find(t=>t.id==o.src.slice(4)).n):''}</button>`}
+ return(ord?ord+'<hr>':'')+`<b>Next opportunity</b><p>${esc(o.to.n)} will take ${qty(o.n,o.g)} ${src}, selling at about ${o.price}: estimated net <b class="ok">${o.net} cash</b>.${fee}</p><button class="mini" data-opp="${o.src.startsWith('buy:')?o.src.slice(4):o.to.id}">Show the road to ${esc(o.src.startsWith('buy:')?TOWNS.find(t=>t.id==o.src.slice(4)).n:o.to.n)}</button>`}

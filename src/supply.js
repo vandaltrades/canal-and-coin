@@ -4,7 +4,7 @@
 // loads a wagon: it walks the realm road (you can see it on the map, and bandits can rob it), comes in at Qingshui's road
 // gate and drives to your warehouse, where porters carry the loads inside.
 import {S,bus,log} from './state.js';
-import {TOWNS,GN,B} from './data.js';
+import {TOWNS,GN,B,qty} from './data.js';
 import {realmPath,pathDays} from './realm.js';
 import * as T from './town.js';
 import {convoys} from './convoy.js';
@@ -49,9 +49,9 @@ function dispatch(tw){const s=st(tw),g=tw.spec;if(convoys().some(c=>c.sup&&c.fro
  const room=roomAtHome();if(room<3){s.note='Qingshui needs it, but your stores are full';return}
  const n=Math.min(s.st,short,30,room);if(n<3&&n<s.st&&!T.FOOD.includes(g)){s.note='Qingshui has enough';return}
  const a=startOf(tw),b=home().gate;const p=realmPath(a,b);if(!p){s.note='No road to Qingshui';return}
- s.st-=n;const c={id:(S.cvid=(S.cvid||0)+1),sup:1,from:tw.id,to:'home',path:[a,...p],i:0,cargo:{[g]:n},escort:'guards',str:20+(tw.def||0),st:'in',take:0,lbl:n+' '+GN[g].toLowerCase()+' for Qingshui'};
- convoys().push(c);s.note=`Sent ${n} ${GN[g].toLowerCase()} (about ${pathDays(p)} days)`;
- log(`Qingshui is short of ${GN[g].toLowerCase()}. ${tw.n} sends a wagon with ${n} loads, about ${pathDays(p)} days on the road.`);bus.emit('toast',`${tw.n} sends ${n} ${GN[g].toLowerCase()} to Qingshui`);bus.emit('convoys')}
+ s.st-=n;const c={id:(S.cvid=(S.cvid||0)+1),sup:1,from:tw.id,to:'home',path:[a,...p],i:0,cargo:{[g]:n},escort:'guards',str:20+(tw.def||0),st:'in',take:0,lbl:qty(n,g)+' for Qingshui'};
+ convoys().push(c);s.note=`Sent ${qty(n,g)} (about ${pathDays(p)} days)`;
+ log(`Qingshui is short of ${GN[g].toLowerCase()}. ${tw.n} sends a wagon with ${n} loads, about ${pathDays(p)} days on the road.`);bus.emit('toast',`${tw.n} sends ${qty(n,g)} to Qingshui`);bus.emit('convoys')}
 export function check(){for(const tw of ownedTowns())dispatch(tw)}
 
 // each month owned towns make their speciality
@@ -62,7 +62,7 @@ function gateTile(){const rd=[];for(let y=0;y<T.H;y++)for(let x=0;x<T.W;x++){con
  const e=([x,y])=>Math.min(x,y,T.W-1-x,T.H-1-y);let best=rd[0];for(const r of rd)if(e(r)<e(best))best=r;return best}
 function storeFor(n){let best=null,bs=-1;for(const b of T.blds()){if(B[b.k].kind!='store'||!T.done(b))continue;const room=B[b.k].cap-Object.values(b.st).reduce((a,c)=>a+c,0);const sc=Math.min(room,n)+(b.k=='warehouse'?1000:0)*(room>0);if(room>0&&sc>bs){bs=sc;best=b}}return best}
 function deliver(g,n,from,dst){T.atHome(()=>{let left=n;if(dst&&B[dst.k]){const room=B[dst.k].cap-Object.values(dst.st).reduce((a,c)=>a+c,0);const k=Math.max(0,Math.min(room,left));if(k){dst.st[g]=(dst.st[g]||0)+k;left-=k}}if(left>0)T.addGood(g,left);if(T.FOOD.includes(g))T.foodIn(n)});
- const tw=TOWNS.find(t=>t.id==from);log(`The wagon from ${tw?tw.n:'your village'} unloaded ${n} ${GN[g].toLowerCase()}${dst?' into the '+B[dst.k].n.toLowerCase():''}.`);bus.emit('toast',`${n} ${GN[g].toLowerCase()} from ${tw?tw.n:'your village'} unloaded`)}
+ const tw=TOWNS.find(t=>t.id==from);log(`The wagon from ${tw?tw.n:'your village'} unloaded ${qty(n,g)}${dst?' into the '+B[dst.k].n.toLowerCase():''}.`);bus.emit('toast',`${qty(n,g)} from ${tw?tw.n:'your village'} unloaded`)}
 bus.on('supArrive',c=>{const g=Object.keys(c.cargo)[0],n=g?c.cargo[g]:0;if(!n)return;
  if(S.visiting){deliver(g,n,c.from,null);return}
  const gt=gateTile(),dst=storeFor(n),path=gt&&dst?T.roadPath(gt,T.doors(dst)):null;if(!path){deliver(g,n,c.from,dst);return}
