@@ -32,7 +32,7 @@ export function monthly(){for(const id in S.pacts||{}){const p=S.pacts[id];if(p.
 const V=()=>{S.cbasis=S.cbasis||{};S.fees=S.fees||0;return S};
 export function onBuy(g,n,pr){V();S.cbasis[g]=(S.cbasis[g]||0)+pr}
 export function fee(n){V();S.fees+=n}
-export function onSell(tw,g,n,pr,had){V();const basis=had>0?Math.round((S.cbasis[g]||0)*n/had):0;S.cbasis[g]=Math.max(0,(S.cbasis[g]||0)-basis);
+export function onSell(tw,g,n,pr,had){V();bus.emit('sold',tw,g,n);const basis=had>0?Math.round((S.cbasis[g]||0)*n/had):0;S.cbasis[g]=Math.max(0,(S.cbasis[g]||0)-basis);
  let L=S.venture;if(!L||L.tw!=tw.id||now()-L.t>0){L=S.venture={tw:tw.id,t:now(),lines:{},fees:S.fees,bonus:0};S.fees=0}
  const l=L.lines[g]||(L.lines[g]={n:0,cost:0,got:0});l.n+=n;l.cost+=basis;l.got+=pr;
  const d=S.deal;if(d&&!d.done&&d.to==tw.id&&d.g==g){d.sold=(d.sold||0)+n;if(d.sold>=d.n){d.done=1;S.coin+=d.bonus;L.bonus+=d.bonus;log(`The ${tw.n} broker pays your ${d.bonus} cash bonus for the full order.`);bus.emit('toast',`Order filled: +${d.bonus} bonus`)}}}

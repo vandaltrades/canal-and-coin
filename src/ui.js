@@ -63,6 +63,7 @@ import * as EN from './envoy.js';
 import * as MA from './martial.js';
 import * as CAR from './career.js';
 import * as WL from './wildlife.js';
+import * as UN from './undertake.js';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.round(n).toLocaleString();
@@ -137,8 +138,8 @@ function tools(){const tr=$('#tools');tr.style.display=ui.plan&&ui.mode=='town'?
 // ---------- side panel ----------
 function pane(){const p=$('#pane');if(!S.town)return;if(p.contains(document.activeElement)&&document.activeElement.tagName=='SELECT')return;
  p.innerHTML=ui.tab=='here'?here():ui.tab=='stores'?storesP():ui.tab=='realm'?realmP():ui.tab=='hero'?heroP():ui.tab=='people'?peopleP():ui.tab=='story'?storyP():ledger()}
-function storyP(){const sub=ui.sub||'chron';let o=`<div class="subtabs"><button class="mini ${sub=='chron'?'on':''}" data-act="sub" data-s="chron">Chronicle</button><button class="mini ${sub=='court'?'on':''}" data-act="sub" data-s="court">Factions</button></div>`;
- if(sub=='court')return o+CO.html(esc,row,bar);
+function storyP(){const sub=ui.sub||'chron';let o=`<div class="subtabs"><button class="mini ${sub=='chron'?'on':''}" data-act="sub" data-s="chron">Chronicle</button><button class="mini ${sub=='court'?'on':''}" data-act="sub" data-s="court">Factions</button><button class="mini ${sub=='und'?'on':''}" data-act="sub" data-s="und">Undertakings${UN.U().act.length?' ('+UN.U().act.length+')':UN.U().offers.length?' (new)':''}</button></div>`;
+ if(sub=='court')return o+CO.html(esc,row,bar);if(sub=='und')return o+UN.html(esc);
  const L=ST.list();if(!L.length)return o+'<p class="hint">Nothing has happened yet. Great events, envoys and the court\'s doings will be written here instead of interrupting you.</p>';
  return o+'<p class="hint">Events land here without stopping the game. Open one to read it or answer it.</p>'+L.map(e=>`<button class="story ${e.read?'':'new'} ${e.ask&&!e.done?'ask':''}" data-act="story" data-id="${e.id}"><b>${e.title}</b><small>${esc(e.when)}${e.kind=='court'?' · envoy':''}${e.ask&&!e.done?' · <i>needs an answer</i>':!e.read?' · <i>new</i>':''}</small></button>`).join('')}
 const dbgBooks=()=>EX.books();

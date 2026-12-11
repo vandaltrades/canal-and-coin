@@ -43,7 +43,7 @@ export function tick(days){if(!convoys().length)return;for(const c of convoys().
    if(Math.random()<stepRisk(c,nx[0],nx[1])*step){if(c.water&&rat(nx[0],nx[1]).t=='S'&&Math.random()<(c.wind=='against'?.5:.25))storm(c);else ambush(c)}
    if(c.i>=c.path.length-1){c.i=c.path.length-1;if(c.st=='out')arrive(c);else{c.st='done';const tw=TOWNS.find(t=>t.id==c.to);log(`Your caravan is home from ${tw.n}${c.take?' with '+c.take+' cash':''}.`);bus.emit('toast','Caravan home from '+tw.n+(c.take?': +'+c.take+' cash':''))}}}}
  S.convoys=convoys().filter(c=>c.st!='done');bus.emit('convoys')}
-function arrive(c){const tw=TOWNS.find(t=>t.id==c.to);let take=0,parts=[];for(const g in c.cargo){if(!c.cargo[g])continue;const v=Math.round(priceAt(tw,g)*.9*c.cargo[g]);take+=v;MK.impact(tw.id,g,-c.cargo[g]);parts.push(c.cargo[g]+' '+GN[g].toLowerCase())}
+function arrive(c){const tw=TOWNS.find(t=>t.id==c.to);bus.emit('convoySold',tw.id,{...c.cargo});let take=0,parts=[];for(const g in c.cargo){if(!c.cargo[g])continue;const v=Math.round(priceAt(tw,g)*.9*c.cargo[g]);take+=v;MK.impact(tw.id,g,-c.cargo[g]);parts.push(c.cargo[g]+' '+GN[g].toLowerCase())}
  c.cargo={};c.take+=take;S.coin+=take;S.traded=(S.traded||0)+take;S.convoyDone=(S.convoyDone||0)+1;c.st='back';c.path.reverse();c.i=0;
  log(`Your caravan sold ${parts.join(', ')||'nothing'} in ${tw.n} for ${take} cash.`);bus.emit('toast',`Caravan sold in ${tw.n}: +${take} cash`)}
 function storm(c){const tw=TOWNS.find(t=>t.id==c.to);let lost=0;for(const g in c.cargo){const l=Math.ceil(c.cargo[g]*.3);c.cargo[g]-=l;lost+=l}log(`A storm caught your boat off the coast on the way to ${tw.n}. ${lost} loads went over the side.`);bus.emit('toast','Storm at sea! Cargo lost')}
