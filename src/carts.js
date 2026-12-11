@@ -6,6 +6,7 @@ import {S,bus} from './state.js';
 import {total,takeGood,addGood,blds,door,roadPath} from './town.js';
 import {B,GN} from './data.js';
 import {gName} from './art.js';
+import {cartKey} from './canalart.js';
 export const PER=20,SHOULDER=0;// goods travel only in carts, never on the hero
 export function carts(){if(S.carts==null)S.carts=2+(S.path=='fu'?1:0)+Math.min(2,S.rank||0);return S.carts}
 export const cargoOf=()=>Object.values(S.cargo||{}).reduce((a,b)=>a+b,0);
@@ -26,7 +27,7 @@ export function cartHTML(){const c=Object.entries(S.cargo||{}).filter(([,n])=>n>
  +(home&&c.length?'<p><button class="btn" data-cu="all">Unload everything at the nearest store</button></p>':!home?'<p class="hint">Sell cargo at the market of a town where you hold a trade contract. At home the carts can unload into your stores.</p>':'')+'<p><button class="btn" data-close>Close</button></p>'}
 export class Train{
  constructor(sc){this.sc=sc;this.trail=[];this.mem=[]}
- sync(n){const sc=this.sc;while(this.mem.length<n){const h=sc.add.image(0,0,'l_horse0').setOrigin(.5,1),c=sc.add.image(0,0,'l_cart').setOrigin(.5,1);for(const o of[h,c])o.setInteractive({useHandCursor:true}).on('pointerdown',()=>bus.emit('cartClick'));this.mem.push({h,c})}
+ sync(n){const sc=this.sc;const ck=cartKey(S.cargo);if(ck!=this.ck){this.ck=ck;this._key=sc.textures.exists(ck)?ck:'l_cart';for(const m of this.mem)m.c.setTexture(this._key)}while(this.mem.length<n){const h=sc.add.image(0,0,'l_horse0').setOrigin(.5,1),c=sc.add.image(0,0,this._key||'l_cart').setOrigin(.5,1);for(const o of[h,c])o.setInteractive({useHandCursor:true}).on('pointerdown',()=>bus.emit('cartClick'));this.mem.push({h,c})}
   while(this.mem.length>n){const m=this.mem.pop();m.h.destroy();m.c.destroy()}}
  update(px,py,time,moving){const t=this.trail;const last=t[t.length-1];if(!last||Math.hypot(last[0]-px,last[1]-py)>2)t.push([px,py]);if(t.length>400)t.shift();
   this.mem.forEach((m,i)=>{const back=18+i*20;const k=Math.max(0,t.length-1-back);const[x,y]=t[k]||[px,py];const[x2,y2]=t[Math.max(0,k-3)]||[x,y];const dir=(x-x2)<0?-1:1;

@@ -18,7 +18,7 @@ import {Wild} from '../wildlife.js';
 import * as GU from '../guests.js';
 import {ui} from '../ui.js';
 import {paint,sprinkle,K,vn,setTownStyle} from '../ground.js';
-import {bridgeSlice} from '../canalart.js';
+import {bridgeSlice,pileKey,cartKey} from '../canalart.js';
 import {face,heroKey} from '../chars.js';
 import Life from '../life.js';
 import * as town from '../town.js';
@@ -145,13 +145,15 @@ export default class TownScene extends Phaser.Scene{
   for(const id in this.famS)if(!seen[id]){this.famS[id].img.destroy();delete this.famS[id]}}
  piles(b,v){const st=B[b.k].kind=='store'?b.st:b.site?b.site.have:(b.k=='market'||b.k=='wharf'||b.k=='port')?b.st:null;const sig=JSON.stringify([st,b.out,b.inv]);if(sig==v.sig)return;v.sig=sig;v.pile.removeAll(true);
   const icon=(g,x,y)=>v.pile.add(this.add.image(x,y,'i_'+g).setOrigin(0));
-  if(b.k=='yard'){let slot=0;for(const g of GOODS){const n=st[g]||0;if(!n)continue;const sx=b.x*T+4+(slot%4)*15,sy=b.y*T+28+Math.floor(slot/4)*24;const show=Math.min(n,8);for(let i=0;i<show;i++){const row=Math.floor(i/3),col=i%3-(row*.5);icon(g,sx+col*2,sy-row*6)}slot++;if(slot>=8)break}return}
+  // v1.06: a stockpile sprite per good that grows with the amount (falls back to the icon for goods with no pile art)
+  const heap=(g,n,x,y)=>{const k=pileKey(g,n);v.pile.add(this.add.image(x,y,this.textures.exists(k)?k:'i_'+g).setOrigin(.5,1))};
+  if(b.k=='yard'){let slot=0;for(const g of GOODS){const n=st[g]||0;if(!n)continue;const sx=b.x*T+10+(slot%4)*15,sy=b.y*T+40+Math.floor(slot/4)*22;heap(g,n,sx,sy);slot++;if(slot>=8)break}return}
   if(v.bay){v.bay.removeAll(true);const top=GOODS.filter(g=>(st[g]||0)>0).sort((a,c)=>st[c]-st[a]).slice(0,3);top.forEach((g,ci)=>{for(let i=0;i<Math.min(st[g],6);i++)v.bay.add(this.add.image(b.x*T+6+ci*15+(i%2)*5,(b.y+b.h)*T-14-Math.floor(i/2)*7,'i_'+g).setOrigin(0))})}
-  if(BIG[b.k]&&st){let slot=0;for(const g of GOODS){const n=st[g]||0;if(!n)continue;const per=Math.max(4,Math.floor((b.w*T-12)/18)),shelf=Math.floor(slot/per),sx=b.x*T+8+(slot%per)*18,sy=b.y*T+16+shelf*24;for(let i=0;i<Math.min(n,6);i++)icon(g,sx+(i%3)*2,sy-Math.floor(i/3)*6);slot++}return}
+  if(BIG[b.k]&&st){let slot=0;for(const g of GOODS){const n=st[g]||0;if(!n)continue;const per=Math.max(4,Math.floor((b.w*T-12)/22)),shelf=Math.floor(slot/per),sx=b.x*T+16+(slot%per)*22,sy=b.y*T+30+shelf*24;heap(g,n,sx,sy);slot++}return}
   const bx=b.x*T,by=(b.y+b.h)*T;
   if(B[b.k].out&&b.out>0)for(let i=0;i<Math.min(4,b.out);i++)icon(B[b.k].out,bx+20+(i%2)*6,by-14-Math.floor(i/2)*6);
   if(b.inv)Object.entries(b.inv).forEach(([g,n],j)=>{for(let i=0;i<Math.min(3,n);i++)icon(g,bx+1+j*12,by-13-i*4)});
-  if(st)Object.entries(st).filter(([,n])=>n>0).forEach(([g,n],j)=>{for(let i=0;i<Math.min(3,n);i++)icon(g,bx+2+(j%4)*12,by-15-Math.floor(j/4)*12-i*3)})}
+  if(st){const sp=Math.min(16,(b.w*T-4)/4);Object.entries(st).filter(([,n])=>n>0).sort((a,c)=>c[1]-a[1]).slice(0,b.w>1?4:2).forEach(([g,n],j)=>heap(g,n,bx+8+j*sp,by-1))}}
  // ---------- walking ----------
  walkable(x,y,fx,fy){const c=at(x,y);if(!c)return false;// the wilds can be entered to hunt; only hills and rock need a cut path
 if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.bi);if(!B[b.k].enter||b.site)return false;const f=at(fx,fy);const dx=b.x+Math.floor(b.w/2),dy=b.y+b.h-1;if(!f||f.bi!=b.id)return x==dx&&y==dy&&fy==y+1}
