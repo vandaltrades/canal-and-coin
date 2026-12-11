@@ -89,8 +89,13 @@ export function addGood(g,n){if(n<0)return takeGood(g,-n,true);for(const b of st
 export function takeGood(g,n,partial,why){if(!partial&&total(g)<n)return false;if(FOOD.includes(g)&&homeNow())foodOut(why||S._fc||'Other uses',Math.min(n,total(g)));for(const b of stores()){const k=Math.min(b.st[g]||0,n);b.st[g]=(b.st[g]||0)-k;n-=k;if(n<=0)break}return true}
 export const near=(x,y,d,f)=>{for(let j=-d;j<=d;j++)for(let i=-d;i<=d;i++){const c=at(x+i,y+j);if(c&&f(c,x+i,y+j))return true}return false};
 const adjT=(b,f)=>{for(let j=b.y-1;j<=b.y+b.h;j++)for(let i=b.x-1;i<=b.x+b.w;i++){if((i<b.x||i>=b.x+b.w)&&(j<b.y||j>=b.y+b.h))continue;if(i>=b.x&&i<b.x+b.w&&j>=b.y&&j<b.y+b.h)continue;const c=at(i,j);if(c&&f(c))return true}return false};
-export function door(b){if(b.k=='road')return null;const cands=[];const dx=b.x+Math.floor(b.w/2);if(B[b.k].enter){for(const x of[dx,dx-1,dx+1,dx-2,dx+2,b.x,b.x+b.w-1]){if(x<b.x||x>=b.x+b.w)continue;const c=at(x,b.y+b.h);if(c&&c.road)return[x,b.y+b.h]}return null}
- for(let i=b.x;i<b.x+b.w;i++){cands.push([i,b.y+b.h],[i,b.y-1])}for(let j=b.y;j<b.y+b.h;j++){cands.push([b.x-1,j],[b.x+b.w,j])}for(const[x,y]of cands){const c=at(x,y);if(c&&c.road)return[x,y]}return null}
+// every road tile touching a building, front first. v1.07 (Alvin: "porters fail although the roads connect"): door()
+// used to return only the first road tile found, which could belong to a stub that joins nothing while another road
+// along a different side did connect; and enterable halls ignored any road not along their front row.
+export function doors(b){if(!b||b.k=='road')return[];const out=[],seen=new Set(),add=(x,y)=>{const c=at(x,y),k=x+','+y;if(c&&c.road&&!seen.has(k)){seen.add(k);out.push([x,y])}};const dx=b.x+Math.floor(b.w/2);
+ for(const x of[dx,dx-1,dx+1,dx-2,dx+2])if(x>=b.x&&x<b.x+b.w)add(x,b.y+b.h);for(let i=b.x;i<b.x+b.w;i++)add(i,b.y+b.h);
+ for(let i=b.x;i<b.x+b.w;i++)add(i,b.y-1);for(let j=b.y;j<b.y+b.h;j++){add(b.x-1,j);add(b.x+b.w,j)}return out}
+export function door(b){const d=doors(b);return d.length?d[0]:null}
 export function cover(x,y,keys,rr){for(const b of blds()){if(!keys.includes(b.k)||!done(b))continue;const r=rr||B[b.k].r||8;const cx=b.x+b.w/2-.5,cy=b.y+b.h/2-.5;if((cx-x)**2+(cy-y)**2<=r*r)return b}return null}
 
 // ---------- placement rules ----------
@@ -127,9 +132,16 @@ export function place(k,x,y){const e=why(k,x,y);if(e)return e;const c=at(x,y);
  S.coin-=cost(k);const nb=add(k,x,y);if(k=='mine')nb.ore=oreBeside({x,y,w:nb.w,h:nb.h})||'stone';return''}
 
 // ---------- roads and paths ----------
-export function roadPath(a,b){if(!a||!b)return null;const key=(x,y)=>y*W+x,prev=new Int32Array(W*H).fill(-2);const q=[key(a[0],a[1])];prev[q[0]]=-1;const goal=key(b[0],b[1]);
- for(let h=0;h<q.length;h++){const k=q[h];if(k==goal)break;const x=k%W,y=(k/W)|0;for(const[dx,dy]of DIRS){const nx=x+dx,ny=y+dy,c=at(nx,ny);if(!c||!c.road)continue;const nk=key(nx,ny);if(prev[nk]!=-2)continue;prev[nk]=k;q.push(nk)}}
- if(prev[goal]==-2)return null;const path=[];for(let k=goal;k!=-1;k=prev[k])path.push([k%W,(k/W)|0]);return path.reverse()}
+// road networks: each road tile gets the id of the connected network it belongs to (recomputed at most twice a
+// second), so a source on another network is never chosen over one that can actually reach the building
+let compT=0,comp=null;function comps(){const now=Date.now();if(comp&&now-compT<500&&comp.length==W*H)return comp;compT=now;comp=new Int32Array(W*H).fill(-1);let id=0;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(!c||!c.road||comp[y*W+x]>=0)continue;const q=[y*W+x];comp[q[0]]=id;for(let h=0;h<q.length;h++){const k=q[h],kx=k%W,ky=(k/W)|0;for(const[dx,dy]of DIRS){const nx=kx+dx,ny=ky+dy,o=at(nx,ny);if(!o||!o.road)continue;const nk=ny*W+nx;if(comp[nk]<0){comp[nk]=id;q.push(nk)}}}id++}return comp}
+export function linked(a,b){const C=comps(),A=new Set(doors(a).map(([x,y])=>C[y*W+x]));return doors(b).some(([x,y])=>A.has(C[y*W+x]))}
+export function roadsChanged(){comp=null}
+// a and b may each be one tile or a list of tiles (all the doors of a building): the path joins the nearest pair
+export function roadPath(a,b){if(!a||!b)return null;const A=Array.isArray(a[0])?a:[a],Bs=Array.isArray(b[0])?b:[b];if(!A.length||!Bs.length)return null;const key=(x,y)=>y*W+x,prev=new Int32Array(W*H).fill(-2);const q=[];for(const t of A){const k=key(t[0],t[1]);if(prev[k]==-2){prev[k]=-1;q.push(k)}}const goals=new Set(Bs.map(t=>key(t[0],t[1])));let goal=-1;
+ for(let h=0;h<q.length;h++){const k=q[h];if(goals.has(k)){goal=k;break}const x=k%W,y=(k/W)|0;for(const[dx,dy]of DIRS){const nx=x+dx,ny=y+dy,c=at(nx,ny);if(!c||!c.road)continue;const nk=key(nx,ny);if(prev[nk]!=-2)continue;prev[nk]=k;q.push(nk)}}
+ if(goal<0)return null;const path=[];for(let k=goal;k!=-1;k=prev[k])path.push([k%W,(k/W)|0]);return path.reverse()}
 
 // ---------- rare finds in the town's own mountains: jade seams, silver, and medicinal herbs ----------
 export const RARE=['jade','silver','herbs'];
@@ -152,7 +164,7 @@ function cancel(p){const j=p.job;if(!j)return;const s=bld(j.src),d=bld(j.dst);if
 const avail=(b,g)=>B[b.k].kind=='store'?(b.st[g]||0)-(b.res[g]||0):(outOf(b)==g?b.out-(b.res[g]||0):0);
 const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 // every source of g, nearest first (v0.96: the nearest one may sit on a road that does not reach, so porters try the next)
-function sourcesFor(g,dst,excludeStores){const L=[];for(const b of blds()){if(!done(b)||b===dst||!door(b))continue;if(excludeStores&&B[b.k].kind=='store')continue;if(avail(b,g)<=0)continue;L.push([dist(b,dst),b])}return L.sort((a,b)=>a[0]-b[0]).slice(0,6).map(e=>e[1])}
+function sourcesFor(g,dst,excludeStores){const L=[];for(const b of blds()){if(!done(b)||b===dst||!door(b)||!linked(b,dst))continue;if(excludeStores&&B[b.k].kind=='store')continue;if(avail(b,g)<=0)continue;L.push([dist(b,dst),b])}return L.sort((a,b)=>a[0]-b[0]).slice(0,6).map(e=>e[1])}
 // the first good a site is still short of, with none on the way (for the marker over the site)
 export function shortOf(b){const j=b.site||b.upg;if(!j)return null;for(const g in j.need)if(j.need[g]-(j.have[g]||0)-(b.inc[g]||0)>0)return g;return null}
 // v0.97 (Alvin): unload straight from the hero's carts into a site or a workshop
@@ -163,9 +175,10 @@ export function cartUnload(b,g){const w=cartWants(b)[g];if(!w)return 'Your carts
  if(j)j.have[g]=(j.have[g]||0)+w;else b.inv[g]=(b.inv[g]||0)+w;bus.emit('cargo');return ''}
 // why a building site is not getting its materials, in plain words (Alvin: silk shop never built, porters never came)
 export function siteWhy(b){const j=b.site||b.upg;if(!j)return '';const dd=door(b);if(!dd)return 'No road touches this site, so porters cannot bring anything. Lay a road along one side.';
- const out=[];for(const g in j.need){const lack=j.need[g]-(j.have[g]||0)-(b.inc[g]||0);if(lack<=0)continue;const src=sourcesFor(g,b);
+ const out=[];for(const g in j.need){const lack=j.need[g]-(j.have[g]||0)-(b.inc[g]||0);if(lack<=0)continue;const src=sourcesFor(g,b);const far=blds().filter(x=>done(x)&&x!==b&&door(x)&&avail(x,g)>0);
+  if(!src.length&&far.length){out.push(`${GN[g]||g} is in your ${B[far[0].k].n.toLowerCase()}, but no road links it to this site. Join the two roads.`);continue}
   if(!src.length){const locked=stores().find(s=>!door(s)&&(s.st[g]||0)>0);if(locked){out.push(`Your ${(GN[g]||g).toLowerCase()} sits in the ${B[locked.k].n.toLowerCase()}, which has no road at its door.`);continue}const mk=Object.keys(B).find(k=>B[k].out==g);out.push(`No ${(GN[g]||g).toLowerCase()} in your stores`+(mk?` (made at the ${B[mk].n.toLowerCase()})`:'')+'.');continue}
-  if(!src.some(s=>roadPath(door(s),dd)))out.push(`${GN[g]||g} is in stock, but no road links ${src.length>1?'those stores':'that store'} to this site.`)}
+  if(!src.some(s=>roadPath(doors(s),doors(b))))out.push(`${GN[g]||g} is in stock, but no road links ${src.length>1?'those stores':'that store'} to this site.`)}
  if(!out.length&&!porters.length)return 'No porters: build or staff a yamen or warehouse.';return out.join(' ')}
 function sourceFor(g,dst,excludeStores){let best=null,bd=1e9;for(const b of blds()){if(!done(b)||b===dst||!door(b))continue;if(excludeStores&&B[b.k].kind=='store')continue;if(avail(b,g)<=0)continue;const d=dist(b,dst);if(d<bd){bd=d;best=b}}return best}
 function needs(){const out=[];
@@ -178,17 +191,21 @@ function needs(){const out=[];
  return out.sort((a,b)=>((b.dst.prio?1:0)-(a.dst.prio?1:0))||a.pr-b.pr)}
 function assign(p){const d0={x:p.x,y:p.y};
  // 1. deliver to whoever needs something
- for(const n of needs()){if(FOOD.includes(n.g)&&B[n.dst.k].kind=='make'&&spareFood(n.g)<=0){const pr=sourceFor(n.g,n.dst,true);if(pr&&start(p,pr,n.dst,n.g))return true;continue}const srcs=n.fromStore?stores().filter(s=>door(s)&&avail(s,n.g)>0).sort((a,b)=>dist(a,n.dst)-dist(b,n.dst)).slice(0,6):sourcesFor(n.g,n.dst);for(const src of srcs)if(start(p,src,n.dst,n.g))return true}
+ for(const n of needs()){if(FOOD.includes(n.g)&&B[n.dst.k].kind=='make'&&spareFood(n.g)<=0){const pr=sourceFor(n.g,n.dst,true);if(pr&&start(p,pr,n.dst,n.g))return true;continue}const srcs=n.fromStore?stores().filter(s=>door(s)&&avail(s,n.g)>0&&linked(s,n.dst)).sort((a,b)=>dist(a,n.dst)-dist(b,n.dst)).slice(0,6):sourcesFor(n.g,n.dst);for(const src of srcs)if(start(p,src,n.dst,n.g))return true}
  // 2. haul what is left over from producers into storage: the warehouse first (Alvin), any store with room after that
  const room=s=>door(s)&&used(s)<B[s.k].cap,wh=()=>stores().filter(s=>s.k=='warehouse'&&room(s));
  for(const b of blds()){if(!done(b)||!B[b.k].out||B[b.k].kind=='store'||!door(b))continue;const g=outOf(b);if(b.out-(b.res[g]||0)<=0)continue;const dst=(wh().sort((a,c)=>dist(a,b)-dist(c,b))[0])||stores().filter(room).sort((a,c)=>dist(a,b)-dist(c,b))[0];if(dst&&start(p,b,dst,g))return true}
  // 3. nothing else to do: move overflow from a crowded stockpile or yard into a warehouse with space
  for(const s0 of stores()){if(s0.k=='warehouse'||!door(s0)||used(s0)<B[s0.k].cap*.6)continue;const dst=wh().sort((a,c)=>dist(a,s0)-dist(c,s0))[0];if(!dst)break;const g=Object.keys(s0.st).filter(g=>avail(s0,g)>0).sort((a,c)=>s0.st[c]-s0.st[a])[0];if(g&&start(p,s0,dst,g))return true}
  return false}
-function start(p,src,dst,g){const a=[Math.round(p.x),Math.round(p.y)],sd=door(src),dd=door(dst);const p1=roadPath(a,sd);if(!p1)return false;if(!roadPath(sd,dd))return false;
+// a porter stranded off the road network (a road was removed under them) steps onto the nearest road tile
+function nearRoad(a){for(let r=0;r<6;r++)for(let y=a[1]-r;y<=a[1]+r;y++)for(let x=a[0]-r;x<=a[0]+r;x++){const c=at(x,y);if(c&&c.road)return[x,y]}return null}
+function start(p,src,dst,g){const a=[Math.round(p.x),Math.round(p.y)],sd=doors(src),dd=doors(dst);if(!roadPath(sd,dd))return false;let p1=roadPath(a,sd);
+ // a porter on a road that does not reach the source (or off the roads) is replaced by one who lives nearer: start at the source's door
+ if(!p1){p.x=sd[0][0];p.y=sd[0][1];p1=[]}
  src.res[g]=(src.res[g]||0)+1;dst.inc[g]=(dst.inc[g]||0)+1;p.job={src:src.id,dst:dst.id,g,stage:0};p.path=p1;return true}
 function arrive(p){const j=p.job,s=bld(j.src),d=bld(j.dst);
- if(j.stage==0){if(!s||!d){cancel(p);return}s.res[j.g]--;if(B[s.k].kind=='store'){if((s.st[j.g]||0)<=0){d.inc[j.g]--;p.job=null;return}s.st[j.g]--}else{if(s.out<=0){d.inc[j.g]--;p.job=null;return}s.out--}p.carry=j.g;j.stage=1;p.load=1.1;p.act={k:'pick',g:j.g,T:1.1,dx:Math.sign((s.x+s.w/2)-p.x)||1};bus.emit('pickup',{b:s,g:j.g,x:p.x,y:p.y});p.path=roadPath(door(s),door(d))||[];if(!p.path.length){cancel(p)}return}
+ if(j.stage==0){if(!s||!d){cancel(p);return}s.res[j.g]--;if(B[s.k].kind=='store'){if((s.st[j.g]||0)<=0){d.inc[j.g]--;p.job=null;return}s.st[j.g]--}else{if(s.out<=0){d.inc[j.g]--;p.job=null;return}s.out--}p.carry=j.g;j.stage=1;p.load=1.1;p.act={k:'pick',g:j.g,T:1.1,dx:Math.sign((s.x+s.w/2)-p.x)||1};bus.emit('pickup',{b:s,g:j.g,x:p.x,y:p.y});p.path=roadPath([Math.round(p.x),Math.round(p.y)],doors(d))||[];if(!p.path.length&&!doors(d).some(t=>t[0]==Math.round(p.x)&&t[1]==Math.round(p.y))){cancel(p)}else if(!p.path.length)arrive(p);return}
  if(!d){addGood(j.g,1);p.job=null;p.carry=null;return}d.inc[j.g]--;
  if(d.site)d.site.have[j.g]=(d.site.have[j.g]||0)+1;else if(d.upg&&d.upg.need[j.g])d.upg.have[j.g]=(d.upg.have[j.g]||0)+1;else if(B[d.k].kind=='make'){d.inv[j.g]=(d.inv[j.g]||0)+1;if(FOOD.includes(j.g)&&homeNow())foodOut('Ingredients for the '+B[d.k].n.toLowerCase(),1)}else d.st[j.g]=(d.st[j.g]||0)+1;
  p.carry=null;p.job=null;p.load=1;p.act={k:'drop',g:j.g,T:1,dx:Math.sign((d.x+d.w/2)-p.x)||1};bus.emit('drop',{b:d,g:j.g,x:p.x,y:p.y});bus.emit('delivered',d)}
@@ -253,7 +270,7 @@ function builderUpdate(w,dt){const spd=2.2*dt;
   // v0.99 (Alvin: "they are just not going to the sites"): try each site in turn, not only the first; a builder standing
   // off the road network walks back to the yamen first
   if(free.length){if((w.retry=(w.retry||0)-dt)>0)return;const a=[Math.round(w.x),Math.round(w.y)];let went=0;
-   for(const b of free.slice(0,8)){const p=roadPath(a,door(b));if(p){w.job=b.id;w.path=p;w.st='go';went=1;break}}
+   for(const b of free.slice(0,8)){const p=roadPath(a,doors(b));if(p){w.job=b.id;w.path=p;w.st='go';went=1;break}}
    if(!went){const d=homeDoor();if(d&&!roadPath(a,free[0]&&door(free[0]))){const h=roadPath(a,d);if(h&&h.length){w.path=h;w.st='home'}else{w.x=d[0];w.y=d[1]}}w.retry=1.5}}else{const d=homeDoor();if(d&&(Math.round(w.x)!=d[0]||Math.round(w.y)!=d[1])&&!w.path.length){const p=roadPath([Math.round(w.x),Math.round(w.y)],d);if(p){w.path=p;w.st='home'}}}}
  if(w.path.length){let left=spd;while(left>0&&w.path.length){const[tx,ty]=w.path[0];const dx=tx-w.x,dy=ty-w.y,dd=Math.hypot(dx,dy);if(dd<=left){w.x=tx;w.y=ty;w.path.shift();left-=dd}else{w.x+=dx/dd*left;w.y+=dy/dd*left;left=0}w.dx=dx;w.dy=dy}
   if(!w.path.length){if(w.st=='go')w.st='work';else if(w.st=='home')w.st='idle'}return}

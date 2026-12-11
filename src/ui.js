@@ -79,7 +79,7 @@ export const ui={zoom:2,tool:null,plan:false,modalOpen:false,ctx:null,tab:'here'
  refresh(){top();pane();tabs();HN.seen[this.tab]=1;HN.render($('#hints'));opp()},
  guide(g){this.modal(GD.html(g,bIcon,esc));const c=$('#modal .card');if(c){c.classList.add('wide');c.scrollTop=g?c.querySelector('.gsel')?.offsetTop-10||0:0}},
  modal(html){$('#modal .card').classList.remove('wide');$('#modal .card').innerHTML=html;$('#modal').style.display='flex';this.modalOpen=true},
- close(){this.storyId=null;$('#modal').style.display='none';$('#modal').classList.remove('full');this.modalOpen=false;this.refresh();if(this.queue&&this.queue.length){const h=this.queue.shift();setTimeout(()=>this.modal(h),60)}},
+ close(){this.storyId=null;$('#modal').style.display='none';$('#modal').classList.remove('full');this.modalOpen=false;this.refresh();if(this.queue&&this.queue.length)setTimeout(()=>{if(!this.modalOpen&&this.queue.length)this.modal(this.queue.shift())},60)},
  talk(p,onEnd){const g=genPerson(p.seed),look=g.look,home=p.home?bld(p.home):null;p.met=(p.met||0)+1;const ctx={famine:S.famine&&!!S.foodWhy,jin:S.jin,tiger:S.zones&&S.zones[1],bandit:S.zones&&S.zones[2]};
   let pend=null;const qbtn=()=>{const q=questOf(p);if(pend)return`<button class="btn red" data-talk="qyes">Accept the errand</button><button class="btn" data-talk="qno">Not now</button>`;
    if(q)return(ready(q)?`<button class="btn red" data-talk="qin">Hand over: ${esc(q.ask)}</button>`:`<button class="btn" data-talk="qwhat">About your errand</button>`)+`<button class="btn" data-talk="qdrop">Give up the errand</button>`;
