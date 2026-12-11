@@ -55,8 +55,8 @@ bus.on('monthHome',()=>{if(S.settleQ){const k=settle(S.settleQ);S.settleQ-=k}
   if(Math.random()<.22){const k=settle(2);if(k)log(`A family from ${p.n} moved to your town.`)}
   if(Math.random()<.05){s.threat=mon();const t=`Bandits threaten ${p.n}`;log(t+'. Ride there within two months to drive them off.');ST.post&&ST.post(t,`<p>The headman of ${p.n} sends word: bandits from the hills demand grain. Go there on the realm map within two months, or the village is lost to you.</p>`)}}
  // towns you own (bought, persuaded or seized) also send a share of what they make (Alvin: owned cities feed you)
- for(const i of S.towns||[]){const tw=TOWNS[i];if(!tw||!tw.pro)continue;const g=tw.pro.find(x=>GN[x]);if(!g)continue;const n=tw.tier=='hamlet'?2:tw.tier=='village'?3:6;if(addGood(g,n))sent[g]=(sent[g]||0)+n}
- const parts=Object.entries(sent).map(([g,n])=>n+' '+(GN[g]||g).toLowerCase());if(parts.length)log('Your villages and towns sent '+parts.join(', ')+'.')});
+ // v1.15: towns you own now keep their speciality in their own storehouse and send it by wagon when Qingshui runs short (supply.js)
+ const parts=Object.entries(sent).map(([g,n])=>n+' '+(GN[g]||g).toLowerCase());if(parts.length)log('Your patron villages sent '+parts.join(', ')+'.')});
 
 const room=()=>cargoCap()-cargoUsed();
 const cash=n=>S.coin>=n;
