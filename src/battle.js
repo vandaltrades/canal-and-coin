@@ -9,7 +9,7 @@ import {seasonOf} from './art.js';
 import {rat} from './realm.js';
 import * as AU from './audio.js';
 
-const W=420,H=200,TOP=62,BOT=192;
+const W=560,H=260,TOP=66,BOT=252;
 const BEAST={wolf:[3,6],tiger:[1,1],boar:[2,3],bear:[1,1]};
 const NAME={jin:'Jin riders',xia:'Western Xia',bandit:'Bandits',garrison:'The garrison',wolf:'Wolves',tiger:'Tiger',boar:'Boars',bear:'Bear',liao:'Liao horsemen'};
 const img=k=>{const g=window.game,t=g&&g.textures&&g.textures.exists(k)&&g.textures.get(k);return t?t.getSourceImage():null};
@@ -19,19 +19,19 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // the men on your side, from the party as it stood before the fight
 export function snap(){const P=S.party||{},T=S.troops||{};return{yamen:P.yamen||0,biaoju:P.biaoju||0,merc:P.merc||0,army:P.army||0,priv:P.priv||0,arch:(T.archer||0)+(T.xbow||0),cav:T.cav||0,spear:T.spear||0}}
 
-function sideYou(sn,you,lost){const pool=[];const add=(k,n,o={})=>{for(let i=0;i<n;i++)pool.push({k,...o})};
- const tot=Object.values(sn).reduce((a,b)=>a+b,0);const n=clamp(Math.round(you/9),tot?2:0,11);
- const share=[['soldier',sn.yamen+sn.army+sn.spear],['escort',sn.biaoju+sn.merc+sn.priv],['soldier',sn.arch,{bow:1}],['soldier',sn.cav,{horse:1}]].filter(s=>s[1]>0);
- const st=share.reduce((a,s)=>a+s[1],0)||1;for(const[k,c,o]of share)add(k,Math.round(n*c/st),o);while(pool.length>n)pool.pop();while(pool.length<n&&share.length)pool.push({k:share[0][0]});
- const lostN=Object.values(lost||{}).reduce((a,b)=>a+b,0);return{units:[{k:heroKey(S),hero:1,horse:S.path=='wu'&&(S.rank||0)>=2},...pool],lostFrac:tot?clamp(lostN/tot,0,1):0}}
-
-function sideFoe(en){const k=en.k;if(BEAST[k]){const[a,b]=BEAST[k];const n=Math.round(rnd(a,b));return Array.from({length:n},()=>({k,beast:1}))}
- const n=clamp(Math.round(en.str/9),2,12),out=[];
- for(let i=0;i<n;i++){if(k=='jin'||k=='liao')out.push(i==0&&en.str>80?{k:'jinchief',horse:1}:Math.random()<.6?{k:'jinrider',horse:1,bow:Math.random()<.5}:{k:'jinfoot'});
-  else if(k=='xia')out.push(Math.random()<.55?{k:'xiarider',horse:1,bow:Math.random()<.5}:{k:'xiafoot',bow:Math.random()<.3});
-  else if(k=='bandit')out.push({k:'bandit',bow:Math.random()<.15});
-  else out.push({k:'soldier',tint:1})}return out}
-
+const CAP=200;// most figures drawn per side; above that each figure stands for several men
+const sumL=l=>Object.values(l||{}).reduce((a,b)=>a+b,0);
+function sideYou(sn,lost){const disc=((S.wuguan&&S.wuguan.grads)||[]).filter(g=>g.role=='follow'||g.role=='army').length;
+ const G=[{k:'soldier',n:sn.yamen+sn.army+sn.spear,f:0},{k:'escort',n:sn.biaoju+sn.merc+sn.priv+disc,f:0},{k:'soldier',n:sn.arch,o:{bow:1},f:1},{k:'soldier',n:sn.cav,o:{horse:1},f:2}].filter(g=>g.n>0);
+ const M=G.reduce((a,g)=>a+g.n,0),ratio=Math.max(1,Math.ceil(M/CAP));for(const g of G)g.n=Math.max(1,Math.round(g.n/ratio));
+ const L=sumL(lost);let doom=Math.round(L/ratio);if(L>0&&!doom)doom=1;return{G,ratio,men:M,doom}}
+function sideFoe(en,win){const k=en.k;if(BEAST[k]){const[a,b]=BEAST[k];const n=Math.round(rnd(a,b));return{G:[{k,n,o:{beast:1},f:0}],ratio:1,men:n,doom:win?n:0}}
+ const per={bandit:1.5,jin:3,liao:3,xia:2.5}[k]||1.6,men=Math.max(3,Math.round(en.str/per)),ratio=Math.max(1,Math.ceil(men/CAP)),n=Math.max(2,Math.round(men/ratio));let G;
+ if(k=='jin'||k=='liao'){const h=Math.round(n*.6);G=[{k:'jinfoot',n:n-h,f:0},{k:'jinrider',n:Math.ceil(h/2),o:{horse:1,bow:1},f:1},{k:'jinrider',n:Math.floor(h/2),o:{horse:1},f:2}];if(en.str>80)G.push({k:'jinchief',n:1,o:{horse:1},f:2})}
+ else if(k=='xia'){const h=Math.round(n*.55);G=[{k:'xiafoot',n:n-h,f:0},{k:'xiarider',n:Math.ceil(h/2),o:{horse:1,bow:1},f:1},{k:'xiarider',n:Math.floor(h/2),o:{horse:1},f:2}]}
+ else if(k=='bandit'){const b=Math.round(n*.15);G=[{k:'bandit',n:n-b,f:0},{k:'bandit',n:b,o:{bow:1},f:1}]}
+ else G=[{k:'soldier',n:Math.round(n*.8),o:{tint:1},f:0},{k:'soldier',n:n-Math.round(n*.8),o:{tint:1,bow:1},f:1}];
+ G=G.filter(g=>g.n>0);const F=G.reduce((a,g)=>a+g.n,0);return{G,ratio,men,doom:Math.round(F*(win?.7:.2))}}
 // the field: sky, far hills, ground by the land you stand on and the season
 function field(){const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
  const t=(S.hero&&rat(Math.round(S.hero.rx),Math.round(S.hero.ry)))||{};const s=seasonOf(S.m||0),steppe=t.t=='N'||t.t=='P',hill=t.t=='H'||t.t=='m',wood=t.t=='F';
@@ -43,54 +43,59 @@ function field(){const c=document.createElement('canvas');c.width=W;c.height=H;c
  let seed=7;const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
  for(let i=0;i<900;i++){const px=r()*W|0,py=TOP+(r()*(H-TOP))|0;x.fillStyle=G[1+(r()*2|0)];x.fillRect(px,py,r()<.5?2:1,1)}
  for(let i=0;i<110;i++){const px=r()*W|0,py=TOP+4+(r()*(H-TOP-4))|0;x.fillStyle=G[2];x.fillRect(px,py,1,2);x.fillRect(px+2,py+1,1,1)}
- const tree=img(wood||!steppe?'pr_pine'+s+'0':'pr_bush'+s+'0');if(tree){for(const[px,py]of[[18,TOP-30],[60,TOP-36],[350,TOP-32],[384,TOP-26]])x.drawImage(tree,px,py,tree.width*.6,tree.height*.6)}
- const rock=img('pr_rock0');if(rock)x.drawImage(rock,300,BOT-4);
+ const tree=img(wood||!steppe?'pr_pine'+s+'0':'pr_bush'+s+'0');if(tree){for(const[px,py]of[[18,TOP-30],[60,TOP-36],[W-70,TOP-32],[W-36,TOP-26]])x.drawImage(tree,px,py,tree.width*.6,tree.height*.6)}
+ const rock=img('pr_rock0');if(rock)x.drawImage(rock,W-150,BOT-10);
  return c}
 
-function unitsFor(list,side,doomN){const n=list.length,cols=Math.ceil(n/4);
- const U=list.map((o,i)=>{const col=Math.floor(i/5),row=i%5;const x0=side==0?100-col*22:W-100+col*22,y0=TOP+22+row*((BOT-TOP-24)/5)+(col%2)*10;
-  return{...o,side,x:x0,y:y0,hx:x0,hy:y0,hp:1,doom:0,hits:0,need:1+(Math.random()*2|0),st:'idle',t:0,cd:rnd(.1,.6),face:side==0?1:-1,foe:null,ph:Math.random()*1000}});
- const cand=U.filter(u=>!u.hero).sort(()=>Math.random()-.5);for(let i=0;i<Math.min(doomN,cand.length);i++)cand[i].doom=1;return U}
+// lay a side out in formation: foot in front, the hero just behind, archers behind them, horse at the back
+function unitsFor(side,sd,hero,sc){const U=[],dir=side==0?-1:1,span=BOT-TOP-22,dx=Math.max(8,14*sc);let x=W/2+dir*Math.max(60,110*sc);
+ const mk=(o,px,py)=>U.push({...o,side,x:px,y:py,hp:1,doom:0,hits:0,need:1+(Math.random()*2|0),st:'idle',t:0,cd:rnd(.1,.6),face:-dir,foe:null,ph:Math.random()*1000});
+ for(const f of[0,1,2]){for(const g of sd.G.filter(g=>g.f==f)){const R=Math.min(g.o&&g.o.horse?8:10,g.n),C=Math.ceil(g.n/R),dy=Math.min(16,span/R),y0=TOP+18+(span-dy*(R-1))/2;
+   for(let i=0;i<g.n;i++){const c=Math.floor(i/R),r=i%R;mk({k:g.k,...(g.o||{})},x+dir*c*dx*(g.o&&g.o.horse?1.4:1)+(r%2)*dir*3,y0+r*dy)}x+=dir*(C*dx*(g.o&&g.o.horse?1.4:1)+dx*.6)}
+  if(f==0&&hero){mk(hero,x,TOP+18+span/2);x+=dir*dx}}
+ const cand=U.filter(u=>!u.hero).sort(()=>Math.random()-.5);for(let i=0;i<Math.min(sd.doom,cand.length);i++)cand[i].doom=1;return U}
 
 export function html(title){return`<h2>${title}</h2><canvas id="btlcv" width="${W}" height="${H}"></canvas><div class="btl-bar"><span id="btl-you"></span><button class="mini" id="btl-skip">Skip</button><span id="btl-foe"></span></div><div id="btlres" style="display:none"></div>`}
 
 // stage the fight r (from game.fight) between your snapshot and enemy en, then show resHTML
 export function play(en,sn,r,resHTML,onEnd){const cv=document.getElementById('btlcv');if(!cv){onEnd&&onEnd();return}const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
- const bg=field();const ys=sideYou(sn,r.you||0,r.lost);const foeList=sideFoe(en);
- const youDoom=r.win?Math.round((ys.units.length-1)*ys.lostFrac):Math.max(1,Math.round((ys.units.length-1)*.45));
- const foeDoom=r.win?foeList.length:Math.round(foeList.length*.25);
- const U=[...unitsFor(ys.units,0,youDoom),...unitsFor(foeList,1,foeDoom)];
- if(r.win){const f=U.filter(u=>u.side==1);const keep=Math.floor(f.length*.3);f.slice(0,keep).forEach(u=>u.doom=0)}// a few break and run
+ const bg=field();const ys=sideYou(sn,r.lost),fs=sideFoe(en,r.win);
+ const nF=ys.G.reduce((a,g)=>a+g.n,0)+fs.G.reduce((a,g)=>a+g.n,0)+1,SC=nF>150?.5:nF>80?.6:nF>36?.75:nF>16?.88:1;
+ const U=[...unitsFor(0,ys,{k:heroKey(S),hero:1,horse:S.path=='wu'&&(S.rank||0)>=2},SC),...unitsFor(1,fs,null,SC)];
+ if(!r.win&&!U.some(u=>u.side==0&&u.doom)){const c=U.find(u=>u.side==0&&!u.hero);if(c)c.doom=1}
  const FX=[],ARR=[];let t=0,last=performance.now(),phase='form',done=0,shook=0;
  const youEl=document.getElementById('btl-you'),foeEl=document.getElementById('btl-foe');
  const label=()=>{const a=s=>U.filter(u=>u.side==s&&u.st!='dead'&&u.st!='gone').length,ta=s=>U.filter(u=>u.side==s).length;
-  if(youEl)youEl.innerHTML=`<b>Your band</b> ${bar(a(0)/ta(0),'#4f9a52')}`;if(foeEl)foeEl.innerHTML=`${bar(a(1)/Math.max(1,ta(1)),'#c2412d')} <b>${NAME[en.k]||'The enemy'}</b>`};
+  const m0=Math.round((ys.men+1)*a(0)/ta(0)),m1=Math.round(fs.men*a(1)/Math.max(1,ta(1)));const key=m0+':'+m1;if(key==lastL)return;lastL=key;
+  const rn=q=>q>1?` <small>(1 figure = ${q} men)</small>`:'';if(youEl)youEl.innerHTML=`<b>Your band</b> ${m0} ${bar(a(0)/ta(0),'#4f9a52')}${rn(ys.ratio)}`;if(foeEl)foeEl.innerHTML=`${bar(a(1)/Math.max(1,ta(1)),'#c2412d')} ${m1} <b>${NAME[en.k]||'The enemy'}</b>${rn(fs.ratio)}`};let lastL='';
  const bar=(f,c)=>`<i class="btl-hp"><i style="width:${Math.round(f*100)}%;background:${c}"></i></i>`;
  const finish=()=>{if(done)return;done=1;const sk=document.getElementById('btl-skip');if(sk)sk.style.display='none';const rs=document.getElementById('btlres');if(rs){rs.innerHTML=resHTML;rs.style.display='block'}onEnd&&onEnd()};
  document.getElementById('btl-skip').onclick=()=>{for(const u of U){if(u.doom&&u.st!='dead'){u.st='dead';u.t=1}}phase='end';t=0;finish()};
  const alive=u=>u.st!='dead'&&u.st!='gone'&&u.st!='flee';
- function pickFoe(u){const F=U.filter(v=>v.side!=u.side&&alive(v));if(!F.length)return null;const d=F.filter(v=>v.doom);const L=d.length&&(Math.random()<.5)?d:F;
-  let b=null,bd=1e9;for(const v of L){const n=U.filter(w=>w.foe==v&&w!=u).length;const dd=Math.abs(v.x-u.x)+Math.abs(v.y-u.y)*3+n*40;if(dd<bd){bd=dd;b=v}}return b}
+ function pickFoe(u){const wantD=Math.random()<.5,band=30*SC;let b=null,bd=1e9;for(const v of U){if(v.side==u.side||!alive(v))continue;const ay=Math.abs(v.y-u.y);const dd=Math.abs(v.x-u.x)+ay*(ay>band?12:2)+(v.att||0)*30*SC-(wantD&&v.doom?30*SC:0);if(dd<bd){bd=dd;b=v}}
+  if(u.foe)u.foe.att=Math.max(0,(u.foe.att||0)-1);if(b)b.att=(b.att||0)+1;return b}
  function strike(u,v){AU.SFX&&AU.SFX.clash&&Math.random()<.5&&AU.SFX.clash();
   if(v.doom&&++v.hits>=v.need){v.st='dead';v.t=0;FX.push({k:'dust',x:v.x,y:v.y,t:0});if(!shook){shook=.15}}
-  else if(Math.random()<.5&&!v.beast){v.st='block';v.t=0;FX.push({k:'spark',x:(u.x+v.x)/2,y:v.y-26,t:0})}else{v.st='hit';v.t=0;FX.push({k:'spark',x:v.x,y:v.y-22,t:0})}}
+  else if(Math.random()<.5&&!v.beast){v.st='block';v.t=0;FX.push({k:'spark',x:(u.x+v.x)/2,y:v.y-26*SC,t:0})}else{v.st='hit';v.t=0;FX.push({k:'spark',x:v.x,y:v.y-22*SC,t:0})}}
  function step(dt){t+=dt;if(shook>0)shook-=dt;
-  if(phase=='form'&&t>.9){phase='arrows';t=0;for(const u of U)if(u.bow)for(let i=0;i<2;i++)ARR.push({x:u.x,y:u.y-30,tx:rnd(W*.4,W*.6)+(u.side?-60:60),ty:rnd(TOP+20,BOT),t:-i*.35-Math.random()*.4,d:.9})}
-  if(phase=='arrows'&&t>.8){phase='melee';t=0}
+  if(phase=='form'&&t>1.4){phase='arrows';t=0;for(const u of U.filter(u=>u.bow).sort(()=>Math.random()-.5).slice(0,60))for(let i=0;i<2;i++)ARR.push({x:u.x,y:u.y-30*SC,tx:rnd(W*.4,W*.6)+(u.side?-60:60),ty:rnd(TOP+20,BOT),t:-i*.35-Math.random()*.4,d:.9})}
+  if(phase=='arrows'&&t>1.1){phase='melee';t=0}
   if(phase=='melee'){
+   const GR=new Map(),cw=16*SC;for(const u of U)if(alive(u)){const k=Math.floor(u.x/cw)*1000+Math.floor(u.y/cw);let c=GR.get(k);if(!c)GR.set(k,c=[]);c.push(u)}
+   const ahead=(u,dir)=>{const gx=Math.floor(u.x/cw),gy=Math.floor(u.y/cw);for(let ox=-1;ox<=1;ox++)for(let oy=-1;oy<=1;oy++){const c=GR.get((gx+ox)*1000+gy+oy);if(c)for(const b of c){if(b===u||b.side!=u.side)continue;const fx=(b.x-u.x)*dir;if(fx>0&&fx<11*SC&&Math.abs(b.y-u.y)<7*SC)return true}}return false};
    for(const u of U){u.t+=dt;if(u.st=='dead'||u.st=='gone')continue;
     if(u.st=='flee'){u.x+=(u.side?1:-1)*70*dt;u.face=u.side?1:-1;if(u.x<-30||u.x>W+30)u.st='gone';continue}
     if(u.st=='hit'||u.st=='block'){if(u.t>.28){u.st='idle';u.t=0}continue}
     if(u.st=='atk'){if(u.t>.24&&!u.struck){u.struck=1;if(u.foe&&alive(u.foe))strike(u,u.foe)}if(u.t>.5){u.st='idle';u.t=0;u.struck=0;u.cd=rnd(.35,.9)}continue}
     if(!u.foe||!alive(u.foe))u.foe=pickFoe(u);const v=u.foe;if(!v){u.st='idle';continue}
-    const reach=u.beast||v.beast?22:18,dx=v.x-u.x,dy=v.y-u.y;u.face=dx>=0?1:-1;
-    if(Math.abs(dx)<=reach&&Math.abs(dy)<10){u.cd-=dt;u.st='idle';if(u.cd<=0){u.st='atk';u.t=0}}
-    else{const sp=(u.horse?88:u.beast?80:62)*dt,tx=v.x-Math.sign(dx||1)*reach*.9,ty=v.y+(u.side?3:-3);const mx=tx-u.x,my=ty-u.y,m=Math.hypot(mx,my)||1;u.x+=mx/m*Math.min(sp,m);u.y+=my/m*Math.min(sp,m)*.8;u.st='walk'}}
+    const reach=(u.beast||v.beast?22:18)*SC,dx=v.x-u.x,dy=v.y-u.y;u.face=dx>=0?1:-1;
+    if(Math.abs(dx)<=reach&&Math.abs(dy)<10*SC){u.cd-=dt;u.st='idle';if(u.cd<=0){u.st='atk';u.t=0}}
+    else{const sp=(u.horse?90:u.beast?80:58)*dt,dir=Math.sign(dx||1),tx=v.x-dir*reach*.9,mx=tx-u.x,my=v.y-u.y;if(ahead(u,dir)){u.y+=(u.ph%2<1?1:-1)*14*SC*dt;u.st=Math.abs(mx)>40?'walk':'idle'}else{u.x+=Math.sign(mx)*Math.min(sp,Math.abs(mx));u.st='walk'}u.y+=clamp(my,-1,1)*Math.min(Math.abs(my),(Math.abs(dx)<60*SC?26:8)*SC*dt)}}
    // spread out a little so they don't stack
-   for(let i=0;i<U.length;i++)for(let j=i+1;j<U.length;j++){const a=U[i],b=U[j];if(!alive(a)||!alive(b))continue;const dx=b.x-a.x,dy=b.y-a.y;if(Math.abs(dx)<16&&Math.abs(dy)<11){const s=dy>=0?1:-1,q=dx>=0?1:-1;a.y-=s*40*dt;b.y+=s*40*dt;if(a.side==b.side){a.x-=q*14*dt;b.x+=q*14*dt}}}
-   for(const u of U)u.y=clamp(u.y,TOP+14,BOT);
+   for(const a of U){if(!alive(a))continue;const gx=Math.floor(a.x/cw),gy=Math.floor(a.y/cw);for(let ox=-1;ox<=1;ox++)for(let oy=-1;oy<=1;oy++){const c=GR.get((gx+ox)*1000+gy+oy);if(c)for(const b of c){if(b===a||b.ph<a.ph)continue;const dx=b.x-a.x,dy=b.y-a.y;if(Math.abs(dx)<cw&&Math.abs(dy)<11*SC){const s=dy>=0?1:-1,q=dx>=0?1:-1;a.y-=s*40*dt;b.y+=s*40*dt;if(a.side==b.side){a.x-=q*14*dt;b.x+=q*14*dt}}}}}
+   for(const u of U)u.y=clamp(u.y,TOP+10,BOT);
    const left=U.some(u=>u.doom&&u.st!='dead');
-   if(!left||t>16){for(const u of U)if(u.doom&&u.st!='dead'){u.st='dead';u.t=0}
+   if(!left||t>22){for(const u of U)if(u.doom&&u.st!='dead'){u.st='dead';u.t=0}
     const loser=r.win?1:0;for(const u of U)if(u.side==loser&&alive(u)){u.st='flee'}phase='end';t=0}}
   else if(phase=='end'){for(const u of U){u.t+=dt;if(u.st=='flee'){u.x+=(u.side?1:-1)*80*dt;u.face=u.side?1:-1;if(u.x<-30||u.x>W+30)u.st='gone'}else if(u.st!='dead'&&u.st!='gone')u.st='win'}
    if(t>1.6)finish()}
@@ -108,7 +113,7 @@ export function play(en,sn,r,resHTML,onEnd){const cv=document.getElementById('bt
    const up=u.st=='dead'&&u.beast&&u.t>.12;if(up){x.globalAlpha=.85;x.translate(0,im.height*.3);x.scale(1,-1)}
    else if(u.st=='dead'){x.globalAlpha=.85;x.rotate((u.side?1:-1)*Math.PI/2*Math.min(1,u.t*3));}
    else if(u.st=='win'){x.translate(0,-Math.abs(Math.sin(now/180+u.ph))*4)}
-   if(fl)x.scale(-1,1);
+   if(SC!=1)x.scale(SC,SC);if(fl)x.scale(-1,1);
    x.fillStyle='rgba(0,0,0,.22)';if(u.st!='dead'){x.beginPath();x.ellipse(0,0,u.horse?14:8,2.2,0,0,7);x.fill()}
    let lift=0;if(u.horse&&u.st!='dead'){const h=img('l_horse'+((u.st=='walk'||u.st=='flee')?Math.floor(now/140)%2:0));if(h){x.drawImage(h,-18,-30,36,31);lift=14}}
    if(u.tint)x.filter='hue-rotate(160deg) saturate(.6)';
@@ -121,6 +126,6 @@ export function play(en,sn,r,resHTML,onEnd){const cv=document.getElementById('bt
    else{x.fillStyle=`rgba(210,190,150,${.6-f.t})`;for(let i=0;i<5;i++)x.fillRect(f.x-10+i*5,f.y-2-f.t*10-(i%2)*3,4,3)}}
   if(phase=='form'){x.fillStyle='rgba(30,18,10,.6)';x.fillRect(W/2-46,8,92,18);x.fillStyle='#ffe8b0';x.font='bold 11px Nunito, sans-serif';x.textAlign='center';x.fillText(BEAST[en.k]?'The beast charges!':'Charge!',W/2,21)}
   if(phase=='end'){x.fillStyle='rgba(30,18,10,.6)';x.fillRect(W/2-50,8,100,18);x.fillStyle=r.win?'#b8f0a0':'#ffb0a0';x.font='bold 11px Nunito, sans-serif';x.textAlign='center';x.fillText(r.win?'Victory':'Defeat',W/2,21)}}
- function loop(now){if(!document.body.contains(cv))return;let dt=Math.min(.25,(now-last)/1000);last=now;while(dt>0){const d=Math.min(.04,dt);step(d);dt-=d}draw(now);label();requestAnimationFrame(loop)}
- label();requestAnimationFrame(loop);window.__btl={U,get phase(){return phase},get t(){return t}};
+ function loop(now){if(!document.body.contains(cv))return;let dt=Math.min(.25,(now-last)/1000);last=now;const t0=performance.now();while(dt>0){const d=Math.min(.04,dt);step(d);dt-=d}draw(now);label();PERF.n++;PERF.ms+=performance.now()-t0;requestAnimationFrame(loop)}
+ label();requestAnimationFrame(loop);const PERF={n:0,ms:0};window.__btl={U,PERF,get phase(){return phase},get t(){return t}};
  return{U,finish}}
