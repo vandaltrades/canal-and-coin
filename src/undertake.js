@@ -7,7 +7,7 @@
 import {S,bus,log,save} from './state.js';
 import {TOWNS,GN,BASE} from './data.js';
 import {pop,total,takeGood,count} from './town.js';
-import {priceAt,rat,passable} from './realm.js';
+import {priceAt,rat,passable,realmPath} from './realm.js';
 import {addGood} from './town.js';
 import * as CV from './convoy.js';
 import * as MK from './market.js';
@@ -58,8 +58,8 @@ function supplyOffer(variant,tier){const live=TOWNS.filter(t=>!t.home&&!t.jin&&!
  const worth=lines.reduce((a,l)=>a+l.q*BASE[l.g]*rate,0)*months;const bond=Math.round(worth*.15/10)*10;const bonus=Math.round(worth*(variant=='big'?.25:.15)/10)*10;
  const names={big:'The great supply house',grain:'Grain and staples for three towns',std:'A three-town supply agreement'};
  return{kind:'supply',path:'fu',variant,tier,title:names[variant]+(tier?` (circuit ${tier+1})`:''),lines,months,rate,bond,bonus,w:variant=='big'?2:1}}
-const offerFor={fu:v=>supplyOffer(v,U().tier.fu||0),wen:v=>disputeOffer(v,U().tier.wen||0)};
-const VARIANTS={fu:['std','grain','big'],wen:['water','land','relief']};
+const offerFor={fu:v=>supplyOffer(v,U().tier.fu||0),wen:v=>disputeOffer(v,U().tier.wen||0),wu:v=>roadOffer(v,U().tier.wu||0)};
+const VARIANTS={fu:['std','grain','big'],wen:['water','land','relief'],wu:['road','pass','ferry']};
 
 // new offers each season (or when the board is empty), two or three of them, gone after two months
 export function refreshOffers(force){const u=U();if(!force&&now()<u.next)return;u.next=now()+3;u.offers=u.offers.filter(o=>o.exp>now()&&o.special);
@@ -72,6 +72,7 @@ export function take(id,lead){const u=U();const o=u.offers.find(x=>x.id==id);if(
  const m=lead=='hero'?null:member(lead);if(lead!='hero'&&(!m||m.away))return'They are not free.';
  if(S.coin<(o.bond||0))return`You need ${o.bond} cash for the bond.`;S.coin-=o.bond||0;
  u.offers=u.offers.filter(x=>x!==o);const a={...o,lead,start:now(),mo:0,events:[],log:[]};if(m)m.away=a.id;u.act.push(a);
+ if(a.kind=='road')return startRoad(a);
  if(a.kind=='dispute'){placeLeads(a);log(`You took up the ${a.title.toLowerCase()}, led by ${leadName(a)}.`);return stretched()?`Taken up. Qingshui is now stretched: ${load()} undertakings for a town that carries ${capacity()}.`:`Taken up. The court wants a judgement by the end of ${mName(a.start+a.months-1)}. Inquiries are marked on your realm map.`}
  // the agreement comes with a licence to deal in the contracted good in each town
  S.pacts=S.pacts||{};for(const l of a.lines){const p=S.pacts[l.tw];if(!PA.has(l.tw))S.pacts[l.tw]={y:S.y,m:S.m,goods:[l.g],und:1};else if(p&&p.goods&&!p.goods.includes(l.g))p.goods.push(l.g);l.risk=routeRisk(l.tw)}
@@ -116,7 +117,7 @@ export function complicate(a){const live=a.lines.filter(l=>!l.gone);if(!live.len
  for(let i=0;i<6;i++){const k=R(ks),l=R(live);if(!EV[k].ok(a,l))continue;const e=EV[k].make(a,l);const ev={k,id:++U().seq,a:a.id,li:a.lines.indexOf(l),t:now(),open:1};a.events.push(k);a.pending=ev;
   const btns=e.ch.map(([n,v])=>`<button class="btn red" data-fx="ux" data-ux="ev:${a.id}:${ev.id}:${v}">${n}</button>`).join(' ');
   ev.story=ST.post(e.title,`<h2>${e.title}</h2><p>${e.text}</p><p class="hint">${a.title}, led by ${leadName(a)}. If you do not answer by the month's end, ${a.lead=='hero'?'the default is taken':leadName(a)+' decides'}.</p>${btns}`).id;return}}
-export function answer(aid,eid,v){const a=U().act.find(x=>x.id==aid);if(!a||!a.pending||a.pending.id!=eid)return'That has already been settled.';const ev=a.pending;const T=a.kind=='dispute'?DEV:EV;if(!T[ev.k].fx[v])v=T[ev.k].def;a.pending=null;const l=a.lines&&a.lines[ev.li];
+export function answer(aid,eid,v){const a=U().act.find(x=>x.id==aid);if(!a||!a.pending||a.pending.id!=eid)return'That has already been settled.';const ev=a.pending;const T=a.kind=='dispute'?DEV:a.kind=='road'?REV:EV;if(!T[ev.k].fx[v])v=T[ev.k].def;a.pending=null;const l=a.lines&&a.lines[ev.li];
  const t=T[ev.k].fx[v](a,l);a.log.unshift(t);if(ev.story)ST.answered(ev.story);return t}
 
 // ---------- the month's reckoning ----------
@@ -150,22 +151,21 @@ function finish(a){const u=U();u.act=u.act.filter(x=>x!==a);const m=a.lead!='her
 // standing orders and agents work every month once won
 function legacyMonthly(){const L=U().legacy;for(const o of L.orders){if(o.off)continue;const n=Math.min(o.n,Math.max(0,total(o.g)-10));if(n>0&&takeGood(o.g,n,false,'Standing order')){const pay=Math.round(BASE[o.g]*o.rate*n);S.coin+=pay;o.paid=(o.paid||0)+pay}else o.short=(o.short||0)+1}
  for(const a of L.agents)S.coin+=10+a.lv*10;
- for(const o of L.offices||[])S.inf=(S.inf||0)+o.inf;for(const id of L.loyal||[])addGood('rice',3)}
+ for(const o of L.offices||[])S.inf=(S.inf||0)+o.inf;for(const c of L.commands||[])if(!c.lost)S.coin+=c.toll;for(const id of L.loyal||[])addGood('rice',3)}
 
 // the strain of carrying more than the town can bear
 function strain(){const s=stretched();if(!s)return;S.happy=Math.max(0,S.happy-2*s);const c=40*s;S.coin-=Math.min(Math.max(0,S.coin),c);log(`Qingshui strains under ${load()} undertakings: clerks, carters and wages cost ${c} cash and the town's mood falls.`)}
 
-export function monthly(){const u=U();u.offers=u.offers.filter(o=>o.exp>now());grudges();for(const a of u.act.slice())(a.kind=='supply'?monthSupply:a.kind=='dispute'?monthDispute:()=>0)(a);legacyMonthly();strain();
+export function monthly(){const u=U();u.offers=u.offers.filter(o=>o.exp>now());grudges();recover();for(const a of u.act.slice())(a.kind=='supply'?monthSupply:a.kind=='dispute'?monthDispute:a.kind=='road'?monthRoad:()=>0)(a);legacyMonthly();strain();
  if(ready())refreshOffers()}
-bus.on('monthHome',()=>{if(S.path=='fu'||S.path=='wen')monthly()});
+bus.on('monthHome',monthly);
 
 // ---------- the panel (Story, then Undertakings) ----------
 export function html(esc){const u=U();let h='';
- if(!ready()&&!u.act.length){h+=`<h3>Undertakings beyond your town</h3><p class="hint">When Qingshui is strong enough, the realm will offer you responsibilities beyond it: ${S.path=='fu'?'supply agreements between towns':S.path=='wen'?'county disputes to investigate and judge':'roads to secure (coming soon)'}.</p>`+FOUND.map(f=>`<div class="cr ${f[1]()?'ok':''}">${f[1]()?'&#10003;':'&#9675;'} ${f[0]}</div>`).join('');return h+legacyHTML(esc)}
- if(S.path=='wu'&&!u.act.length)return h+`<h3>Undertakings</h3><p class="hint">Your town is ready. Undertakings for the soldier (securing a road) arrive in the next update.</p>`;
- h+=`<h3>Commitments</h3><div class="row"><span>Undertakings carried</span><span class="${stretched()?'bad':''}">${load()} of ${capacity()} the town can bear</span></div>`+(stretched()?`<p class="bad">Stretched: each month costs ${40*stretched()} cash and mood falls by ${2*stretched()}.</p>`:'')+`<p class="hint">You can lead one in person. Household members lead the rest, and are away while they do.</p>`;
- for(const a of u.act)h+=a.kind=='dispute'?disputeHTML(a,esc):actHTML(a,esc);
- if(u.offers.length){h+='<h3>On offer</h3>';for(const o of u.offers)h+=o.kind=='dispute'?disputeOfferHTML(o,esc):offerHTML(o,esc)}else if(!u.act.length)h+=`<p class="hint">No undertakings on offer right now. New ones come with the season (${mName(u.next)}).</p>`;
+ if(!ready()&&!u.act.length){h+=`<h3>Undertakings beyond your town</h3><p class="hint">When Qingshui is strong enough, the realm will offer you responsibilities beyond it: ${S.path=='fu'?'supply agreements between towns':S.path=='wen'?'county disputes to investigate and judge':'roads to secure and hold'}.</p>`+FOUND.map(f=>`<div class="cr ${f[1]()?'ok':''}">${f[1]()?'&#10003;':'&#9675;'} ${f[0]}</div>`).join('');return h+legacyHTML(esc)}
+  h+=`<h3>Commitments</h3><div class="row"><span>Undertakings carried</span><span class="${stretched()?'bad':''}">${load()} of ${capacity()} the town can bear</span></div>`+(stretched()?`<p class="bad">Stretched: each month costs ${40*stretched()} cash and mood falls by ${2*stretched()}.</p>`:'')+`<p class="hint">You can lead one in person. Household members lead the rest, and are away while they do.</p>`;
+ for(const a of u.act)h+=a.kind=='dispute'?disputeHTML(a,esc):a.kind=='road'?roadHTML(a,esc):actHTML(a,esc);
+ if(u.offers.length){h+='<h3>On offer</h3>';for(const o of u.offers)h+=o.kind=='dispute'?disputeOfferHTML(o,esc):o.kind=='road'?roadOfferHTML(o,esc):offerHTML(o,esc)}else if(!u.act.length)h+=`<p class="hint">No undertakings on offer right now. New ones come with the season (${mName(u.next)}).</p>`;
  if(u.hist.length)h+='<h3>Past undertakings</h3>'+u.hist.slice(0,5).map(x=>`<div class="row"><span>${esc(x.title)}</span><span class="${x.res=='fulfilled'?'ok':x.res=='failed'?'bad':''}">${x.res}</span></div>`).join('');
  return h+legacyHTML(esc)}
 function offerHTML(o,esc){const L=leaders(o.path);const days=o.exp-now();
@@ -178,7 +178,9 @@ function actHTML(a,esc){const me=a.lead=='hero';let h=`<div class="card2"><b>${e
   return`<tr><td>${esc(tw.n)}${l.miss?` <small class="bad">${l.miss} short</small>`:''}</td><td>${Math.max(0,l.got)} of ${q} ${lc(l.g)}<br><small>home stores ${total(l.g)}</small></td><td><button class="mini" data-ux="esc:${a.id}:${i}" title="Change the guard on this road">${ESC[l.esc].n}</button><br><small>risk ${l.risk||'?'}%${l.escPaid?', paid ahead':ESC[l.esc].cost?`, ${ESC[l.esc].cost}/month`:''}</small></td></tr>`}).join('')+'</table>';
  h+=me?`<p class="hint">You lead this in person: carry the goods there on your carts and sell them, or send caravans. Every load sold there counts and earns the contract premium.</p>`:`<p class="hint">${esc(leadName(a))} ships what is owed from your stores at the month's end, keeping <button class="mini" data-ux="res:${a.id}">${a.reserve||10}</button> of each good at home. You can still deliver in person too.</p>`;
  if(a.pending)h+=`<p class="bad">A decision waits in the Chronicle.</p>`;if(a.log.length)h+=`<small>${a.log.slice(0,3).map(esc).join('<br>')}</small>`;return h+'</div>'}
-function legacyHTML(esc){const L=U().legacy;if(!L.agents.length&&!L.privs.length&&!L.orders.length&&!(L.offices||[]).length&&!(L.loyal||[]).length)return'';let h='<h3>What your undertakings left behind</h3>';
+function legacyHTML(esc){const L=U().legacy;if(!L.agents.length&&!L.privs.length&&!L.orders.length&&!(L.offices||[]).length&&!(L.loyal||[]).length&&!(L.commands||[]).length)return'';
+let h='<h3>What your undertakings left behind</h3>';
+ h+=(L.commands||[]).map((c,i)=>`<div class="row"><span>${esc(c.n)}${c.lost?' <small class="bad">(lost)</small>':` <small>garrison ${c.men}${c.fort?', watch post':''}</small>`}</span><span>${c.lost?'':`<span class="ok">+${c.toll}/month</span> <button class="mini" data-ux="cmen:${i}:1" title="Send 2 more men">+2</button><button class="mini" data-ux="cmen:${i}:-1" title="Bring 2 men home">-2</button>`}</span></div>`).join('')+((L.vets||0)?`<p>Veterans of your roads: ${L.vets} (they make your force stronger).</p>`:'');
  h+=(L.offices||[]).map(o=>`<div class="row"><span>${esc(o.n)}</span><span class="ok">+${o.inf} influence/month</span></div>`).join('');
  h+=(L.loyal||[]).length?`<p>Loyal settlements: ${L.loyal.map(id=>esc(twOf(id).n)).join(', ')} (send 3 rice a month each).</p>`:'';
  h+=(L.grudges||[]).filter(g=>!g.done).length?`<p class="bad">Resentful: ${L.grudges.filter(g=>!g.done).map(g=>esc(twOf(g.tw).n)).join(', ')}.</p>`:'';
@@ -194,6 +196,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  else if(k=='esc'){const a=U().act.find(q=>q.id==+x),l=a&&a.lines[+y];if(l){l.esc=ESCK[(ESCK.indexOf(l.esc)+1)%ESCK.length];l.escPaid=0;msg=`${twOf(l.tw).n} road: ${ESC[l.esc].n.toLowerCase()}${ESC[l.esc].cost?`, ${ESC[l.esc].cost} cash a month`:''}.`}}
  else if(k=='res'){const a=U().act.find(q=>q.id==+x);if(a){const R=[0,5,10,20,40];a.reserve=R[(R.indexOf(a.reserve==null?10:a.reserve)+1)%R.length];msg=`Keep ${a.reserve} of each contracted good at home.`}}
  else if(k=='order'){const o=U().legacy.orders[+x];if(o){o.off=!o.off;msg=o.off?'Standing order suspended.':'Standing order resumed.'}}
+ else if(k=='men')msg=roadMen(+x,+y);else if(k=='fort')msg=roadFort(+x);else if(k=='cmen')msg=cmdMen(+x,+y);
  else if(k=='inq')msg=inquire(+x,y);else if(k=='neg')msg=negotiate(+x,y);else if(k=='judge'){const t=judge(+x,y);if(ui&&t)ui.modal(t+'<button class="btn red" data-close>Continue</button>');save();ui&&ui.refresh();return}
  else if(k=='gr'){const t=grudgeAnswer(+x,y);if(ui)ui.modal(`<p>${t}</p><button class="btn" data-close>Good</button>`);save();ui&&ui.refresh();return}
  else if(k=='ev'){const t=answer(+x,+y,z);if(ui){ui.modal(`<p>${t}</p><button class="btn" data-close>Good</button>`)}save();ui&&ui.refresh();return}
@@ -240,7 +243,7 @@ function clue(a,q,by){const K=DK[a.variant],A=twOf(a.A).n,B=twOf(a.B).n;let t=a.
 export function inquire(aid,q){const a=U().act.find(x=>x.id==aid);if(!a||a.kind!='dispute'||a.clues[q])return'';if(q!='reg')return'';
  if(S.visiting)return'The register is kept in your own yamen. Go home first.';const bk=total('books')>=2;if(!bk&&S.coin<80)return'Copying the old registers needs 2 books or 80 cash for clerks.';
  if(bk)takeGood('books',2,false,'County register');else S.coin-=80;const t=clue(a,'reg','hero');a.log.unshift('The register: '+t);return'The clerks find the old register.'}
-bus.on('lead',l=>{if(l.kind!='und')return;const a=U().act.find(x=>x.id==l.und);dropLeads({id:l.und},l.q);if(!a||a.clues[l.q])return;const t=clue(a,l.q,'hero');a.log.unshift(t);S.inf=(S.inf||0)+1;
+bus.on('lead',l=>{if(l.kind!='und')return;const a=U().act.find(x=>x.id==l.und);if(a&&a.kind!='dispute')return;dropLeads({id:l.und},l.q);if(!a||a.clues[l.q])return;const t=clue(a,l.q,'hero');a.log.unshift(t);S.inf=(S.inf||0)+1;
  bus.emit('modal',`<h2>${l.q=='site'?'The disputed ground':'The elders speak'}</h2><p>${t}</p><p class="hint">Written into your case notes (Story, then Undertakings).</p><button class="btn red" data-close>Ride on</button>`)});
 const suspect=a=>{const c={A:0,B:0};for(const q in a.clues){const t=a.clues[q].t;if(t!='both')c[t]++}return c.B>c.A?'B':'A'};
 const NEG={labour:{n:a=>`${twOf(suspect(a)=='B'?a.B:a.A).n}, which the evidence points to, gives labour to repair the works`,need:a=>Object.keys(a.clues).length>=1,fx:a=>{const g=suspect(a)=='B'?'sB':'sA';a[g]-=1;a[g=='sA'?'sB':'sA']+=1;a.repaired=1}},
@@ -299,3 +302,87 @@ function grudges(){const L=U().legacy;for(const g of L.grudges||[]){if(g.done||g
  ST.post(`${tw.n} petitions against you`,`<h2>${tw.n} petitions against you</h2><p>Still bitter over the ${esc0(g.case.toLowerCase())}, the people of ${tw.n} have sent a petition to the prefecture accusing you of partiality, and refuse corvée labour.</p><button class="btn red" data-fx="ux" data-ux="gr:${g.id}:pay">Repair relations (150 cash, a feast and a new well)</button> <button class="btn red" data-fx="ux" data-ux="gr:${g.id}:firm">Stand firm</button>`)}}
 export function grudgeAnswer(id,v){const g=(U().legacy.grudges||[]).find(x=>x.id==id);if(!g||g.done)return'That is settled.';g.done=1;const tw=twOf(g.tw);
  if(v=='pay'&&S.coin>=150){S.coin-=150;S.rep.people=Math.min(100,S.rep.people+2);return`The well is dug and the feast eaten. ${tw.n} lets the matter drop.`}S.rep.court=Math.max(0,S.rep.court-3);S.happy=Math.max(0,S.happy-2);return`You stand firm. The petition costs you a little court favour, and ${tw.n} stays sullen.`}
+
+// ---------- soldier: secure a road through several fights, then hold it against their answer ----------
+// A column of your men (taken from your yamen soldiers) goes with whoever leads. In person, you ride to each
+// waypoint on the realm map and fight there; a captain fights them month by month. Once the road is clear it
+// must be held: the garrison eats rice, a watch post helps, and the enemy comes back for it.
+const RK={road:{t:tw=>`Secure the road to ${tw.n}`,foe:'bandit',fn:['A robber band at the ford','Bandits in the pine pass','The outlaw chief\'s stockade'],d:tw=>`Carts on the road to ${tw.n} are robbed every week. The prefecture will give the road's command to whoever clears it and keeps it open.`},
+ pass:{t:tw=>`Open the mountain pass toward ${tw.n}`,foe:'bandit',fn:['Wolves and woodsmen on the lower trail','Deserters holding the gorge','The fort at the top of the pass'],d:tw=>`The pass toward ${tw.n} is held by deserters and outlaws. Opening it shortens the road by days, and whoever holds the top holds the route.`},
+ ferry:{t:tw=>`Secure the crossings to ${tw.n}`,foe:'bandit',fn:['River pirates at the first ferry','Salt smugglers on the dike road','The pirate camp in the reeds'],d:tw=>`River pirates and smugglers own the crossings on the way to ${tw.n}. Boatmen pay them, not the state.`}};
+function roadOffer(variant,tier){const live=TOWNS.filter(t=>!t.home&&!t.jin&&dist(t)>4&&dist(t)<16+tier*10);if(!live.length)return null;const tw=R(live);const K=RK[variant];
+ const base=40+tier*45+(S.y-1120)*6;return{kind:'road',path:'wu',variant,tier,tw:tw.id,title:(tier?'Command: ':'')+K.t(tw),stages:K.fn.map((n,i)=>({n,str:Math.round(base*(1+i*.3)),done:0})),
+  months:5+tier,hold:3,resp:Math.round(base*1.3),toll:30+tier*25,office:tier?'Commander of the frontier road':'Commander of the road',w:1,bond:0,men:0,ph:'clear'}}
+function roadOfferHTML(o,esc){const tw=twOf(o.tw),K=RK[o.variant],L=leaders(o.path);
+ return`<div class="card2"><b>${esc(o.title)}</b>${o.follow?' <small class="bad">(follow-up: harder)</small>':''}<p>${esc(K.d(tw))}</p>`+
+ `<div class="row"><span>Fights to clear it</span><span>${o.stages.map(s=>s.str).join(', ')} strength</span></div><div class="row"><span>Time to clear it</span><span>${o.months} months</span></div><div class="row"><span>Then hold it</span><span>${o.hold} months, attack ~${o.resp}</span></div><div class="row"><span>Tolls if held</span><span class="ok">+${o.toll} cash a month</span></div>`+
+ `<p class="hint">At stake: the men you send may die, the garrison eats rice every month, and the enemy will try to take the road back long after. Hold it and you become ${esc(o.office.toLowerCase())}, with veterans and safer caravans on the road. About half your ${S.party.yamen||0} yamen soldiers march with the column.</p>`+
+ `<div class="btns">${L.map(l=>`<button class="mini" data-ux="take:${o.id}:${l.id}">${l.id=='hero'?'Lead it yourself':'Send '+esc(l.n)+` (${l.lv>=3?'able':l.lv>=1?'learning':'green'})`}</button>`).join(' ')}<button class="mini" data-ux="decline:${o.id}">Decline</button></div><small>The offer stands until ${mName(o.exp)}.</small></div>`}
+function startRoad(a){const tw=twOf(a.tw),h=home();const p=realmPath(h.gate,tw.gate||[tw.x,tw.y+1])||[];a.route=p.filter((_,i)=>i%2==0).slice(0,200);
+ const n=Math.min(S.party.yamen||0,Math.max(4,Math.ceil((S.party.yamen||0)/2)));S.party.yamen-=n;a.men=n;
+ a.stages.forEach((s,i)=>{const at=p.length?p[Math.min(p.length-1,Math.floor(p.length*(.3+i*.25)))]:[tw.x,tw.y];const sp=SPOT(at[0],at[1]);if(sp){s.x=sp[0];s.y=sp[1]}});placeRoadLeads(a);
+ log(`You took on: ${a.title.toLowerCase()}, led by ${leadName(a)}, with ${n} yamen soldiers.`);
+ return`${n} yamen soldiers march with the column.${a.lead=='hero'?' The fights are marked on your realm map.':` ${leadName(a)} will fight them one a month.`}${stretched()?` Qingshui is now stretched (${load()} of ${capacity()}).`:''}`}
+function placeRoadLeads(a){S.leads=(S.leads||[]).filter(l=>!(l.kind=='und'&&l.und==a.id));if(a.ph=='clear'&&a.lead=='hero'){const i=a.stages.findIndex(s=>!s.done);const s=a.stages[i];if(s&&s.x!=null)S.leads.push({kind:'und',und:a.id,q:'w'+i,x:s.x,y:s.y,id:(S.lid=(S.lid||0)+1),exp:now()+99,title:`${a.title}: ${s.n}`})}
+ else if(a.ph=='hold'&&a.rideIn){const s=a.stages[a.stages.length-1];if(s.x!=null)S.leads.push({kind:'und',und:a.id,q:'post',x:s.x,y:s.y,id:(S.lid=(S.lid||0)+1),exp:now()+99,title:`${a.title}: the road post`})}bus.emit('leads')}
+const stStr=(a,s)=>Math.round(s.str*(a.adapt||1));
+bus.on('lead',l=>{if(l.kind!='und')return;const a=U().act.find(x=>x.id==l.und);if(!a||a.kind!='road')return;
+ if(l.q=='post'){a.rideIn=0;a.hero=1;placeRoadLeads(a);bus.emit('modal',`<h2>At the road post</h2><p>You ride in to stand with the garrison. When the counter-attack comes, you will be there.</p><button class="btn red" data-close>Wait for them</button>`);return}
+ const i=+l.q.slice(1),s=a.stages[i];if(!s||s.done)return;const en={k:RK[a.variant].foe,str:Math.max(10,stStr(a,s)-a.men),loot:40+s.str,after:i<a.stages.length-1?'The next stretch of road is marked on your map.':'The road is clear. Now it must be held.'};
+ bus.emit('battle',{title:s.n,en,extra:`Your column of ${a.men} yamen soldiers fights beside you (their strength is taken off the enemy's).`,onWin:()=>{stageWon(a,i,'hero')}})});
+function stageWon(a,i,by){const s=a.stages[i];s.done=1;a.adapt=1;S.wins=(S.wins||0)+(by=='hero'?0:1);S.merit=(S.merit||0)+3+a.tier*2;a.log.unshift(`${s.n}: taken${by=='hero'?'':' by '+leadName(a)}.`);
+ if(a.stages.every(x=>x.done)){a.ph='hold';a.holdLeft=a.hold;a.respAt=Math.min(a.hold,2+Math.floor(Math.random()*(a.hold-1)));a.log.unshift('The road is clear. The column becomes its garrison.');ST.post(a.title+': the road is clear',`<h2>The road is clear</h2><p>${a.title}: every band is broken. Your ${a.men} men now garrison the road post. For ${a.hold} months they must be fed (rice from your stores) and kept strong enough, because the outlaws will come back for it.</p><p class="hint">Add men or build a watch post from Story, then Undertakings.</p><button class="btn red" data-close>Hold the road</button>`,{noAsk:1})}
+ placeRoadLeads(a)}
+const capLv=a=>a.lead=='hero'?3:leadLv(a);
+// a captain fights the next stage each month
+function captainFight(a){const i=a.stages.findIndex(s=>!s.done);if(i<0)return;const s=a.stages[i],es=stStr(a,s);const you=a.men*2.2+capLv(a)*12+(U().legacy.vets||0);const p=you**1.5/(you**1.5+es**1.5);
+ if(Math.random()<p){const lost=Math.round(a.men*(.05+es/(you+es)*.2));a.men-=lost;a.dead=(a.dead||0)+lost;stageWon(a,i,'deputy');a.log[0]+=lost?` ${lost} ${lost>1?'men':'man'} fell.`:' No one fell.'}
+ else{const lost=Math.max(1,Math.round(a.men*.15));a.men-=lost;a.dead=(a.dead||0)+lost;a.log.unshift(`${leadName(a)} attacked ${s.n} and was thrown back. ${lost} ${lost>1?'men':'man'} fell.`)}}
+const defence=a=>Math.round(a.men*2.5*(a.fort?1.5:1)+capLv(a)*10+(a.hero?60:0));
+export function roadMen(aid,d){const a=U().act.find(x=>x.id==aid);if(!a)return'';if(d>0){const n=Math.min(2,S.party.yamen||0);if(!n)return'No yamen soldiers left at home. Recruit more at the yamen.';S.party.yamen-=n;a.men+=n;return`${n} more men join the column (${a.men}).`}
+ const n=Math.min(2,a.men);a.men-=n;S.party.yamen=(S.party.yamen||0)+n;return`${n} men come home (${a.men} left).`}
+export function roadFort(aid){const a=U().act.find(x=>x.id==aid);if(!a||a.fort)return'';if(S.visiting)return'Go home first.';if(total('planks')<15||total('stone')<15)return'A watch post needs 15 planks and 15 stone from your stores.';takeGood('planks',15,false,'Watch post');takeGood('stone',15,false,'Watch post');a.fort=1;a.log.unshift('Porters haul planks and stone to build a watch post on the road.');return'The watch post goes up. The garrison fights half again as hard.'}
+// complications: the enemy learns, threats come at once, the column runs short, the wounded need care
+const REV={
+ adapt:{make:a=>({title:'The enemy has learned your ways',text:`The outlaws on the ${twOf(a.tw).n} road watch for your banners now. They have dug in and set ambushes; the next fight will be harder by a quarter.`,ch:[['Send scouts first (60 cash, no extra danger)','scout'],['Push on anyway','push']]}),
+  fx:{scout:a=>{if(S.coin<60)return REV.adapt.fx.push(a);S.coin-=60;return'Your scouts find the ambush sites. The next fight is no harder.'},push:a=>{a.adapt=1.25;return'You push on. The next band waits behind stakes and ditches.'}},def:'push'},
+ twice:{make:a=>({title:'Raiders near Qingshui',text:`While your column is out on the road, a band of raiders is seen in the hills near Qingshui. Your town has ${S.party.yamen||0} yamen soldiers at home.`,ch:[['Recall half the column','recall'],['Let the town look after itself','stay']]}),
+  fx:{recall:a=>{const n=Math.floor(a.men/2);a.men-=n;S.party.yamen=(S.party.yamen||0)+n;return`${n} men march home. The raiders slip away, and the column is thinner.`},
+   stay:a=>{if((S.party.yamen||0)>=6)return'The yamen soldiers at home drive the raiders off.';const c=Math.min(Math.max(0,S.coin),150);S.coin-=c;S.happy=Math.max(0,S.happy-3);return`The raiders burn barns outside town and take ${c} cash. The people are frightened.`}},def:'recall'},
+ supply:{make:a=>({title:'The column runs short',text:`The column on the ${twOf(a.tw).n} road is out of food. ${a.men} men need ${Math.ceil(a.men/2)} rice now.`,ch:[['Send rice from your stores','rice'],['Let them forage','forage']]}),
+  fx:{rice:a=>{const n=Math.ceil(a.men/2);if(!takeGood('rice',n,false,'Soldiers\' rations'))return REV.supply.fx.forage(a);return`${n} rice goes up the road on carts.`},forage:a=>{const n=Math.ceil(a.men*.15);a.men-=n;S.rep.people=Math.max(0,S.rep.people-3);return`They take from the villages. ${n} men desert, and the farmers curse your name.`}},def:'rice'},
+ wounded:{make:a=>({title:'Wounded men',text:`After the fighting, ${Math.max(2,Math.ceil(a.men*.2))} of your men lie wounded in a temple by the road.`,ch:[['Pay physicians (80 cash)','pay'],['They will have to manage','no']]}),
+  fx:{pay:a=>{if(S.coin<80)return REV.wounded.fx.no(a);S.coin-=80;a.cared=(a.cared||0)+1;return'The physicians save most of them. The men will remember who paid.'},no:a=>{const n=Math.max(1,Math.ceil(a.men*.12));a.men-=n;a.dead=(a.dead||0)+n;return`${n} of the wounded die.`}},def:'pay'}};
+function complicateRoad(a){const ks=Object.keys(REV).filter(k=>!a.events.includes(k));if(!ks.length)return;const k=R(ks),e=REV[k].make(a);const ev={k,id:++U().seq,t:now()};a.events.push(k);a.pending=ev;
+ ev.story=ST.post(e.title,`<h2>${e.title}</h2><p>${e.text}</p><p class="hint">${a.title}. If you do not answer by the month's end, ${a.lead=='hero'?'the default is taken':leadName(a)+' decides'}.</p>`+e.ch.map(([n,v])=>`<button class="btn red" data-fx="ux" data-ux="ev:${a.id}:${ev.id}:${v}">${n}</button>`).join(' ')).id}
+function monthRoad(a){if(a.pending){const ev=a.pending;a.pending=null;const t=REV[ev.k].fx[REV[ev.k].def](a);a.log.unshift((a.lead=='hero'?'Unanswered: ':leadName(a)+' decided: ')+t);if(ev.story)ST.answered(ev.story)}
+ a.mo++;
+ if(a.ph=='clear'){if(a.lead!='hero')captainFight(a);if(a.ph=='clear'){if(a.men<=0||a.mo>=a.months)return endRoad(a,false,a.men<=0?'The column is spent.':'The road is still not clear, and the court gives the command to another.');if(Math.random()<.55||a.mo==1&&!a.events.length)complicateRoad(a)}return}
+ // holding: rations, then their answer
+ const need=Math.ceil(a.men/4),had=total('rice');if(need&&had)takeGood('rice',Math.min(need,had),true,'Garrison rations');if(need&&had<need){const n=Math.ceil(a.men*.2);a.men-=n;a.log.unshift(`No rice reached the garrison. ${n} men deserted.`)}
+ a.holdLeft--;if(a.hold-a.holdLeft==a.respAt-1&&!a.warned){a.warned=1;if(a.lead=='hero'&&!a.hero){a.rideIn=1;placeRoadLeads(a)}ST.post('They are coming back',`<h2>They are coming back</h2><p>Scouts on the ${twOf(a.tw).n} road report the outlaws gathering, about ${a.resp} strong, to retake the road next month. Your garrison: ${a.men} men${a.fort?' behind a watch post':''} (defence about ${defence(a)}).</p><p class="hint">Send more men or build a watch post${a.lead=='hero'?', or ride to the road post yourself (marked on your map) to fight beside them':''}.</p><button class="btn red" data-close>Understood</button>`,{noAsk:1})}
+ if(a.hold-a.holdLeft==a.respAt){const d=defence(a),p=d*d/(d*d+a.resp*a.resp);const won=Math.random()<p;const lost=Math.round(a.men*(won?.15:.5));a.men-=lost;a.dead=(a.dead||0)+lost;
+  a.log.unshift(won?`The outlaws came back ${a.resp} strong and broke on the garrison (defence ${d}). ${lost} men fell.`:`The outlaws came back ${a.resp} strong and overran the road post (defence ${d}). ${lost} men fell.`);if(!won)return endRoad(a,false,'The road post fell to their counter-attack.');a.repelled=1}
+ if(a.holdLeft<=0)endRoad(a,true)}
+function endRoad(a,ok,why){const u=U(),L=u.legacy;u.act=u.act.filter(x=>x!==a);S.leads=(S.leads||[]).filter(l=>!(l.kind=='und'&&l.und==a.id));bus.emit('leads');const m=a.lead!='hero'&&member(a.lead);if(m)delete m.away;
+ L.commands=L.commands||[];L.vets=L.vets||0;let h;
+ if(ok){const keep=Math.ceil(a.men/2),back=a.men-keep;const vets=Math.round(back*(a.cared?1:.7));S.party.yamen=(S.party.yamen||0)+back;L.vets+=vets;S.hero.bonus=(S.hero.bonus||0)+vets;u.tier.wu=(u.tier.wu||0)+1;S.merit=(S.merit||0)+8+a.tier*6;S.rep.court=Math.min(100,S.rep.court+5);
+  L.commands.push({n:`${a.office}: ${twOf(a.tw).n}`,tw:a.tw,toll:a.toll,men:keep,fort:a.fort||0,str:Math.round(a.resp*.7),next:now()+4+Math.floor(Math.random()*3),route:a.route});
+  const f=roadOffer(R(['road','pass','ferry']),u.tier.wu);if(f){f.id=++u.seq;f.exp=now()+3;f.special=1;f.follow=1;u.offers.push(f)}
+  h=`<h2>${a.title}: held</h2><p>The road is yours. ${a.dead?`${a.dead} men died for it. `:''}${keep} men stay on as its garrison; ${back} come home${vets?`, ${vets} of them veterans who make your whole force stronger`:''}.</p><p class="ok"><b>What it leaves behind:</b> you hold the ${twOf(a.tw).n} road as ${a.office.toLowerCase()}, collecting ${a.toll} cash a month in tolls; caravans on it are seldom robbed; ${vets} veterans.</p><p><b>What follows:</b> the outlaws will try to take it back, and they will come stronger. Keep the garrison up (Undertakings). A harder command is on offer.</p>`;u.hist.unshift({t:now(),title:a.title,res:'fulfilled'})}
+ else{S.party.yamen=(S.party.yamen||0)+Math.max(0,a.men);S.rep.court=Math.max(0,S.rep.court-5);h=`<h2>${a.title}: failed</h2><p>${why} ${a.dead?`${a.dead} men died. `:''}${a.men>0?`${a.men} survivors come home. `:''}Court favour -5.</p>`;u.hist.unshift({t:now(),title:a.title,res:'failed'})}
+ log(`${a.title}: ${ok?'held':'failed'}.`);ST.post(a.title+(ok?': held':': failed'),h+'<button class="btn red" data-close>Continue</button>',{noAsk:1})}
+// the enemy keeps trying to take held roads back
+function recover(){const L=U().legacy;for(const c of L.commands||[]){if(c.lost||now()<c.next)continue;c.str=Math.round(c.str*1.15);c.next=now()+5+Math.floor(Math.random()*4);
+ const d=Math.round(c.men*2.5*(c.fort?1.5:1)+(L.vets||0)),won=Math.random()<d*d/(d*d+c.str*c.str);if(won){const lost=Math.min(c.men,Math.round(c.men*.2));c.men-=lost;L.vets=(L.vets||0)+1;S.hero.bonus=(S.hero.bonus||0)+1;
+  ST.post(`The ${twOf(c.tw).n} road holds`,`<h2>The ${twOf(c.tw).n} road holds</h2><p>The outlaws came back ${c.str} strong to retake the road. Your garrison of ${c.men+lost} (defence ${d}) threw them back${lost?`, losing ${lost} men`:''}. They will come again.</p><button class="btn red" data-close>Good</button>`,{noAsk:1})}
+ else{c.lost=1;S.party.yamen=(S.party.yamen||0)+Math.floor(c.men/2);ST.post(`The ${twOf(c.tw).n} road is lost`,`<h2>The ${twOf(c.tw).n} road is lost</h2><p>The outlaws came back ${c.str} strong and overwhelmed your garrison of ${c.men} (defence ${d}). The tolls stop, and the road is dangerous again. Next time, leave more men or build a watch post.</p><button class="btn red" data-close>Continue</button>`,{noAsk:1})}}}
+export function cmdMen(i,d){const c=(U().legacy.commands||[])[i];if(!c||c.lost)return'';if(d>0){const n=Math.min(2,S.party.yamen||0);if(!n)return'No yamen soldiers at home.';S.party.yamen-=n;c.men+=n;return`${n} men march to the ${twOf(c.tw).n} road (${c.men}).`}const n=Math.min(2,c.men);c.men-=n;S.party.yamen=(S.party.yamen||0)+n;return`${n} men come home from the road (${c.men} left).`}
+// caravans on a held road are seldom robbed (convoy.js asks)
+export const heldRoad=(x,y)=>(U().legacy.commands||[]).some(c=>!c.lost&&c.route&&c.route.some(([a,b])=>Math.abs(a-x)<=2&&Math.abs(b-y)<=2));
+function roadHTML(a,esc){let h=`<div class="card2"><b>${esc(a.title)}</b> <small>${a.ph=='clear'?`month ${a.mo+1} of ${a.months} to clear it`:`holding: ${a.holdLeft} months left`}, led by ${esc(leadName(a))}</small>`;
+ h+=a.stages.map((s,i)=>`<div class="cr ${s.done?'ok':''}">${s.done?'&#10003;':'&#9675;'} ${esc(s.n)} <small>(${stStr(a,s)})${!s.done&&a.lead=='hero'&&a.stages.findIndex(x=>!x.done)==i?' marked on your realm map':''}</small></div>`).join('');
+ h+=`<div class="row"><span>Men with the column</span><span>${a.men} <button class="mini" data-ux="men:${a.id}:1">+2</button><button class="mini" data-ux="men:${a.id}:-1">-2</button></span></div>`;
+ if(a.ph=='hold')h+=`<div class="row"><span>Garrison defence</span><span>${defence(a)} against about ${a.resp}</span></div><div class="row"><span>Rations</span><span>${Math.ceil(a.men/4)} rice a month</span></div>`+(a.fort?'<p class="ok">A watch post guards the road.</p>':`<button class="mini" data-ux="fort:${a.id}">Build a watch post (15 planks, 15 stone)</button>`)+(a.rideIn?'<p class="bad">The counter-attack comes next month. Ride to the road post (on your map) to fight beside them.</p>':'');
+ else h+=a.lead=='hero'?`<p class="hint">Ride to the marked place on the realm map to fight. Your column's strength is taken off the enemy's.</p>`:`<p class="hint">${esc(leadName(a))} attacks the next band each month: column ${a.men} men, about ${Math.round(a.men*2.2+capLv(a)*12)} strength.</p>`;
+ if(a.pending)h+=`<p class="bad">A decision waits in the Chronicle.</p>`;if(a.log.length)h+=`<small>${a.log.slice(0,3).map(esc).join('<br>')}</small>`;return h+'</div>'}

@@ -10,6 +10,7 @@ import * as MK from './market.js';
 import * as HH from './household.js';
 import * as SH from './shipping.js';
 import * as MA from './martial.js';
+import * as UN from './undertake.js';
 
 export const convoys=()=>(S.convoys=S.convoys||[]);
 export const CAP=30;
@@ -18,7 +19,7 @@ const home=()=>TOWNS.find(t=>t.home);
 // the fastest route keeps to roads; the safer route pays extra days to stay clear of lairs and wild ground
 export function routes(tw){const a=home().gate,b=[tw.x,tw.y+1];const road=realmPath(a,b);const p=cheapest(a,b,(c,x,y)=>passable(x,y)?dayCost(x,y)*(1+riskOf(x,y)*250):1e9);const safe=p?p.slice(1):null;
  return{road,cut:safe&&road&&safe.map(String).join()!=road.map(String).join()?safe:null}}
-export const riskOf=(x,y)=>{const c=rat(x,y);let r=.004;if(!c||!c.road)r*=3;if(LAIRS.some(L=>!(S.lairs||{})[L.id]&&Math.hypot(L.x-x,L.y-y)<5))r*=4;if(S.rep.outlaw>=60)r*=.3;if(S.rival&&S.rival.hate>60&&!S.rival.allied)r*=1.5;return r};
+export const riskOf=(x,y)=>{const c=rat(x,y);let r=.004;if(!c||!c.road)r*=3;if(LAIRS.some(L=>!(S.lairs||{})[L.id]&&Math.hypot(L.x-x,L.y-y)<5))r*=4;if(S.rep.outlaw>=60)r*=.3;if(UN.heldRoad(x,y))r*=.3;if(S.rival&&S.rival.hate>60&&!S.rival.allied)r*=1.5;return r};
 export function routeRisk(p){let ok=1;for(const[x,y]of p)ok*=Math.pow(1-riskOf(x,y),dayCost(x,y));return Math.round((1-ok)*100)}
 
 export function send(o){if(S.visiting)return'Go home first.';const tw=TOWNS.find(t=>t.id==o.to);if(!tw)return'Pick a town.';if(!PA.has(tw.id))return`No trade contract with ${tw.n}. Sign one there first.`;
