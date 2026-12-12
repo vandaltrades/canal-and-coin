@@ -16,10 +16,12 @@ import * as OP from '../outposts.js';
 import * as TR from '../ruins.js';
 import * as WAR from '../war.js';
 import * as RL from '../realmlife.js';
+import * as LD from '../leads.js';
 
 export default class RealmScene extends Phaser.Scene{
  constructor(){super('realm')}
- create(){this.dead=0;this.armSpr=null;this.cvSpr=null;this.tfSpr=null;this.sqTxt=null;this.events.once('shutdown',()=>{this.dead=1});this.ground=realmStart(this.textures);realmStep(300,{x:S.hero.rx??64,y:S.hero.ry??51,r:24});realmFlush();this.wf=0;this.season=-1;this.over={};this.bandSpr=new Map();
+ create(){this.dead=0;this.armSpr=null;this.cvSpr=null;this.tfSpr=null;this.sqTxt=null;this.events.once('shutdown',()=>{this.dead=1});this.ground=realmStart(this.textures);realmStep(300,{x:S.hero.rx??64,y:S.hero.ry??51,r:24});realmFlush();this.wf=0;this.season=-1;this.over={};this.bandSpr=new Map();// v1.17: a pulsing ring marks the lair you are headed for, or the soldier's lead lair
+ this.ring=this.add.circle(0,0,26).setStrokeStyle(3,0xffd040).setFillStyle(0xffd040,.12).setDepth(9e5-1).setVisible(false);this.tweens.add({targets:this.ring,scale:{from:.8,to:1.25},alpha:{from:1,to:.45},duration:900,yoyo:true,repeat:-1});this.time.addEvent({delay:400,loop:true,callback:()=>this.markLair()});
   this.waterL=this.add.tileSprite(0,0,RW*T,RH*T,'water').setOrigin(0).setDepth(-2);for(const t of realmTiles(this.textures))this.add.image(t.x,t.y,t.k).setOrigin(0).setDepth(0);this.cameras.main.setBounds(0,0,RW*T,RH*T);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
   this.heroC=this.add.container(0,0);this.heroS=this.add.image(0,0,'c_'+heroKey(S)+'_down0').setOrigin(.5,1);this.heroC.add(this.heroS);this.follow=[];for(let i=0;i<3;i++)this.follow.push(this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1).setVisible(false));
   this.dest=this.add.rectangle(0,0,T,T).setStrokeStyle(2,0xe0a63a).setOrigin(0).setDepth(9e5).setVisible(false);
@@ -73,7 +75,10 @@ export default class RealmScene extends Phaser.Scene{
      this.over['bd'+id]=this.add.image(i*TS,j*TS,k).setOrigin(0).setDepth(9e5-10)}}
    const LBL=[['WESTERN XIA',105.2,40.2,'#e8c880'],['LIAO',113.5,42.6,'#b8c8e0'],['JIN',121.6,42.9,'#f0b0a0'],['QINGTANG TRIBES',99.5,34.0,'#d0b8e0'],['DALI',103.8,24.6,'#b8e0b8'],['GREAT SONG',113.5,31.6,'#fff0c0']];
    for(const[t,lo,la,c]of LBL){const[px,py]=P(lo,la);this.over['lb'+t]=this.add.text(px*T,py*T,t,{fontFamily:'serif',fontSize:'44px',fontStyle:'bold',color:c,stroke:'#2b1b14',strokeThickness:6}).setOrigin(.5).setAlpha(.55).setDepth(9e5-9).setResolution(2)}}
-  for(const L of LAIRS){if(S.lairs[L.id])continue;this.over['l'+L.id]=this.add.image(L.x*T,(L.y+1)*T,L.k=='bandit'?'sp_lair_b':'sp_lair_t').setOrigin(0,1).setDepth((L.y+1)*T)}}
+  for(const L of LAIRS){if(S.lairs[L.id])continue;this.over['l'+L.id]=this.add.image(L.x*T,(L.y+1)*T,L.k=='bandit'?'sp_lair_b':'sp_lair_t').setOrigin(0,1).setDepth((L.y+1)*T);
+   // v1.17 (Alvin: no tiger-den marker on the realm map): every lair is named on the map, in red, like the towns
+   this.over['ln'+L.id]=this.add.text(L.x*T+16,(L.y+1)*T+2,L.n.split(/ (of|at|in) the | of | at | in /)[0],{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:'#ffb4a0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,0).setDepth(9e5).setResolution(3)}}
+ markLair(){if(this.dead||!this.ring)return;const g=hero.goal;let L=g&&g.want=='lair'?LAIRS.find(l=>l.x==g.x&&l.y==g.y):null;if(!L&&S.path=='wu')L=LD.nearLair();if(L&&S.lairs[L.id])L=null;this.ring.setVisible(!!L);if(L)this.ring.setPosition(L.x*T+16,L.y*T+16-8)}
  update(time,delta){if(this.dead)return;if(!ui.speed&&!ui.modalOpen)return;const dt=Math.min(.1,delta/1000);{const cm=this.cameras.main,v=cm.worldView,near={x:(v.x+v.width/2)/32,y:(v.y+v.height/2)/32,r:Math.hypot(v.width,v.height)/64+5};realmStep(6,near);if(realmDirty()&&(time-(this._fl||0)>150||realmNearDone(near))){this._fl=time;realmFlush(3)}}this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
   const k=this.keys;if(!hero.path.length&&!ui.modalOpen){const mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(mx||my){const nx=S.hero.rx+(mx||0),ny=S.hero.ry+(mx?0:my);if(passable(nx,ny)||(rat(nx,ny)&&rat(nx,ny).lair)){hero.path=[[nx,ny]];hero.k=0;hero.nudge=1;if(hero.goal)hero.held=1;this.cameras.main.startFollow(this.heroC,true,.12,.12)}}}
   {const L=(S.leads||[]).filter(l=>l.kind!='market').concat(TR.maps().map(id=>TR.RUINS.find(r=>r.id==id)).filter(r=>r&&r.x!=null)),k=L.map(l=>l.id).join(',');if(k!==this.leadKey){this.leadKey=k;(this.leadSpr||[]).forEach(s=>s.destroy());this.leadSpr=L.map(l=>this.add.image(l.x*T+16,(l.y+1)*T-2,'q_lead0').setOrigin(.5,1).setDepth((l.y+1)*T+5))}

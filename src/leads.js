@@ -47,7 +47,7 @@ function merchLeads(){const L=[];const d=S.deal;if(d&&!d.done){const tw=TOWNS.fi
  const at=near(live().filter(armyTown)).find(t=>!cdLeft('army_'+t.id));if(at)L.push([`Army contract: carry 10+ rice, wheat or war goods to the garrison at ${at.n}`,'+5',at.id]);
  if(S.guest&&!S.guest.met)L.push(['A famous guest is in town: receive them at a wine restaurant and ask a favour','+4',null]);
  return L}
-const R=(t,v,id)=>`<li>${t} <b class="ok">${v}</b>${id?` <button class="mini" data-opp="${id}">Road</button>`:''}</li>`;
+const R=(t,v,id,lair)=>`<li>${t} <b class="ok">${v}</b>${id?` <button class="mini" data-opp="${id}">Road</button>`:''}${lair?` <button class="mini" data-lair="${lair}">Road there</button>`:''}</li>`;
 export function merchHTML(esc){const pa=PATHS.fu,nx=pa.ranks[S.rank+1];if(!nx)return`<b>Career: ${esc(pa.ranks[S.rank][0])}</b><p>You stand at the top of the merchant's road.</p>`;
  const tk=(ok,t)=>`<div class="cr ${ok?'ok':''}">${ok?'&#10003;':'&#9675;'} ${t}</div>`;const r=S.rank+1,tr=Math.round(S.traded||0),mf=Math.round(S.rep.merch||50);
  let h=`<b>Career: ${esc(pa.ranks[S.rank][0])}</b> <small>next: ${esc(nx[0])}</small>`;
@@ -60,7 +60,9 @@ export function merchHTML(esc){const pa=PATHS.fu,nx=pa.ranks[S.rank+1];if(!nx)re
 export function wenLeads(){const L=[];const kf=TOWNS.find(t=>t.id=='kaifeng');if(!cdLeft('court')&&kf&&!kf.jin)L.push(['Present gifts at court in Kaifeng (100 cash)','court +4','kaifeng']);
  L.push(['Judge your yamen\'s cases rightly','court favour',null]);const lec=near(TOWNS.filter(t=>t.act&&t.act.includes('lecture')&&!cdLeft('lec_'+t.id)))[0];if(lec)L.push([`Lecture at ${lec.n}`,'influence',lec.id]);
  if((atHome(()=>totals()).books||0)<15&&!atHome(()=>count('printer')))L.push(['Build a paper mill and a printing house at home for books','books',null]);return L}
-export function wuLeads(){const L=[];const lair=near(LAIRS.filter(l=>!(S.lairs||{})[l.id]))[0];if(lair)L.push([`Clear ${lair.n}`,'a win, a lair cleared',null]);
+// v1.17: the nearest uncleared lair is the soldier's standing lead; it has a Road button and a marker on the realm map
+export const nearLair=()=>near(LAIRS.filter(l=>!(S.lairs||{})[l.id]))[0]||null;
+export function wuLeads(){const L=[];const lair=nearLair();if(lair)L.push([`Clear ${lair.n} <small>(strength ${lair.str}, spoils ${lair.loot})</small>`,'a win, a lair cleared',null,lair.id]);
  L.push(['Campaigns from the court earn merit: watch the Chronicle','merit',null]);return L}
 export const leadsList=L=>`<ul class="leads">${L.map(l=>R(...l)).join('')}</ul>`;
 
