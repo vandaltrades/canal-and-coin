@@ -239,3 +239,11 @@ table.loss{border-collapse:collapse;margin:4px 0 8px;font-size:13px}table.loss t
 @media(max-width:800px){#lcol{bottom:auto;max-height:45%}#toast,#route{left:10px}#tools{left:50%;transform:translateX(-50%);max-width:calc(100vw - 16px)}}
 .hirefold summary{cursor:pointer;list-style:revert}.hirefold[open] summary{margin-bottom:4px}
 .card2.goals .goal{margin:2px 0}
+/* v1.17 itch.io embed (960x600, Alvin): cash never shrinks to an icon, chips clip whole instead of squashing,
+   the side panel is narrower on small screens and can be hidden (P), and a full-screen button (F) */
+#top .chip{flex-shrink:0}
+#top .chip.cash{order:-1}
+body.nopanel aside{display:none}
+#panelBtn.on{background:#c8902a;color:#3b1a0a}
+@media(max-width:1180px){#top .ttl,#top .tdate,#top .chip.home{display:none}#top h1 small{display:none}aside{width:286px}aside .tabs{gap:1px;padding:6px 4px 0}aside .tabs button{font-size:10px!important;letter-spacing:-.3px}#modeBtn{max-width:120px;overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:1180px) and (max-height:700px){#pane{font-size:13px}#lcol{width:230px}#lcol>div{font-size:12.5px}#toast,#route{left:240px}#hud .hd{min-width:140px;padding:4px 8px}}

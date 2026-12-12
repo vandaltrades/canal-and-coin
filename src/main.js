@@ -71,7 +71,13 @@ function go(scene){const g=window.game;for(const k of['town','realm'])if(g.scene
 function start(fresh){fixPrices();S.hero.mode=S.hero.mode||'town';if(fresh)VEN.starter();if(growTown(S.town)){S.hero.x=Math.min(S.hero.x||24,70);log('Your prefecture has been granted more land to the east and south.')}if(S.home)growTown(S.home.town);if(!S.prioFix){// v0.97 (Alvin): stars left on finished buildings by older versions are cleared once
  for(const t of[S.town,S.home&&S.home.town])if(t&&t.bl)for(const b of Object.values(t.bl))if(!b.site&&!b.upg)b.prio=0;S.prioFix=1}JK.applyFallen();{const t=S.home?S.home.town:S.town;const n=town.mendRoads(t);if(n)log(`Road crews filled ${n} gap${n>1?'s':''} in your roads.`)}if(S.geo==1120){// v0.95 the realm grew north and west: move everything placed on the old map by the same offset
  const sh=o=>{if(o&&typeof o.x=='number'){o.x+=GEOM.DX;o.y+=GEOM.DY}};if(S.hero.rx!=null){S.hero.rx+=GEOM.DX;S.hero.ry+=GEOM.DY}(S.sites||[]).forEach(sh);(S.leads||[]).forEach(sh);for(const c of S.convoys||[])if(c.path)c.path=c.path.map(([x,y])=>[x+GEOM.DX,y+GEOM.DY]);S.geo=1121}
- if(S.geo!=1121){S.geo=1121;[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}go(S.hero.mode=='realm'?'realm':'town');ui.refresh()}
+ if(S.geo!=1121){S.geo=1121;[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}go(S.hero.mode=='realm'?'realm':'town');live=1;// a route that was under way when the game saved waits for Continue (C)
+ if(S.hero.mode=='realm'&&S.hero.goal&&(S.hero.goal.x!=S.hero.rx||S.hero.goal.y!=S.hero.ry)){hero.path=[];hero.goal=S.hero.goal;hero.held=1}else{hero.goal=null;hero.held=0;hero.path=[]}ui.refresh()}
+// v1.17 (Alvin: reloading in Mingzhou at 11 am put him back on the road at 4 am): the game used to save only on
+// entering or leaving a town, opening the menu and at month's end. Now it also saves every 20 seconds of play and when
+// the page is closed, reloaded or hidden, with the realm route in hand, so a reload resumes the exact spot and hour.
+let live=0;function autoSave(){if(!live||!S.town||!S.hero)return;S.hero.goal=hero.goal&&(hero.path.length||hero.held)?{...hero.goal}:null;save()}
+setInterval(()=>{if(ui.speed&&!document.hidden)autoSave()},20000);addEventListener('pagehide',autoSave);addEventListener('beforeunload',autoSave);document.addEventListener('visibilitychange',()=>{if(document.hidden)autoSave()});window.autoSave=autoSave;
 bus.on('booted',()=>{initUI(start);if(sessionStorage.getItem('cc-autoload')){sessionStorage.removeItem('cc-autoload');if(load()){start(false);ui.toast('Game loaded');return}}ui.title(load()?{path:S.path,y:S.y}:null)});
 bus.on('leaveTown',()=>{if(ui.mode!='town')return;S.hero.mode='realm';if(S.visiting){const tw=TW.find(t=>t.id==S.visiting)||WARM.ec(S.visiting);goHome();[S.hero.rx,S.hero.ry]=tw.gate||RM.gateOf(tw)}else{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}save();grace();go('realm')});
 // visiting a great city: swap its map and people in, keep your own town safe in S.home
@@ -104,3 +110,11 @@ import * as WARM from './war.js';import {TOWNS as TOWNS_W} from './data.js';WARM
 import {PEOPLE as PEOPLE_X} from './chars.js';window.PEOPLE=PEOPLE_X;
 
 window.ARM=ARMM;window.ENC=ENCM;ENCM.setUI(ui);
+// v1.17 small screens (itch.io embeds at 960x600): hide or show the side panel (P) and go full screen (F)
+{const pb=document.getElementById('panelBtn'),fb=document.getElementById('fsBtn');const fit1=()=>{const g=window.game,v=document.getElementById('view');if(g&&g.scale&&v&&v.clientWidth&&(g.scale.width!=v.clientWidth||g.scale.height!=v.clientHeight))g.scale.resize(v.clientWidth,v.clientHeight)};const fit=()=>{dispatchEvent(new Event('resize'));for(const t of[30,250,700])setTimeout(fit1,t)};
+ const setPanel=off=>{document.body.classList.toggle('nopanel',off);pb.classList.toggle('on',off);pb.title=off?'Show the side panel (P)':'Hide the side panel (P)';try{localStorage.setItem('cc-nopanel',off?'1':'')}catch(e){}fit()};
+ setPanel(localStorage.getItem('cc-nopanel')=='1');window.togglePanel=()=>setPanel(!document.body.classList.contains('nopanel'));pb.onclick=window.togglePanel;
+ const fsOk=document.fullscreenEnabled||document.webkitFullscreenEnabled;if(!fsOk)fb.style.display='none';
+ window.toggleFull=()=>{const d=document,el=d.documentElement;if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else{const r=(el.requestFullscreen||el.webkitRequestFullscreen).call(el);if(r&&r.catch)r.catch(()=>ui.toast('This page is not allowed to go full screen here.'))}};fb.onclick=window.toggleFull;
+ document.addEventListener('fullscreenchange',()=>{fb.classList.toggle('on',!!document.fullscreenElement);fit()});
+ addEventListener('keydown',e=>{if(e.target.tagName=='INPUT'||e.target.tagName=='TEXTAREA'||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key=='p'||e.key=='P'){window.togglePanel()}else if((e.key=='f'||e.key=='F')&&fsOk){window.toggleFull()}})}
