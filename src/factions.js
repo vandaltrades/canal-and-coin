@@ -44,13 +44,15 @@ export const facStr=()=>known().reduce((s,t)=>s+of(t).filter(f=>f.type=='bureau'
 export const priceMult=twid=>{if(!S.fac||!S.fac[twid])return 1;const g=S.fac[twid].find(f=>f.type=='guild');return g.st=='yours'?1.1:g.st=='ally'?1.05:g.st=='feud'?.9:1};
 export const escortRisk=twid=>{if(!S.fac||!S.fac[twid])return 0;const b=S.fac[twid].find(f=>f.type=='bureau');return b.st=='feud'?.15:b.st=='ally'||b.st=='yours'?-.1:0};
 
+// v1.18: names that already begin with "The" do not get a second one
+const bare=n=>String(n).replace(/^the /i,'');
 // the factions of a town struggle among themselves every month
 const RIVAL={guild:'gang',gang:'clerks',clerks:'clan',clan:'guild',bureau:'gang'};
-const CLASH={guild:['undercuts','buys out the stalls of','bribes the magistrate against'],clan:['turns the tenants against','sues','marries into and swallows a branch of'],gang:['burns a warehouse of','extorts the men of','ambushes the carts of'],clerks:['audits','loses the deeds of','taxes the shops of'],bureau:['drives off the thugs of','refuses to guard the goods of','hires away the men of']};
+const CLASH={guild:['undercuts','buys out the stalls of','bribes the magistrate against'],clan:['turns the tenants against','sues','marries into and swallows a branch of'],gang:['burns a warehouse of','extorts the men of','ambushes the carts of'],clerks:['audit','lose the deeds of','tax the shops of'],bureau:['drives off the thugs of','refuses to guard the goods of','hires away the men of']};
 export function monthly(){for(const t of known()){const L=of(t),home=t==homeId();
   const a=L[Math.floor(Math.random()*L.length)],b=L.find(f=>f.type==RIVAL[a.type]);if(b&&Math.random()<.5){const win=Math.random()*(a.power+10)>Math.random()*(b.power+10);const[w,l]=win?[a,b]:[b,a];w.power=Math.min(100,w.power+4);l.power=Math.max(5,l.power-4);w.wealth+=60;l.wealth=Math.max(50,l.wealth-60);
-   if(home||Math.random()<.15)log(`${t==homeId()?'Qingshui':TOWNS.find(x=>x.id==t).n}: the ${w.n} ${CLASH[w.type][Math.floor(Math.random()*3)]} the ${l.n}.`)}
-  for(const f of L){if(f.st=='neutral')f.att+=f.att>0?-.5:f.att<0?.5:0;if(f.st=='ally'&&f.att<30){f.st='neutral';log(`The ${f.n} no longer counts itself your ally.`)}if(!home)effects(t,f,false)}}}
+   if(home||Math.random()<.15)log(`${t==homeId()?'Qingshui':TOWNS.find(x=>x.id==t).n}: the ${bare(w.n)} ${CLASH[w.type][Math.floor(Math.random()*3)]} the ${bare(l.n)}.`)}
+  for(const f of L){if(f.st=='neutral')f.att+=f.att>0?-.5:f.att<0?.5:0;if(f.st=='ally'&&f.att<30){f.st='neutral';log(`The ${bare(f.n)} no longer count${f.type=='clerks'?'':'s'} ${f.type=='clerks'?'themselves':'itself'} your ally.`)}if(!home)effects(t,f,false)}}}
 export function monthlyHome(){for(const f of of(homeId()))effects(homeId(),f,true)}
 
 // what you can do with a faction

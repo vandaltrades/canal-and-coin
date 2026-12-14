@@ -178,6 +178,9 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
    else if(this.walkable(tx,cy,cx,cy)&&sx){this.hp.x=nx;V[1]*=.5}else if(this.walkable(cx,ty,cx,cy)&&sy){this.hp.y=ny;V[0]*=.5}else{V[0]=V[1]=0}
    moving=sp>14;if(sp>20)this.lastMv=[V[0],V[1]]}
   this.heroC.setPosition(Math.round(this.hp.x),Math.round(this.hp.y)).setDepth(this.hp.y+1);
+  // v1.18 (playtest): a gold ring at the hero's feet and a small marker overhead, so you can pick yourself out of a crowd
+  if(!this.hmark){this.hring=this.add.ellipse(0,0,30,11).setStrokeStyle(2,0xf2c14e,.95).setFillStyle(0xf2c14e,.18);const g=this.add.graphics();g.fillStyle(0xf2c14e,1).fillTriangle(-5,0,5,0,0,6).lineStyle(1,0x5a3a10,1).strokeTriangle(-5,0,5,0,0,6);this.hmark=g}
+  {const hx=Math.round(this.hp.x),hy=Math.round(this.hp.y),bob=Math.sin(this.time.now/260)*2;const show=true;this.hring.setPosition(hx,hy-2).setDepth(this.hp.y-1).setVisible(show);this.hmark.setPosition(hx,hy-62+bob).setDepth(9e5-3).setVisible(show)}
   {const fr=(this.heroFX&&FX.frame(this.heroFX,'hero',this.time.now))||face(heroKey(S),this.lastMv[0],this.lastMv[1],moving,this.walkT=(this.walkT||0)+dt*1000*Math.max(.6,sp/MAX));this.heroS.setTexture(fr.k).setFlipX(fr.flip);const hf=this.heroFX;if(hf&&(hf.atk||hf.rec)){const[ox,oy,oa]=FX.offset(hf,this.time.now);this.heroS.setPosition(Math.round(ox),Math.round(oy)).setAngle(oa)}else if(this.heroS.x||this.heroS.y||this.heroS.angle)this.heroS.setPosition(0,0).setAngle(0)}
   const tx=Math.floor(this.hp.x/T),ty=Math.floor((this.hp.y-4)/T);S.hero.x=tx;S.hero.y=ty;
   if(moving){const l=this.trail[this.trail.length-1];if(!l||Math.hypot(l[0]-this.hp.x,l[1]-this.hp.y)>10){this.trail.push([this.hp.x,this.hp.y]);if(this.trail.length>20)this.trail.shift()}}
@@ -276,7 +279,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
    if(x==null)continue;live.add(g.id);let sp=M.get(g.id);if(!sp){sp=this.add.image(0,0,'c_'+g.k+'_downi').setOrigin(.5,1).setInteractive({useHandCursor:true});sp.on('pointerdown',()=>ui.show({type:'disc',id:g.id}));M.set(g.id,sp)}
    const fr=face(g.k,dx,dy,mv,time+g.id.length*90);sp.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(x),Math.round(y)).setDepth(y)}
   for(const[id,sp]of M)if(!live.has(id)){sp.destroy();M.delete(id)}}
- update(time,delta){if(this.dead)return;
+ update(time,delta){if(this.dead)return;if(!ui.tool&&this.hl&&this.hl.visible){this.hl.setVisible(false);this.hlG.setVisible(false);this.ring.setVisible(false);ui.tip('')}
   // a true pause: the clock, townsfolk, animations and the hero all stop until play resumes
   const paused=!ui.speed&&!ui.modalOpen;if(paused!=!!this.paused){this.paused=paused;this.tweens.timeScale=paused?0:1;this.time.timeScale=paused?0:1;if(paused){this.pauseTx=this.add.text(0,0,'Paused  (press space or a speed button)',{fontFamily:'monospace',fontSize:'14px',color:'#fff',backgroundColor:'#2a1a10cc',padding:{x:8,y:4}}).setOrigin(.5,0).setScrollFactor(0).setDepth(1e6)}else if(this.pauseTx){this.pauseTx.destroy();this.pauseTx=null}}
   if(this.pauseTx)this.pauseTx.setPosition(this.scale.width/2,10);if(paused)return;

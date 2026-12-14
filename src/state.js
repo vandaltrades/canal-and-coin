@@ -12,7 +12,7 @@ const valid=s=>s&&s.town&&s.v==4;
 export function backupMeta(k=KEY+'-prev'){try{const s=JSON.parse(localStorage.getItem(k));return valid(s)?{path:s.path,y:s.y,m:s.m,saved:s.savedAt||null,coin:Math.floor(s.coin||0)}:null}catch(e){return null}}
 export function restoreBackup(k=KEY+'-prev'){const raw=localStorage.getItem(k);if(!raw)return false;try{if(!valid(JSON.parse(raw)))return false}catch(e){return false}const cur=localStorage.getItem(KEY);if(cur)try{localStorage.setItem(KEY+'-prev',cur)}catch(e){}localStorage.setItem(KEY,raw);return load()}
 export function exportSave(){save();const data={game:'canal-and-coin',format:1,exported:Date.now(),path:S.path,y:S.y,m:S.m,save:JSON.parse(ser())};return JSON.stringify(data)}
-export function exportName(){const P={wen:'scholar',wu:'soldier',fu:'merchant'}[S.path]||'game';return`canal-and-coin-${P}-${S.y}-${String(S.m+1).padStart(2,'0')}.json`}
+export function exportName(){const P={wen:'governor',wu:'soldier',fu:'merchant'}[S.path]||'game';return`canal-and-coin-${P}-${S.y}-${String(S.m+1).padStart(2,'0')}.json`}
 // a file from exportSave (or a bare save object); the current game is kept as the backup first
 export function importSave(text){let o;try{o=JSON.parse(text)}catch(e){return'That file is not a Canal and Coin save.'}const s=o&&o.save?o.save:o;if(!valid(s))return o&&o.game=='canal-and-coin'?'That save is from a version this game cannot read.':'That file is not a Canal and Coin save.';
  const cur=localStorage.getItem(KEY);if(cur)try{localStorage.setItem(KEY+'-prev',cur)}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){return'Your browser storage is full.'}return load()?'':'That save could not be read.'}

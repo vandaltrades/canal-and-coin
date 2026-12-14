@@ -5,7 +5,7 @@
 // - after a sale, a suggestion of what to invest in next
 import {S,bus,log} from './state.js';
 import {TOWNS,GN,BASE,EXPORTS,qty} from './data.js';
-import {priceAt} from './realm.js';
+import {priceAt,heroTown} from './realm.js';
 import {totals,count,spareFood} from './town.js';
 import * as PA from './pacts.js';
 import * as CT from './carts.js';
@@ -62,7 +62,9 @@ export function orderLine(esc,short){const d=S.deal;if(!d||d.done)return'';const
  return`<b>Order for ${esc(tw.n)}</b><p><b>${n}</b> of ${d.n} ${g} still to deliver${due(d)} (${d.sold||0} delivered). Bonus <b class="ok">${d.bonus} cash</b> when it is filled.`+
   (have>=n?` You carry all ${n}.`:have?` You carry ${have}; ${n-have} more needed${src?`, cheap in ${esc(src.n)}`:''}.`:src?` Buy them in ${esc(src.n)}.`:'')+`</p>`+(short?'':orderStep(esc,d,tw,src,have,n,g))}
 // v1.16 (Alvin): the button points at the next place you actually need to go, not always the buyer
-function orderStep(esc,d,tw,src,have,n,g){const here=S.visiting;
+// v1.18: standing at the town's gate on the road counts as being there
+const hereId=()=>{if(S.visiting)return S.visiting;if(S.hero&&S.hero.mode=='realm'){const t=heroTown();return t?t.id:null}return null};
+function orderStep(esc,d,tw,src,have,n,g){const here=hereId();
  if(have>=n)return here==d.to?`<p class="hint">Sell them at the market here.</p>`:`<button class="mini" data-opp="${tw.id}">Take them to ${esc(tw.n)}</button>`;
  if(src)return here==src.id?`<p class="hint">Buy ${n-have} ${g} at the market here, then take them to ${esc(tw.n)}.</p>`:`<button class="mini" data-opp="${src.id}">Go to ${esc(src.n)} to buy ${g}</button>`;
  return here==d.to?'':`<button class="mini" data-opp="${tw.id}">Show the road to ${esc(tw.n)}</button>`}
@@ -107,4 +109,4 @@ export function oppHTML(esc){const ord=orderLine(esc);const o=opportunity();
  if(ord&&S.deal&&o.g==S.deal.g&&o.to.id==S.deal.to)return ord;
  const src=o.src=='cart'?`on your carts`:o.src=='stores'?'from your stores':`bought in ${esc(TOWNS.find(t=>t.id==o.src.slice(4)).n)} at about ${o.unit}`;
  const fee=o.fee?`<br><small>Cargo margin ${o.m}, minus ${o.fee} in access costs at ${esc(o.to.n)}: ${PA.accessCost(o.to,o.g).parts.join(' and ')}</small>`:'';
- return(ord?ord+'<hr>':'')+`<b>Next opportunity</b><p>${esc(o.to.n)} will take ${qty(o.n,o.g)} ${src}, selling at about ${o.price}: estimated net <b class="ok">${o.net} cash</b>.${fee}</p><button class="mini" data-opp="${o.src.startsWith('buy:')?o.src.slice(4):o.to.id}">Show the road to ${esc(o.src.startsWith('buy:')?TOWNS.find(t=>t.id==o.src.slice(4)).n:o.to.n)}</button>`}
+ return(ord?ord+'<hr>':'')+`<b>Next opportunity</b><p>${esc(o.to.n)} will take ${qty(o.n,o.g)} ${src}, selling at about ${o.price}: estimated net <b class="ok">${o.net} cash</b>.${fee}</p>${(o.src.startsWith('buy:')?o.src.slice(4):o.to.id)==hereId()?'<p class="hint">You are here: use the market below.</p>':`<button class="mini" data-opp="${o.src.startsWith('buy:')?o.src.slice(4):o.to.id}">Show the road to ${esc(o.src.startsWith('buy:')?TOWNS.find(t=>t.id==o.src.slice(4)).n:o.to.n)}</button>`}`}

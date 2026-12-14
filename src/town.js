@@ -65,6 +65,8 @@ function spillStart(ym){const cap=b=>B[b.k].cap,sum=b=>Object.values(b.st).reduc
  const order=Object.keys(ym.st).sort((a,b)=>FOOD.includes(a)-FOOD.includes(b));
  for(const g of order){let over=sum(ym)-cap(ym);if(over<=0)break;if(yd){const k=Math.min(over,ym.st[g],cap(yd)-sum(yd));if(k>0){ym.st[g]-=k;yd.st[g]=(yd.st[g]||0)+k;over-=k}}
   if(over>0&&mk&&FOOD.includes(g)){const k=Math.min(over,ym.st[g]);ym.st[g]-=k;mk.st[g]=(mk.st[g]||0)+k}}
+ // v1.18: whatever still does not fit is sold off at half price before the game starts, so storage never opens in the red
+ {let over=sum(ym)-cap(ym);while(over>0){const g=Object.keys(ym.st).filter(k=>ym.st[k]>0).sort((a,b)=>ym.st[b]-ym.st[a])[0];if(!g)break;const k=Math.min(over,ym.st[g]);ym.st[g]-=k;over-=k;S.coin+=Math.round(k*(BASE[g]||2)*.5)}}
  for(const g in ym.st)if(!ym.st[g])delete ym.st[g]}
 // seconds of visible work before a field, pen, pit or mine load is ready to carry
 export const HARVEST_S=7;
@@ -114,7 +116,7 @@ export const needOf=k=>{let n=B[k].need||0;if(k=='academy'&&S.path=='wen')n=150;
 export function why(k,x,y){if(S.visiting)return'You can only build in your own town';const[w,h]=sz(k);
  if(k=='mpath'&&total('stone')<1)return'Needs 1 stone in your stores';
  if(k=='bull'){const c=at(x,y);if(!c)return'Off the map';if(c.wild)return'The wilds must be cleared first';const b=c.bi>=0?bld(c.bi):null;if(b&&b.k=='yamen')return'You cannot tear down your own yamen';if(!b&&!c.road&&c.t!='F'&&!(c.t=='C'&&!c.grand))return'Nothing to clear';return S.coin<cost(k)?'Not enough cash':''}
- if(B[k].path&&B[k].path!==S.path)return'Only for the '+{fu:'merchant',wu:'soldier',wen:'scholar'}[B[k].path]+' path';
+ if(B[k].path&&B[k].path!==S.path)return'Only for the '+{fu:'merchant',wu:'soldier',wen:'governor'}[B[k].path]+' path';
  if(needOf(k)&&pop()<needOf(k))return'Needs '+needOf(k)+' people';
  if(k=='pagoda'&&blds().some(b=>b.k=='pagoda'))return'Your town already has its Great Pagoda';
  if(k=='manor'&&blds().some(b=>b.k=='manor'))return'You already have a residence. Upgrade it from inside';
@@ -132,6 +134,9 @@ export function why(k,x,y){if(S.visiting)return'You can only build in your own t
  if(k=='quarry'&&!adjT(fake,c=>(c.t=='H'||c.t=='K')&&!c.wild))return'Must touch a hill or rocky ground';
  // v1.02 (Alvin): a bridge, by the Bridge tool or a road laid over water, takes 15 logs from your stores
  if((k=='bridge'||k=='road'&&isW(at(x,y))))return total('logs')>=15?'':'A bridge needs 15 logs in your stores ('+total('logs')+' now)';
+ // v1.18 (playtest): a building with no road beside it can never get materials or send out goods, so it is refused
+ // before any cash is taken. Fields and houses painted in a block may lean on a neighbour of the same kind.
+ if(!['road','bridge','canal','mpath','bull'].includes(k)&&!adjT(fake,c=>c.road)&&!adjT(fake,c=>c.bi>=0&&bld(c.bi)&&bld(c.bi).k==k))return'Needs a road along one side, or porters cannot reach it. Lay a road first (Build, then Paths)';
  const price=cost(k);if(S.coin<price)return'Not enough cash ('+price+')';return''}
 export function place(k,x,y){const e=why(k,x,y);if(e)return e;const c=at(x,y);
  if(k=='bull'){S.coin-=cost(k);if(c.bi>=0)remove(bld(c.bi));else if(c.road){c.road=0;bus.emit('ground',{x,y})}else if(c.t=='F'){c.t='G';addGood('logs',2);bus.emit('ground',{x,y})}else if(c.t=='C'){c.t='G';bus.emit('ground',{x,y})}return''}

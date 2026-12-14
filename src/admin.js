@@ -12,7 +12,7 @@ export const GIFTS=[
  {id:'porc',n:'A porcelain set for the circuit intendant',need:{porcelain:2},inf:10,court:5},
  {id:'books',n:'Rare editions for an academician in Kaifeng',need:{books:2},inf:12,court:3},
  {id:'wine',n:'Jars of aged wine for a vice-minister\'s banquet',need:{wine:4},inf:7,court:4}];
-export function giveGift(i){if(S.path!='wen')return'Only the scholar path sends these gifts.';const G=GIFTS[i];if(!G)return'';
+export function giveGift(i){if(S.path!='wen')return'Only the governor sends these gifts.';const G=GIFTS[i];if(!G)return'';
  if((S.giftT||0)>=mi())return'You have already sent a gift this month. Too many looks like bribery.';
  for(const g in G.need)if(total(g)<G.need[g])return`You need ${Object.entries(G.need).map(([g2,n])=>qty(n,g2)).join(' and ')}.`;
  for(const g in G.need)takeGood(g,G.need[g],false,'Gifts to officials');S.inf=(S.inf||0)+G.inf;S.rep.court=Math.min(100,S.rep.court+G.court);S.giftT=mi();log(`Gift sent: ${G.n}. Influence +${G.inf}.`);return`Received with thanks. Influence +${G.inf}, court favour +${G.court}.`}
@@ -26,7 +26,7 @@ export const MISSIONS=[
  {id:'rival',n:'Dig into a court rival',cash:60,d:'Find what the strongest faction hides.',fx:()=>{const L=CO.active().filter(f=>f.side=='court').sort((a,b)=>CO.st(b.id).inf-CO.st(a.id).inf);const f=L[0];if(!f)return'Nothing found.';CO.st(f.id).inf=Math.max(0,CO.st(f.id).inf-3);S.inf=(S.inf||0)+5;return`Letters show ${f.n} skimming the grain tax. You hold them quietly: their power falls, your influence +5.`}},
  {id:'graft',n:'Root out graft in your yamen',cash:30,d:'Find the clerks who skim your taxes.',fx:()=>{const back=60+Math.floor(Math.random()*90);S.coin+=back;S.rep.people=Math.min(100,S.rep.people+4);return`Two clerks confess. ${back} cash recovered, and the people approve.`}},
  {id:'outlaw',n:'Plant men among the outlaws',cash:35,d:'Know when the bandits move.',fx:()=>{S.truce=Math.max(S.truce||0,2);return'Your men warn of every raid. No bandit raids for two months.'}}];
-export function spy(i){if(S.path!='wen')return'Only the scholar path runs informants.';if(!count('spyhall'))return'You need a hall of informants.';
+export function spy(i){if(S.path!='wen')return'Only the governor runs informants.';if(!count('spyhall'))return'You need a hall of informants.';
  if((S.spyT||0)>=mi())return'Your informants are out this month. Send them again next month.';const M=MISSIONS[i];if(S.coin<M.cash)return`This costs ${M.cash} cash.`;
  S.coin-=M.cash;S.spyT=mi();const t=M.fx();log('Informants: '+t);return t}
 export function officeHTML(row,esc){if(S.path!='wen')return'';let h='<h3>Gifts to officials</h3><p class="hint">One gift a month. Fine goods open doors that cash cannot.</p>';

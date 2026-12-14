@@ -1,4 +1,4 @@
-// career.js: a pinned card that keeps the scholar's and soldier's road in view: the next rank and what is still
+// career.js: a pinned card that keeps the governor's and soldier's road in view: the next rank and what is still
 // missing, the next examination, books, influence and what earns it, and (for the soldier) the next target.
 import {S} from './state.js';
 import {PATHS,LAIRS,TOWNS} from './data.js';
@@ -8,15 +8,17 @@ import {nextTarget,tnow,armyOpen} from './game.js';
 import {cdLeft,whenAt} from './realm.js';
 import * as LD from './leads.js';
 import * as PROMO from './promo.js';
+import * as YM from './yamen.js';
 
 const tick=(ok,t)=>`<div class="cr ${ok?'ok':''}">${ok?'&#10003;':'&#9675;'} ${t}</div>`;
 function homeTotals(){if(S.visiting&&S.home){const t=S.town;S.town=S.home.town;try{return totals()}finally{S.town=t}}return totals()}
 export function html(esc){if(!S.town||S.path=='fu')return'';const pa=PATHS[S.path];const nx=pa.ranks[S.rank+1];let h=`<b>Your career: ${esc(pa.ranks[S.rank][0])}</b>`;
  if(S.path=='wen'){const bk=homeTotals().books||0,P=homePop();
   if(nx){h+=`<p>Next: <b>${esc(nx[0])}</b></p>`;
-   if(S.rank==0){const exOpen=EX.open();h+=tick(S.exam&&S.exam.passed,`Pass the palace examination in Kaifeng ${S.exam&&S.exam.passed?'':exOpen?'<b>(open now, until the end of spring)</b>':`(next: spring ${EX.next()})`}`)+tick(bk>=5,`Keep 5 books in your stores (${bk})`)+tick(P>=80,`80 people at home (${P})`)+tick(S.happy>=50,`Mood 50 (${Math.round(S.happy)})`)}
+   if(S.rank==0){h+=tick((S.judged||0)>=3,`Judge 3 cases rightly (${S.judged||0})`)+tick((S.works||0)>=1,`Finish a public work (${S.works||0})`)+tick(P>=80,`80 people at home (${P})`)+tick(S.happy>=50,`Mood 50 (${Math.round(S.happy)})`)}
    else{const need=[0,0,15,30,50][S.rank+1]||0;const cf=[0,0,55,65,80][S.rank+1]||0,pn=[0,0,200,400,700][S.rank+1]||0;h+=tick(bk>=need,`${need} books in your stores (${bk})`)+tick(Math.round(S.rep.court)>=cf,`Court favour ${cf} (${Math.round(S.rep.court)})`)+tick(P>=pn,`${pn} people at home (${P})`)+`<p class="hint">${esc(nx[2])}</p>`}
    h+='<p class="hint">Leads:</p>'+LD.leadsList(LD.wenLeads())}
+  h+=`<p><b>Governor's desk:</b> ${YM.deskLine()} <button class="mini" data-desk="1">Open the yamen desk</button></p>`;
   if(bk<5&&!count('printer'))h+=`<p class="hint">Books come from a printing house fed by a paper mill.</p>`;
   const lec=TOWNS.filter(t=>t.act&&t.act.includes('lecture'));const ready=lec.filter(t=>!cdLeft('lec_'+t.id));
   h+=`<p>Influence <b>${Math.round(S.inf||0)}</b> · court favour ${Math.round(S.rep.court)} · cases judged rightly ${S.judged||0} of ${S.cases||0}</p>`;

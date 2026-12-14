@@ -128,7 +128,7 @@ const ENVOY={
   ['Nothing to sell',()=>1,()=>{return'They bow and move on.'}]]})};
 export function pending(){return(court().env&&!court().env.done)?court().env:null}
 function envoy(){const A=active().filter(f=>ENVOY[f.id]);let tot=A.reduce((a,f)=>a+st(f.id).inf+5,0),r=Math.random()*tot;let pick=A[0];for(const f of A){r-=st(f.id).inf+5;if(r<=0){pick=f;break}}
- const c=court();const e=ENVOY[pick.id]();c.env={f:pick.id,t:e.t,done:false};const ent=ST.post(e.t,envHTML(),{kind:'court'});c.env.sid=ent.id;news(`${pick.n} sends someone to you: ${e.t.toLowerCase()}.`)}
+ const c=court();const e=ENVOY[pick.id]();c.env={f:pick.id,t:e.t,done:false};const ent=ST.post(e.t,envHTML(),{kind:'court'});c.env.sid=ent.id;news(`${pick.n} ${/ and |scholars|eunuchs|^The Zhong/.test(pick.n)?'send':'sends'} someone to you: ${e.t.toLowerCase()}.`)}
 export function envHTML(){const c=court(),v=c.env;if(!v)return'';const f=F(v.f),e=ENVOY[v.f]();
  if(v.done)return`<h2>${e.t}</h2><p class="tk-meta">${f.n}</p><p>${v.res}</p><button class="btn red" data-close>Close</button>`;
  return`<h2>${e.t}</h2><p class="tk-meta">From ${f.n} (${f.lead}). They are ${stance(f.id).toLowerCase()} toward you.</p><p>${e.p}</p>${S.visiting?'<p class="hint">You are away from home: goods can only be handed over from your own stores.</p>':''}<div class="btns" style="flex-direction:column;align-items:stretch">`+

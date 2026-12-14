@@ -92,7 +92,7 @@ export const ui={zoom:2,tool:null,plan:false,modalOpen:false,ctx:null,tab:'here'
    if(a=='qin'){const q=questOf(p);const line=q&&handIn(q,p);draw([line||'Not quite yet, I think.']);this.refresh();return}if(a=='qdrop'){const q=questOf(p);if(q)drop(q);draw(['Oh. I see. I will manage somehow.']);this.refresh();return}
    if(a=='bye'){this.onTalk=null;this.close();onEnd&&onEnd();return}if(a=='news')draw([newsLine(p,ctx)]);if(a=='gift'&&S.coin>=10){S.coin-=10;p.mood=Math.min(100,p.mood+12);S.happy=Math.min(100,S.happy+.3);draw(['You are generous, prefect. I will remember this.'])}
    if(a=='hire'){p.hired='builder';draw(['A builder? I can carry, saw and lay tiles. When do I start?'])}if(a=='hirew'){p.hired='worker';TN.staffNow();draw(['The workshops? Steady pay. I will be there at first light.'])}if(a=='fire'){p.hired=null;p.mood=Math.max(0,p.mood-8);draw(['Very well. I will find other work.'])}this.refresh()}},
- gameMenu(){if(!S.town)return;save();this.modal(`<h2>Menu</h2><p>Your progress is also saved automatically whenever you travel and every month. <b>Last saved: ${ago(S.savedAt)}</b>.</p>${slotsHTML(true)}<div class="btns"><button class="btn" data-close>Back to the game</button><button class="btn" data-quit>Save and quit to title</button></div>`)},
+ gameMenu(){if(!S.town)return;save();this.modal(`<h2>Menu</h2><p>Your progress is also saved automatically every 20 seconds, whenever you travel and when you close the page. <b>Last saved: ${ago(S.savedAt)}</b>.</p>${slotsHTML(true)}<div class="btns"><button class="btn" data-close>Back to the game</button><button class="btn" data-quit>Save and quit to title</button></div>`)},
  title(save){this.modal(titleHTML(save));$('#modal').classList.add('full');startTitle()}};
 
 // ---------- clock and purse panel ----------
@@ -100,7 +100,7 @@ const SEAS=['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summ
 // the Song day was told in twelve double-hours, each named for a branch of the zodiac
 const SHI=[['Zi','Rat'],['Chou','Ox'],['Yin','Tiger'],['Mao','Rabbit'],['Chen','Dragon'],['Si','Snake'],['Wu','Horse'],['Wei','Goat'],['Shen','Monkey'],['You','Rooster'],['Xu','Dog'],['Hai','Pig']];
 function hud(){if(!S.town||!$('#hud'))return;const day=Math.min(30,Math.floor((S.mt||0)/MONTH_S*30)+1);const fr=((S.dayT??DAY_S*.3)%DAY_S)/DAY_S;const hr=(6+fr*24)%24;const sh=SHI[Math.floor(((hr+1)%24)/2)];
- $('#hday').textContent=SEAS[S.m]+' '+day;$('#hyr').textContent='Xuanhe era, '+S.y+(ui.mode=='town'?' · '+WX.label():'');const h12=Math.floor(hr)%12||12,mi=Math.floor((hr%1)*6)*10;$('#htime').innerHTML=`${h12}:${String(mi).padStart(2,'0')} ${hr<12?'am':'pm'}<small>hour of the ${sh[1]}</small>`;
+ {const mo=S.m+1,od=mo+(mo==1?'st':mo==2?'nd':mo==3?'rd':'th');$('#hday').textContent=SEAS[S.m]+' · '+od+' month';$('#hyr').textContent='Day '+day+' · Xuanhe era, '+S.y+(ui.mode=='town'?' · '+WX.label():'')}const h12=Math.floor(hr)%12||12,mi=Math.floor((hr%1)*6)*10;$('#htime').innerHTML=`${h12}:${String(mi).padStart(2,'0')} ${hr<12?'am':'pm'}<small>hour of the ${sh[1]}</small>`;
  $('#hdial i').style.transform=`rotate(${fr*360-90}deg)`;$('#hdial').classList.toggle('night',hr<5||hr>=19);
  $('#hcoin').innerHTML=`<img src="${CHIP.cash}" alt=""><span>${String(Math.max(0,Math.floor(S.coin))).padStart(7,' ').split('').map(c=>`<b>${c==' '?'':c}</b>`).join('')}</span>`}
 setInterval(()=>{try{hud()}catch(e){}},400);
@@ -130,7 +130,7 @@ function makeIcons(){if(!Object.keys(ICON).length){for(const k of TOOLS){let c=B
   if(c){const sc=Math.min(48/c.width,48/c.height);const w=Math.round(c.width*sc),h=Math.round(c.height*sc);x.drawImage(c,0,0,c.width,c.height,(48-w)>>1,48-h,w,h)}
   else{x.fillStyle=k=='road'?'#a8845a':k=='canal'?'#4f98c4':'#c2412d';x.fillRect(8,16,32,28);x.fillStyle=k=='road'?'#bf9c70':k=='canal'?'#80c2e2':'#f4e8d0';if(k=='bull'){x.fillRect(14,28,20,4)}else x.fillRect(12,20,24,4)}ICON[k]=cv.toDataURL()}}}
 const bIcon=k=>{makeIcons();return ICON[k]||''};
-function tools(){const tr=$('#tools');tr.style.display=ui.plan&&ui.mode=='town'?'flex':'none';if(!ui.plan)return;ui.group=ui.group||'Homes';
+function tools(){const tr=$('#tools');tr.style.display=ui.plan&&ui.mode=='town'?'flex':'none';if(!ui.plan){ui._planOpen=0;ui.tip('');return}if(!ui._planOpen){ui._planOpen=1;const hg=HN.group();if(hg)ui.group=hg}ui.group=ui.group||'Homes';
  makeIcons();
  // Alvin: other paths' buildings are hidden entirely, not shown locked
  const GR=GROUPS.map(([g,l])=>[g,l.filter(k=>B[k]&&(!B[k].path||B[k].path==S.path))]).filter(g=>g[1].length);if(!GR.some(g=>g[0]==ui.group))ui.group='Homes';
@@ -156,7 +156,9 @@ ui.goHomeTown=goHomeTown;ui.nearHome=nearHome;
 function routeLair(id){const L=LAIRS.find(l=>l.id==id);if(!L)return;if(S.lairs[id]){ui.toast(L.n+' is already cleared.');return}if(ui.mode!='realm')bus.emit('leaveTown');
  setTimeout(()=>{const r=travelTo(L.x,L.y,'lair',L.n);if(r.err){ui.toast(r.err);return}if(!ui.speed){ui.speed=1;ui.refresh()}const st=strength();ui.toast(`On the road to ${L.n}: about ${pathDays(r.path)} days. Your party ${st} against about ${L.str}${st<L.str?': hire men first, or choose a careful approach':''}.`);bus.emit('routeSet',r);bus.emit('lairTarget',id)},400)}
 ui.routeLair=routeLair;
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-lair]');if(b){e.stopPropagation();routeLair(b.dataset.lair)}const h=e.target.closest&&e.target.closest('[data-gohome]');if(h)goHomeTown()},true);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-lair]');if(b){e.stopPropagation();routeLair(b.dataset.lair)}const h=e.target.closest&&e.target.closest('[data-gohome]');if(h)goHomeTown();const dk=e.target.closest&&e.target.closest('[data-desk]');if(dk)openDesk()},true);
+// v1.18: the governor opens the yamen desk from the career card without walking into the hall
+function openDesk(){if(ui.mode=='realm'||S.visiting){ui.toast('Your yamen desk is in Qingshui. Go home to hear cases and order duties.');return}const y=Object.values(S.town.bl).find(b=>b&&b.k=='yamen');if(!y){ui.toast('Qingshui has no yamen.');return}ui.tab='here';ui.show({type:'inside',id:y.id})}
 document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('hirefold'))ui.hireOpen=e.target.open},true);
 let oppLast='';function opp(){const el=$('#opp');if(!el||!S.town)return;const h=ui.oppOff?'':S.path=='fu'?VE.oppHTML(esc)+'<hr>'+LD.merchHTML(esc):CAR.html(esc);if(h==oppLast)return;oppLast=h;el.innerHTML=h?h+'<button class="x" data-opp="off" title="Hide">&times;</button>':'';el.style.display=h?'block':'none'}
 function duelOpen(){if(!MA.startDuel()){ui.toast('No challenge is waiting.');return}ui.modal(MA.html(esc));let busy=0,done=0;
@@ -285,7 +287,7 @@ function ledger(){const pa=PATHS[S.path];let h=`<h2>Ledger</h2><h3>${pa.n}: ${pa
 function ctxLine(en){const c=battleCtx(en);const t=[c.rough?'<b>Broken ground</b> (hills, forest or mountain)':'<b>Open ground</b>'];if(c.foeHorse)t.push('<b>enemy horsemen</b>');if(c.cav)t.push(`your cavalry: ${c.cav}${c.cavHeavy?' (cavalry-heavy)':''}`);if(c.vets)t.push(`veterans with you: ${c.vets}`);if(c.due)t.push(`<b>deadline:</b> ${esc(c.due.what)} in ${c.due.days} days`);return`<p class="hint">Circumstances: ${t.join(' · ')}</p>`}
 function battleModal(title,en,onWin,extra='',report=null){const P=S.party;
  const plans=Object.entries(PLANS).map(([k,pl])=>{const st=planStats(en,k);const can=S.coin>=st.cost;
-  return`<div class="plan"><div><b>${pl.n}</b> <span class="odds ${st.p>=.6?'ok':st.p<.4?'bad':''}">${Math.round(st.p*100)}% to win</span><br><small>${esc(pl.d)}</small><br><small>Likely losses: about ${st.lossEst} men · spoils about ${st.loot}${st.cost?` · costs ${st.cost}`:''}${st.days?` · about ${st.days} days`:''}${k=='scout'&&!st.cost?' · your escorts scout for free':''}</small>${(st.good||[]).map(t=>`<br><small class="ok">+ ${esc(t)}</small>`).join('')}${(st.bad||[]).map(t=>`<br><small class="bad">- ${esc(t)}</small>`).join('')}</div><button class="btn red" data-b="fight:${k}" ${can?'':'disabled'}>Go</button></div>`}).join('');
+  return`<div class="plan"><div><b>${pl.n}</b> <span class="odds ${st.p>=.6?'ok':st.p<.4?'bad':''}">${Math.round(st.p*100)}% to win</span><br><small>${esc(pl.d)}</small><br><small>Your strength counts as ${st.you} against ${st.es} · ${(S.party.yamen+S.party.biaoju+S.party.merc+S.party.army+(S.party.priv||0))?`likely losses: about ${st.lossEst} men`:'you go alone: a loss costs cash and cargo, not men'} · spoils about ${st.loot}${st.cost?` · costs ${st.cost}`:''}${st.days?` · about ${st.days} days`:''}${k=='scout'&&!st.cost?' · your escorts scout for free':''}</small>${(st.good||[]).map(t=>`<br><small class="ok">+ ${esc(t)}</small>`).join('')}${(st.bad||[]).map(t=>`<br><small class="bad">- ${esc(t)}</small>`).join('')}</div><button class="btn red" data-b="fight:${k}" ${can?'':'disabled'}>Go</button></div>`}).join('');
  const troops=[['Yamen soldiers',P.yamen,'hold the line: fewer losses'],['Biaoju escorts',P.biaoju,'scout and know the roads; strong against bandits'],['Mercenaries',P.merc,'shock troops for a quick strike; take a share of spoils, desert if beaten'],['Army',P.army,'stands up to cavalry']].filter(t=>t[1]>0);
  ui.modal(`<h2>${esc(title)}</h2>`+row('Their strength',en.str+(cavalryEdge(en)>1?' (horsemen: counts as '+Math.round(en.str*cavalryEdge(en))+')':''))+row('Your strength',strength(),strength()<en.str?'bad':'ok')+(troops.length?`<p class="hint">${troops.map(t=>`<b>${t[0]}</b> (${t[1]}): ${t[2]}`).join('<br>')}</p>`:'<p class="hint">You go alone. Recruit yamen soldiers at the yamen, escorts at an escort agency, or mercenaries in the cities.</p>')+`<p>${extra}</p>${ctxLine(en)}<h3>How do you go in?</h3>${plans}<div class="btns">${en.k=='bandit'?`<button class="btn" data-b="pay">Pay them off (${60+en.str})</button>`:''}<button class="btn" data-b="flee">${en.k=='jin'?'Flee (drop half your cargo)':'Back away'}</button></div>`);
  ui.onBattle=(c)=>{if(c.startsWith('fight')){const sn=BT.snap();const r=fight(en,c.split(':')[1]||'fast');if(r.noop){ui.toast(r.text);return}if(r.win&&onWin)onWin();const rep=report?report(r):'';const nx=S.path=='wu'&&!report&&!en.capture?nextTarget():null;
@@ -305,7 +307,7 @@ bus.on('rpl',id=>{ui.modal(RL.html(id,esc))});
 bus.on('site',id=>{ui.show({type:'site',id});const st=OP.get(id);if(st&&st.occ){const K=OP.KINDS[st.k];ui.toast(K.n+': '+(st.occ.k=='jin'?'Jin riders hold it':st.occ.k=='bandit'?'bandits hold it':'a beast prowls here'))}});bus.on('fort',()=>{ui.show({type:'fort'});ui.toast('You reach the reed marshes')});
 bus.on('ecity',id=>{ui.show({type:'ecity',id});ui.toast('Before the walls of '+WAR.ec(id).n)});bus.on('arrive',tw=>{if(tw.home){bus.emit('enterTown');return}ui.show({type:'town',tw});ui.toast('You arrive at '+tw.n)});
 bus.on('inside',b=>{ui.show(b?{type:'inside',id:b.id}:null)});
-bus.on('scene',m=>{ui.mode=m;if(m=='realm'){ui.plan=false;ui.tool=null}tools();ui.refresh()});
+bus.on('scene',m=>{const was=ui.mode;ui.mode=m;if(m=='realm'){ui.plan=false;ui.tool=null}if(m=='town'&&was=='realm'&&ui.ctx&&(ui.ctx.type=='town'||ui.ctx.type=='lair'||ui.ctx.type=='ecity'||ui.ctx.type=='site'))ui.ctx=null;tools();ui.refresh()});
 bus.on('month',()=>{tools();ui.refresh()});
 
 // ---------- DOM wiring ----------
@@ -315,7 +317,7 @@ export function initUI(start){
  $('#hints').addEventListener('click',e=>{const b=e.target.closest('[data-hint]');if(!b)return;HN.act(b.dataset.hint);HN.render($('#hints'))});
  document.querySelectorAll('#spd button').forEach(b=>b.onclick=()=>{ui.speed=+b.dataset.s;ui.refresh()});
  $('#menuBtn').onclick=()=>ui.gameMenu();if($('#guideBtn'))$('#guideBtn').onclick=()=>ui.guide(null);
- document.addEventListener('keydown',e=>{if(e.key!='Escape'||!S.town||$('#modal').classList.contains('full'))return;if($('#modal').style.display=='flex'){ui.close();return}ui.gameMenu()});
+ document.addEventListener('keydown',e=>{if(e.key!='Escape'||!S.town||$('#modal').classList.contains('full'))return;if(ui.tool||ui.plan){if(ui.tool)ui.setTool(null);else{ui.plan=false;tools()}ui.refresh();e.stopImmediatePropagation();return}if($('#modal').style.display=='flex'){ui.close();return}ui.gameMenu()});
  $('#planBtn').onclick=()=>{ui.plan=!ui.plan;if(!ui.plan)ui.tool=null;tools();ui.refresh()};
  $('#modeBtn').onclick=()=>{if(ui.mode=='town')bus.emit('leaveTown');else goHomeTown()};
  $('#zin').onclick=()=>ui.setZoom(ui.zoom*1.25);$('#zout').onclick=()=>ui.setZoom(ui.zoom*.8);

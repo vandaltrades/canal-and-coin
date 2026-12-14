@@ -23,7 +23,7 @@ import {PRIV_STR,drilled} from './war.js';
 export function newGame(path,land){reset({v:4,crew:2,path,rank:0,coin:path=='fu'?1200:800,happy:60,tax:.1,infl:0,inf:0,jin:10,inv:0,towns:[],m:2,y:1120,price:{...BASE},
  exp:{tea:true,silk:true,porcelain:true,salt:true,wine:true},keep:10,imp:false,notes:0,log:[],goals:{},made:{},rep:{people:50,court:50,merch:50,outlaw:30},
  party:{yamen:5,biaoju:0,bjT:0,merc:0,army:0},hero:{mode:'town',x:24,y:14,rx:41,ry:35,bonus:0},cargo:{},cd:{},wins:0,cleared:0,jinBeaten:0,zones:{},lairs:{},traded:0,tribs:0,mt:0});S.seed=(Math.random()*1e9)|0;
- newTown(land);log('You arrive in Qingshui as a '+PATHS[path].n.toLowerCase()+' and its new prefect. The Jurchen Jin are rising beyond the Liao.');log('The land here: '+landName(S.town.land)+'. '+LANDS[S.town.land.a].d);save()}
+ newTown(land);log(path=='wen'?'You arrive in Qingshui as its acting governor. Plaintiffs already wait at the yamen gate. The Jurchen Jin are rising beyond the Liao.':path=='wu'?'You arrive in Qingshui as captain of its militia and keeper of the yamen guard. The Jurchen Jin are rising beyond the Liao.':'You arrive in Qingshui as a merchant and settle by its wharf; the town is in your hands to grow. The Jurchen Jin are rising beyond the Liao.');if(path=='wen')YM.newCase();log('The land here: '+landName(S.town.land)+'. '+LANDS[S.town.land.a].d);save()}
 
 export const tnow=()=>S.y*12+S.m;
 // disciples deployed as bodyguards walk with you (martial.js followStr, kept here to avoid an import cycle)
@@ -35,6 +35,7 @@ export function strengthParts(){const P=S.party;const L=[['You',(S.path=='wu'?25
 function explain(en,you,es,p,roll,win){const sp=strengthParts();let t=`<div class="why"><b>Why:</b> the odds were <b>${Math.round(p*100)}%</b> in your favour`;
  t+=win?(p<.4?', so this was a lucky day: their line broke before yours did.':p<.6?', an even fight that went your way.':', and the stronger side won.'):(p>.6?', but luck turned against you.':'.');
  t+=`<br>Your strength: ${sp.L.map(([n,v])=>`${n} ${Math.round(v)}`).join(', ')}${sp.m>1.01?`, times ${sp.m.toFixed(2)} for valour and relics`:''}.`;
+ {const base=strength();if(Math.abs(base-you)>=1)t+=`<br>That makes ${base} in all, and your way of going in made it count as ${you}.`;else t+=`<br>That makes ${base} in all.`}
  if(es>en.str)t+=`<br>Their ${en.str} counts as ${es}: Jin and Xia horsemen ride down foot soldiers unless you field horses of your own.`;
  t+='<br>To do better: hire escorts and mercenaries, build a garrison for an army, keep horses, and grow your valour.</div>';return t}
 export function partyCap(){return{yamen:10+15*count('garrison'),army:count('garrison')*50}}
@@ -103,8 +104,9 @@ export function fight(en,plan='fast'){const st=planStats(en,plan);if(st.cost){if
  ranks();return{win,text,why:lossT+explain(en,you,es,p,roll,win)+(st.days?`<p class="hint">Scouting took about a week.</p>`:''),loot,lost:L,you,es}}
 // what the soldier should do next, and how far the next rank is
 export function nextTarget(){const z=ZONES.find(z=>!(S.zones||{})[z.id]);if(z&&z.k=='tiger')return{t:`Clear the ${z.n.toLowerCase()}`,d:'The beasts in the hills behind town attack woodcutters. Build a mountain path in and hunt them with your yamen soldiers.'};
- const L=[...LAIRS].filter(l=>!(S.lairs||{})[l.id]).sort((a,b)=>a.str-b.str)[0];
- if(L&&L.str<=90)return{t:`Secure the road: ${L.n}`,d:`Travellers are robbed near here (strength ${L.str}). Clearing it makes the road safe for caravans and envoys.`};
+ // v1.18 (playtest): the same lair the career card's lead names, the nearest one still standing, not the weakest one across the realm
+ const h=S.hero&&S.hero.rx!=null?{x:S.hero.rx,y:S.hero.ry}:TOWNS.find(t=>t.home);const L=[...LAIRS].filter(l=>!(S.lairs||{})[l.id]).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0];
+ if(L&&L.str<=90)return{t:`Secure the road: ${L.n}`,d:`The nearest lair still standing (strength ${L.str}). Clearing it makes the road safe for caravans and envoys.`};
  if(z)return{t:`Break the ${z.n.toLowerCase()}`,d:'A bandit gang camps in the woods of your own prefecture. Root them out.'};
  if(L)return{t:`Take on ${L.n}`,d:`A stronger enemy (strength ${L.str}). Recruit and train before you go.`};return{t:'Prepare for the Jin',d:'Levy the army, build garrisons and walls, and gather horses.'}}
 
