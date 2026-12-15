@@ -23,7 +23,8 @@ const GIV=['Tie','Hu','Long','Feng','Shan','Bao','Wei','Jian','Yun','Lei','Shi',
 export const ROLES={ready:{n:'Waiting at the school',d:'Ready for orders.'},follow:{n:'Bodyguard',d:'Walks at your side in town and on the road: +6 strength each, more with skill.'},
  guard:{n:'Guarding a building',d:'Stands watch at a building: +5 town defence each, and raiders think twice.'},
  escort:{n:'Caravan escort',d:'Rides with your caravans: +5 escort strength and 5 cash a month.'},army:{n:'Army drill sergeant',d:'Drills the levy: +3 strength in every fight.'},
- merc:{n:'Wandering mercenary',d:'Sells their sword on the rivers and lakes: 12 cash a month and renown, but may not come back.'}};
+ merc:{n:'Wandering mercenary',d:'Sells their sword on the rivers and lakes: 12 cash a month and renown, but may not come back.'},
+ banner:{n:'Under a banner',d:'Marches with a banner army as one of its sergeants. Stand the banner down to bring them home.'}};
 let gid=0;const newGrad=(w,role='ready')=>{const g={id:Date.now().toString(36)+(gid++),n:SUR[Math.floor(Math.random()*SUR.length)]+' '+GIV[Math.floor(Math.random()*GIV.length)],sk:1+Math.floor(Math.random()*2)+(w.lvl>2?1:0),role,k:Math.random()<.5?'disciple':'disciple2'};w.grads.push(g);return g};
 function sync(w){w.post={escort:0,army:0,merc:0};for(const g of w.grads)if(w.post[g.role]!=null)w.post[g.role]++}
 const mig=w=>{if(!w)return w;if(!w.post){w.post={escort:0,army:0,merc:0};w.pol=w.pol||'ready';w.tr=w.tr||0}
@@ -37,7 +38,7 @@ export const followStr=()=>followers().reduce((a,g)=>a+4+g.sk*2,0);
 export const guardDef=()=>grads().filter(g=>g.role=='guard').length*5;
 export function gradHTML(id,esc,places){const g=grad(id);if(!g)return'<p>That disciple has left.</p>';const R=ROLES[g.role];
  return`<h2>${esc(g.n)}</h2><p class="hint">Disciple of your ${STYLES[S.wuguan.style].n} school, skill ${'&#9733;'.repeat(g.sk)}</p>`+`<p><b>${R.n}</b>${g.role=='guard'&&g.at!=null?' at the '+esc(places.find(p=>p[0]==g.at)?.[1]||'building'):''}. ${R.d}</p><h3>Deploy</h3>`+
-  Object.entries(ROLES).filter(([k])=>k!='guard'&&k!=g.role).map(([k,r])=>`<p><button class="btn" data-act="gdep" data-g="${g.id}" data-r="${k}">${r.n}</button> <small>${r.d}</small></p>`).join('')+
+  Object.entries(ROLES).filter(([k])=>k!='guard'&&k!='banner'&&k!=g.role).map(([k,r])=>`<p><button class="btn" data-act="gdep" data-g="${g.id}" data-r="${k}">${r.n}</button> <small>${r.d}</small></p>`).join('')+
   (places.length?`<p>Guard <select data-act="gguard" data-g="${g.id}"><option value="">choose a building</option>${places.map(([i,n])=>`<option value="${i}" ${g.role=='guard'&&g.at==i?'selected':''}>${esc(n)}</option>`).join('')}</select></p>`:'')}
 export const POSTS={ready:{n:'Wait at the school',d:'Graduates wait for your orders.'},escort:{n:'Caravan escort',d:'Hired out to the biaoju: they ride with your caravans (+5 escort strength each) and earn 5 cash a month each.'},
  army:{n:'Army',d:'Serve as drill sergeants with the local levy: +3 strength each in every fight, and the generals notice your school.'},
@@ -100,3 +101,13 @@ export function schoolHTML(esc,row){const w=S.wuguan;let h='<h2>Martial hall</h2
   `<p>Graduates go to <select data-act="wpol">${Object.entries(POSTS).map(([k,p])=>`<option value="${k}" ${w.pol==k?'selected':''}>${p.n}</option>`).join('')}</select></p>`+(w.earn?`<p class="hint">Last month they earned ${w.earn} cash.</p>`:'');
  h+=`<p><label><input type="checkbox" data-act="wspons" ${w.spons?'checked':''}> Sponsor the school (40 cash a month: rice, medicine, new recruits)</label></p>`;
  h+=w.challenge?`<p class="bad">${esc(w.challenge.champ)} of ${esc(w.challenge.n)} awaits your answer.</p><button class="btn red" data-act="wduel">Send your champion</button>`:`<p class="hint">Rival schools send challenges from time to time; they land in your Story tab.</p>`;return h}
+
+// v1.24 (Alvin): drill sergeants posted to the army may march under a banner, and the whole school turns out when the Jin come
+export const drillers=()=>grads().filter(g=>g.role=='army');
+export function toBanner(n,aid){const w=mig(S.wuguan);if(!w)return[];const L=w.grads.filter(g=>g.role=='army').slice(0,n);for(const g of L){g.role='banner';g.at=aid}sync(w);bus.emit('discs');return L.map(g=>g.id)}
+export function fromBanner(ids,role='army'){const w=mig(S.wuguan);if(!w)return;for(const g of w.grads)if(ids.includes(g.id)){g.role=role;g.at=null}sync(w);bus.emit('discs')}
+export function killGrads(ids){const w=mig(S.wuguan);if(!w||!ids.length)return[];const dead=w.grads.filter(g=>ids.includes(g.id));w.grads=w.grads.filter(g=>!ids.includes(g.id));sync(w);bus.emit('discs');return dead.map(g=>g.n)}
+// who is in Qingshui to fight: every graduate except those wandering as mercenaries or away under a banner, and the trainees
+export const homeGrads=()=>grads().filter(g=>g.role!='merc'&&g.role!='banner');
+export const trainees=()=>{const w=mig(S.wuguan);return w&&count('wuguan')?w.disc||0:0};
+export function loseTrainee(){const w=S.wuguan;if(w&&w.disc>0)w.disc--}
