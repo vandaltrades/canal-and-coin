@@ -10,6 +10,7 @@ import * as CT from '../carts.js';
 import {Caravan,tickDay,nightF} from '../trade.js';
 import {Raid} from '../raid.js';
 import {wallPlan,WALLS} from '../town.js';
+import * as WG from '../wallguards.js';
 import {active,questTick,offerFor} from '../quests.js';
 import Phaser from 'phaser';
 import {S,bus,log} from '../state.js';
@@ -55,7 +56,7 @@ let GW=null,GWH=null,GWgen=0;function groundWorker(){if(GW===null){try{GW=new Wo
 const DRAG={road:1,bridge:1,canal:1,house:1,paddy:1,wheat:1,soy:1,greens:1,lotus:1,pepper:1,tea:1,mulberry:1,bull:1};
 export default class TownScene extends Phaser.Scene{
  constructor(){super('town')}
- create(){this.dead=0;this.nightR=null;this.glows=[];this.glowSig=null;this.wl=null;this.pv=null;this.heroFX=null;this.sq=null;this.vlab=null;this.gst=null;this.tsp=null;try{pruneTex(this,[S.people,S.home&&S.home.people])}catch(e){console.warn(e)}this.qimg={};this.bSpr=null;this.train=null;this.unloading=0;this.supS=null;{const off=bus.on('supUnload',e=>{if(this.dead||!e.dst)return;const d=door(e.dst)||[e.dst.x,e.dst.y+e.dst.h];for(let k=0;k<Math.min(5,Math.ceil(e.n/4));k++)this.carryTo(e.x*T+10,e.y*T+26,d[0]*T+16,d[1]*T+20,e.g,k*420)});this.events.once('shutdown',off)}this.events.once('shutdown',()=>{this.dead=1;if(this.paintQ||this.wq){TC.key=null;this.paintQ=null;this.wq=null;GWgen++}});this.leaving=0;this.ground=this.textures.exists('tground')?this.textures.get('tground'):this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};this.famS={};
+ create(){this.dead=0;this.wallKey=null;this.wallImgs=[];this.guardKey=null;this.wallGuards=[];this.nightR=null;this.glows=[];this.glowSig=null;this.wl=null;this.pv=null;this.heroFX=null;this.sq=null;this.vlab=null;this.gst=null;this.tsp=null;try{pruneTex(this,[S.people,S.home&&S.home.people])}catch(e){console.warn(e)}this.qimg={};this.bSpr=null;this.train=null;this.unloading=0;this.supS=null;{const off=bus.on('supUnload',e=>{if(this.dead||!e.dst)return;const d=door(e.dst)||[e.dst.x,e.dst.y+e.dst.h];for(let k=0;k<Math.min(5,Math.ceil(e.n/4));k++)this.carryTo(e.x*T+10,e.y*T+26,d[0]*T+16,d[1]*T+20,e.g,k*420)});this.events.once('shutdown',off)}this.events.once('shutdown',()=>{this.dead=1;if(this.paintQ||this.wq){TC.key=null;this.paintQ=null;this.wq=null;GWgen++}});this.leaving=0;this.ground=this.textures.exists('tground')?this.textures.get('tground'):this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};this.famS={};
   this.cameras.main.setBounds(-64,-64,W*T+128,H*T+128);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
   this.waterL=waterLayer(this);this.add.image(0,0,'tground').setOrigin(0).setDepth(0);this.props={};this.lastMv=[0,1];
   this.hl=this.add.rectangle(0,0,T,T,0xfff0b4,.35).setOrigin(0).setDepth(9e5).setVisible(false);
@@ -157,7 +158,7 @@ export default class TownScene extends Phaser.Scene{
  finalTex(b){if(b.k=='pagoda')return'b_pagoda'+((b.stage||0)+1);if(BIG[b.k])return'big_'+bk(b)+'_roof';if(b.k=='house')return b.w>=3?'b_H1':'b_h1';const s=b.site;delete b.site;const t=this.texFor(b);b.site=s;return t}
  killVis(id){const v=this.vis[id];if(!v)return;for(const k in v)if(v[k]&&v[k].destroy)v[k].destroy();delete this.vis[id]}
  // walls and gates, rebuilt when the town's tier or footprint changes
- syncWalls(){const plan=wallPlan();const key=plan.key||'none';if(this.wallKey==key)return;this.wallKey=key;(this.wallImgs||[]).forEach(i=>i.destroy());this.wallImgs=[];const t=plan.t;
+ syncWalls(){const plan=wallPlan();WG.sync(this,plan);const key=plan.key||'none';if(this.wallKey==key)return;this.wallKey=key;(this.wallImgs||[]).forEach(i=>i.destroy());this.wallImgs=[];const t=plan.t;
   if(!S.visiting&&t>(S.town.wt||0)){log('Qingshui raises a '+WALLS[t].toLowerCase()+'.');bus.emit('toast',WALLS[t]+' raised')}S.town.wt=t;
   for(const it of plan.items){const k=it.k=='gate'?'b_gate'+t:it.k=='tower'?'b_tower'+t:'b_wall'+t+it.k;const bottom=(it.y+1)*T+(it.k=='gate'||it.k=='tower'?2:0);const im=this.add.image(it.x*T+16,bottom,k).setOrigin(.5,1).setDepth(bottom-(it.k=='v'?16:0));this.wallImgs.push(im)}}
  // dusk falls: the town darkens, lanterns glow over doors, markets and the night market
@@ -377,7 +378,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   // a true pause: the clock, townsfolk, animations and the hero all stop until play resumes
   const paused=!ui.speed&&!ui.modalOpen;if(paused!=!!this.paused){this.paused=paused;this.tweens.timeScale=paused?0:1;this.time.timeScale=paused?0:1;if(paused){this.pauseTx=this.add.text(0,0,'Paused  (press space or a speed button)',{fontFamily:'monospace',fontSize:'14px',color:'#fff',backgroundColor:'#2a1a10cc',padding:{x:8,y:4}}).setOrigin(.5,0).setScrollFactor(0).setDepth(1e6)}else if(this.pauseTx){this.pauseTx.destroy();this.pauseTx=null}}
   if(this.pauseTx)this.pauseTx.setPosition(this.scale.width/2,10);if(paused){this.campUpdate(time);return}
-  const dt=Math.min(.1,delta/1000);this.discUpdate(time);this.wxUpdate(time,dt);this.festUpdate(time);this.quarrelUpdate(time);this.guestUpdate(time);this.traderUpdate(time);if(this.raid){this.raid.update(dt,time,this.hp);if(this.raid.done)this.raid=null}if(this.wild)this.wild.update(dt,time);this.nightUpdate(dt,time);if(this.caravan){this.caravan.update(dt,time);if(this.caravan.done)this.caravan=null}this.wallT=(this.wallT||0)-dt;if(this.wallT<=0){this.wallT=1.5;this.syncWalls();CAPX.sync(this)}this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
+  const dt=Math.min(.1,delta/1000);this.discUpdate(time);this.wxUpdate(time,dt);this.festUpdate(time);this.quarrelUpdate(time);this.guestUpdate(time);this.traderUpdate(time);if(this.raid){this.raid.update(dt,time,this.hp);if(this.raid.done)this.raid=null}if(this.wild)this.wild.update(dt,time);this.nightUpdate(dt,time);if(this.caravan){this.caravan.update(dt,time);if(this.caravan.done)this.caravan=null}this.wallT=(this.wallT||0)-dt;if(this.wallT<=0){this.wallT=1.5;this.syncWalls();CAPX.sync(this)}WG.update(this,dt,time);this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
   if(time>4000&&delta<20&&(this._rp=(this._rp|0)+1)%3==0&&!realmReady()){realmStart(this.textures);realmStep(3,{x:S.hero.rx??64,y:S.hero.ry??51,r:26})}
   this.paintStep(time);if(this.dirtyR){for(const e of this.dirtyR)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3);this.dirtyR=null;this.syncTrees()}if(this.treesDirty){this.treesDirty=0;this.syncTrees()}
   
