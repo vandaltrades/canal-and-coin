@@ -42,6 +42,8 @@ import * as ARMS from '../armies.js';
 
 // painted town canvas survives trips to the realm; edits made while away are queued
 const TC={ref:null,key:-1,regions:[]};
+// v1.22: a wide, soft, warm ellipse of lantern light for the ground in front of lit buildings at night
+function poolTex(sc){if(sc.textures.exists('fx_pool'))return;const c=document.createElement('canvas');c.width=64;c.height=40;const x=c.getContext('2d');x.scale(1,40/64);const g=x.createRadialGradient(32,32,2,32,32,32);g.addColorStop(0,'rgba(255,170,80,.55)');g.addColorStop(.5,'rgba(240,120,50,.22)');g.addColorStop(1,'rgba(200,90,40,0)');x.fillStyle=g;x.fillRect(0,0,64,64);sc.textures.addCanvas('fx_pool',c)}
 // v1.21: one shared worker paints ground chunks; GW=0 means workers are unavailable (painting stays on this thread)
 let GW=null,GWH=null,GWgen=0;function groundWorker(){if(GW===null){try{GW=new Worker(new URL('../groundworker.js',import.meta.url),{type:'module'});GW.onmessage=e=>{if(GWH)GWH(e)};GW.onerror=e=>{console.warn('ground worker',e.message);if(GWH)GWH({data:{gen:GWgen,err:1}});GW=0}}catch(e){GW=0}}return GW}bus.on('ground',e=>{if(e&&e.x!=null)TC.regions.push(e)});
 const DRAG={road:1,bridge:1,canal:1,house:1,paddy:1,wheat:1,soy:1,greens:1,lotus:1,pepper:1,tea:1,mulberry:1,bull:1};
@@ -117,7 +119,7 @@ export default class TownScene extends Phaser.Scene{
    else if(c.stump)key='pr_stump';
    else if(c.bi<0&&c.rare){key='pr_rare_'+c.rare.g;ox=16;oy=T-2}
    else if(c.bi<0&&c.ore&&r<.6){key='pr_ore_'+c.ore;ox=6+Math.floor(hsh(x,y,2)*20);oy=T-4}
-   else if(c.bi<0&&!c.road&&!isW(c)&&c.t!='S'){if(c.mead&&c.t=='G'&&r<.3){key='pr_flower'+Math.floor(hsh(x,y,4)*3);ox=6+Math.floor(hsh(x,y,2)*20);oy=8+Math.floor(hsh(x,y,3)*22)}else if(c.t=='G'&&r<.2&&nearW(x,y)){if(r<.11){key='pr_willow'+s+Math.floor(hsh(x,y,4)*3);ox=10+Math.floor(hsh(x,y,2)*12);oy=T-2}}else if(c.t=='G'&&r<.065&&r>=.045&&(S.visiting||c.bi<0&&nearRoad(x,y))){key='pr_blossom'+s+Math.floor(hsh(x,y,4)*3);ox=10+Math.floor(hsh(x,y,2)*12);oy=T-2}else if((c.t=='G')&&r<.045)key='pr_bush'+s+Math.floor(hsh(x,y,4)*3);else if((c.t=='H'||c.t=='K')&&r<(c.t=='K'?.12:.05))key='pr_rock'+(r<.03?0:1);else if(c.t=='B'&&r<.05)key='pr_rock1'}
+   else if(c.bi<0&&!c.road&&!isW(c)&&c.t!='S'){if(c.mead&&c.t=='G'&&r<.3){key='pr_flower'+Math.floor(hsh(x,y,4)*3);ox=6+Math.floor(hsh(x,y,2)*20);oy=8+Math.floor(hsh(x,y,3)*22)}else if(c.t=='G'&&r<.2&&nearW(x,y)){if(r<.11){key='pr_willow'+s+Math.floor(hsh(x,y,4)*3);ox=10+Math.floor(hsh(x,y,2)*12);oy=T-2}}else if(c.t=='G'&&r<.065&&r>=.045&&(S.visiting||c.bi<0&&nearRoad(x,y))){key='pr_blossom'+s+Math.floor(hsh(x,y,4)*3);ox=10+Math.floor(hsh(x,y,2)*12);oy=T-2}else if(c.t=='G'&&r>=.065&&r<.085&&nearRoad(x,y)){key='pr_lamp';ox=16;oy=T-3}else if((c.t=='G')&&r<.045)key='pr_bush'+s+Math.floor(hsh(x,y,4)*3);else if((c.t=='H'||c.t=='K')&&r<(c.t=='K'?.12:.05))key='pr_rock'+(r<.03?0:1);else if(c.t=='B'&&r<.05)key='pr_rock1'}
    let im=this.props[i];if(!key){if(im){im.destroy();delete this.props[i]}continue}
    if(!im){im=this.props[i]=this.add.image(x*T+ox,y*T+oy,key).setOrigin(.5,1).setDepth(y*T+oy)}else if(im.texture.key!=key)im.setTexture(key);im.clearTint()}
   for(const z of ZONES){if(S.zones[z.id]){if(this.lairs[z.id]){this.lairs[z.id].destroy();delete this.lairs[z.id]}continue}if(!this.lairs[z.id])this.lairs[z.id]=this.add.image(z.lx*T,(z.ly+1)*T,z.k=='tiger'?'sp_lair_t':'sp_lair_b').setOrigin(0,1).setDepth((z.ly+1)*T)}}
@@ -133,18 +135,25 @@ export default class TownScene extends Phaser.Scene{
   if(!S.visiting&&t>(S.town.wt||0)){log('Qingshui raises a '+WALLS[t].toLowerCase()+'.');bus.emit('toast',WALLS[t]+' raised')}S.town.wt=t;
   for(const it of plan.items){const k=it.k=='gate'?'b_gate'+t:it.k=='tower'?'b_tower'+t:'b_wall'+t+it.k;const bottom=(it.y+1)*T+(it.k=='gate'||it.k=='tower'?2:0);const im=this.add.image(it.x*T+16,bottom,k).setOrigin(.5,1).setDepth(bottom-(it.k=='v'?16:0));this.wallImgs.push(im)}}
  // dusk falls: the town darkens, lanterns glow over doors, markets and the night market
- nightUpdate(dt,time){tickDay(dt*ui.speed);const n=nightF();AU.setNight(n>.5);if(n<.3&&Math.random()<dt/14)AU.SFX.bird();if(!this.nightR){this.nightR=this.add.rectangle(0,0,6000,4000,0x0a1238,0).setOrigin(0).setScrollFactor(0).setDepth(8e5);this.glowT=0;this.glows=[]}
-  this.nightR.setFillStyle(0x0a1238,n*.55).setVisible(n>.01);// v1.19: glows are cached per building and rebuilt only when the town changes (they used to be destroyed and
+ nightUpdate(dt,time){tickDay(dt*ui.speed);const n=nightF();AU.setNight(n>.5);if(n<.3&&Math.random()<dt/14)AU.SFX.bird();if(!this.nightR){this.nightR=this.add.rectangle(0,0,6000,4000,0x4a4a8c,0).setOrigin(0).setScrollFactor(0).setDepth(8e5).setBlendMode(Phaser.BlendModes.MULTIPLY);this.glowT=0;this.glows=[]}
+  this.nightR.setFillStyle(0x4a4a8c,n*.85).setVisible(n>.01);// v1.19: glows are cached per building and rebuilt only when the town changes (they used to be destroyed and
   // remade every 3 s); lit houses get warm windows; lanterns near open water throw broken reflections on it
   const sig=n>0?blds().length+':'+S.town.nid+':'+(S.visiting||''):'';if(sig!=this.glowSig){this.glowSig=sig;this.glows.forEach(g=>g.destroy());this.glows=[];const refl=[];
    if(n>0){for(const b of blds()){if(b.site)continue;const pts=[];const cx=(b.x+b.w/2)*T,by=(b.y+b.h)*T;
-    if(b.k=='house'){const im=this.vis[b.id]&&this.vis[b.id].img,h=im?im.height:60,w=im?im.width:48;pts.push([cx-Math.round(w*.2),by-Math.round(h*.42),.45],[cx+Math.round(w*.2),by-Math.round(h*.42),.45])}else if(b.k=='nightmkt')for(let i=0;i<6;i++)pts.push([b.x*T+8+i*10,by-46+(i%2)*10,1]);else if(['market','teahouse','yamen','temple','exchange','escort','jiulou','restaurant','inn','den','courtesan'].includes(b.k))pts.push([cx-12,by-20,.9],[cx+12,by-20,.9]);else if(b.w>=2&&!['yard','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry','road','canal','bridge','mpath','pagoda','well','ranch','mine','quarry','clay','woodcut','warehouse'].includes(b.k))pts.push([cx,by-14,.5]);
-    for(const[x,y,s]of pts)this.glows.push(this.add.image(x,y,'fx_glow').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(s));
+    if(b.k=='house'){const im=this.vis[b.id]&&this.vis[b.id].img,h=im?im.height:60,w=im?im.width:48;pts.push([cx-Math.round(w*.2),by-Math.round(h*.42),.45],[cx+Math.round(w*.2),by-Math.round(h*.42),.45])}else if(b.k=='nightmkt')for(let i=0;i<6;i++)pts.push([b.x*T+8+i*10,by-46+(i%2)*10,1]);else if(b.k=='yamen'){const ox=b.x*T+Math.floor(b.w/2)*T+16;pts.push([ox-28,by-50,1.1],[ox+25,by-50,1.1])}else if(['market','teahouse','temple','exchange','escort','jiulou','restaurant','inn','den','courtesan'].includes(b.k))pts.push([cx-12,by-20,.9],[cx+12,by-20,.9]);else if(b.w>=2&&!['yard','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry','road','canal','bridge','mpath','pagoda','well','ranch','mine','quarry','clay','woodcut','warehouse'].includes(b.k))pts.push([cx,by-14,.5]);
+    for(const[x,y,s]of pts)this.glows.push(this.add.image(x,y,'fx_glow').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(s*1.25));
+    // v1.22 (Alvin's night reference): lit fronts spill a warm pool of light onto the street in front of them
+    if(pts.length){poolTex(this);const pw=Math.min(4,1.2+b.w*.55);const g=this.add.image(cx,by+6,'fx_pool').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(pw,pw*.8);g.pool=1;this.glows.push(g)}
     // a reflection on the first open-water tile just below a lit front
     if(pts.length&&pts[0][2]>=.5){const tx=Math.floor(cx/T);for(let dy=0;dy<4;dy++){const ty=b.y+b.h+dy,c=at(tx,ty);if(c&&isW(c)&&!c.road&&!c.bridge){refl.push({id:b.id,x:tx*T+16,y:ty*T+16});break}if(c&&c.b)break}}}}
+   // v1.22: street lantern posts light up too
+   if(n>0){poolTex(this);for(const i in this.props){const im=this.props[i];if(im.texture.key!='pr_lamp')continue;for(const dx of[-9,7])this.glows.push(this.add.image(im.x+dx,im.y-24,'fx_glow').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(.45));const g=this.add.image(im.x,im.y+4,'fx_pool').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(1.6,1.3);g.pool=1;this.glows.push(g)}
+    // v1.24: lanterns beside water (street posts, moored boats) throw broken streaks of light on it
+    for(const i in this.props){const im=this.props[i];if(im.texture.key!='pr_lamp')continue;const tx=Math.floor(im.x/T),ty=Math.floor((im.y-4)/T);for(const[dx,dy]of[[0,1],[1,0],[-1,0],[0,2],[1,1],[-1,1]]){const c=at(tx+dx,ty+dy);if(c&&isW(c)&&!c.road&&!c.bridge){refl.push({id:'lp'+i,x:(tx+dx)*T+16,y:(ty+dy)*T+16});break}}}
+    ((this.life&&this.life.moored)||[]).forEach((m,i)=>{const lx=m.x+(m.texture.key=='l_wupengmv'?0:(m.flipX?14:-14)),ly=m.y-(m.texture.key=='l_wupengmv'?26:12);this.glows.push(this.add.image(lx,ly,'fx_glow').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(.4));refl.push({id:'mb'+i,x:m.x,y:m.y+14})})}
    if(!this.wl){this.wl=waterLights(this,8e5+.5);this.events.once('shutdown',()=>{this.wl=null;this.glowSig=null})}this.wl.sync(refl)}
   if(this.wl)this.wl.update(dt*1000,n);
-  for(const g of this.glows)g.setAlpha(n*(.75+.15*Math.sin(time/300+g.x)));S.night=n>.6}
+  for(const g of this.glows)g.setAlpha(g.pool?n*.85:n*(.85+.15*Math.sin(time/300+g.x)));S.night=n>.6}
  syncAll(){for(const id in this.vis)if(!S.town.bl[id])this.killVis(id);for(const b of blds()){let v=this.vis[b.id];const big=BIG[b.k]&&!b.site;
   if(v&&v.big!==!!big){this.killVis(b.id);v=null}
   if(!v){v=this.vis[b.id]={big:!!big};const bottom=(b.y+b.h)*T;
@@ -185,6 +194,8 @@ export default class TownScene extends Phaser.Scene{
   const bx=b.x*T,by=(b.y+b.h)*T;
   if(B[b.k].out&&b.out>0)for(let i=0;i<Math.min(4,b.out);i++)icon(B[b.k].out,bx+20+(i%2)*6,by-14-Math.floor(i/2)*6);
   if(b.inv)Object.entries(b.inv).forEach(([g,n],j)=>{for(let i=0;i<Math.min(3,n);i++)icon(g,bx+1+j*12,by-13-i*4)});
+  // v1.24: the market's stock sits at the two front corners so the stalls and their keepers stay in view
+  if(st&&b.k=='market'){Object.entries(st).filter(([,n])=>n>0).sort((a,c)=>c[1]-a[1]).slice(0,2).forEach(([g,n],j)=>heap(g,Math.min(n,7),j?bx+b.w*T-8:bx+8,by+4));return}
   if(st){const sp=Math.min(16,(b.w*T-4)/4);Object.entries(st).filter(([,n])=>n>0).sort((a,c)=>c[1]-a[1]).slice(0,b.w>1?4:2).forEach(([g,n],j)=>heap(g,n,bx+8+j*sp,by-1))}}
  // ---------- walking ----------
  walkable(x,y,fx,fy){const c=at(x,y);if(!c)return false;// the wilds can be entered to hunt; only hills and rock need a cut path
@@ -212,7 +223,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   this.heroC.setPosition(Math.round(this.hp.x),Math.round(this.hp.y)).setDepth(this.hp.y+1);
   // v1.18 (playtest): a gold ring at the hero's feet and a small marker overhead, so you can pick yourself out of a crowd
   if(!this.hmark){this.hring=this.add.ellipse(0,0,30,11).setStrokeStyle(2,0xf2c14e,.95).setFillStyle(0xf2c14e,.18);const g=this.add.graphics();g.fillStyle(0xf2c14e,1).fillTriangle(-5,0,5,0,0,6).lineStyle(1,0x5a3a10,1).strokeTriangle(-5,0,5,0,0,6);this.hmark=g}
-  {const hx=Math.round(this.hp.x),hy=Math.round(this.hp.y),bob=Math.sin(this.time.now/260)*2;const show=true;this.hring.setPosition(hx,hy-2).setDepth(this.hp.y-1).setVisible(show);this.hmark.setPosition(hx,hy-62+bob).setDepth(9e5-3).setVisible(show)}
+  {const hx=Math.round(this.hp.x),hy=Math.round(this.hp.y),bob=Math.sin(this.time.now/260)*2;const show=true;this.hring.setPosition(hx,hy-2).setDepth(this.hp.y-1).setVisible(show);this.hmark.setPosition(hx,hy-55+bob).setDepth(9e5-3).setVisible(show)}
   {const fr=(this.heroFX&&FX.frame(this.heroFX,'hero',this.time.now))||face(heroKey(S),this.lastMv[0],this.lastMv[1],moving,this.walkT=(this.walkT||0)+dt*1000*Math.max(.6,sp/MAX));this.heroS.setTexture(fr.k).setFlipX(fr.flip);const hf=this.heroFX;if(hf&&(hf.atk||hf.rec)){const[ox,oy,oa]=FX.offset(hf,this.time.now);this.heroS.setPosition(Math.round(ox),Math.round(oy)).setAngle(oa)}else if(this.heroS.x||this.heroS.y||this.heroS.angle)this.heroS.setPosition(0,0).setAngle(0)}
   const tx=Math.floor(this.hp.x/T),ty=Math.floor((this.hp.y-4)/T);S.hero.x=tx;S.hero.y=ty;
   if(moving){const l=this.trail[this.trail.length-1];if(!l||Math.hypot(l[0]-this.hp.x,l[1]-this.hp.y)>10){this.trail.push([this.hp.x,this.hp.y]);if(this.trail.length>20)this.trail.shift()}}
@@ -238,8 +249,8 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
  move(p){const t=this.tile(p);this.hover=t;if(!ui.tool&&this.camps){const w=this.cameras.main.getWorldPoint(p.x,p.y),a=this.campAt(w.x,w.y);for(const[id,q]of this.camps)q.hover=a&&a.id==id;this.game.canvas.style.cursor=a?'pointer':'';if(a)ui.tip(a.n+': click for orders',p);else if(this._campTip)ui.tip('');this._campTip=!!a;}if(ui.tool){const e=why(ui.tool,t.x,t.y);this.hl.setPosition(t.x*T,t.y*T).setFillStyle(e?0xc2412d:0x5fd06a,.38).setVisible(true);const sz=B[ui.tool].sz||[1,1];this.hl.setSize(sz[0]*T,sz[1]*T);this.hlG.setPosition(t.x*T,t.y*T).setSize(sz[0]*T+1,sz[1]*T+1).setTint(e?0xffb0a0:0xc8ffc0).setVisible(true);ui.tip(e||B[ui.tool].n,p);const r=B[ui.tool].r;this.ring.setVisible(!!r);if(r)this.ring.setPosition(t.x*T+16,t.y*T+16).setRadius(r*T)}else{this.hlG.setVisible(false);this.hl.setVisible(false);this.ring.setVisible(false)}
   // travellers from other towns say where they are from when you point at them (Alvin)
   if(!ui.tool&&this.life){const w=this.cameras.main.getWorldPoint(p.x,p.y),who=this.life.at(w.x,w.y);if(!this.vlab)this.vlab=this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'11px',color:'#fff',backgroundColor:'rgba(43,27,20,.88)',padding:{x:4,y:2}}).setOrigin(.5,1).setDepth(9e5+2).setResolution(3);
-   const q=this.sq;if(q&&q.img.visible&&Math.abs(w.x-q.x)<14&&w.y<q.y+4&&w.y>q.y-54){this.vlab.setText(this.squadParts().map(([k,v])=>k+' '+v).join(' · ')).setPosition(Math.round(q.x),Math.round(q.y-64)).setVisible(true)}else
-   if(who&&who.person.traveller)this.vlab.setText(`${who.person.name}, a ${who.person.job} from ${who.person.from}`).setPosition(Math.round(who.x),Math.round(who.y-52)).setVisible(true);else this.vlab.setVisible(false)}
+   const q=this.sq;if(q&&q.img.visible&&Math.abs(w.x-q.x)<14&&w.y<q.y+4&&w.y>q.y-47){this.vlab.setText(this.squadParts().map(([k,v])=>k+' '+v).join(' · ')).setPosition(Math.round(q.x),Math.round(q.y-64)).setVisible(true)}else
+   if(who&&who.person.traveller)this.vlab.setText(`${who.person.name}, a ${who.person.job} from ${who.person.from}`).setPosition(Math.round(who.x),Math.round(who.y-45)).setVisible(true);else this.vlab.setVisible(false)}
   if(!p.isDown||!this.dragStart)return;const dx=p.x-this.dragStart.x,dy=p.y-this.dragStart.y;
   if(ui.tool&&p.button==0&&DRAG[ui.tool]){const key=t.x+','+t.y;if(key!=this.painting){
     // v1.12: a fast drag skips tiles; fill the gap with a 4-connected line so roads and canals are really joined
@@ -268,7 +279,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   if(!this.tsp){const b=blds().find(b=>b.k=='yamen')||blds().find(b=>b.k=='market');const d=b?(door(b)||[b.x,b.y+b.h]):[26,15];
    const s=this.add.image(0,0,'c_vendor_downi').setOrigin(.5,1).setInteractive({useHandCursor:true});s.on('pointerdown',()=>bus.emit('traderClick'));
    this.tsp={s,st:this.add.image(0,0,'q_spark0').setScale(1.2).setTint(0x9fe0ff),x:d[0]*T+16+40,y:d[1]*T+34}}
-  const G=this.tsp,t=time/1000,ox=Math.sin(t*.3)*14,mv=Math.abs(Math.cos(t*.3))>.25,fr=face('vendor',Math.cos(t*.3),0,mv,time);G.s.setTexture(fr.k).setFlipX(fr.flip).setPosition(G.x+ox,G.y).setDepth(G.y);G.st.setTexture('q_spark'+(Math.floor(time/300)%2)).setPosition(G.x+ox,G.y-58+Math.sin(t*3)*2).setDepth(9e5)}
+  const G=this.tsp,t=time/1000,ox=Math.sin(t*.3)*14,mv=Math.abs(Math.cos(t*.3))>.25,fr=face('vendor',Math.cos(t*.3),0,mv,time);G.s.setTexture(fr.k).setFlipX(fr.flip).setPosition(G.x+ox,G.y).setDepth(G.y);G.st.setTexture('q_spark'+(Math.floor(time/300)%2)).setPosition(G.x+ox,G.y-51+Math.sin(t*3)*2).setDepth(9e5)}
  guestUpdate(time){const g=S.visiting?null:GU.visiting();if(!g){if(this.gst){this.gst.s.destroy();this.gst.st.destroy();this.gst=null}return}
   if(!this.gst||this.gst.id!=g.id){if(this.gst){this.gst.s.destroy();this.gst.st.destroy()}const key='guest_'+g.id;ensureTex(this,key,g.look);
    const b=blds().find(b=>b.k=='teahouse'&&done(b))||blds().find(b=>b.k=='market'&&done(b))||blds().find(b=>b.k=='yamen');const d=b?(door(b)||[b.x,b.y+b.h]):[26,15];
@@ -283,7 +294,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
    const t=this.add.text(x,y-54,'!!',{fontFamily:'Nunito',fontSize:'14px',fontStyle:'bold',color:'#ffdddd',stroke:'#7a1010',strokeThickness:4}).setOrigin(.5,1).setDepth(9e5).setResolution(2);
    for(const o of[a,b,t]){o.setInteractive({useHandCursor:true});o.on('pointerdown',()=>ui.modal(QRL.html(s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]))))}
    this.qSpr=[a,b,t];this.qSpr.qid=q.a+'_'+q.since;this.qSpr.x=x;this.qSpr.y=y}
-  const[a,b,t]=this.qSpr,sh=Math.sin(time/90)>0?1:0;a.x=this.qSpr.x-11+sh;b.x=this.qSpr.x+11-sh;t.y=this.qSpr.y-54+Math.sin(time/200)*2;t.setText(Math.floor(time/600)%2?'!!':'#@!')}
+  const[a,b,t]=this.qSpr,sh=Math.sin(time/90)>0?1:0;a.x=this.qSpr.x-11+sh;b.x=this.qSpr.x+11-sh;t.y=this.qSpr.y-47+Math.sin(time/200)*2;t.setText(Math.floor(time/600)%2?'!!':'#@!')}
  // v1.03 weather you can see: rain, snow or petals fall across the screen; mist lies on the water at dawn
  // v1.03: festival fireworks over the Great Pagoda in the evenings after it is finished
  festUpdate(time){if(S.visiting||!LM.festive()||nightF()<.25||time<(this.fwT||0))return;this.fwT=time+900+Math.random()*1400;
@@ -368,7 +379,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   const q=this.sq;for(const o of[q.img,q.flag,q.txt])o.setVisible(!hide);if(hide){q.x=this.hp.x;q.y=this.hp.y;return}
   const lm=this.lastMv||[0,1],L=Math.hypot(lm[0],lm[1])||1,tx=this.hp.x-lm[0]/L*22,ty=this.hp.y-lm[1]/L*12+2;const dx=tx-q.x,dy=ty-q.y,d=Math.hypot(dx,dy);if(d>1){const k=Math.min(1,.12+d/200);q.x+=dx*k;q.y+=dy*k}
   const fr=face('soldier',dx||lm[0],dy||lm[1],d>2,time);q.img.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(q.x),Math.round(q.y)).setDepth(q.y);q.flag.setPosition(Math.round(q.x+5),Math.round(q.y-30)).setDepth(q.y+.1);
-  q.txt.setText('×'+n).setPosition(Math.round(q.x),Math.round(q.y-52)).setDepth(9e5)}
+  q.txt.setText('×'+n).setPosition(Math.round(q.x),Math.round(q.y-45)).setDepth(9e5)}
  // one swing of an axe, pick or bow every ~0.8s: wind up, strike, and the tree shakes or chips fly
  choreAnim(s,dir,time,a){const g=s.tl;g.clear();const k=s.kind;const cyc=k=='hunter'?2200:820,f=(time%cyc)/cyc;
   if(k=='hunter'){// draw, hold, loose

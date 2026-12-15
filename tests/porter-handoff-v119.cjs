@@ -41,7 +41,8 @@ ok(fz&&fz.a==fz.b&&fz.l==fz.l2,'pause holds the porter mid-lift ('+(fz&&fz.a)+')
 await p.evaluate(()=>{ui.speed=4});await p.waitForTimeout(3000);await p.evaluate(()=>{ui.speed=1});
 // 6. a porter leaving his door clears his token; the door map empties when nobody works there
 const tk=await p.evaluate(async()=>{const ya=dbg.blds().find(b=>b.k=='yamen');ya.st.rice=0;for(let k=0;k<200;k++){if(dbg.porters.every(q=>!q.job&&!q.carry&&!(q.load>0)))break;await new Promise(r=>setTimeout(r,100))}
- await new Promise(r=>setTimeout(r,2500));const pv=game.scene.getScene('town').pv;return{busy:pv.busy.size,toks:pv.slots.filter(s=>s.tok).length}});
+ // v1.21: stores now have room, so porters keep finding work; sample until a moment when no door is in use
+ const pv=game.scene.getScene('town').pv;let last=null;for(let k=0;k<40;k++){await new Promise(r=>setTimeout(r,250));last={busy:pv.busy.size,toks:pv.slots.filter(s=>s.tok).length};if(last.busy==0)break}return last});
 ok(tk.busy==0&&tk.toks==0,`door tokens clear once the porters walk off (${JSON.stringify(tk)})`);
 // 7. 50 porters: cost of the porter view per frame
 const perf=await p.evaluate(()=>{const s=game.scene.getScene('town');const {PorterView}=window.__PV||{};const pv=s.pv;const fake=[];const wh=dbg.blds().find(b=>b.k=='warehouse');

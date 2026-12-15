@@ -11,12 +11,29 @@ const PR={
  corn:({r,p})=>{r(5,0,1,3,W);for(let k=0;k<4;k++){r(4,3+k*3,3,3,k%2?'#e0a63a':'#f0c050');p(5,3+k*3,'#fff0a0')}r(3,15,5,1,'rgba(0,0,0,.2)')},
  chili:({r,p})=>{r(5,0,1,3,W);for(let k=0;k<5;k++){r(4+(k%2),3+k*2,2,2,'#c2412d');p(4+(k%2),3+k*2,'#e8604a')}},
  basket:({r,el})=>{el(7,12,6,3,'#7a5828');r(1,7,12,6,'#b08848');for(let x=2;x<13;x+=2)r(x,7,1,6,'#8a6838');r(1,7,12,1,'#d0a860');el(7,6,5,2,'#5aa846')},
+ greens:({r,p,ci})=>{r(0,6,14,9,'#6b4a2e');r(0,6,14,1,'#8a6440');for(const[x,y]of[[3,9],[7,9],[11,9],[3,13],[7,13],[11,13]]){ci(x,y,2,'#4f9a3c');p(x,y-1,'#8fd06a');p(x-1,y,'#3a7a2e')}for(let x=0;x<14;x+=3){r(x,4,1,12,'#c9a35a');p(x,4,'#e6c47a')}r(0,7,14,1,'#b08a48');r(0,12,14,1,'#b08a48')},
  crates:({r})=>{for(const[x,y]of[[1,7],[8,7],[4,1]]){r(x,y,7,7,'#8a5a32');r(x,y,7,1,'#b07848');r(x,y+6,7,1,'#5a3a20');r(x+1,y+2,5,1,'#6b4430');r(x+1,y+4,5,1,'#6b4430')}}};
-export function facadeTextures(add){for(const k in PR)add('fv_'+k,mk(14,16,PR[k],1))}
+// v1.22 (kit sheet + day reference): a street lantern post with two hanging red lanterns, and a pair of stone
+// guardian lions for the gates of halls
+const LAMP=({r,p,el})=>{el(12,38,7,2,'rgba(0,0,0,.25)');r(9,35,7,4,'#8f8a7f');r(9,35,7,1,'#b4aea0');r(11,4,3,32,'#6b4430');r(11,4,1,32,'#8a5a32');r(13,4,1,32,'#4a2f22');
+ r(2,7,21,2,'#6b4430');r(2,7,21,1,'#8a5a32');r(0,6,3,2,'#4a2f22');r(22,6,3,2,'#4a2f22');r(11,1,3,3,'#4a2f22');
+ for(const x of [3,19]){r(x+1,9,1,2,'#2b1b14');r(x-1,11,5,1,'#e0a63a');r(x-2,12,7,7,'#c2412d');r(x-1,12,5,7,'#d8573a');r(x,13,2,4,'#f08a5a');p(x+1,14,'#ffd08a');r(x-1,19,5,1,'#e0a63a');r(x+1,20,1,2,'#c2412d')}};
+const LION=flip=>(d)=>{const{r,p,el}=d;const X=x=>flip?15-x:x,R=(x,y,w,h,c)=>r(flip?16-x-w:x,y,w,h,c),P=(x,y,c)=>p(X(x),y,c);
+ const st='#a9a59a',sl='#c9c5b8',sd='#86827a',dk='#5e5a54';el(8,23,8,2,'rgba(0,0,0,.25)');
+ R(1,18,14,5,sd);R(1,18,14,1,sl);R(2,22,12,1,dk);// plinth
+ R(3,11,10,8,st);R(3,11,2,8,sl);R(11,12,2,7,sd);// seated body
+ R(4,15,3,4,sl);R(9,15,3,4,st);P(4,18,dk);P(6,18,dk);P(9,18,dk);P(11,18,dk);// front legs and toes
+ el(X(4)+.5,17,2,2,sd);P(4,16,sl);// paw on a ball
+ el(8,6,6,5,st);el(8,5,6,4,sl);// maned head
+ for(const[x,y]of[[3,3],[5,1],[8,1],[11,1],[13,3],[2,6],[14,6],[3,9],[13,9]])P(x,y,sd);
+ R(5,5,6,5,'#bcb8ac');P(6,6,dk);P(10,6,dk);P(6,5,sl);P(10,5,sl);R(7,7,2,1,sd);R(6,9,4,1,dk);P(7,10,'#8a3a2a');P(8,10,'#8a3a2a')};
+export function facadeTextures(add){for(const k in PR)add('fv_'+k,mk(14,16,PR[k],1));add('pr_lamp',mk(25,40,LAMP,1));add('fv_lionL',mk(16,23,LION(0),1));add('fv_lionR',mk(16,23,LION(1),1))}
 // three variations per building family: [left corner, right corner]; variation 0 keeps the plain drawn facade
-const SETS={house:[[],['jar','wood'],['corn','pot']],shop:[[],['barrel','crates'],['pot','basket']],hall:[[],['pot','pot'],['barrel','jar']],work:[[],['crates','barrel'],['wood','jar']]};
+const SETS={house:[['greens','jar'],['jar','wood'],['corn','greens']],shop:[[],['barrel','crates'],['pot','basket']],hall:[[],['pot','pot'],['barrel','jar']],work:[[],['crates','barrel'],['wood','jar']]};
 const fam=(b,B)=>b.k=='house'?'house':B[b.k].kind=='make'?'work':B[b.k].kind=='store'?'work':'shop';
 export const variantOf=id=>((Math.imul(id+7,2654435761)>>>0)%3);
 export function facadeProps(scene,b,B,BIG,T){if(b.site||['road','bridge','canal','mpath','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry','yard','well','pagoda'].includes(b.k)||b.w<2)return[];
  const set=(BIG[b.k]?SETS.hall:SETS[fam(b,B)])[variantOf(b.id)],by=(b.y+b.h)*T,out=[];
+ // v1.22: stone lions guard both sides of a hall's gate
+ if(BIG[b.k]&&['yamen','temple','exchange','escort','academy','barracks','palace','ancestral'].includes(b.k)){const dx=b.x*T+Math.floor(b.w/2)*T+16;out.push(scene.add.image(dx-30,by+3,'fv_lionL').setOrigin(.5,1).setDepth(by+3),scene.add.image(dx+30,by+3,'fv_lionR').setOrigin(.5,1).setDepth(by+3))}
  set.forEach((k,i)=>{const x=i?(b.x+b.w)*T-9:b.x*T+9;out.push(scene.add.image(x,by+1,'fv_'+k).setOrigin(.5,1).setDepth(by+.15))});return out}

@@ -99,10 +99,22 @@ BLD.h3m=mk(52,80,d=>{const{r,p}=d;shadow(d,26,77,23,3);
  roof(d,0,26,52,10,{type:'gable',lift:2,chiwen:false});roof(d,3,8,46,20,{type:'xieshan',lift:4});wineFlag(d,47,6,46);huanmen(d,38,40,14,14)},1);
 
 // ---------- market: stalls under big parasols ----------
-BLD.market=mk(48,56,d=>{const{r,p}=d;shadow(d,24,53,22,3);r(2,34,44,20,'#c9b48a');for(let x=3;x<46;x+=5)p(x,40+(x%3)*4,'#b8a274');
- for(const[x,y,c]of[[4,40,'#8a5a32'],[26,44,'#8a5a32']]){r(x,y,18,6,c);r(x,y,18,1,'#a5703f');for(let i=x+1;i<x+17;i+=4){r(i,y-3,3,3,['#e8e0cc','#c9973f','#a5503a','#8fc0a6'][i%4])}}
- parasol(d,13,20,13,'#e2d6b0');parasol(d,35,24,12,'#b8463a');
- r(8,49,3,4,'#a5703f');r(40,49,4,3,'#c9973f')},1);
+// v1.22 (Alvin's reference pictures): the market is two striped-awning stalls on posts, counters of
+// produce in baskets, sacks and a barrel, with a red lantern hanging from each awning
+function stallAt(d,x,y,w,cA,cB,goods){const{r,p}=d;const INK='#3a2418';
+ for(const px of[x+1,x+w-3]){r(px,y+4,2,26,INK);r(px,y+4,1,26,'#8a5a32')}
+ r(x-1,y,w+2,9,INK);for(let i=0;i*6<w;i++){const c=i%2?cB:cA;r(x+i*6,y+1,Math.min(6,w-i*6),6,c);r(x+i*6,y+1,Math.min(6,w-i*6),1,'rgba(255,255,255,.25)');r(x+i*6,y+7,Math.min(6,w-i*6),3,c);p(x+i*6+2,y+10,c)}
+ r(x-1,y+10,w+2,1,'rgba(0,0,0,.25)');
+ // v1.24: a stallholder stands behind the counter
+ if(d.vendor){const vx=x+Math.floor(w/2)-4,V=d.vendor;r(vx,y+15,8,6,V.robe);r(vx,y+15,8,1,'#00000033');r(vx+3,y+15,2,2,'#f2e6c8');r(vx+1,y+9,6,6,'#f2cfa6');r(vx+1,y+9,6,2,V.hair);r(vx+2,y+7,4,2,V.hair);p(vx+2,y+12,INK);p(vx+5,y+12,INK);p(vx+1,y+13,'#e89a8a');p(vx+6,y+13,'#e89a8a');if(V.hat){r(vx-1,y+8,10,2,'#d8b870');r(vx+1,y+6,6,2,'#e8cc88')}}
+ r(x,y+20,w,10,INK);r(x+1,y+21,w-2,8,'#9a5a34');r(x+1,y+21,w-2,1,'#c07a48');for(let i=x+4;i<x+w-2;i+=6)r(i,y+22,1,7,'#7a4428');
+ goods.forEach((g,k)=>{const gx=x+2+k*Math.floor((w-4)/goods.length);r(gx,y+15,9,6,INK);r(gx+1,y+16,7,4,'#c69a52');r(gx+1,y+16,7,1,'#e0b868');for(let q=0;q<4;q++)p(gx+1+q*2,y+14+(q%2),g);r(gx+2,y+14,5,2,g);p(gx+3,y+14,'rgba(255,255,255,.5)')});
+ const lx=x+w-1;r(lx,y+10,1,2,INK);r(lx-2,y+12,5,6,'#c2412d');r(lx-1,y+13,3,4,'#f08a5a');r(lx-2,y+18,5,1,'#e0a63a')}
+BLD.market=mk(64,64,d=>{const{r,p,el}=d;shadow(d,32,60,30,3);r(2,52,60,10,'#b9a47a');for(let x=4;x<60;x+=7)p(x,55+(x%3)*2,'#a8936a');
+ d.vendor={robe:'#3b5590',hair:'#2a1a10'};stallAt(d,3,20,28,'#3f7a4a','#efe2c0',['#6fb24a','#e2843a','#f0c850']);d.vendor={robe:'#8a4a2e',hair:'#2a1a10',hat:1};
+ stallAt(d,34,24,27,'#b8463a','#efe2c0',['#e8e0cc','#a5503a']);
+ // sacks and a barrel at the front corners
+ el(8,58,5,4,'#3a2418');el(8,57,4,4,'#c9a86a');r(6,54,4,1,'#8a6a3a');el(56,57,5,5,'#3a2418');r(52,51,9,10,'#8a5a32');r(52,52,9,1,'#b07848');r(52,55,9,1,'#4a3020');r(52,59,9,1,'#4a3020')},1);
 
 // ---------- yamen sign, warehouse, granary: Song-style refits ----------
 BLD.granary=mk(48,60,d=>{const{r,p}=d;shadow(d,24,57,20,3);for(const x of[8,20,32])r(x,48,3,8,C.woodD);r(5,46,38,3,C.wood);
@@ -126,8 +138,39 @@ function songRoof(w,h,o){const W=w*32,H=h*32,HT=H+28,doorX=Math.floor(w/2)*32+16
   // stone platform and steps up to the door
   r(dx-12,HT-3,24,3,C.stone);r(dx-12,HT-3,24,1,C.stoneL);r(dx-10,HT-6,20,1,C.stoneL);
   if(o.extra)o.extra(d,W,HT,dx,fy)},1)}
-songHall('yamen',5,4,{double:1,wall:'#b8463a',wallS:'#8a2f26',P:{b:'#3f4852',d:'#22282e',l:'#5f6b77',h:'#7d8995'},extra:(d,W,HT,dx,fy)=>{const{r,p}=d;// the yamen drum and a pair of stone lions
- for(const sx of[dx-30,dx+24]){r(sx,HT-10,8,8,C.stone);r(sx+1,HT-14,6,6,C.stoneL);p(sx+2,HT-12,'#2a1a10');r(sx,HT-3,8,2,C.stoneD)}d.ci(fx2(W)-14,HT-16,6,C.redD);d.ci(fx2(W)-14,HT-16,5,C.red);r(fx2(W)-20,HT-9,12,2,C.woodD)}});
+// v1.24 (Alvin: "i want the yamen to look like the picture"): a red-walled main hall under double eaves, flanked by
+// lower side wings with their own tiled roofs, all on a dressed-stone platform with a broad flight of steps; a
+// gold-studded red double door with ring pulls, a black name board, lattice windows and two big red lanterns.
+// (The stone lions are separate props, so porters and the hero walk between them.)
+const YP={b:'#3f4852',d:'#22282e',l:'#5f6b77',h:'#7d8995'},YR='#b23a30',YRS='#86281f';
+function yamenRoof(w,h){const W=w*32,H=h*32,HT=H+28,CW=W+8,dx=Math.floor(w/2)*32+20;
+ return mk(CW,HT,d=>{const{r,p,ci}=d;shadow(d,CW/2,HT-1,W/2+2,2);const pb=HT-12;
+  // side wings
+  const wy=HT-54,wfy=HT-38,half=Math.max(30,Math.round(W*.34));
+  for(const[x,ww]of[[4,dx-half-6],[dx+half+2,CW-4-(dx+half+2)]]){if(ww<14)continue;
+   wall(d,x,wfy,ww,pb-wfy,{frame:false,c:YR,s:YRS});r(x,wfy,ww,3,C.redD);col(d,x+1,wfy+3,pb-wfy-3);col(d,x+ww-3,wfy+3,pb-wfy-3);
+   const wx=x+Math.round(ww/2)-7;r(wx-1,wfy+9,16,14,C.woodD);zwin(d,wx,wfy+10,14,12);for(let i=wx+1;i<wx+13;i+=4)r(i,wfy+15,2,1,C.woodL);
+   roof(d,x-3,wy,ww+6,wfy-wy+5,{type:'gable',P:YP,lift:3})}
+  // main hall
+  const cx0=dx-half,cw=half*2,fy=HT-64;
+  wall(d,cx0,fy,cw,pb-fy,{frame:false,c:YR,s:YRS});dougong(d,cx0,fy,cw);
+  for(const x of[cx0+2,dx-22,dx+20,cx0+cw-4])col(d,x,fy+4,pb-fy-4);
+  for(const x of[cx0+7,dx+25])if(x+14<cx0+cw-4){r(x-1,fy+23,16,15,C.woodD);zwin(d,x,fy+24,14,13);r(x,fy+30,14,1,C.woodL)}
+  // the gate: frame, two red leaves with rows of gold studs and ring pulls
+  const gy=fy+19,gh=pb-gy;r(dx-16,gy-2,32,gh+2,C.woodD);for(const x0 of[dx-14,dx+1]){r(x0,gy,13,gh,'#b8322a');r(x0,gy,13,1,'#d8564a');r(x0+12,gy,1,gh,'#7a2018');
+   for(let yy=gy+3;yy<pb-2;yy+=4)for(let xx=x0+2;xx<x0+12;xx+=4){p(xx,yy,C.gold);p(xx,yy+1,'#a8701c')}}
+  for(const x of[dx-4,dx+3]){d.el(x,gy+gh/2,2,2,C.gold);p(x,gy+gh/2,'#7a2018')}
+  r(dx-13,fy+7,26,9,'#1d1d1d');r(dx-12,fy+8,24,7,'#2a2420');for(let x=dx-9;x<dx+9;x+=5){r(x,fy+9,3,2,C.gold);p(x+1,fy+12,C.gold);r(x,fy+13,3,1,C.gold)}
+  // two big red lanterns under the eaves
+  for(const lx of[dx-31,dx+26]){r(lx+3,fy+4,1,4,C.woodD);r(lx+1,fy+8,5,1,C.gold);r(lx,fy+9,7,9,'#d8352a');r(lx-1,fy+10,9,7,'#d8352a');r(lx+1,fy+10,2,6,'#f08a5a');p(lx+2,fy+11,'#ffd08a');r(lx+6,fy+10,2,7,'#a82a20');r(lx+1,fy+18,5,1,C.gold);r(lx+3,fy+19,1,3,'#c8402a')}
+  // one broad hip-and-gable roof over the main hall, low and wide as in the picture
+  roof(d,cx0-12,fy-40,cw+24,44,{type:'xieshan',P:YP,lift:6});
+  // dressed-stone platform and steps
+  r(2,pb,CW-4,12,C.stone);r(2,pb,CW-4,1,C.stoneL);r(2,HT-2,CW-4,2,C.stoneD);for(let y=pb+4;y<HT-2;y+=4){r(2,y,CW-4,1,C.stoneD);for(let x=4+((y>>2)%2)*6;x<CW-4;x+=12)r(x,y-3,1,3,C.stoneD)}
+  for(let i=0;i<4;i++){const sw=30+i*4;r(dx-sw/2,pb+i*3,sw,3,i%2?C.stone:C.stoneL);r(dx-sw/2,pb+i*3,sw,1,'#ddd8cc');r(dx-sw/2,pb+i*3+2,sw,1,C.stoneD)}
+  for(const x of[dx-22,dx+20]){r(x,pb-3,2,15,C.stoneL);r(x,pb-4,2,1,'#ddd8cc');r(x+1,pb-3,1,15,C.stoneD)}
+},1)}
+{const big=BIG.yamen;if(big){ROOFGEN.yamen=(w,h)=>yamenRoof(w,h);big.roof=yamenRoof(5,4)}}
 songHall('teahouse',4,4,{double:1,wall:'#f2e2c0',wallS:'#d8c49c',P:{b:'#7a5a3e',d:'#4e3826',l:'#9a7652',h:'#b8926a'},extra:(d,W,HT,dx,fy)=>{huanmen(d,dx,fy+2,30,18);wineFlag(d,W-2,8,HT-20)}});
 songHall('jiulou',4,4,{double:1,wall:'#e8d2a8',wallS:'#c8b088',P:{b:'#5a3a2a',d:'#3a2418',l:'#7a5240',h:'#9a6a52'},extra:(d,W,HT,dx,fy)=>{huanmen(d,dx,fy+2,34,20);wineFlag(d,W-2,6,HT-18);wineFlag(d,6,10,HT-24)}});
 songHall('qinglou',4,4,{double:1,wall:'#f0d8d8',wallS:'#d0b0b0',P:{b:'#7a2a3a',d:'#4a1a24',l:'#9a4050',h:'#b85a6a'},extra:(d,W,HT,dx,fy)=>{const{r,p,ci}=d;for(const x of[12,W-14,dx-20,dx+18]){r(x,fy-4,1,3,C.woodD);ci(x,fy+3,4,'#e0563a');r(x-3,fy+2,7,2,'#f08a6a');p(x,fy+7,C.gold)}huanmen(d,dx,fy+2,30,18)}});

@@ -13,7 +13,7 @@ export const shade=(c,f)=>{const n=parseInt(c.slice(1),16);const ch=k=>Math.max(
 export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],hr=o.hair||'#2a1a10',hrl=shade(hr,1.7),rb=o.robe,rbd=shade(rb,.7),rbl=shade(rb,1.2),tr=o.trim||shade(rb,.55),lg=o.legs||'#3a2a20',len=o.len||'knee';
  // Slim proportions: about 1.3 tiles tall, head under a third of the height, narrow shoulders, long legs.
  // pose: a fighting frame drawn side-on on a wider sheet (88px, body centred) with the arm and weapon really moving
- const draw=(dir,f,pose)=>mk(pose?88:32,50,(D)=>{const X=pose?32+(pose.lean||0):4,Y=8;const st=pose?pose.st||0:f=='i'?0:[1,0,-1,0][f],oy=pose?(pose.dip||0):f=='i'||f%2==0?0:-1,side=pose?true:dir=='side',back=pose?false:dir=='up';
+ const draw=(dir,f,pose)=>squash(draw0(dir,f,pose));const draw0=(dir,f,pose)=>mk(pose?88:32,50,(D)=>{const X=pose?32+(pose.lean||0):4,Y=8;const st=pose?pose.st||0:f=='i'?0:[1,0,-1,0][f],oy=pose?(pose.dip||0):f=='i'||f%2==0?0:-1,side=pose?true:dir=='side',back=pose?false:dir=='up';
   const r=(x,y,w,h,c)=>D.r(x+X,y+oy+Y,w,h,c),p=(x,y,c)=>D.p(x+X,y+oy+Y,c),rl=(x,y,w,h,c)=>D.r(x+X,y+Y,w,h,c),pl=(x,y,c)=>D.p(x+X,y+Y,c);D.el(pose?X+12:16,38+Y,6,2,'rgba(0,0,0,.26)');
   // ---- legs and feet (not bobbing) ----
   const hem=len=='long'?35:len=='knee'?30:26;const shoe=o.boots||'#1d140e',lgd=shade(lg,.75);
@@ -97,6 +97,11 @@ export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],
 // ---------- fighting poses (Alvin: the fights must read properly) ----------
 // Each weapon gets four attack frames: wind-up, strike, follow-through, recover; plus a flinch (h) and a block (k).
 // lean shifts the body, st sets the stance (1 = front foot forward), H is the hand, a the weapon angle in degrees.
+// v1.22 (Alvin's reference pictures): chibi proportions. The figure is drawn as before, then every other row of the
+// lower robe and legs is dropped so the head becomes nearly half the height; the feet stay on the same baseline.
+export const CHIBI={on:1,drop:[31,33,35,37,39,41,43]};
+function squash(c){if(!CHIBI.on)return c;const w=c.width,h=c.height,x=c.getContext('2d'),src=x.getImageData(0,0,w,h),out=x.createImageData(w,h);const D=new Set(CHIBI.drop);
+ let ty=h-1;for(let y=h-1;y>=0;y--){if(D.has(y))continue;out.data.set(src.data.subarray(y*w*4,(y+1)*w*4),ty*w*4);ty--}x.putImageData(out,0,0);return c}
 export const weaponOf=o=>o.weapon||(o.sheath||o.baton?'saber':'fist');
 const POSES={
  spear:[{lean:-2,st:-1,H:[7,20],a:-4},{lean:2,st:1,dip:1,H:[18,19],a:0},{lean:4,st:1,dip:1,H:[22,19],a:2},{lean:1,st:0,H:[13,20],a:0}],
@@ -137,7 +142,8 @@ export const WU_LOOKS=[
  {robe:'#5a3a7a',len:'long',hat:'doumou',helmc:'gold',flapc:'#a07818',sheath:1,armor:'gold',skirt:1,mirror:'#fff0a0',pads:'#e0b040',scarf:'#5a3a7a',skin:1,legs:'#2a1a20',boots:'#1d140e',beard:'long'}];// grand marshal: gilt lamellar, gilt doumou, purple robe and scarf, long beard
 WU_LOOKS.forEach((o,i)=>{PEOPLE['hero_wu'+i]=chibi(o)});
 export const heroKey=S=>S.path=='wu'?'hero_wu'+Math.max(0,Math.min(4,S.rank||0)):'hero_'+S.path;
-PEOPLE.hero_fu=chibi({robe:'#7a5a3a',beizi:'#a8823a',len:'knee',hat:'soft',purse:1,abacus:1,belt:1,legs:'#3a2a20'});// merchant: soft-tailed cap, purse, abacus
+// v1.24 (kit sheet merchant): rich brown-red robe with gold trim and belt, black cap, goatee, purse and abacus
+PEOPLE.hero_fu=chibi({robe:'#8a4430',beizi:'#c8962c',len:'long',hat:'soft',purse:1,abacus:1,belt:1,beltc:'#e0a63a',jade:1,beard:'goatee',beardc:'#2a1a10',brow:'thick',legs:'#3a2a20'});// merchant: soft-tailed cap, purse, abacus
 PEOPLE.soldier=chibi({robe:'#a8352a',len:'knee',hat:'helm',weapon:'spear',armor:1,legs:'#4a2a20'});
 PEOPLE.soldier_nw=chibi(Object.assign({robe:'#a8352a',len:'knee',hat:'helm',weapon:'spear',armor:1,legs:'#4a2a20'},{weapon:null}));// hands free: the weapon is drawn separately while striking
 PEOPLE.escort=chibi({robe:'#c8a040',len:'short',hat:'band',weapon:'saber',skin:1,belt:1,legs:'#3a2a20'});

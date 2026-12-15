@@ -14,9 +14,9 @@ const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
 
 // palettes per season: [dark, mid, light]
 const PAL={
- grass:[['#58873a','#76a04a','#98bb62'],['#4a7d34','#669644','#86b257'],['#7d8a34','#a0a446','#c4bc5c'],['#b9c8c4','#dae4e2','#f4f8f7']],
+ grass:[['#4f9434','#6cb43e','#8fcc52'],['#468a30','#62a83a','#82c04a'],['#7d8a34','#a0a446','#c4bc5c'],['#b9c8c4','#dae4e2','#f4f8f7']],
  north:[['#a08c4a','#bca85e','#d4c478'],['#9a8444','#b49e56','#ccbc6e'],['#a07c3c','#c09a50','#d8b468'],['#c8ccc4','#e0e4de','#f6f8f6']],
- dirt:[['#8a6a44','#a8845a','#bf9c70']],pave:[['#8f8a7f','#aaa498','#c6c0b2'],['#8a877c','#a6a195','#c2bdb0'],['#948b7c','#aea595','#c8bfae'],['#a8aaa8','#c4c6c4','#dfe1df']],stone:[['#8f8573','#aea490','#c8bfab']],sand:[['#cdb47c','#e2cc94','#f2e2b4']],rock:[['#6f685c','#8e8676','#aaa292']],
+ dirt:[['#8a6a44','#a8845a','#bf9c70']],pave:[['#87858a','#a3a1a2','#bebcba'],['#84838a','#a09fa2','#bab9b8'],['#8c8682','#a8a29c','#c2bcb4'],['#a8aaa8','#c4c6c4','#dfe1df']],stone:[['#8f8573','#aea490','#c8bfab']],sand:[['#cdb47c','#e2cc94','#f2e2b4']],rock:[['#6f685c','#8e8676','#aaa292']],
  farm:[['#6fae4c','#8ccc62','#a8dc80'],['#4f9a3c','#6ab44c','#86c866'],['#c0a03c','#d8bc52','#ecd474'],['#b0a898','#ccc6b8','#e4e0d6']]};
 const C={};for(const k in PAL)C[k]=PAL[k].map(s=>s.map(hex));
 // tile class codes
@@ -52,7 +52,7 @@ export function paint(ctx,W,H,T,classOf,season,x0=0,y0=0,x1=W,y1=H,wildAt,height
     const row=Math.floor(gy/10),off=Math.floor(hash(row,0,41)*16),xx=gx+off,k0=Math.floor(xx/16),jb=k=>k*16+Math.floor(hash(k,row,43)*9)-4;let k=k0;if(xx<jb(k0))k=k0-1;else if(xx>=jb(k0+1))k=k0+1;
     const sx=xx-jb(k),gym=gy-row*10,tn=hash(k,row,47);col=lerp(pal[1],tn<.4?pal[0]:pal[2],.15+tn*.25);if(hash(k,row,53)<.1)col=lerp(col,[176,160,128],.25);
     col=lerp(col,pal[0],(vn(gx,gy,5,9)-.5)*.35);if(h<.03)col=lerp(col,pal[0],.35);
-    if(gym==0||sx==0)col=lerp(col,[70,64,56],.42);else if(gym==1||sx==1)col=lerp(col,[255,252,240],.16);else if(gym==9)col=lerp(col,pal[0],.25);
+    if(gym==0||sx==0)col=lerp(col,[62,58,60],.55);else if(gym==1||sx==1)col=lerp(col,[255,252,240],.16);else if(gym==9)col=lerp(col,pal[0],.25);
     const up=at(x,y-1),dn=at(x,y+1),lf=at(x-1,y),rt=at(x+1,y),up2=at(x,y-2),dn2=at(x,y+2),lf2=at(x-2,y),rt2=at(x+2,y),gr=c2=>land(c2)&&c2!=K.pave;
     if(gr(up)||gr(dn)||gr(lf)||gr(rt))col=lerp(pal[0],[80,72,60],.3);else if(gr(up2)||gr(dn2)||gr(lf2)||gr(rt2))col=lerp(pal[2],[255,255,250],.2)}
    if(name=='farm'){if(gy%6==0)col=lerp(col,pal[0],.4);const fx=Math.floor(gx/32),fy=Math.floor(gy/32);if(gx%32==0||gy%32==0)col=hex('#8a7a4a');col=lerp(col,hash(fx,fy,7)<.5?pal[2]:pal[0],.15)}
@@ -103,8 +103,8 @@ export function sprinkle(ctx,W,H,T,classOf,season,x0=0,y0=0,x1=W,y1=H){const fl=
    else{ctx.fillStyle='#7f7a6e';ctx.fillRect(x,y,3,2);ctx.fillStyle='#b8b2a4';ctx.fillRect(x,y,2,1)}}}}
 
 // a seamless animated water texture (64x64), drawn in two frames of wave highlights
-export function waterTex(deep){const c=document.createElement('canvas');c.width=64;c.height=64;const x=c.getContext('2d');const base=deep?'#2f7f8c':'#4b9e97',dk=deep?'#286f7c':'#418f88',lt=deep?'#5aa8b0':'#7cc6b8';
+export function waterTex(deep){const c=document.createElement('canvas');c.width=64;c.height=64;const x=c.getContext('2d');const base=deep?'#22717a':'#2a8f88',dk=deep?'#1c616c':'#237f7a',lt=deep?'#4aa0a8':'#52bcae';// v1.22: deeper teal, as in the reference pictures
  x.fillStyle=base;x.fillRect(0,0,64,64);for(let y=0;y<64;y++)for(let i=0;i<64;i++){const v=vn(i,y,16,deep?3:2)*.6+vn(i,y,6,7)*.4;if(v<.35){x.fillStyle=dk;x.fillRect(i,y,1,1)}}
- const g=(a,b)=>{x.fillRect(((a%64)+64)%64,((b%64)+64)%64,1,1)};x.fillStyle=lt;for(let k=0;k<22;k++){const sx=Math.floor(hash(k,1,deep?5:4)*64),sy=Math.floor(hash(k,2,deep?5:4)*64),len=3+Math.floor(hash(k,3)*5);for(let j=0;j<len;j++){g(sx+j,sy+Math.round(Math.sin(j/2)))}}
+ const g=(a,b)=>{x.fillRect(((a%64)+64)%64,((b%64)+64)%64,1,1)};x.fillStyle=lt;for(let k=0;k<22;k++){const sx=Math.floor(hash(k,1,deep?5:4)*64),sy=Math.floor(hash(k,2,deep?5:4)*64),len=3+Math.floor(hash(k,3)*5);for(let j=0;j<len;j++){g(sx+j,sy);if(j>0&&j<len-1&&k%2)g(sx+j,sy+1)}}
  x.fillStyle='#e0f6ee';for(let k=0;k<8;k++)g(Math.floor(hash(k,9)*64),Math.floor(hash(k,8)*64));return c}
 export {seasonOf};
