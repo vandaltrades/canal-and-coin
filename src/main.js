@@ -28,7 +28,7 @@ import {update as econ} from './town.js';
 import * as town from './town.js';
 import * as GEOM from './geo.js';
 import * as ARMM from './armies.js';
-import * as ASEL from './armysel.js';window.AS=ASEL;
+import * as ASEL from './armysel.js';window.AS=ASEL;import * as VETM from './veterans.js';window.VET=VETM;
 import * as ENCM from './encounters.js';
 import * as GAMEM from './game.js';import {monthTick,jinTick,invasion} from './game.js';window.INV=invasion;window.MT=monthTick;window.GAME=GAMEM;
 import * as TH from './teahouse.js';

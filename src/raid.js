@@ -8,6 +8,9 @@ import {T} from './art.js';
 import {face} from './chars.js';
 import {W,H,at,blds,done,takeGood,totals,bld} from './town.js';
 import {lv,grow} from './quests.js';
+import * as MA from './martial.js';
+import * as ARM from './armies.js';
+import * as VET from './veterans.js';
 
 const SLASH=(()=>{const c=document.createElement('canvas');c.width=22;c.height=22;const x=c.getContext('2d');x.strokeStyle='#ffffff';x.lineWidth=2;x.beginPath();x.arc(11,11,8,-2.4,.2);x.stroke();x.strokeStyle='rgba(255,230,160,.8)';x.lineWidth=1;x.beginPath();x.arc(11,11,6,-2.2,0);x.stroke();return c})();
 export function raidTextures(add){add('fx_slash',SLASH);FX.fightTextures(add);const g=document.createElement('canvas');g.width=g.height=48;const x=g.getContext('2d');const gr=x.createRadialGradient(24,24,1,24,24,24);gr.addColorStop(0,'rgba(255,200,110,.9)');gr.addColorStop(.35,'rgba(255,140,60,.35)');gr.addColorStop(1,'rgba(255,120,40,0)');x.fillStyle=gr;x.fillRect(0,0,48,48);add('fx_glow',g)}
@@ -26,14 +29,33 @@ export class Raid{
   else{const n=Math.max(4,Math.min(12,Math.round(en.str/7)));for(let i=0;i<n;i++)this.spawn('bandit',this.edge[0]+(Math.random()-.5)*50,this.edge[1]+(Math.random()-.5)*50,{hp:30+en.str/4,dmg:6+en.str/12,spd:44+Math.random()*10})}
   // defenders: yamen soldiers and escorts muster at the yamen gate
   const ym=blds().find(b=>b.k=='yamen');const gx=ym?(ym.x+ym.w/2)*T:24*T,gy=ym?(ym.y+ym.h)*T+24:15*T;const P=S.party;
+  if(this.jin)this.turnOut(gx,gy);else{
   const ns=Math.min(10,Math.ceil((P.yamen||0)/5)),ne=Math.min(6,Math.ceil((P.biaoju||0)/5)),na=Math.min(8,Math.ceil((P.army||0)/10))+(en.k=='jin'?Math.min(8,blds().filter(b=>b.k=='garrison').length*3):0);
   for(let i=0;i<ns;i++)this.spawn('soldier',gx+(i%5-2)*14,gy+Math.floor(i/5)*12,{hp:40,dmg:7,spd:52,side:1,per:5,pool:'yamen'});
   for(let i=0;i<ne;i++)this.spawn('escort',gx+(i%3-1)*14,gy+20+Math.floor(i/3)*12,{hp:55,dmg:10,spd:56,side:1,per:5,pool:'biaoju'});
-  for(let i=0;i<na;i++)this.spawn('soldier',gx+(i%4-1.5)*14,gy+40+Math.floor(i/4)*12,{hp:50,dmg:9,spd:50,side:1,per:10,pool:'army'});
+  for(let i=0;i<na;i++)this.spawn('soldier',gx+(i%4-1.5)*14,gy+40+Math.floor(i/4)*12,{hp:50,dmg:9,spd:50,side:1,per:10,pool:'army'});}
   // your own horse: every five horses in stores puts one of your soldiers in the saddle against raiders
   const nh=Math.min(6,Math.floor((totals().horse||0)/5));for(let i=0;i<nh;i++)this.spawn('soldier',gx+(i%3-1)*18,gy-24-Math.floor(i/3)*14,{hp:60,dmg:11,spd:84,side:1,mount:1});
   sc.life&&sc.life.panic();SFX.drum(this.jin?5:3);if(this.jin){log(`The Jin are here! Their column comes down the ${dir} road. Drums beat from the walls.`);bus.emit('toast','The Jin attack! Lead your men.')}else{log(`Bandits come down the ${dir} road. The people flee indoors.`);bus.emit('toast',`Bandits raid from the ${dir}! Fight them off.`)}}
+ // v1.24 (Alvin): when the Jin attack, the yamen, the escort agency, the garrison and the martial school send out ALL
+ // their men, and banners camped at home march out too. Up to 12 figures stand for each group; each figure is worth
+ // its share of the men, and a fallen figure costs that many.
+ turnOut(gx,gy){const P=S.party;let slot=0;const put=(k,o)=>{const c=slot%8,r=Math.floor(slot/8);slot++;this.spawn(k,gx+(c-3.5)*15+(r%2?7:0),gy+r*12,{side:1,...o})};const said=[];
+  const group=(men,name,k,o,cap=12)=>{men=Math.floor(men||0);if(men<1)return;const n=Math.min(cap,men),base=Math.floor(men/n),extra=men%n;for(let i=0;i<n;i++)put(typeof k=='function'?k(i):k,{...o,per:base+(i<extra?1:0)});said.push(men+' '+name)};
+  group(P.yamen,'yamen soldiers','soldier',{hp:40,dmg:7,spd:52,pool:'yamen'});
+  group(P.biaoju,'escort guards','escort',{hp:55,dmg:10,spd:56,pool:'biaoju'});
+  group(P.army,'garrison regulars','soldier',{hp:50,dmg:9,spd:50,pool:'army'});
+  group(P.merc,'mercenaries','soldier',{hp:55,dmg:10,spd:52,pool:'merc'});
+  group(P.priv,'household retainers','soldier',{hp:45,dmg:8,spd:52,pool:'priv'});
+  {const gar=Math.min(8,blds().filter(b=>b.k=='garrison'&&done(b)).length*3);for(let i=0;i<gar;i++)put('soldier',{hp:50,dmg:9,spd:50})}
+  {const G=MA.homeGrads();if(G.length){const n=Math.min(12,G.length),base=Math.floor(G.length/n),extra=G.length%n;for(let i=0;i<n;i++){const g=G[i];put(g.k||'disciple',{hp:60+g.sk*8,dmg:10+g.sk*2,spd:60,pool:'disc',per:base+(i<extra?1:0)})}said.push(G.length+' school graduates')}}
+  group(MA.trainees(),'trainees','disciple2',{hp:40,dmg:7,spd:58,pool:'trainee'},6);
+  for(const a of ARM.list().filter(ARM.atHome))group(ARM.size(a),'men of the '+a.n,'soldier',{hp:52,dmg:10,spd:50,pool:'ban:'+a.id});
+  if(said.length)log('Every man turns out against the Jin: '+said.join(', ')+'.')}
+ lose(pool,n){if(pool=='disc'){const G=MA.homeGrads();const ids=G.slice(-n).map(g=>g.id);const dead=MA.killGrads(ids);if(dead.length)(this.fallen=this.fallen||[]).push(...dead)}
+  else if(pool=='trainee'){for(let i=0;i<n;i++)MA.loseTrainee()}else if(pool.startsWith('ban:'))ARM.loseMen(pool.slice(4),n);else S.party[pool]=Math.max(0,(S.party[pool]||0)-n)}
  spawn(k,x,y,o){const img=this.sc.add.image(x,y,'c_'+k+'_downi').setOrigin(.5,1);const mount=(o.mount||k=='jinrider'||k=='jinchief'||k=='xiarider')?this.sc.add.image(x,y,'l_horse0').setOrigin(.5,1).setScale(1.15).setTint(o.mount?0xb07848:k=='xiarider'?0xe8d8b8:0x8a909c):null;const bar=this.sc.add.rectangle(x,y-41,18,3,o.side?0x4f9a52:0xc2412d).setOrigin(.5).setDepth(9e5);
+  const vm=o.side==1&&o.pool?(o.pool.startsWith('ban:')?VET.mult((ARM.list().find(b=>b.id==o.pool.slice(4))||{}).xp):VET.POOLS.includes(o.pool)?VET.vm(o.pool):1):1;o.hp=Math.round(o.hp*vm);o.dmg=o.dmg*vm;
   this.units.push({k,x,y,img,mount,bar,bow:o.bow,charge:mount?1:0,hp:o.hp,max:o.hp,dmg:o.dmg,spd:o.spd,side:o.side||0,cd:Math.random()*.6,carry:0,state:'in',per:o.per,pool:o.pool,tx:x,ty:y})}
  shoot(u,f){const sc=this.sc;const sx=u.x,sy=u.y-26,tx=f.x,ty=f.y-20;SFX.bow&&SFX.bow();const ar=sc.add.rectangle(sx,sy,8,1,0xe8e0c8).setDepth(9e5).setRotation(Math.atan2(ty-sy,tx-sx));
   sc.tweens.add({targets:ar,x:tx,y:ty,duration:Math.max(150,Math.hypot(tx-sx,ty-sy)*2.4),onComplete:()=>{ar.destroy();if(f.hp>0&&Math.hypot(f.x-tx,f.y-20-ty)<30)this.hit(f,u.dmg*.6,u)}})}
@@ -42,7 +64,7 @@ export class Raid{
  nearest(u,list){let b=null,bd=1e9;for(const v of list){const d=Math.hypot(v.x-u.x,v.y-u.y);if(d<bd){bd=d;b=v}}return[b,bd]}
  hit(v,dmg,from){if(v.hp>dmg*1.5&&!from.hero&&Math.random()<(v.side==1?.2:.12)&&FX.posedKind(v.k)){FX.block(this.sc,v,from);SFX.clash();return}v.hp-=dmg;SFX.clash();v.img.setTintFill(0xffffff);this.sc.time.delayedCall(45,()=>{if(v.img&&v.img.active){v.img.setTint(0xff8a7a);this.sc.time.delayedCall(110,()=>v.img&&v.img.active&&v.img.clearTint())}});FX.recoil(this.sc,v,from);if(from.hero||v.hp<=0)this.num(v,dmg);const s=this.sc.add.image((v.x+from.x)/2,v.y-18,'fx_slash').setDepth(9e5).setFlipX(from.x>v.x);this.sc.tweens.add({targets:s,alpha:0,duration:220,onComplete:()=>s.destroy()});
   if(v.hp<=0){v.bar.destroy();const hadMount=!!v.mount;if(v.mount){const m=v.mount;this.sc.tweens.add({targets:m,alpha:0,x:m.x+(Math.random()<.5?-40:40),duration:900,onComplete:()=>m.destroy()});v.mount=null}v.dying=1;const dir=v.x<from.x?-1:1;this.sc.tweens.add({targets:v.img,x:v.img.x+dir*8,y:v.y-6,angle:dir*20,duration:160,ease:'Quad.easeOut',onComplete:()=>{this.sc.tweens.add({targets:v.img,y:v.y+2,angle:dir*90,duration:240,ease:'Quad.easeIn',onComplete:()=>{FX.dust(this.sc,v.img.x,v.y+2,6);this.sc.tweens.add({targets:v.img,alpha:0,duration:700,delay:900,onComplete:()=>v.img.destroy()})}})}});
-   if(v.side==0){this.kills++;if(v.carry)for(const g in v.loot||{})this.stolen[g]=(this.stolen[g]||0)-v.loot[g]}else{this.lost++;if(v.pool)S.party[v.pool]=Math.max(0,S.party[v.pool]-v.per);if(hadMount&&!v.pool)takeGood('horse',1)}}}
+   if(v.side==0){this.kills++;if(v.carry)for(const g in v.loot||{})this.stolen[g]=(this.stolen[g]||0)-v.loot[g]}else{this.lost++;if(v.pool)this.lose(v.pool,v.per);if(hadMount&&!v.pool)takeGood('horse',1)}}}
  target(u){// bandits go for the richest building: stores first, then houses
   const st=blds().filter(b=>done(b)&&(b.k=='yard'||b.k=='warehouse'||b.k=='yamen'||b.k=='market'||b.k=='house'));if(!st.length)return null;let best=null,bd=1e9;for(const b of st){const cx=(b.x+b.w/2)*T,cy=(b.y+b.h)*T+6;const w=b.k=='house'?1.6:1;const d=Math.hypot(cx-u.x,cy-u.y)*w;if(d<bd){bd=d;best={b,x:cx,y:cy}}}return best}
  update(dt,time,hero){if(this.over)return;this.t+=dt;const live=this.units.filter(u=>u.hp>0);
@@ -80,8 +102,8 @@ export class Raid{
  end(){if(this.over)return;this.over=true;for(const u of this.units){if(u.mount&&u.mount.active&&u.hp>0){this.sc.tweens.add({targets:u.mount,alpha:0,duration:600,onComplete:()=>u.mount.destroy()})}if(u.img&&u.img.active&&u.hp>0){this.sc.tweens.add({targets:u.img,alpha:0,duration:600,onComplete:()=>u.img.destroy()})}if(u.bar&&u.bar.active)u.bar.destroy()}
   const lostG=Object.entries(this.stolen).filter(([,n])=>n>0);let restored=0;for(const[g,n]of Object.entries(this.stolen))if(n<0)restored-=n;
   const won=this.kills>=this.units.filter(u=>u.side==0).length*(this.jin?.6:.5);const bounty=this.kills*Math.round(4+this.en.str/10);S.coin+=bounty;
-  if(won){S.wins++;S.rep.outlaw=Math.max(0,S.rep.outlaw-4);S.rep.people=Math.min(100,S.rep.people+3);S.happy=Math.min(100,S.happy+3)}else{S.happy=Math.max(0,S.happy-6);S.rep.outlaw=Math.min(100,S.rep.outlaw+3)}
+  if(won){S.wins++;{const ps=new Set(this.units.filter(u=>u.side==1&&u.pool).map(u=>u.pool));VET.partyWin(this.jin?2:1,VET.POOLS.filter(k=>ps.has(k)));for(const k of ps)if(k.startsWith('ban:')){const a=ARM.list().find(b=>b.id==k.slice(4));if(a)VET.bannerWin(a,this.jin?2:1)}}S.rep.outlaw=Math.max(0,S.rep.outlaw-4);S.rep.people=Math.min(100,S.rep.people+3);S.happy=Math.min(100,S.happy+3)}else{S.happy=Math.max(0,S.happy-6);S.rep.outlaw=Math.min(100,S.rep.outlaw+3)}
   if(this.heroHits)grow('valor',Math.min(20,4+this.heroHits));
-  const who=this.jin?'Jin soldiers':'bandits';const msg=`${this.jin?(won?'The Jin assault is thrown back':'The Jin break into the town'):won?'The bandits are driven off':'The bandits got away with plunder'}. ${this.kills} ${who} fell, ${this.lost} of your men lost${this.dead.length?', '+this.dead.length+' villagers killed':''}. `+(lostG.length?'Stolen: '+lostG.map(([g,n])=>n+' '+g).join(', ')+'.':'Nothing was stolen.')+(bounty?' Bounty on the dead: '+bounty+' cash.':'');
+  const who=this.jin?'Jin soldiers':'bandits';const msg=`${this.jin?(won?'The Jin assault is thrown back':'The Jin break into the town'):won?'The bandits are driven off':'The bandits got away with plunder'}. ${this.kills} ${who} fell, ${this.lost} of your men lost${this.dead.length?', '+this.dead.length+' villagers killed':''}. `+(lostG.length?'Stolen: '+lostG.map(([g,n])=>n+' '+g).join(', ')+'.':'Nothing was stolen.')+(bounty?' Bounty on the dead: '+bounty+' cash.':'')+(this.fallen&&this.fallen.length?' Your school mourns '+this.fallen.join(', ')+'.':'');
   log(msg);bus.emit('toast',won?(this.jin?'The Jin are thrown back!':'Raid repelled!'):(this.jin?'The Jin break through!':'The raiders escaped.'));if(this.jin)bus.emit('jinOver',won);this.sc.life&&this.sc.life.allClear();this.heroHP=100;if(this.hbar){this.hbar.destroy();this.hbg.destroy()}this.done=1;bus.emit('raidOver',{won,msg})}
  destroy(){if(this.hbar&&this.hbar.active){this.hbar.destroy();this.hbg.destroy()}for(const u of this.units){if(u.mount&&u.mount.active)u.mount.destroy();if(u.img&&u.img.active)u.img.destroy();if(u.bar&&u.bar.active)u.bar.destroy()}}}
