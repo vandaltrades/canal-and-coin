@@ -1,4 +1,4 @@
-// v1.30 (Alvin): Jin armies mass and march on Kaifeng and other towns with the timeline; Song court armies muster and
+// v1.31 (Alvin): Jin armies mass and march on Kaifeng and other towns with the timeline; Song court armies muster and
 // fight them on the map; your banners join in; retaken Song cities go back to the court or stay yours.
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1440,height:900}});const errs=[];p.on('pageerror',e=>{errs.push(e.message);console.log('ERR',e.message)});

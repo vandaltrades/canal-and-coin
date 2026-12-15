@@ -477,7 +477,7 @@ export function initUI(start){
   if(e.target.closest('[data-restorebak]')){if(!restoreBackup()){ui.toast('The backup could not be read');return}resetRuntime();ui.close();start(false);ui.toast('Backup restored. The game you left is now the backup.');return}
   if(e.target.closest('[data-quit]')){save();ui.title({path:S.path,y:S.y})}});
  setInterval(()=>{if(!ui.modalOpen){top();if(ui.tab!='stores')pane();const oh=OPN.due();if(oh)ui.modal(oh)}},700)
- // v1.30: a retaken Song city: give it back to the court or keep it
+ // v1.31: a retaken Song city: give it back to the court or keep it
  $('#modal').addEventListener('click',e=>{const fx=e.target.closest('[data-fx]');if(!fx)return;const v=fx.dataset.fx;if(!v.startsWith('rt_'))return;const[k,id]=v.split(':');const t=JHU.decide(id,k=='rt_keep');ui.close();if(t)ui.modal(`<p>${esc(t)}</p><button class="btn" data-close>Good</button>`);ui.refresh()});
  $('#modal').addEventListener('click',e=>{const fx=e.target.closest('[data-fx]');if(!fx)return;const v=fx.dataset.fx;if(!v.startsWith('mo:')&&!v.startsWith('ms:'))return;const r=v.startsWith('mo:')?OPN.choose(v.slice(3)):OPN.shen(v.slice(3));if(r)ui.modal(r);else ui.close();ui.refresh()})}
 export function chooseHTML(){return`<h2>Who are you?</h2><p>It is 1120. Emperor Huizong rules from Kaifeng, and beyond the Liao frontier the Jurchen Jin are rising. You are the new prefect of Qingshui, a river town by the sea. Pick the life you begin with. Each leads up its own ladder of ranks, and any of them can end on the Dragon Throne.</p><div class="pick">${Object.entries(PATHS).map(([k,v])=>`<button class="pc" data-path="${k}"><img src="${SP['pc_'+k].toDataURL()}" alt=""><b>${v.n}</b><span>${v.p}</span><small>${v.bonus}</small></button>`).join('')}</div>`}

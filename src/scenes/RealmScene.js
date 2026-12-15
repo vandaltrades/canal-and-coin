@@ -115,7 +115,7 @@ export default class RealmScene extends Phaser.Scene{
   for(const[id,s]of this.tmSpr)if(!live.has(id)){this.killTeam(s);this.tmSpr.delete(id)}}
  killTeam(s){for(const o of[s.m,s.h,s.c,s.f,s.flag,...s.e])if(o)o.destroy()}
  teamAt(wx,wy){if(!this.tmSpr)return null;for(const[id,s]of this.tmSpr)if(s.x!=null&&Math.abs(wx-s.x)<18&&wy<s.y+4&&wy>s.y-48)return TMS.teams().find(t=>t.id==id)||null;return null}
- // v1.30: Jin hosts (black flags) and Song court armies (red flags) on the march, clickable
+ // v1.31: Jin hosts (black flags) and Song court armies (red flags) on the march, clickable
  drawHosts(time){this.hostSpr=this.hostSpr||new Map();const live=new Set();for(const h of JH.live()){live.add(h.id);let q=this.hostSpr.get(h.id);
    if(!q){q=new Squad(this,{id:h.id,n:h.n,men:{}},9e5,h.side=='jin'?{kinds:['jinrider','jinfoot','jinchief','jinfoot','jinrider','jinfoot','jinrider','jinfoot'],n:8,col:'#1d1d1d',bg:'rgba(30,26,24,.92)'}:{kinds:['soldier'],n:6,col:'#c0302a',bg:'rgba(36,70,130,.92)'});this.hostSpr.set(h.id,q)}
    let px=h.x*T+16,py=h.y*T+28;if(h.doing=='siege'){px-=60;py+=14}else if(h.side=='song'&&h.doing!='march'){px+=60;py+=14}q.place({n:h.n,men:{}},px,py,h.dx,h.dy,h.doing=='march',time,`${h.side=='jin'?'Jin ':''}${h.n.replace(' Army','')} \u00d7${h.men.toLocaleString()}${h.doing=='siege'?' (siege)':h.doing=='mass'?(h.side=='song'?' (mustering)':' (gathering)'):''}`)}

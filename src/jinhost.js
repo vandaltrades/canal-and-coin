@@ -1,4 +1,4 @@
-// jinhost.js (v1.30, Alvin: "still seeing relative peace. the jin should be massing armies to attack kaifeng and
+// jinhost.js (v1.31, Alvin: "still seeing relative peace. the jin should be massing armies to attack kaifeng and
 // other towns once the timeline is met"). The Jin armies of the Jingkang timeline are real hosts on the realm map.
 // From late 1124 they gather at Yanjing and Datong, growing month by month. In the tenth month of 1125 they march:
 // the Eastern Route under Wolibu by Daming to Kaifeng (the first siege), the Western Route under Nianhan against
@@ -31,7 +31,7 @@ var _H=null;export function HOSTS(){return _H||(_H=[
  {id:'south',side:'jin',n:'Southern Raiding Army',cmd:'Wuzhu',base:620,grow:[at(1129,4),at(1129,7)],muster:T('kaifeng'),legs:[
   {to:T('jiankang'),dep:at(1129,7),arr:at(1129,10),sg:'jiankang'},{to:T('linan'),dep:at(1129,10.5),arr:at(1129,11),sg:'linan'},
   {to:T('mingzhou'),dep:at(1129,11.3),arr:at(1129,11.8),sg:'mingzhou'},{to:[70,30],dep:at(1130,3),arr:at(1130,6),home:1}]}])}
-// v1.30 (Alvin): the Song court musters its own armies and campaigns against the Jin on the map. They are weaker man
+// v1.31 (Alvin): the Song court musters its own armies and campaigns against the Jin on the map. They are weaker man
 // for man and usually lose, but every battle bleeds the Jin, and your banners nearby join in on the Song side.
 var _G=null;export function SONG(){return _G||(_G=[
  {id:'hebei',side:'song',n:'Hebei Army',cmd:'Liang Fangping',base:300,grow:[at(1125,4),at(1125,9)],muster:T('daming'),legs:[{to:[72,24],dep:at(1125,9.5),arr:at(1125,10.3)},{to:T('daming'),dep:at(1125,11),arr:at(1125,11.4)}]},
@@ -97,7 +97,7 @@ function clash(g,h){const bans=ARM.list().filter(a=>Math.hypot(a.x-g.x,a.y-g.y)<
   :`<h2>The ${g.n} is beaten</h2><p>${g.cmd}'s ${g.n} stood against the ${h.n} (${you} against ${h.str}) and was beaten${st(g.id).broken?' and scattered':', falling back'}. The Jin lost about ${Math.round(bleed*100)}% of their strength.${withYou}</p>`;
  log(win?`The ${g.n} broke the Jin ${h.n}.`:`The ${g.n} was beaten by the Jin ${h.n}.`);ST.post(win?'A Song victory':'A Song army beaten',txt+'<button class="btn red" data-close>Continue</button>');bus.emit('realmChanged')}
 
-// v1.30 (Alvin): a Song city the Jin have taken can be retaken by your banners. Then it is yours to give back to the
+// v1.31 (Alvin): a Song city the Jin have taken can be retaken by your banners. Then it is yours to give back to the
 // court or keep under your own influence.
 export const garrison=id=>Math.round(140+Math.max(0,S.y-1125)*30+(TOWNS.find(t=>t.id==id)||{}).def*1.5);
 var unfallFn=null;export function setUnfall(f){unfallFn=f}

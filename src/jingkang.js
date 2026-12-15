@@ -13,9 +13,9 @@ export function readiness(){const d=defense(),j=jinPower();return Math.max(0,Mat
 const tw=id=>TOWNS.find(t=>t.id==id);
 export function applyFallen(){for(const id of S.fallen||[]){const t=tw(id);if(t){t.jin=1;if(id=='kaifeng'&&!t.act.includes('recapture'))t.act.push('recapture')}}if(S.linan){const t=tw('linan');t.n="Lin'an"}}
 export const fall=ids=>{S.fallen=[...new Set([...(S.fallen||[]),...ids])];applyFallen();bus.emit('realmChanged')};
-// v1.30: a city your banners retake is Song again
+// v1.31: a city your banners retake is Song again
 export function unfall(id){S.fallen=(S.fallen||[]).filter(x=>x!=id);const t=tw(id);if(t){t.jin=0;t.act=(t.act||[]).filter(a=>a!='recapture')}if(id=='kaifeng'){S.restored=1;S.jin=Math.min(S.jin,30)}bus.emit('realmChanged')}
-// v1.30: a Jin army your banners (or the Song) broke in the field cannot do its part of history
+// v1.31: a Jin army your banners (or the Song) broke in the field cannot do its part of history
 import * as JH from './jinhost.js';JH.setFall(ids=>fall(ids));JH.setUnfall(unfall);
 const SPARED={siege1:['east'],jingkang:['east','west'],gaozong:['east'],north:['west'],south:['south']};
 const big=(t,p,btns)=>bus.emit('story',`<h2>${t}</h2><p>${p}</p>`+(btns||'<button class="btn red" data-close>Continue</button>'));
