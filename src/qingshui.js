@@ -18,7 +18,7 @@ export function paint(ctx, kind, frame=0) {
       const phase=(frame+j)%4
       const w=2+((j*5+phase)%9)
       const x=16+[0,2,0,-2][phase]-Math.floor(w/2)
-      rect(['#ffe9a2dd','#ffc063bb','#ff974866'][Math.floor(j/3)],x,2+3*j,w,j%3===0?2:1)
+      rect(['#ffd08aee','#ff8a48dd','#e8583488'][Math.floor(j/3)],x,2+3*j,w,j%3===0?2:1)
     }
   } else if(kind==='stall'){
     for(const x of [5,40]){rect(ink,x,9,3,29);rect('#ad6940',x,14,1,23)}

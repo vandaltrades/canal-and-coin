@@ -79,56 +79,63 @@ function blossom(season,v){return mk(56,72,({r,p,el})=>{let s=(v*104729+season*1
 
 // ---------- boats ----------
 // side view covered sampan: banana hull with upturned ends, an arched woven canopy, a boatman in a straw hat poling from the stern
-function sampanSide(f,man=true){return mk(56,30,({r,p,el})=>{el(28,26,25,3,'rgba(10,40,40,.35)');
+function sampanSide(f,man=true,cargo=0){return mk(56,30,({r,p,el})=>{el(28,26,25,3,'rgba(10,40,40,.35)');
  for(let xx=3;xx<53;xx++){const t=(xx-28)/25,up=Math.round(t*t*t*t*5);r(xx,18-up,1,6+up-(Math.abs(t)>.9?2:0),'#5a3a24');p(xx,18-up,'#a0703e');p(xx,19-up,'#7a5030');p(xx,23,'#3e2818')}
  // canopy: two arched woven hoods
  for(const[x0,w]of[[14,14],[29,10]])for(let xx=x0;xx<x0+w;xx++){const t=(xx-x0-(w-1)/2)/((w-1)/2),top=8+Math.round(t*t*3);for(let yy=top;yy<18;yy++){let col=(xx-x0)%3==0?'#7a5a34':(yy%2?'#b8925a':'#a8824c');if(yy==top)col='#d4b070';p(xx,yy,col)}}
  r(14,10,2,8,'#3a2818');r(37,11,2,7,'#3a2818');// dark open ends
  if(man){// boatman at the stern
   r(45,9,4,8,'#3b5590');r(45,9,4,1,'#5a74b0');r(46,6,3,3,'#e8b98c');r(43,4,7,2,'#d8b870');r(45,3,3,1,'#e8cc88');r(45,17,1,1,'#3a2a20');r(48,17,1,1,'#3a2a20');
-  const px=f?50:52;for(let k=0;k<20;k++)p(px-Math.round(k*(f?.15:.35)),6+k,'#6b4430')}},1)}
+  const px=f?50:52;for(let k=0;k<20;k++)p(px-Math.round(k*(f?.15:.35)),6+k,'#6b4430')}
+ // v1.24 (Alvin's day and night pictures): a lantern at the hood and cargo at the bow (and stern when moored)
+ r(13,6,1,2,'#3a2418');r(12,8,3,4,'#c2412d');p(13,9,'#f08a5a');
+ if(cargo){U.bale(r,p,3,11,'#d8b850');U.sack(r,p,5,7);if(!man){U.crate(r,p,41,11);U.sack(r,p,43,7,'#e8e0cc')}}},1)}
 // seen end-on for boats running up and down a north-south canal
-function sampanEnd(f,man=true){return mk(26,52,({r,p,el})=>{el(13,46,11,5,'rgba(10,40,40,.35)');
+function sampanEnd(f,man=true,cargo=0){return mk(26,52,({r,p,el})=>{el(13,46,11,5,'rgba(10,40,40,.35)');
  for(let yy=4;yy<48;yy++){const t=(yy-26)/22,w=Math.round(10*Math.sqrt(Math.max(0,1-t*t*t*t)));r(13-w,yy,w*2,1,'#5a3a24');p(13-w,yy,'#a0703e');p(12+w,yy,'#3e2818')}
  for(let yy=14;yy<36;yy++){const w=7;r(13-w,yy,w*2,1,(yy%3==0)?'#7a5a34':yy%2?'#b8925a':'#a8824c');p(13-w,yy,'#d4b070');p(12+w,yy,'#7a5a34')}
  r(8,14,10,2,'#3a2818');
+ if(cargo){U.bale(r,p,8,7,'#d8b850');U.sack(r,p,8,1);if(!man){U.crate(r,p,8,38);U.sack(r,p,8,33,'#e8e0cc')}}
  if(man){r(10,38,6,6,'#3b5590');r(11,36,4,3,'#e8b98c');el(13,36,5,2,'#d8b870');p(13,35,'#e8cc88');const px=f?18:20;for(let k=0;k<12;k++)p(px+Math.round(k*(f?.1:.3)),36+k,'#6b4430')}},1)}
 export function canalTextures(add){for(let s=0;s<4;s++)for(let v=0;v<3;v++){add('pr_willow'+s+v,willow(s,v));add('pr_blossom'+s+v,blossom(s,v))}
- for(let f=0;f<2;f++){add('l_wupeng'+f,sampanSide(f));add('l_wupengv'+f,sampanEnd(f))}add('l_wupengm',sampanSide(0,false));add('l_wupengmv',sampanEnd(0,false))}
+ for(let f=0;f<2;f++){add('l_wupeng'+f,sampanSide(f));add('l_wupengv'+f,sampanEnd(f))}add('l_wupengm',sampanSide(0,false,1));add('l_wupengmv',sampanEnd(0,false,1));add('l_wupengc0',sampanSide(0,true,1));add('l_wupengc1',sampanSide(1,true,1))}
 
 // ---------- v1.06 resources (Alvin: "how about resources", cargo sprite sheet) ----------
 // Each good has a unit (a log, a hemp sack, a woven basket, a sealed jar, a crate, a silk bolt, an ingot, a dressed block)
 // and its stockpile is that unit stacked into a pile that grows in four steps as the store fills.
+// v1.24 (Alvin: closer to the kit sheet): every unit is bigger (10x7), drawn in three shades with a dark ink outline
+// added by mk(), so stockpiles read like the sacks, crates, bales and rolled silk on the reference sheet.
+const sh=(c,f)=>{const n=parseInt(c.slice(1,7),16);const k=v=>Math.max(0,Math.min(255,Math.round(v*f)));return'#'+((k(n>>16&255)<<16)|(k(n>>8&255)<<8)|k(n&255)).toString(16).padStart(6,'0')};
 const U={
- log:(r,p,x,y)=>{r(x,y,8,4,'#7a4a28');r(x,y,8,1,'#a5703f');r(x,y+3,8,1,'#5a3418');r(x-1,y,2,4,'#d8b080');p(x-1,y+1,'#b08050');p(x-1,y,'#e8c898');r(x+3,y,1,4,'#c8a860')},
- plank:(r,p,x,y)=>{r(x-1,y+1,10,2,'#c89a5a');r(x-1,y+1,10,1,'#f0c888');r(x,y+3,10,2,'#d8aa68');r(x,y+3,10,1,'#e8bc7a');p(x+9,y+4,'#8a6438')},
- block:(r,p,x,y)=>{r(x,y,8,5,'#a8a69e');r(x,y,8,1,'#d6d4cc');r(x+7,y,1,5,'#7e7c74');r(x,y+4,8,1,'#6e6c66')},
- brick:(r,p,x,y)=>{r(x,y,8,5,'#b0584a');r(x,y,8,1,'#d8806a');r(x,y+2,8,1,'#7a3428');p(x+3,y+1,'#7a3428');p(x+5,y+3,'#7a3428');r(x,y+4,8,1,'#6a2a20')},
- sack:(r,p,x,y,c)=>{r(x,y+1,8,4,c||'#c8b088');r(x+1,y,6,1,c||'#c8b088');r(x+1,y,6,1,'#e0cca4');p(x+4,y,'#8a6a40');r(x,y+4,8,1,'#8a7450');p(x+1,y+2,'#e0cca4')},
- basket:(r,p,x,y,c)=>{r(x,y+2,8,3,'#b08a50');r(x,y+2,8,1,'#d4b070');p(x+2,y+3,'#8a6a38');p(x+5,y+3,'#8a6a38');r(x+1,y,6,2,c||'#4f9a4a');p(x+2,y,'#ffffff40');p(x+3,y,c?c:'#7ab45a')},
- jar:(r,p,x,y,c)=>{r(x+1,y+1,6,4,'#7a4a2c');r(x,y+2,8,2,'#7a4a2c');r(x+2,y,4,1,c||'#c2412d');p(x+2,y+2,'#b07a50');r(x+1,y+5,6,0,'#000')},
- crate:(r,p,x,y,c)=>{r(x,y,8,5,'#a5703f');r(x,y,8,1,'#c8904f');r(x+3,y,1,5,'#7a5030');r(x,y+4,8,1,'#6a4428');if(c){p(x+1,y-1,c);p(x+5,y-1,c);p(x+6,y-1,c)}},
- bolt:(r,p,x,y,c)=>{r(x,y+1,8,3,c);r(x,y+1,8,1,'#ffffff55');p(x+7,y+2,'#00000055');p(x+3,y+2,'#e0a63a')},
- ingot:(r,p,x,y,c)=>{const l=c=='#c8961c'?'#f4d050':'#e8ecf2';r(x,y+2,8,3,c);r(x+1,y+1,6,1,l);p(x+2,y+2,'#ffffff');r(x,y+4,8,1,'#00000040')},
- ore:(r,p,x,y,c)=>{r(x,y+1,7,4,'#6e6a62');r(x+1,y,5,1,'#8e8a80');p(x+2,y+2,c);p(x+4,y+1,c);p(x+5,y+3,c);r(x,y+4,7,1,'#4e4a44')},
- bucket:(r,p,x,y)=>{r(x+1,y+1,6,4,'#8a5a32');r(x+1,y+1,6,1,'#5aa0c0');r(x+1,y+3,6,1,'#3e3e44');r(x,y,1,2,'#6b4430');r(x+7,y,1,2,'#6b4430');r(x+1,y-1,6,1,'#6b4430')},
- hide:(r,p,x,y)=>{r(x,y+1,8,4,'#b07a48');r(x-1,y+2,10,2,'#b07a48');r(x,y+1,8,1,'#d09a68');p(x+3,y+3,'#8a5a32')},
- bale:(r,p,x,y,c)=>{r(x,y+1,8,4,c||'#d8b850');r(x,y+1,8,1,'#f0d880');r(x+2,y+1,1,4,'#8a6a2a');r(x+5,y+1,1,4,'#8a6a2a')},
- rack:(r,p,x,y,c)=>{r(x,y,1,6,'#6b4430');r(x+7,y,1,6,'#6b4430');r(x,y,8,1,'#6b4430');for(let i=1;i<7;i+=2)r(x+i,y+1,1,4,c||'#8a8a90')}};
+ log:(r,p,x,y)=>{r(x+2,y+1,8,5,'#7a4a28');r(x+2,y+1,8,1,'#a5703f');r(x+2,y+5,8,1,'#5a3418');r(x+5,y+2,3,1,'#5a3418');r(x,y+1,3,5,'#d8b080');r(x+1,y,1,7,'#d8b080');p(x+1,y+3,'#a87a48');p(x,y+2,'#ecd0a0')},
+ plank:(r,p,x,y)=>{for(let k=0;k<3;k++){r(x,y+1+k*2,10,2,k%2?'#d8aa68':'#c89a5a');r(x,y+1+k*2,10,1,'#f0c888');p(x+9,y+2+k*2,'#8a6438')}},
+ block:(r,p,x,y)=>{r(x,y+1,10,6,'#a8a69e');r(x,y+1,10,1,'#d6d4cc');r(x,y+1,1,6,'#c4c2ba');r(x+9,y+1,1,6,'#7e7c74');r(x,y+6,10,1,'#6e6c66');p(x+3,y+3,'#8e8c84');p(x+6,y+4,'#8e8c84')},
+ brick:(r,p,x,y)=>{for(let k=0;k<3;k++){r(x,y+1+k*2,10,2,'#b0584a');r(x,y+1+k*2,10,1,'#d8806a')}r(x+4,y+1,1,6,'#7a3428')},
+ sack:(r,p,x,y,c)=>{c=c||'#d2b88a';const d=sh(c,.78),l=sh(c,1.12);r(x+1,y+2,8,5,c);r(x,y+3,10,3,c);r(x+3,y+1,4,1,c);r(x+4,y-1,2,2,d);p(x+3,y-1,l);p(x+6,y-1,l);r(x+1,y+2,3,2,l);r(x+7,y+3,2,3,d);r(x+1,y+6,8,1,d);p(x+5,y+4,d)},
+ basket:(r,p,x,y,c)=>{c=c||'#4f9a4a';r(x,y+3,10,4,'#b08a50');r(x,y+3,10,1,'#d4b070');for(let i=1;i<10;i+=2)p(x+i,y+5,'#8a6a38');r(x,y+6,10,1,'#7a5a30');r(x+1,y+1,8,2,c);p(x+2,y,c);p(x+5,y,c);p(x+7,y,sh(c,1.3));p(x+3,y+1,sh(c,1.3))},
+ jar:(r,p,x,y,c)=>{r(x+2,y+2,6,5,'#8a4a2e');r(x+1,y+3,8,3,'#8a4a2e');r(x+2,y+3,2,2,'#b8704a');r(x+7,y+3,1,3,'#5a2a1a');r(x+3,y,4,2,c||'#c2412d');r(x+3,y+1,4,1,sh(c||'#c2412d',.7));r(x+2,y+6,6,1,'#5a2a1a')},
+ crate:(r,p,x,y,c)=>{r(x,y+1,10,6,'#a5703f');r(x,y+1,10,1,'#c8904f');r(x,y+6,10,1,'#6a4428');r(x,y+1,1,6,'#7a5030');r(x+9,y+1,1,6,'#7a5030');for(let i=0;i<5;i++){p(x+2+i*1.5|0,y+2+i,'#7a5030');p(x+7-(i*1.5|0),y+2+i,'#7a5030')}if(c){r(x+3,y,4,1,c);p(x+4,y-1,c)}},
+ bolt:(r,p,x,y,c)=>{const d=sh(c,.7),l=sh(c,1.35);r(x+1,y+2,9,4,c);r(x+1,y+2,9,1,l);r(x+1,y+5,9,1,d);r(x,y+2,2,4,d);p(x,y+3,l);p(x+1,y+4,'#2a1a10');for(let i=3;i<10;i+=3)p(x+i,y+3,'#e0a63a')},
+ ingot:(r,p,x,y,c)=>{const l=c=='#c8961c'?'#f4d050':'#eef2f6';r(x,y+3,10,3,c);r(x+1,y+2,2,1,l);r(x+7,y+2,2,1,l);r(x+3,y+2,4,2,sh(c,.8));p(x+4,y+2,l);r(x+1,y+6,8,1,sh(c,.6))},
+ ore:(r,p,x,y,c)=>{r(x,y+2,9,5,'#6e6a62');r(x+1,y+1,6,1,'#8e8a80');r(x+1,y+2,3,2,'#8e8a80');p(x+2,y+3,c);p(x+5,y+2,c);p(x+6,y+4,c);p(x+3,y+5,c);r(x,y+6,9,1,'#4e4a44')},
+ bucket:(r,p,x,y)=>{r(x+1,y+2,8,5,'#8a5a32');r(x+1,y+2,8,1,'#5aa0c0');r(x+1,y+4,8,1,'#3e3e44');r(x+2,y+3,2,1,'#a87040');r(x,y,1,3,'#6b4430');r(x+9,y,1,3,'#6b4430');r(x+1,y-1,8,1,'#6b4430')},
+ hide:(r,p,x,y)=>{r(x+1,y+2,8,4,'#b07a48');r(x,y+3,10,2,'#b07a48');r(x+1,y+2,8,1,'#d09a68');p(x+4,y+4,'#8a5a32');p(x,y+2,'#8a5a32');p(x+9,y+5,'#8a5a32')},
+ bale:(r,p,x,y,c)=>{c=c||'#d8b850';r(x,y+1,10,6,c);r(x,y+1,10,1,sh(c,1.15));r(x,y+6,10,1,sh(c,.7));for(let i=1;i<10;i+=2)p(x+i,y+3,sh(c,.82));r(x+2,y+1,1,6,'#8a6a2a');r(x+7,y+1,1,6,'#8a6a2a')},
+ rack:(r,p,x,y,c)=>{r(x,y,1,7,'#6b4430');r(x+9,y,1,7,'#6b4430');r(x,y,10,1,'#6b4430');r(x,y+6,10,1,'#6b4430');for(let i=2;i<9;i+=2)r(x+i,y+1,1,5,c||'#8a8a90')}};
 const PU={logs:['log'],planks:['plank'],stone:['block'],tiles:['brick'],clay:['ore','#b8784a'],water:['bucket'],rice:['sack'],flour:['sack','#ece4d0'],salt:['sack','#e8e6e0'],soy:['sack','#c8a868'],wheat:['bale'],
  leaves:['basket','#4f9a4a'],mulb:['basket','#3f7a3a'],cocoon:['basket','#f4f0e4'],greens:['basket','#6ab04a'],fish:['basket','#9ab0bc'],herbs:['basket','#a8502a'],pepper:['basket','#c8302a'],lotus:['basket','#e0c0b0'],
  tea:['crate','#4f8a4a'],porcelain:['crate','#3b5590'],arom:['crate','#c2412d'],paper:['crate','#f4ecd8'],books:['crate','#3a5590'],buns:['basket','#f8f4ea'],game:['crate','#9a4030'],
  wine:['jar','#c2412d'],silk:['bolt','#b02840'],gold:['ingot','#c8961c'],silver:['ingot','#b8bcc4'],copper:['ore','#d8843a'],iron:['ore','#9aa0aa'],jade:['ore','#5fbe8a'],
  hide:['hide'],stock:['bale','#c8a050'],arms:['rack','#c8ccd4'],spears:['rack','#a8823a'],bows:['rack','#8a5a32'],armour:['crate','#7a8088']};
 const SILK=['#b02840','#2f7a52','#3b4f90','#d08a2a'];
-const LAY=[[[6,13]],[[2,13],[10,13],[6,9]],[[0,13],[8,13],[16,13],[4,9],[12,9],[8,5]],[[0,15],[8,15],[16,15],[4,11],[12,11],[0,11],[16,11],[8,7],[4,3],[12,7]]];
-function pileTex(g,tier){return mk(26,22,({r,p,el})=>{el(13,20,12,2,'rgba(0,0,0,.22)');const[u,c]=PU[g]||['crate','#e0a63a'];const L=LAY[tier];
- L.forEach(([x,y],i)=>{const col=g=='silk'?SILK[i%4]:c;U[u](r,p,x+1,y,col)})},0)}
+const LAY=[[[11,19]],[[5,19],[16,19],[11,14]],[[1,19],[11,19],[21,19],[6,14],[16,14],[11,9]],[[1,19],[11,19],[21,19],[6,14],[16,14],[1,14],[21,14],[11,9],[6,4],[16,9]]];
+function pileTex(g,tier){return mk(34,28,({r,p,el})=>{el(17,26,15,2,'rgba(0,0,0,.22)');const[u,c]=PU[g]||['crate','#e0a63a'];const L=LAY[tier];
+ L.forEach(([x,y],i)=>{const col=g=='silk'?SILK[i%4]:c;U[u](r,p,x+1,y,col)})},1)}
 export function pileKey(g,n){const t=n>=20?3:n>=8?2:n>=3?1:0;return'k_'+g+t}
 // a handcart for each kind of load, so a cart of logs looks like logs and a cart of wine like jars
 function cartOf(u,c){const cv=document.createElement('canvas');cv.width=40;cv.height=30;const x=cv.getContext('2d');const r=(a,b,w,h,col)=>{x.fillStyle=col;x.fillRect(a,b,w,h)},p=(a,b,col)=>r(a,b,1,1,col);
  r(6,26,30,3,'rgba(0,0,0,.22)');r(3,13,28,7,'#8a5a32');r(3,13,28,1,'#c8904f');r(3,19,28,1,'#5a3a22');for(let i=5;i<30;i+=6)r(i,14,1,5,'#6b4430');r(2,10,1,9,'#6b4430');r(31,10,1,9,'#6b4430');
- if(u){const pos=[[5,8],[13,8],[21,8],[9,4],[17,4]];pos.forEach(([a,b],i)=>U[u](r,p,a,b,u=='bolt'?SILK[i%4]:c));r(3,8,1,1,'#c8a860');for(let i=4;i<30;i+=2)p(i,7+((i>>1)%2),'#c8a860')}
+ if(u){const pos=[[3,7],[12,7],[21,7],[7,3],[16,3]];pos.forEach(([a,b],i)=>U[u](r,p,a,b,u=='bolt'?SILK[i%4]:c));r(3,8,1,1,'#c8a860');for(let i=4;i<30;i+=2)p(i,7+((i>>1)%2),'#c8a860')}
  r(30,16,10,2,'#6b4430');p(39,15,'#4a2f22');
  x.fillStyle='#3e261b';x.beginPath();x.arc(16,22,7,0,7);x.fill();x.fillStyle='#a5703f';x.beginPath();x.arc(16,22,5.5,0,7);x.fill();x.fillStyle='#6b4430';for(let k=0;k<4;k++){const a=k*Math.PI/4;x.fillRect(16+Math.cos(a)*4-0.5,22+Math.sin(a)*4-0.5,1,1);x.fillRect(16-Math.cos(a)*4-0.5,22-Math.sin(a)*4-0.5,1,1)}x.fillStyle='#3e261b';x.beginPath();x.arc(16,22,2,0,7);x.fill();
  return cv}

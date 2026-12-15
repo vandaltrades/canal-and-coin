@@ -45,7 +45,7 @@ export default class Life{
    const ew=isWt(at(x-1,y))&&isWt(at(x+1,y));const img=sc.add.image(x*T+16,y*T+(ew?24:30),ew?'l_wupengm':'l_wupengmv').setOrigin(.5,.8).setDepth(y*T).setFlipX(Math.random()<.5);this.moored.push(img)}}
  spawnBoat(i){const sc=this.sc;const canal=i==0||i==3;const lane=[];if(canal){for(let y=0;y<H;y++){const c=at(12,y);if(c&&c.t=='C')lane.push([12,y])}}else{for(let x=0;x<W;x++){let best=null;for(let y=18;y<H;y++){const c=at(x,y);if(c&&c.t=='R'){best=[x,y];if(Math.abs(y-25)<3)break}}if(best)lane.push(best)}}
   if(lane.length<4)return;const dir=Math.random()<.5?1:-1;const img=sc.add.image(0,0,canal?'l_wupengv0':'l_wupeng0').setOrigin(.5,.7);
-  this.boats.push({img,lane,k:dir>0?0:lane.length-1,dir,f:Math.random(),spd:.25+Math.random()*.15,canal})}
+  this.boats.push({img,lane,k:dir>0?0:lane.length-1,dir,f:Math.random(),spd:.25+Math.random()*.15,canal,cargo:i%2==1})}
  roads(){if(this.roadsAt>0&&this.t-this.roadsAt<8)return this.rd;this.roadsAt=this.t;this.rd=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(at(x,y).road)this.rd.push([x,y]);
   // the way in from the wider world: road tiles at the map edge, or else the road nearest to an edge
   this.gates=this.rd.filter(([x,y])=>x<=0||y<=0||x>=W-1||y>=H-1);if(!this.gates.length&&this.rd.length){const e=([x,y])=>Math.min(x,y,W-1-x,H-1-y);const m=Math.min(...this.rd.map(e));this.gates=this.rd.filter(r=>e(r)==m)}
@@ -122,7 +122,7 @@ export default class Life{
   // ---- boats ----
   for(const b of this.boats){b.f+=dt*b.spd;while(b.f>=1){b.f-=1;b.k+=b.dir;if(b.k<=0||b.k>=b.lane.length-1){b.dir*=-1;b.k=Math.max(0,Math.min(b.lane.length-1,b.k))}}
    const a=b.lane[b.k],n=b.lane[Math.max(0,Math.min(b.lane.length-1,b.k+b.dir))];const x=(a[0]+(n[0]-a[0])*b.f)*T+16,y=(a[1]+(n[1]-a[1])*b.f)*T+20+Math.sin(time/500+b.k)*1.2;
-   b.img.setPosition(Math.round(x),Math.round(y)).setDepth(y-10).setTexture((b.canal?'l_wupengv':'l_wupeng')+(Math.floor(time/600)%2)).setFlipX(b.canal?false:b.dir<0).setFlipY(b.canal&&b.dir<0)}
+   b.img.setPosition(Math.round(x),Math.round(y)).setDepth(y-10).setTexture((b.canal?'l_wupengv':b.cargo?'l_wupengc':'l_wupeng')+(Math.floor(time/600)%2)).setFlipX(b.canal?false:b.dir<0).setFlipY(b.canal&&b.dir<0)}
   // ---- chimney smoke ----
   this.smokeT-=dt;if(this.smokeT<=0){this.smokeT=.35;const hs=blds().filter(b=>(b.k=='house'&&b.p>0&&b.l<=2)||(b.working&&['kiln','brew','teawk','saltw'].includes(b.k)));if(hs.length){const h=rnd(hs);const x=h.x*T+(h.k=='house'?28:16),y=h.y*T-6;
    const p=sc.add.image(x,y,'l_smoke').setDepth(9e5-5).setAlpha(.7).setScale(.6);sc.tweens.add({targets:p,y:y-30,x:x+8+Math.random()*6,alpha:0,scale:1.6,duration:2600,onComplete:()=>p.destroy()})}}

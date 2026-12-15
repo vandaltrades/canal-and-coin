@@ -142,7 +142,8 @@ export const WU_LOOKS=[
  {robe:'#5a3a7a',len:'long',hat:'doumou',helmc:'gold',flapc:'#a07818',sheath:1,armor:'gold',skirt:1,mirror:'#fff0a0',pads:'#e0b040',scarf:'#5a3a7a',skin:1,legs:'#2a1a20',boots:'#1d140e',beard:'long'}];// grand marshal: gilt lamellar, gilt doumou, purple robe and scarf, long beard
 WU_LOOKS.forEach((o,i)=>{PEOPLE['hero_wu'+i]=chibi(o)});
 export const heroKey=S=>S.path=='wu'?'hero_wu'+Math.max(0,Math.min(4,S.rank||0)):'hero_'+S.path;
-PEOPLE.hero_fu=chibi({robe:'#7a5a3a',beizi:'#a8823a',len:'knee',hat:'soft',purse:1,abacus:1,belt:1,legs:'#3a2a20'});// merchant: soft-tailed cap, purse, abacus
+// v1.24 (kit sheet merchant): rich brown-red robe with gold trim and belt, black cap, goatee, purse and abacus
+PEOPLE.hero_fu=chibi({robe:'#8a4430',beizi:'#c8962c',len:'long',hat:'soft',purse:1,abacus:1,belt:1,beltc:'#e0a63a',jade:1,beard:'goatee',beardc:'#2a1a10',brow:'thick',legs:'#3a2a20'});// merchant: soft-tailed cap, purse, abacus
 PEOPLE.soldier=chibi({robe:'#a8352a',len:'knee',hat:'helm',weapon:'spear',armor:1,legs:'#4a2a20'});
 PEOPLE.soldier_nw=chibi(Object.assign({robe:'#a8352a',len:'knee',hat:'helm',weapon:'spear',armor:1,legs:'#4a2a20'},{weapon:null}));// hands free: the weapon is drawn separately while striking
 PEOPLE.escort=chibi({robe:'#c8a040',len:'short',hat:'band',weapon:'saber',skin:1,belt:1,legs:'#3a2a20'});

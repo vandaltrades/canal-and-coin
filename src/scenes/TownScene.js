@@ -135,22 +135,25 @@ export default class TownScene extends Phaser.Scene{
   if(!S.visiting&&t>(S.town.wt||0)){log('Qingshui raises a '+WALLS[t].toLowerCase()+'.');bus.emit('toast',WALLS[t]+' raised')}S.town.wt=t;
   for(const it of plan.items){const k=it.k=='gate'?'b_gate'+t:it.k=='tower'?'b_tower'+t:'b_wall'+t+it.k;const bottom=(it.y+1)*T+(it.k=='gate'||it.k=='tower'?2:0);const im=this.add.image(it.x*T+16,bottom,k).setOrigin(.5,1).setDepth(bottom-(it.k=='v'?16:0));this.wallImgs.push(im)}}
  // dusk falls: the town darkens, lanterns glow over doors, markets and the night market
- nightUpdate(dt,time){tickDay(dt*ui.speed);const n=nightF();AU.setNight(n>.5);if(n<.3&&Math.random()<dt/14)AU.SFX.bird();if(!this.nightR){this.nightR=this.add.rectangle(0,0,6000,4000,0x1a1840,0).setOrigin(0).setScrollFactor(0).setDepth(8e5);this.glowT=0;this.glows=[]}
-  this.nightR.setFillStyle(0x1a1840,n*.5).setVisible(n>.01);// v1.19: glows are cached per building and rebuilt only when the town changes (they used to be destroyed and
+ nightUpdate(dt,time){tickDay(dt*ui.speed);const n=nightF();AU.setNight(n>.5);if(n<.3&&Math.random()<dt/14)AU.SFX.bird();if(!this.nightR){this.nightR=this.add.rectangle(0,0,6000,4000,0x4a4a8c,0).setOrigin(0).setScrollFactor(0).setDepth(8e5).setBlendMode(Phaser.BlendModes.MULTIPLY);this.glowT=0;this.glows=[]}
+  this.nightR.setFillStyle(0x4a4a8c,n*.85).setVisible(n>.01);// v1.19: glows are cached per building and rebuilt only when the town changes (they used to be destroyed and
   // remade every 3 s); lit houses get warm windows; lanterns near open water throw broken reflections on it
   const sig=n>0?blds().length+':'+S.town.nid+':'+(S.visiting||''):'';if(sig!=this.glowSig){this.glowSig=sig;this.glows.forEach(g=>g.destroy());this.glows=[];const refl=[];
    if(n>0){for(const b of blds()){if(b.site)continue;const pts=[];const cx=(b.x+b.w/2)*T,by=(b.y+b.h)*T;
     if(b.k=='house'){const im=this.vis[b.id]&&this.vis[b.id].img,h=im?im.height:60,w=im?im.width:48;pts.push([cx-Math.round(w*.2),by-Math.round(h*.42),.45],[cx+Math.round(w*.2),by-Math.round(h*.42),.45])}else if(b.k=='nightmkt')for(let i=0;i<6;i++)pts.push([b.x*T+8+i*10,by-46+(i%2)*10,1]);else if(['market','teahouse','yamen','temple','exchange','escort','jiulou','restaurant','inn','den','courtesan'].includes(b.k))pts.push([cx-12,by-20,.9],[cx+12,by-20,.9]);else if(b.w>=2&&!['yard','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry','road','canal','bridge','mpath','pagoda','well','ranch','mine','quarry','clay','woodcut','warehouse'].includes(b.k))pts.push([cx,by-14,.5]);
-    for(const[x,y,s]of pts)this.glows.push(this.add.image(x,y,'fx_glow').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(s));
+    for(const[x,y,s]of pts)this.glows.push(this.add.image(x,y,'fx_glow').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(s*1.25));
     // v1.22 (Alvin's night reference): lit fronts spill a warm pool of light onto the street in front of them
-    if(pts.length){poolTex(this);const pw=Math.min(3.2,.9+b.w*.45);const g=this.add.image(cx,by+6,'fx_pool').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(pw,pw*.8);g.pool=1;this.glows.push(g)}
+    if(pts.length){poolTex(this);const pw=Math.min(4,1.2+b.w*.55);const g=this.add.image(cx,by+6,'fx_pool').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(pw,pw*.8);g.pool=1;this.glows.push(g)}
     // a reflection on the first open-water tile just below a lit front
     if(pts.length&&pts[0][2]>=.5){const tx=Math.floor(cx/T);for(let dy=0;dy<4;dy++){const ty=b.y+b.h+dy,c=at(tx,ty);if(c&&isW(c)&&!c.road&&!c.bridge){refl.push({id:b.id,x:tx*T+16,y:ty*T+16});break}if(c&&c.b)break}}}}
    // v1.22: street lantern posts light up too
-   if(n>0){poolTex(this);for(const i in this.props){const im=this.props[i];if(im.texture.key!='pr_lamp')continue;for(const dx of[-9,7])this.glows.push(this.add.image(im.x+dx,im.y-24,'fx_glow').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(.45));const g=this.add.image(im.x,im.y+4,'fx_pool').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(1.6,1.3);g.pool=1;this.glows.push(g)}}
+   if(n>0){poolTex(this);for(const i in this.props){const im=this.props[i];if(im.texture.key!='pr_lamp')continue;for(const dx of[-9,7])this.glows.push(this.add.image(im.x+dx,im.y-24,'fx_glow').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(.45));const g=this.add.image(im.x,im.y+4,'fx_pool').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(1.6,1.3);g.pool=1;this.glows.push(g)}
+    // v1.24: lanterns beside water (street posts, moored boats) throw broken streaks of light on it
+    for(const i in this.props){const im=this.props[i];if(im.texture.key!='pr_lamp')continue;const tx=Math.floor(im.x/T),ty=Math.floor((im.y-4)/T);for(const[dx,dy]of[[0,1],[1,0],[-1,0],[0,2],[1,1],[-1,1]]){const c=at(tx+dx,ty+dy);if(c&&isW(c)&&!c.road&&!c.bridge){refl.push({id:'lp'+i,x:(tx+dx)*T+16,y:(ty+dy)*T+16});break}}}
+    ((this.life&&this.life.moored)||[]).forEach((m,i)=>{const lx=m.x+(m.texture.key=='l_wupengmv'?0:(m.flipX?14:-14)),ly=m.y-(m.texture.key=='l_wupengmv'?26:12);this.glows.push(this.add.image(lx,ly,'fx_glow').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(.4));refl.push({id:'mb'+i,x:m.x,y:m.y+14})})}
    if(!this.wl){this.wl=waterLights(this,8e5+.5);this.events.once('shutdown',()=>{this.wl=null;this.glowSig=null})}this.wl.sync(refl)}
   if(this.wl)this.wl.update(dt*1000,n);
-  for(const g of this.glows)g.setAlpha(g.pool?n*.55:n*(.75+.15*Math.sin(time/300+g.x)));S.night=n>.6}
+  for(const g of this.glows)g.setAlpha(g.pool?n*.85:n*(.85+.15*Math.sin(time/300+g.x)));S.night=n>.6}
  syncAll(){for(const id in this.vis)if(!S.town.bl[id])this.killVis(id);for(const b of blds()){let v=this.vis[b.id];const big=BIG[b.k]&&!b.site;
   if(v&&v.big!==!!big){this.killVis(b.id);v=null}
   if(!v){v=this.vis[b.id]={big:!!big};const bottom=(b.y+b.h)*T;
@@ -191,6 +194,8 @@ export default class TownScene extends Phaser.Scene{
   const bx=b.x*T,by=(b.y+b.h)*T;
   if(B[b.k].out&&b.out>0)for(let i=0;i<Math.min(4,b.out);i++)icon(B[b.k].out,bx+20+(i%2)*6,by-14-Math.floor(i/2)*6);
   if(b.inv)Object.entries(b.inv).forEach(([g,n],j)=>{for(let i=0;i<Math.min(3,n);i++)icon(g,bx+1+j*12,by-13-i*4)});
+  // v1.24: the market's stock sits at the two front corners so the stalls and their keepers stay in view
+  if(st&&b.k=='market'){Object.entries(st).filter(([,n])=>n>0).sort((a,c)=>c[1]-a[1]).slice(0,2).forEach(([g,n],j)=>heap(g,Math.min(n,7),j?bx+b.w*T-8:bx+8,by+4));return}
   if(st){const sp=Math.min(16,(b.w*T-4)/4);Object.entries(st).filter(([,n])=>n>0).sort((a,c)=>c[1]-a[1]).slice(0,b.w>1?4:2).forEach(([g,n],j)=>heap(g,n,bx+8+j*sp,by-1))}}
  // ---------- walking ----------
  walkable(x,y,fx,fy){const c=at(x,y);if(!c)return false;// the wilds can be entered to hunt; only hills and rock need a cut path
