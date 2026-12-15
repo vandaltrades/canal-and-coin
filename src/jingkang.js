@@ -12,7 +12,12 @@ export const monthsLeft=()=>Math.max(0,JINGKANG-now());
 export function readiness(){const d=defense(),j=jinPower();return Math.max(0,Math.min(100,Math.round(Math.min(40,d/j*40)+wallTier()*8+Math.min(15,S.inf/12)+Math.min(15,S.coin/2500)+S.towns.length*4+(S.rival&&S.rival.allied?5:0))))}
 const tw=id=>TOWNS.find(t=>t.id==id);
 export function applyFallen(){for(const id of S.fallen||[]){const t=tw(id);if(t){t.jin=1;if(id=='kaifeng'&&!t.act.includes('recapture'))t.act.push('recapture')}}if(S.linan){const t=tw('linan');t.n="Lin'an"}}
-const fall=ids=>{S.fallen=[...new Set([...(S.fallen||[]),...ids])];applyFallen();bus.emit('realmChanged')};
+export const fall=ids=>{S.fallen=[...new Set([...(S.fallen||[]),...ids])];applyFallen();bus.emit('realmChanged')};
+// v1.30: a city your banners retake is Song again
+export function unfall(id){S.fallen=(S.fallen||[]).filter(x=>x!=id);const t=tw(id);if(t){t.jin=0;t.act=(t.act||[]).filter(a=>a!='recapture')}if(id=='kaifeng'){S.restored=1;S.jin=Math.min(S.jin,30)}bus.emit('realmChanged')}
+// v1.30: a Jin army your banners (or the Song) broke in the field cannot do its part of history
+import * as JH from './jinhost.js';JH.setFall(ids=>fall(ids));JH.setUnfall(unfall);
+const SPARED={siege1:['east'],jingkang:['east','west'],gaozong:['east'],north:['west'],south:['south']};
 const big=(t,p,btns)=>bus.emit('story',`<h2>${t}</h2><p>${p}</p>`+(btns||'<button class="btn red" data-close>Continue</button>'));
 
 export const EVENTS=[
@@ -32,6 +37,8 @@ export const EVENTS=[
  {at:at(1130,3),id:'linan',t:"Hangzhou becomes Lin'an",p:"The Jin raid ebbs back north. The court settles in Hangzhou and renames it Lin'an, the temporary safe haven.",fx:()=>{S.linan=1;applyFallen()}}];
 
 export function monthly(){S.jk=S.jk||{};for(const e of EVENTS){if(S.jk[e.id]||now()<e.at)continue;S.jk[e.id]=1;log(`${S.y}: ${e.t}.`);
+  {const need=SPARED[e.id];if(need&&need.every(id=>JH.broken(id))){const tx={siege1:'Wolibu\'s Eastern Route Army was broken in the field, so no Jin horsemen ring Kaifeng this winter. The court weeps with relief.',jingkang:'The Jin armies that should have stormed Kaifeng were broken in the field. The capital stands, the emperors stay on their thrones, and the north holds.',gaozong:'With the Eastern Route Army broken, Daming holds.',north:'With Nianhan\'s army broken, Luoyang and Chang\'an stay Song.',south:'Wuzhu\'s army was broken before it reached the Yangzi. The south is spared.'}[e.id];
+   if(e.id=='jingkang')S.restored=1;log(`${S.y}: history turns: ${e.t} does not happen.`);big('History turns',tx);return}}
   if(e.choice){choiceModal(e);return}const extra=e.fx&&e.fx();big(e.t,e.p+(extra?`</p><p class="ok">${extra}`:''));return}}
 function choiceModal(e){const r=readiness();
  if(e.id=='siege1')return big(e.t,e.p+`</p><p>Your readiness: <b>${r}</b> of 100.`,`<div class="btns"><button class="btn red" data-fx="jk_give">Give 2,000 to the ransom</button><button class="btn" data-fx="jk_keep">Keep your silver</button></div>`);

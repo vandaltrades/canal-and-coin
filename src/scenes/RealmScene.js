@@ -19,6 +19,7 @@ import * as RL from '../realmlife.js';
 import * as LD from '../leads.js';
 import {Squad} from '../bannerview.js';
 import * as AS from '../armysel.js';
+import * as JH from '../jinhost.js';
 import * as ARM from '../armies.js';
 
 export default class RealmScene extends Phaser.Scene{
@@ -38,6 +39,7 @@ export default class RealmScene extends Phaser.Scene{
   this.input.on('pointerup',p=>{const ds=this.ds;this.ds=null;if(!ds||ds.m||ui.modalOpen)return;const w=this.cameras.main.getWorldPoint(p.x,p.y);let x=Math.floor(w.x/T),y=Math.floor(w.y/T);const c=rat(x,y);if(!c)return;
    if(p.button==2){AS.clear();return}
    {const a=this.armyAt(w.x,w.y);if(a){const add=p.event&&(p.event.shiftKey||p.event.ctrlKey||p.event.metaKey);if(!add&&AS.sel().length==1&&AS.isSel(a.id)){armyModal(a.id);return}AS.pick(a.id,add);return}}
+   {const h=this.hostAt(w.x,w.y);if(h){if(AS.sel().length&&h.side=='jin'){AS.march(Math.round(h.x),Math.round(h.y));return}ui.modal(JH.html(h.id,s=>String(s)));return}}
    // v1.22: with banners selected, a click on the map is their order; a click on the hero hands control back
    if(AS.sel().length){if(x==S.hero.rx&&(y==S.hero.ry||y==S.hero.ry-1)){AS.clear();return}AS.march(x,y);this.dest.setPosition(x*T,y*T).setVisible(true);return}
    // v1.07: when more than one place shares the tile, ask which one you mean instead of guessing
@@ -49,7 +51,7 @@ export default class RealmScene extends Phaser.Scene{
     document.querySelectorAll('#modal [data-rgo]').forEach(b=>b.onclick=()=>{ui.close();go(opts[+b.dataset.rgo])});return}
    go(opts[0]||null)});
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
-  const offs=[bus.on('month',()=>{if(this.season!=seasonOf(S.m))this.redraw()}),bus.on('lairCleared',()=>this.redraw()),bus.on('realmChanged',()=>this.redraw()),bus.on('findArmy',id=>this.findArmy(id)),bus.on('leads',()=>{for(const r of TR.RUINS)if(this.over['r'+r.id])this.over['r'+r.id].setAlpha(TR.explored(r.id)?.55:1)})];this.events.once('shutdown',()=>offs.forEach(f=>f&&f()));if(ui.findArmy){const id=ui.findArmy;ui.findArmy=null;this.time.delayedCall(300,()=>{this.drawArmies(this.time.now);this.findArmy(id)})}
+  const offs=[bus.on('month',()=>{if(this.season!=seasonOf(S.m))this.redraw()}),bus.on('lairCleared',()=>this.redraw()),bus.on('realmChanged',()=>this.redraw()),bus.on('findArmy',id=>this.findArmy(id)),bus.on('findHost',id=>this.findHost(id)),bus.on('leads',()=>{for(const r of TR.RUINS)if(this.over['r'+r.id])this.over['r'+r.id].setAlpha(TR.explored(r.id)?.55:1)})];this.events.once('shutdown',()=>offs.forEach(f=>f&&f()));if(ui.findHost){const id=ui.findHost;ui.findHost=null;this.time.delayedCall(300,()=>this.findHost(id))}if(ui.findArmy){const id=ui.findArmy;ui.findArmy=null;this.time.delayedCall(300,()=>{this.drawArmies(this.time.now);this.findArmy(id)})}
   bus.emit('scene','realm')}
  isWater(c){return c&&(c.t=='R'||c.t=='C'||c.t=='L')}
  redraw(){this.season=seasonOf(S.m);const s=this.season;realmStart(this.textures);
@@ -94,17 +96,24 @@ export default class RealmScene extends Phaser.Scene{
     s.place(a,px,py,dx,dy,mv,time,`${a.n.replace(' Banner','')} \u00d7${ARM.size(a)}${a.order.k=='siege'&&!mv?' (siege)':''}`);if(ci%2==1)s.txt.y-=16}
    for(const[id,s]of this.armSpr)if(!live.has(id)){s.destroy();this.armSpr.delete(id)}}
  }
+ // v1.30: Jin hosts (black flags) and Song court armies (red flags) on the march, clickable
+ drawHosts(time){this.hostSpr=this.hostSpr||new Map();const live=new Set();for(const h of JH.live()){live.add(h.id);let q=this.hostSpr.get(h.id);
+   if(!q){q=new Squad(this,{id:h.id,n:h.n,men:{}},9e5,h.side=='jin'?{kinds:['jinrider','jinfoot','jinchief','jinfoot','jinrider','jinfoot','jinrider','jinfoot'],n:8,col:'#1d1d1d',bg:'rgba(30,26,24,.92)'}:{kinds:['soldier'],n:6,col:'#c0302a',bg:'rgba(36,70,130,.92)'});this.hostSpr.set(h.id,q)}
+   let px=h.x*T+16,py=h.y*T+28;if(h.doing=='siege'){px-=60;py+=14}else if(h.side=='song'&&h.doing!='march'){px+=60;py+=14}q.place({n:h.n,men:{}},px,py,h.dx,h.dy,h.doing=='march',time,`${h.side=='jin'?'Jin ':''}${h.n.replace(' Army','')} \u00d7${h.men.toLocaleString()}${h.doing=='siege'?' (siege)':h.doing=='mass'?(h.side=='song'?' (mustering)':' (gathering)'):''}`)}
+  for(const[id,q]of this.hostSpr)if(!live.has(id)){q.destroy();this.hostSpr.delete(id)}}
+ hostAt(wx,wy){if(!this.hostSpr)return null;for(const[id,q]of this.hostSpr)if(q.hit(wx,wy))return JH.live().find(h=>h.id==id)||null;return null}
+ findHost(id){const h=JH.live().find(x=>x.id==id);if(!h)return;const cm=this.cameras.main;cm.stopFollow();cm.pan(h.x*32+16,h.y*32,600,'Sine.easeInOut')}
  armyAt(wx,wy){if(!this.armSpr)return null;for(const[id,q]of this.armSpr)if(q.hit(wx,wy))return(S.armies||[]).find(a=>a.id==id)||null;return null}
  findArmy(id,quiet){const q=this.armSpr&&this.armSpr.get(id);const a=(S.armies||[]).find(a=>a.id==id);if(!a)return;const cm=this.cameras.main;cm.stopFollow();cm.pan(q?q.box.x+q.box.w/2:a.x*T+16,q?q.box.y+q.box.h/2:a.y*T,500,'Sine.easeInOut');if(!quiet)ui.toast(`The ${a.n}: click the flag for orders.`)}
  markLair(){if(this.dead||!this.ring)return;const g=hero.goal;let L=g&&g.want=='lair'?LAIRS.find(l=>l.x==g.x&&l.y==g.y):null;if(!L&&S.path=='wu')L=LD.nearLair();if(L&&S.lairs[L.id])L=null;this.ring.setVisible(!!L);if(L)this.ring.setPosition(L.x*T+16,L.y*T+16-8)}
- update(time,delta){if(this.dead)return;if(!ui.speed&&!ui.modalOpen){this.drawArmies(time);return}const dt=Math.min(.1,delta/1000);{const cm=this.cameras.main,v=cm.worldView,near={x:(v.x+v.width/2)/32,y:(v.y+v.height/2)/32,r:Math.hypot(v.width,v.height)/64+5};realmStep(6,near);if(realmDirty()&&(time-(this._fl||0)>150||realmNearDone(near))){this._fl=time;realmFlush(3)}}this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
+ update(time,delta){if(this.dead)return;if(!ui.speed&&!ui.modalOpen){this.drawArmies(time);this.drawHosts(time);return}const dt=Math.min(.1,delta/1000);{const cm=this.cameras.main,v=cm.worldView,near={x:(v.x+v.width/2)/32,y:(v.y+v.height/2)/32,r:Math.hypot(v.width,v.height)/64+5};realmStep(6,near);if(realmDirty()&&(time-(this._fl||0)>150||realmNearDone(near))){this._fl=time;realmFlush(3)}}this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
   const k=this.keys;if(!hero.path.length&&!ui.modalOpen){const mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(mx||my){const nx=S.hero.rx+(mx||0),ny=S.hero.ry+(mx?0:my);if(passable(nx,ny)||(rat(nx,ny)&&rat(nx,ny).lair)){hero.path=[[nx,ny]];hero.k=0;hero.nudge=1;if(hero.goal)hero.held=1;this.cameras.main.startFollow(this.heroC,true,.12,.12)}}}
   {const L=(S.leads||[]).filter(l=>l.kind!='market').concat(TR.maps().map(id=>TR.RUINS.find(r=>r.id==id)).filter(r=>r&&r.x!=null)),k=L.map(l=>l.id).join(',');if(k!==this.leadKey){this.leadKey=k;(this.leadSpr||[]).forEach(s=>s.destroy());this.leadSpr=L.map(l=>this.add.image(l.x*T+16,(l.y+1)*T-2,'q_lead0').setOrigin(.5,1).setDepth((l.y+1)*T+5))}
    const f=Math.floor(time/500)%2;for(const s of this.leadSpr)s.setTexture('q_lead'+f)}
   {this.cvSpr=this.cvSpr||new Map();const live=new Set();for(const c of (S.convoys||[])){live.add(c.id);let s=this.cvSpr.get(c.id);if(!s){s={m:this.add.image(0,0,'c_horsemerch_down0').setOrigin(.5,1),h:this.add.image(0,0,'l_horse0').setOrigin(.5,1),f:this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'9px',color:'#fff',backgroundColor:'rgba(122,40,24,.85)',padding:{x:2,y:1}}).setOrigin(.5,1).setResolution(3)};this.cvSpr.set(c.id,s)}
     const[x,y,dx,dy]=CV.where(c),px=x*T+16,py=y*T+28;if(c.water){s.m.setVisible(false);s.h.setTexture(c.boat=='junk'?'sp_junk':'sp_boat').setScale(c.boat=='junk'?1:1.6).setFlipX(dx<0).setPosition(px,py+Math.sin(time/300+c.id)*1.5).setDepth(py);s.f.setText(c.lbl||(c.st=='out'?'to '+TOWNS.find(t=>t.id==c.to).n:'home')).setPosition(px,py-(c.boat=='junk'?38:26)).setDepth(9e5);continue}const fr=face('horsemerch',dx||1,dy,true,time);s.m.setTexture(fr.k).setFlipX(fr.flip).setPosition(px+(dx<0?6:-6),py).setDepth(py+1);s.h.setTexture('l_horse'+(Math.floor(time/250)%2)).setFlipX(dx<0).setPosition(px+(dx<0?-8:8),py).setDepth(py);s.f.setText(c.lbl||(c.st=='out'?'to '+TOWNS.find(t=>t.id==c.to).n:'home')).setPosition(px,py-40).setDepth(9e5)}
    for(const[id,s]of this.cvSpr)if(!live.has(id)){s.m.destroy();s.h.destroy();s.f.destroy();this.cvSpr.delete(id)}}
-  this.drawArmies(time);
+  this.drawArmies(time);this.drawHosts(time);
   {// traffic between towns
    const[hx2,hy2]=heroPos();if(ui.speed&&!ui.modalOpen)TF.update(dt*Math.min(2,ui.speed),hx2,hy2);this.tfSpr=this.tfSpr||new Map();const seen=new Set();
    for(const m of TF.movers){seen.add(m.id);let g=this.tfSpr.get(m.id);const K=TF.KIND[m.k];
