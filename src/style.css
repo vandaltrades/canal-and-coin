@@ -324,3 +324,18 @@ body.nopanel #subt,body.nopanel #pane{display:none!important}
 #armsel .do button,#armsel .mini{font:inherit;font-size:12px;background:#8a2a1a;color:#fff4d8;border:2px solid #5c2d12;border-radius:4px;padding:2px 8px;cursor:pointer}
 #armsel .do button.x{background:#e8d6b4;color:#5c2d12}
 @media(max-width:1100px){#armsel{max-width:calc(100vw - 40px)}}
+/* v1.27 economy panel and trade teams */
+#modal .card.econ{max-width:900px;width:min(900px,calc(100vw - 30px))}
+.ec-sum{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:6px 0 8px}
+.ec-t{background:#fff8e8;border:2px solid #d8b888;border-radius:6px;padding:4px 6px;display:flex;flex-direction:column}
+.ec-t small{font-size:11px;opacity:.75}.ec-t b{font-size:16px}.ec-t b small{font-size:11px;opacity:.8}
+.ec-tabs{display:flex;gap:4px;border-bottom:2px solid var(--fr0,#5c2d12);margin-bottom:6px}
+.ec-tabs button{font:inherit;font-weight:800;font-size:13px;padding:5px 12px;border:2px solid #8a5a2a;border-bottom:0;border-radius:6px 6px 0 0;background:#efe0c0;color:#4a2510;cursor:pointer}
+.ec-tabs button.on{background:#8a2a1a;color:#fff4d8}
+.ec-scroll{overflow-x:auto;max-width:100%}
+.ec-tab{font-size:12.5px}.ec-tab td small{opacity:.75}
+.ec-grid td,.ec-grid th{white-space:nowrap;padding:3px 6px}
+.ec-no{color:#a09080}
+.ec-team{padding:6px 8px}.ec-team .row{display:flex;justify-content:space-between;gap:8px;margin:2px 0}
+.ec-team select{font-size:12px}
+@media(max-width:900px){.ec-sum{grid-template-columns:repeat(3,1fr)}}
