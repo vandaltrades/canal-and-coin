@@ -1,3 +1,4 @@
+import {portrait as careerPortrait} from './q2/wardrobe.js';
 import * as TH from './teahouse.js';
 import * as HO from './hosting.js';
 import * as RS from './restaurant.js';
@@ -198,7 +199,9 @@ export function objectives(){const L=[];const add=(k,h)=>{if(h)L.push([k,h])};
 const titleOf=h=>{const m=/<b>([^<]*)<\/b>/.exec(h);return m?m[1]:''};
 let oppLast='';function opp(){const el=$('#opp');if(!el||!S.town)return;let h='';
  if(!ui.oppOff){const L=objectives();if(L.length){const i=Math.max(0,L.findIndex(([k])=>k==S.track));const pri=L.splice(i,1)[0];
-  h=`<div class="obj-k">Objective</div>`+pri[1];
+  // v1.33 (art brief): the objective opens folded to one line (its title and next step) until clicked
+  if(!ui.objOpen){const nx=(/&#9675;\s*([^<]*)/.exec(pri[1])||/○\s*([^<]*)/.exec(pri[1])||[])[1];h=`<button class="obj-fold" data-obj="open" title="Show the objective"><span class="obj-k">Objective &#9656;</span> <b>${esc(titleOf(pri[1]))}</b>${nx?`<span class="obj-nx">Next: ${esc(nx.trim())}</span>`:''}</button>`;L.length=0}
+  else h=`<button class="obj-k obj-up" data-obj="close" title="Fold the objective">Objective &#9662;</button>`+pri[1];
   if(L.length){h+=`<button class="obj-more" data-obj="more">${ui.objMore?'&#9662;':'&#9656;'} ${L.length} more goal${L.length>1?'s':''}: ${L.map(([,x])=>esc(titleOf(x).replace(/^(Your )?career: /i,'Career: '))).join(' · ')}</button>`;
    if(ui.objMore)h+=L.map(([k,x])=>`<div class="obj-sec"><button class="mini obj-tr" data-obj="track" data-k="${k}" title="Make this the tracked objective">Track</button>${x}</div>`).join('')}}}
  if(h==oppLast)return;oppLast=h;el.innerHTML=h?h+'<button class="x" data-opp="off" title="Hide">&times;</button>':'';el.style.display=h?'block':'none'}
@@ -212,7 +215,7 @@ function rivalP(){const r=RV.rival();let o=`<h3>Rival house: the ${r.n} clan of 
  if(!r.allied){o+=Object.entries(RV.MOVES).map(([k,m])=>`<div class="row"><span>${esc(m.n)}<br><small>${esc(m.d)}</small></span><span><button class="mini" data-act="rival" data-m="${k}" ${m.ok()?'':'disabled'}>Do it</button></span></div>`).join('');
   o+='<p class="hint">For a marriage alliance you need:</p>'+RV.MARRY.map(([n,d,f])=>`<div class="goal ${f()?'done':''}">${f()?'&#10003;':'&#9675;'} ${esc(d)}</div>`).join('')}
  if(r.log.length)o+='<p class="hint">'+r.log.map(esc).join('<br>')+'</p>';return o}
-function heroP(){const h=hstat(),f=fame(),pa=PATHS[S.path];let o=`<h2>${esc(pa.ranks[S.rank][0])}</h2><p class="tk-meta">${esc(title())}. Renown ${f}.</p>`+HE.html(esc)+CR.invHTML(esc);
+function heroP(){const h=hstat(),f=fame(),pa=PATHS[S.path];let o=careerPortrait(S)+`<h2>${esc(pa.ranks[S.rank][0])}</h2><p class="tk-meta">${esc(title())}. Renown ${f}.</p>`+HE.html(esc)+CR.invHTML(esc);
  o+='<h3>Virtues</h3>'+Object.entries(STATS).map(([k,st])=>{const x=h[k]||0,L=lvl(x),nx=10*(L+1)*(L+1),pv=10*L*L;return`<div class="virt"><b>${st.cn}</b> ${st.n} <span class="lvl">Lv ${L}</span>${bar(Math.round((x-pv)/(nx-pv)*100),'#c2412d')}<small>${st.d}</small></div>`}).join('');
  const q=active();o+='<h3>Errands and tasks</h3>'+(q.length?q.map(x=>`<div class="goal ${ready(x)?'done':''}">${ready(x)?'&#10003;':'&#9675;'} ${esc(x.ask)} <small>for ${esc(x.gname)}${ready(x)&&x.kind!='supply'&&x.kind!='bandit'&&x.kind!='parcel'?', go back to them':''}</small></div>`).join(''):'<p class="hint">Villagers with a red ! above their heads need help. Notice boards in other towns post tasks too.</p>');
  o+=FAM.summary(esc)+HH.houseHTML(esc,bar);o+=rivalP();if((S.relics||[]).length)o+='<h3>Relics</h3>'+S.relics.map(k=>`<p><b>${esc(TR.RELICS[k].n)}</b><br><small>${esc(TR.RELICS[k].d)}</small></p>`).join('');
@@ -356,7 +359,7 @@ export function initUI(start){
  $('aside').addEventListener('click',e=>{const b=e.target.closest('[data-g],[data-t],#railBtn');if(!b||!b.closest('.tabs,#subt'))return;if(b.id=='railBtn'){window.togglePanel&&window.togglePanel();return}
   if(b.dataset.g){const g=b.dataset.g;ui.tab=(ui.last&&ui.last[g])||TABG[g][0][0];if(document.body.classList.contains('nopanel'))window.togglePanel&&window.togglePanel()}else ui.tab=b.dataset.t;ui.refresh()});
  $('#chips').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(!g)return;ui.tab=g.dataset.go;if(document.body.classList.contains('nopanel'))window.autoPanel&&window.autoPanel(false);ui.refresh()});
- $('#opp').addEventListener('click',e=>{const ob=e.target.closest('[data-obj]');if(ob){if(ob.dataset.obj=='more')ui.objMore=!ui.objMore;else{S.track=ob.dataset.k;ui.objMore=0}opp();return}const b=e.target.closest('[data-opp]');if(!b)return;if(b.dataset.opp=='off'){ui.oppOff=1;opp();return}routeTo(b.dataset.opp)});
+ $('#opp').addEventListener('click',e=>{const ob=e.target.closest('[data-obj]');if(ob){if(ob.dataset.obj=='open')ui.objOpen=1;else if(ob.dataset.obj=='close'){ui.objOpen=0;ui.objMore=0}else if(ob.dataset.obj=='more')ui.objMore=!ui.objMore;else{S.track=ob.dataset.k;ui.objMore=0}opp();return}const b=e.target.closest('[data-opp]');if(!b)return;if(b.dataset.opp=='off'){ui.oppOff=1;opp();return}routeTo(b.dataset.opp)});
  $('#hints').addEventListener('click',e=>{const b=e.target.closest('[data-hint]');if(!b)return;HN.act(b.dataset.hint);HN.render($('#hints'))});
  document.querySelectorAll('#spd button').forEach(b=>b.onclick=()=>{ui.speed=+b.dataset.s;ui.refresh()});
  $('#menuBtn').onclick=()=>ui.gameMenu();if($('#guideBtn'))$('#guideBtn').onclick=()=>ui.guide(null);

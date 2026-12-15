@@ -143,6 +143,23 @@ function songRoof(w,h,o){const W=w*32,H=h*32,HT=H+28,doorX=Math.floor(w/2)*32+16
 // gold-studded red double door with ring pulls, a black name board, lattice windows and two big red lanterns.
 // (The stone lions are separate props, so porters and the hero walk between them.)
 const YP={b:'#3f4852',d:'#22282e',l:'#5f6b77',h:'#7d8995'},YR='#b23a30',YRS='#86281f';
+// v1.33 (Qingshui art brief): a tiled roof read as broad curved rows. Each course of tiles sags a little toward the middle
+// and sweeps up at the corners; it has a lit upper lip and a dark shadow line under it, with tile joints every 4px.
+// Below the eave a dark band (rafters in shadow) separates the roof from the wall. hip: how far the hips cut in at the top.
+function rowRoof(d,x,y,w,h,P,o={}){const{r,p}=d;const lift=o.lift??6,hip=o.hip??Math.round(w*.18),ROW=o.row||5;
+ const sag=i=>{const t=Math.abs(i-(w-1)/2)/((w-1)/2);return Math.round(Math.pow(t,3)*lift)};
+ for(let i=0;i<w;i++){const e=i<hip?hip-i:i>=w-hip?i-(w-1-hip):0;const top=y+Math.round(e*h*.55/Math.max(1,hip)),bot=y+h-sag(i);
+  for(let yy=top;yy<bot;yy++){const k=yy-y+Math.round(sag(i)*.6*(yy-y)/h);const row=Math.floor(k/ROW),f=k-row*ROW;let c=f==0?P.h:f==1?P.l:f==ROW-1?P.d:P.b;
+   if(f>1&&f<ROW-1&&(i+row*2)%4==0)c=mix(c,P.d,.45);if(e)c=mix(c,P.d,.18+.3*Math.min(1,e/hip));if(yy==top)c=P.d;p(x+i,yy,c)}
+  // round tile ends along the eave, then the dark under-eave band
+  p(x+i,bot,i%4==0?P.h:P.l);p(x+i,bot+1,i%4==0?P.l:P.d);r(x+i,bot+2,1,3,i%3==0?'#2a1712':'#1c1410');p(x+i,bot+5,'rgba(0,0,0,.35)');p(x+i,bot+6,'rgba(0,0,0,.15)')}
+ // hip ridges from the main ridge down to the swept corners
+ for(const sd of[0,1])for(let k=0;k<hip;k++){const xx=sd?x+w-hip+k:x+hip-k-1,yy=y+Math.round(k*h*.55/Math.max(1,hip));r(xx,yy-1,1,3,'#20262c');p(xx,yy-2,P.h)}
+ // main ridge with upturned ends
+ const r0=x+hip-1,r1=x+w-hip+1;r(r0,y-4,r1-r0,5,'#20262c');r(r0+1,y-4,r1-r0-2,1,P.h);r(r0,y,r1-r0,1,'#14181c');
+ for(const[sx,dr]of[[r0,-1],[r1-1,1]]){r(sx-1,y-8,3,5,'#20262c');p(sx+dr,y-9,'#20262c');p(sx+dr*2,y-10,'#20262c');p(sx+dr*2,y-9,'#20262c');p(sx,y-7,P.h)}
+ // corners: the eave tips curl up
+ for(const[cx,dr]of[[x,-1],[x+w-1,1]]){const by=y+h-sag(0);p(cx+dr,by-1,P.d);p(cx+dr,by-2,P.l);p(cx+2*dr,by-3,P.d);p(cx+2*dr,by-4,P.h)}}
 function yamenRoof(w,h){const W=w*32,H=h*32,HT=H+28,CW=W+8,dx=Math.floor(w/2)*32+20;
  return mk(CW,HT,d=>{const{r,p,ci}=d;shadow(d,CW/2,HT-1,W/2+2,2);const pb=HT-12;
   // side wings
@@ -150,7 +167,7 @@ function yamenRoof(w,h){const W=w*32,H=h*32,HT=H+28,CW=W+8,dx=Math.floor(w/2)*32
   for(const[x,ww]of[[4,dx-half-6],[dx+half+2,CW-4-(dx+half+2)]]){if(ww<14)continue;
    wall(d,x,wfy,ww,pb-wfy,{frame:false,c:YR,s:YRS});r(x,wfy,ww,3,C.redD);col(d,x+1,wfy+3,pb-wfy-3);col(d,x+ww-3,wfy+3,pb-wfy-3);
    const wx=x+Math.round(ww/2)-7;r(wx-1,wfy+9,16,14,C.woodD);zwin(d,wx,wfy+10,14,12);for(let i=wx+1;i<wx+13;i+=4)r(i,wfy+15,2,1,C.woodL);
-   roof(d,x-3,wy,ww+6,wfy-wy+5,{type:'gable',P:YP,lift:3})}
+   rowRoof(d,x-3,wy,ww+6,wfy-wy+3,YP,{lift:3,hip:6,row:4})}
   // main hall
   const cx0=dx-half,cw=half*2,fy=HT-64;
   wall(d,cx0,fy,cw,pb-fy,{frame:false,c:YR,s:YRS});dougong(d,cx0,fy,cw);
@@ -164,10 +181,11 @@ function yamenRoof(w,h){const W=w*32,H=h*32,HT=H+28,CW=W+8,dx=Math.floor(w/2)*32
   // two big red lanterns under the eaves
   for(const lx of[dx-31,dx+26]){r(lx+3,fy+4,1,4,C.woodD);r(lx+1,fy+8,5,1,C.gold);r(lx,fy+9,7,9,'#d8352a');r(lx-1,fy+10,9,7,'#d8352a');r(lx+1,fy+10,2,6,'#f08a5a');p(lx+2,fy+11,'#ffd08a');r(lx+6,fy+10,2,7,'#a82a20');r(lx+1,fy+18,5,1,C.gold);r(lx+3,fy+19,1,3,'#c8402a')}
   // one broad hip-and-gable roof over the main hall, low and wide as in the picture
-  roof(d,cx0-12,fy-40,cw+24,44,{type:'xieshan',P:YP,lift:6});
+  rowRoof(d,cx0-14,fy-38,cw+28,40,YP,{lift:7,hip:Math.round((cw+28)*.2)});
   // dressed-stone platform and steps
   r(2,pb,CW-4,12,C.stone);r(2,pb,CW-4,1,C.stoneL);r(2,HT-2,CW-4,2,C.stoneD);for(let y=pb+4;y<HT-2;y+=4){r(2,y,CW-4,1,C.stoneD);for(let x=4+((y>>2)%2)*6;x<CW-4;x+=12)r(x,y-3,1,3,C.stoneD)}
-  for(let i=0;i<4;i++){const sw=30+i*4;r(dx-sw/2,pb+i*3,sw,3,i%2?C.stone:C.stoneL);r(dx-sw/2,pb+i*3,sw,1,'#ddd8cc');r(dx-sw/2,pb+i*3+2,sw,1,C.stoneD)}
+  // v1.33: a broad, light flight of steps widening toward the street, with cheek walls
+  for(let i=0;i<4;i++){const sw=38+i*6;r(dx-sw/2,pb+i*3,sw,3,i%2?'#d6d0c2':'#e6e0d2');r(dx-sw/2,pb+i*3,sw,1,'#f4efe4');r(dx-sw/2,pb+i*3+2,sw,1,'#b4ae9f')}for(const sd of[-1,1]){const x=dx+sd*(29)-(sd<0?3:0);r(x,pb-1,3,13,'#c8c2b4');r(x,pb-1,3,1,'#ece6da');r(x+(sd<0?0:2),pb,1,12,C.stoneD)}
   for(const x of[dx-22,dx+20]){r(x,pb-3,2,15,C.stoneL);r(x,pb-4,2,1,'#ddd8cc');r(x+1,pb-3,1,15,C.stoneD)}
 },1)}
 {const big=BIG.yamen;if(big){ROOFGEN.yamen=(w,h)=>yamenRoof(w,h);big.roof=yamenRoof(5,4)}}
@@ -269,17 +287,36 @@ const fence=(d,x,y,w)=>{const{r,p}=d;for(let i=x;i<x+w;i+=3){r(i,y,1,10,'#8a6a40
 const veg=(d,x,y,w)=>{const{r,p}=d;r(x,y,w,9,'#7a5a3a');for(let j=0;j<3;j++)for(let i=x+1;i<x+w-1;i+=3){p(i,y+1+j*3,'#5aa04a');p(i+1,y+j*3,'#7ac05a')}};
 const smoke=(d,x,y)=>{const{p}=d;for(let k=0;k<5;k++)p(x+(k%2),y-k*2,'rgba(220,220,220,.45)')};
 // farmhouse: thick thatch, mud-and-timber walls, a lean-to, hens, vegetables and a wattle fence
-BLD.H1=mk(104,100,d=>{const{r,p}=d;shadow(d,52,96,46,4);d.el(52,88,44,8,'rgba(150,120,80,.32)');
- fence(d,2,84,34);fence(d,70,84,32);veg(d,6,72,22);
- plinth(d,14,72,60);wall(d,16,42,56,30,{c:'#dcc69c',s:'#c4ac80',mid:1});for(const x of[16,43,70])r(x,42,2,30,C.wood);r(16,55,56,1,C.wood);
- lattice(d,21,49,12,10);lattice(d,55,49,12,10);door(d,37,52,12,20,'#7a5233');r(36,51,14,1,C.woodD);
- thatchRoof(d,8,14,72,30);for(let x=12;x<78;x+=5)p(x,43,C.thatchD);r(10,15,68,1,C.thatchL);
- // lean-to with firewood and a hanging string of chillies
- for(let i=0;i<22;i++){const yy=32+Math.round(i*.4);r(76+i,yy,1,10,i%3?C.thatch:C.thatchD)}r(76,42,22,1,C.thatchD);r(96,42,1,30,C.wood);r(77,42,1,30,C.wood);
- for(let k=0;k<5;k++){r(79,48+k*4,15,3,k%2?'#8a5a32':'#a5703f');for(let i=80;i<93;i+=3)p(i,48+k*4,'#c8a070')}for(let k=0;k<5;k++)p(84,44+k,C.red);
- r(58,2,6,14,'#7a6a5a');r(58,2,6,1,'#9a8a7a');r(58,7,6,1,'#6a5a4a');smoke(d,61,0);
- d.el(90,80,8,6,C.thatchD);d.el(90,78,7,5,C.thatch);p(87,75,C.thatchL);p(91,76,C.thatchL);// haystack
- hens(d,42,80);r(60,76,7,8,'#5a7a9a');r(59,75,9,1,'#7a9aba');crate(d,4,62);d.el(66,92,3,1,'#c9b48a')},1);
+// v1.33 (Qingshui art brief): the cottage. A deep ochre thatch laid in irregular overlapping bands, rounded at the
+// hips, with a dark under-eave band on warm ivory plaster; timber posts, lattice windows, a plank double door with two
+// amber lanterns, a stone plinth and a dark contact shadow. The kitchen garden lies on the tiles in front (facade.js).
+const TH={b:'#d6a03e',l:'#f2c865',ll:'#ffe08e',d:'#a8722a',dd:'#7a4e1c',ink:'#5a3614'},IV={w:'#f3e6c6',s:'#e0cda2',d:'#c9b383'};
+function thatchBands(d,cx,y0,y1,hwTop,hwBot,seed){const{p}=d;const g=(a,b)=>{let h=(a*374761393+b*668265263+seed*97)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296};
+ const H=y1-y0,BH=9;
+ for(let y=y0;y<=y1;y++){const t=(y-y0)/H,round=Math.sqrt(Math.max(0,1-Math.pow(1-Math.min(1,t*2.2),2))),hw=Math.round(hwTop+(hwBot-hwTop)*Math.min(1,t*1.15)*.65+(hwBot-hwTop)*.35*round);
+  for(let x=cx-hw;x<=cx+hw;x++){const xs=x-cx;const wob=Math.round(1.8*Math.sin(xs*.28+Math.floor((y-y0)/BH)*1.9)+g(x>>3,Math.floor((y-y0)/BH))*1.5);const yy=y-y0+wob;const band=Math.floor(yy/BH),f=(yy-band*BH)/BH;
+   let c=f<.18?TH.d:f<.4?TH.l:TH.b;if(f>=.5&&(x*2+band*3)%7==0)c=TH.d;else if(f>=.4&&f<.55&&(x+band)%4==0)c=TH.ll;if(f<.07)c=TH.dd;
+   // side shading: the right hip is in shade, the left catches the light
+   const e=Math.abs(xs)/hw;if(xs>0&&e>.72)c=c==TH.l?TH.b:c==TH.b?TH.d:TH.dd;else if(xs<0&&e>.8&&c==TH.b)c=TH.l;
+   if(x==cx-hw||x==cx+hw)c=TH.ink;p(x,y,c)}}
+ // ragged straw hem along the eave and the dark band it throws on the wall
+ const hw=hwBot;for(let x=cx-hw;x<=cx+hw;x++){const k=g(x,y1)*3|0;for(let i=1;i<=k;i++)p(x,y1+i,i==k?TH.dd:TH.d)}}
+BLD.H1=mk(104,100,d=>{const{r,p,el}=d;el(52,94,48,5,'rgba(0,0,0,.30)');el(52,91,42,3,'rgba(40,20,0,.28)');
+ // stone plinth and a step at the door
+ r(10,84,84,7,C.stone);r(10,84,84,1,C.stoneL);r(10,90,84,1,C.stoneD);for(let x=14;x<92;x+=9)p(x,87,C.stoneD);r(40,90,24,4,'#c8c2b4');r(40,90,24,1,'#e2ddd0');r(40,93,24,1,C.stoneD);
+ // warm ivory plaster between dark timber posts
+ r(13,52,78,33,IV.w);r(13,52,78,2,IV.d);r(85,52,6,33,IV.s);for(let i=0;i<40;i++){const x=15+((i*37)%74),y=58+((i*19)%25);p(x,y,IV.s)}
+ for(const x of[12,38,64,89])r(x,50,3,35,C.woodD),r(x,50,1,35,C.wood);r(12,50,80,3,C.woodD);r(12,50,80,1,C.wood);r(12,70,80,1,C.wood);
+ // lattice windows, a plank double door, two amber lanterns
+ for(const x of[18,70]){r(x-1,58,17,14,C.woodD);r(x,59,15,12,'#f4ead0');for(let i=x+2;i<x+15;i+=3)r(i,59,1,12,C.wood);for(let j=61;j<71;j+=3)r(x,j,15,1,C.wood);r(x-1,72,17,1,C.woodL)}
+ r(43,60,18,25,C.woodD);for(const x0 of[44,52]){r(x0,61,8,24,'#7a4a2a');r(x0,61,8,1,'#9a6a42');for(let x=x0+2;x<x0+8;x+=3)r(x,62,1,22,'#5e3820');p(x0+(x0==44?6:1),73,C.gold)}r(43,59,18,1,C.woodD);
+ for(const lx of[36,66]){r(lx+1,54,1,3,C.woodD);r(lx-1,57,5,1,C.gold);r(lx-2,58,7,7,'#d8432a');r(lx-1,58,5,7,'#f06a2e');r(lx,59,3,4,'#ffb04a');p(lx+1,60,'#ffe08a');r(lx-1,65,5,1,C.gold);p(lx+1,66,'#c8402a')}
+ // the thatch: banded, rounded at the hips, wider than the walls
+ thatchBands(d,52,10,50,30,51,7);
+ // rope-bound ridge
+ r(30,7,44,5,TH.d);r(31,7,42,1,TH.b);r(30,11,44,1,TH.dd);for(let x=33;x<72;x+=6)r(x,6,2,7,TH.ink);
+ // dark under-eave band on the wall
+ r(13,53,78,2,'rgba(60,30,10,.45)');r(13,55,78,1,'rgba(60,30,10,.2)')},1);
 // courtyard home: tiled hall, gable wing, courtyard wall with a moon gate, a tree and pots
 function courtH(m){return mk(104,108,d=>{const{r,p}=d;shadow(d,52,104,46,4);const X=m?(v,w=0)=>104-v-w:(v)=>v;
  plinth(d,X(10,62),74,62);wall(d,X(12,58),44,58,30,{mid:1});col(d,X(12,2),44,30);col(d,X(68,2),44,30);col(d,X(40,2),44,30);

@@ -1,3 +1,4 @@
+import {porterBody} from './q2/atlas.js';
 // porterart.js (v1.19, from the Qingshui animation handoff): porters pick goods up by hand, carry them against the
 // chest and set them down at the door. Everything is drawn in code at native pixels, one character scale.
 // The simulation (town.js arrive) still owns every unit of stock: this file only reads p.act / p.load / p.carry.
@@ -61,13 +62,12 @@ function drawSide(d,o,S,part){const P=(x,y,c)=>d.p(OX+x,OY+y,c),R=(x,y,w,h,c)=>d
  R(hip[0]-4,hip[1]+2,9,1,rbd);// hem
  // collar crossing to the right (jiaoling) seen side-on
  P(sh[0]+2,sh[1]+1,shade(rb,.55));P(sh[0]+1,sh[1]+2,shade(rb,.55));
- // head tips forward with the bend
- const hx=sh[0]+1+Math.round(S.bend*2),hy=sh[1]-1;const x0=hx-4,y0=hy-10;
- R(hx-1,hy-1,3,2,skd);R(x0,y0,9,10,sk);R(x0+1,y0+10,7,1,skd);R(x0+8,y0+2,1,7,skd);
- R(x0,y0,9,3,hr);R(x0,y0,4,8,hr);R(x0+1,y0-1,7,1,hr);P(x0+5,y0+1,shade(hr,1.7));// hair, swept back
- R(x0+6,y0+4,1,2,'#2a1a10');P(x0+7,y0+7,'#e89a8a');P(x0+8,y0+8,skd);// eye, cheek
- if(o.hat=='bamboo'){R(x0-3,y0+1,15,2,'#d8c38a');R(x0-1,y0,11,1,'#e8d49a');R(x0+1,y0-2,7,2,'#e8d49a');R(x0+3,y0-3,3,1,'#f0e0b0');R(x0-3,y0+2,15,1,'#a89060')}
- else{R(x0+2,y0-3,3,3,hr);P(x0+3,y0-3,shade(hr,1.7));if(o.hat=='band'){R(x0,y0+2,9,1,'#c2412d');R(x0-2,y0+2,2,1,'#c2412d');P(x0-3,y0+3,'#c2412d');P(x0-2,y0+4,'#a8352a')}}}
+ // head tips forward with the bend. v1.33 (art brief): the broad chibi head and conical bamboo hat of folk.js
+ const hx=sh[0]+1+Math.round(S.bend*2),hy=sh[1]-1;const x0=hx-6,y0=hy-13;
+ R(hx-1,hy-1,3,2,skd);R(x0+1,y0,12,13,sk);R(x0,y0+2,14,9,sk);R(x0+2,y0+13,9,1,skd);R(x0+13,y0+3,1,8,skd);
+ R(x0,y0,8,6,hr);R(x0,y0+2,4,8,hr);R(x0+1,y0-1,10,1,hr);P(x0+5,y0+1,shade(hr,1.7));// hair, swept back
+ R(x0+10,y0+6,1,3,'#2b1b14');P(x0+11,y0+6,'#ffffff');P(x0+11,y0+10,'#e89a8a');P(x0+14,y0+8,skd);// eye with a glint, cheek, nose
+ {const c='#dcc07e',cd='#a88a48',cl='#f2dc9c';for(let k=0;k<6;k++){const w=6+k*4;R(x0+7-w/2,y0-6+k,w,1,k%2?c:cl)}R(x0-7,y0,28,2,c);R(x0-7,y0+1,28,1,cd);for(let x=x0-5;x<x0+20;x+=4)P(x,y0,cd)}}
 
 // ---------- loads: each good gets a shape you can read at a glance ----------
 const SACK={rice:['#e9dcb4','#c8b488','#fff4d0'],wheat:['#d8bf86','#b09660','#f0dca8'],soy:['#cdb98a','#a8946a','#e8d8aa'],salt:['#e8e6de','#bcbab0','#ffffff'],flour:['#f0ebdc','#c8c2b0','#ffffff'],
@@ -98,7 +98,7 @@ export function ensurePorterFrame(scene,robe,f,platform){const key='pk'+robe+'_'
  const fr=scene.game.loop.frame,act0=(f.key.match(/^[a-z]+/)||[''])[0],lk=robe+'_'+act0;if(PF.frame!==fr){PF.frame=fr;PF.n=0}
  if(PF.n>=2){const old=PF.last[lk];if(old&&scene.textures.exists(old+'b'))return old}PF.n++;PF.last[lk]=key;
  const o=PORTER_LOOK[robe%PORTER_LOOK.length];const[act]=f.key.match(/^[a-z]+/);const S=act=='carry'?sample('carry',0,f.d,0):sample(act,f.t,0,platform);
- scene.textures.addCanvas(key+'b',mk(CW,CH,d=>drawSide(d,o,S,'b'),1));scene.textures.addCanvas(key+'a',mk(CW,CH,d=>drawSide(d,o,S,'a'),1));return key}
+ scene.textures.addCanvas(key+'b',porterBody(scene,S)||mk(CW,CH,d=>drawSide(d,o,S,'b'),1));scene.textures.addCanvas(key+'a',mk(CW,CH,d=>drawSide(d,o,S,'a'),1));return key}
 export function ensureCargo(scene,g,ITEM){const key='cg_'+g;if(!scene.textures.exists(key))scene.textures.addCanvas(key,cargoTex(g,ITEM&&ITEM[g]));return key}
 export function ensureHands(scene,skin){const key='ph_hands'+skin;if(!scene.textures.exists(key))scene.textures.addCanvas(key,handsTex(skin));return key}
 export const LOOK_SKIN=robe=>(PORTER_LOOK[robe%PORTER_LOOK.length].skin||0);

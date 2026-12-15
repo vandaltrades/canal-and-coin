@@ -10,13 +10,15 @@ const cash=await p.evaluate(()=>{const c=document.querySelector('#top .gc.cash')
 ok(/\d/.test(cash.t)&&cash.w>40&&cash.in,`cash chip readable at 960x600: "${cash.t}" (${Math.round(cash.w)}px)`);
 const ov=await p.evaluate(()=>{const kids=[...document.querySelectorAll('#top > *')].filter(e=>e.offsetParent);const R=kids.map(e=>e.getBoundingClientRect());let o=0;for(let i=1;i<R.length;i++)if(R[i].left<R[i-1].right-1&&R[i].top<R[i-1].bottom-1)o++;return{o,h:document.getElementById('top').offsetHeight}});
 ok(!ov.o&&ov.h<60,'header fits on one row without overlaps ('+ov.h+'px)');
+// v1.33: the panel starts folded until opened; open it first, as a player would
+await p.evaluate(()=>{if(document.body.classList.contains('nopanel'))window.togglePanel()});await p.waitForTimeout(400);
 const aw=await p.evaluate(()=>document.querySelector('aside').offsetWidth);ok(aw<=300,'side panel is narrower at 960 wide ('+aw+'px)');
 const hid=await p.evaluate(async()=>{document.getElementById('panelBtn').click();await new Promise(r=>setTimeout(r,900));const r={hidden:document.querySelector('aside').offsetWidth<70,game:game.scale.width,view:document.getElementById('view').clientWidth};document.getElementById('panelBtn').click();await new Promise(r=>setTimeout(r,900));r.back=document.querySelector('aside').offsetWidth>200;r.game2=game.scale.width;return r});
 ok(hid.hidden&&hid.game==hid.view&&hid.back&&hid.game2<hid.game,'panel button folds the panel to a slim rail (v1.20), the map fills the space, and it comes back '+JSON.stringify(hid));
 ok(await p.evaluate(()=>{const f=document.getElementById('fsBtn');return !!f&&getComputedStyle(f).display!='none'}),'full-screen button is in the header');
 // soldier: the tiger den lead
-const lead=await p.evaluate(()=>{const b=document.querySelector('#opp [data-lair]');return b&&{id:b.dataset.lair,li:b.closest('li').innerText}});ok(lead&&lead.id=='tiger1','career card lead has a Road button: '+(lead&&lead.li));
-await p.evaluate(()=>document.querySelector('#opp [data-lair]').click());await p.waitForTimeout(1500);
+const lead=await p.evaluate(()=>{const b=document.querySelector((ui.objOpen=1,ui.refresh(),'')+'#opp [data-lair]');return b&&{id:b.dataset.lair,li:b.closest('li').innerText}});ok(lead&&lead.id=='tiger1','career card lead has a Road button: '+(lead&&lead.li));
+await p.evaluate(()=>document.querySelector((ui.objOpen=1,ui.refresh(),'')+'#opp [data-lair]').click());await p.waitForTimeout(1500);
 const rt=await p.evaluate(()=>({mode:ui.mode,goal:RM.hero.goal,ring:game.scene.getScene('realm').ring.visible,label:game.scene.getScene('realm').over.lntiger1&&game.scene.getScene('realm').over.lntiger1.text}));
 ok(rt.mode=='realm'&&rt.goal&&rt.goal.want=='lair'&&rt.goal.n=='Tiger den of the Tianmu hills','clicking it leaves town and sets the road to the tiger den');
 ok(rt.ring&&rt.label=='Tiger den','tiger den is named on the realm map ("'+rt.label+'") with a ring marker');

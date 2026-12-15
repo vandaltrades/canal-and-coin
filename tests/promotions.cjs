@@ -12,7 +12,7 @@ r=await p.evaluate(()=>({rank:S.rank,modal:(document.querySelector('#modal')||{}
 console.log(r.modal.replace(/\n+/g,' | '));
 ok(r.rank==1&&/What this appointment opens/.test(r.modal)&&/Full contract/.test(r.modal),'merchant: Shopkeeper opens a full contract');ok(r.deal&&r.deal.big&&!r.deal.done,'merchant: a larger order is in hand ('+(r.deal&&r.deal.n)+' loads)');ok(/Next ambition/.test(r.modal),'merchant: next ambition shown');
 await start('wu');
-r=await p.evaluate(()=>{S.wins=1;const y=S.party.yamen||0;MT();return{rank:S.rank,y0:y,y1:S.party.yamen,modal:(document.querySelector('#modal')||{}).innerText||'',com:S.commission,card:document.querySelector('#opp').innerText}});
+r=await p.evaluate(()=>{S.wins=1;const y=S.party.yamen||0;MT();return{rank:S.rank,y0:y,y1:S.party.yamen,modal:(document.querySelector('#modal')||{}).innerText||'',com:S.commission,card:document.querySelector((ui.objOpen=1,ui.refresh(),'')+'#opp').innerText}});
 console.log(r.modal.replace(/\n+/g,' | '));
 ok(r.rank==1&&r.y1>=r.y0+10,'soldier: Commandant brings a commission of 10 men');ok(r.com&&/Your first command/.test(r.modal),'soldier: a command with a bounty');ok(/Command: clear/.test(r.card),'soldier: the command is on the career card');
 r=await p.evaluate(()=>{ui.close();const c0=S.coin;S.lairs[S.commission.lair]=1;bus.emit('lairCleared');return{paid:S.coin-c0,modal:(document.querySelector('#modal')||{}).innerText||''}});

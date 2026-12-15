@@ -9,7 +9,7 @@ await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p
 const r=await p.evaluate(()=>{const d=S.deal,tw=TOWNS.find(t=>t.id==d.to);
  // worst case: the buyer is already glutted with this good and has spent its purse
  S.tstock[tw.id]=S.tstock[tw.id]||{};S.tstock[tw.id][d.g]=999;S.tpurse=S.tpurse||{};S.tpurse[tw.id]=0;
- const out={g:d.g,to:d.to,n:d.n};out.card=document.querySelector('#opp').innerText;
+ const out={g:d.g,to:d.to,n:d.n};out.card=document.querySelector((ui.objOpen=1,ui.refresh(),'')+'#opp').innerText;
  out.e1=RM.trade(tw,d.g,false,8);out.left1=VE.left();ui.show({type:'town',tw});out.mkt=document.querySelector('#pane').innerText.includes('still owed');
  out.e2=RM.trade(tw,d.g,false,12);out.done=!!(S.deal.k);out.modal=(document.querySelector('#modal')||{}).innerText||'';out.next=S.deal;
  // the opportunity honours contracts

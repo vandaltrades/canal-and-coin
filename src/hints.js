@@ -8,7 +8,7 @@ export const seen=new Proxy({},{get:(o,k)=>((S.hints||{}).seen||{})[k],set:(o,k,
 const has=ks=>{try{return blds().some(b=>ks.includes(b.k))}catch(e){return false}};
 // w: where the tip may show: home (your own town), realm (the road), visit (another town), any
 export const TIPS={
- walk:{w:'home',t:'Welcome to Qingshui, 1120',p:'Walk with WASD or the arrow keys, or click the ground. Click a villager to talk: many have errands for you. Space pauses.'},
+ walk:{w:'home',t:'Welcome to Qingshui, 1120',c:'WASD or click to walk · click people to talk · Space pauses',p:'Walk with WASD or the arrow keys, or click the ground. Click a villager to talk: many have errands for you. Space pauses.'},
  build:{w:'home',t:'Get timber flowing',p:'Choose Woodcutter under Gather and place it with one side on a road. Woodcutters walk to the nearest tree in town and fell it.',done:()=>has(['woodcut'])},
  food:{w:'home',t:'Feed your people',p:'Under Food, place a Wheat field, or a Rice paddy touching a river. Porters carry each harvest to your stores.',done:()=>has(['paddy','wheat','soy','greens'])},
  stores:{w:'home',t:'Watch your stores',p:'Goods are coming in. The Stores page (under Settlement) shows what you hold. Builders need logs, planks and tiles before they can raise a building.',done:()=>seen.stores},
@@ -32,6 +32,8 @@ function auto(){const h=st();if(h.off||!S.town)return;const w=where();
 export function onStory(){if(st().done.walk||where()!='home')trigger('story')}
 let last='';
 export function render(el){if(!el)return;if(!S.town){hide(el);return}auto();const k=current();if(!k){hide(el);return}const T=TIPS[k];
+ // v1.33 (art brief): the first tip is one compact line so the street stays in view
+ if(T.c){const html=`<div class="hn-c"><b>${T.t}</b><span>${T.c}</span><button data-hint="next" title="Got it">OK</button><button data-hint="off" class="hn-x" title="Hide tips">&times;</button></div>`;if(html!=last){el.innerHTML=html;el.style.display='block';last=html}el.classList.add('compact');return}el.classList.remove('compact');
  const html=`<div class="hn-top"><b>${T.t}</b><small>Tip</small></div><p>${T.p}</p><div class="hn-btns"><button data-hint="next">Got it</button><button data-hint="off">Hide tips</button></div>`;
  if(html!=last){el.innerHTML=html;el.style.display='block';last=html}}
 function hide(el){if(last||el.style.display!='none'){el.innerHTML='';el.style.display='none';last=''}}

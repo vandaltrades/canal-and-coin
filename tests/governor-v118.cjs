@@ -10,13 +10,13 @@ await p.goto(U);await p.waitForTimeout(800);await p.evaluate(()=>localStorage.cl
 let r=await p.evaluate(()=>document.querySelector('[data-path="wen"]').innerText);
 ok(/Governor/.test(r)&&/judge cases/i.test(r),'title card offers the Governor path');
 await start('wen');
-r=await p.evaluate(()=>({case:!!S.case,card:document.querySelector('#opp').innerText,log:S.log.join(' | '),day:document.querySelector('#hday').innerText}));
+r=await p.evaluate(()=>({case:!!S.case,card:document.querySelector((ui.objOpen=1,ui.refresh(),'')+'#opp').innerText,log:S.log.join(' | '),day:document.querySelector('#hday').innerText}));
 ok(r.case,'a case waits on day one');
 ok(/Acting governor/.test(r.card)&&/Governor's desk/.test(r.card)&&/A case waits/.test(r.card),'career card shows the governor and the desk');
 ok(/Judge 3 cases rightly/.test(r.card)&&/public work/.test(r.card),'career card lists the governor goals');
 ok(/acting governor/.test(r.log),'intro names the acting governor');
 ok(/month/.test(r.day),'clock shows the month: '+r.day);
-r=await p.evaluate(()=>{document.querySelector('#opp [data-desk]').click();const t=document.querySelector('#pane').innerText;return t});
+r=await p.evaluate(()=>{document.querySelector((ui.objOpen=1,ui.refresh(),'')+'#opp [data-desk]').click();const t=document.querySelector('#pane').innerText;return t});
 ok(/The court/.test(r)&&/Taxes/.test(r)&&/Order public works/.test(r)&&/Sentence/.test(r),'yamen desk opens with case, taxes and public works');
 r=await p.evaluate(()=>{const C=YM.caseOf();const msg=YM.judge(C.culprit);return{msg,j:S.judged}});
 ok(r.j==1,'judging rightly counts ('+r.msg.slice(0,60)+')');

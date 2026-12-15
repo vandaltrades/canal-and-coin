@@ -1,3 +1,4 @@
+import {reskin,preloadQ2} from './q2/atlas.js';
 import * as PORTERART from './porterart.js';
 import {facadeTextures} from './facade.js';
 import {registerQingshui} from './qingshui.js';
@@ -16,6 +17,7 @@ import './weather.js';
 const fixPrices=()=>{S.price=S.price||{};for(const g in BASE0)if(!isFinite(S.price[g]))S.price[g]=BASE0[g];if(!isFinite(S.coin))S.coin=0;if(S.price.horse<80)S.price.horse=BASE0.horse};// horses got scarcer (Alvin)
 import {SP,BLD,ITEM,WALK,BIG} from './art.js';
 import {PEOPLE,PROPS,LIFE} from './chars.js';
+import './folk.js';
 import './song.js';
 import {genCity,CITY_V} from './city.js';
 import {raidTextures} from './raid.js';
@@ -50,7 +52,8 @@ import {canalTextures,resourceTextures} from './canalart.js';
 import RealmScene from './scenes/RealmScene.js';
 
 class Boot extends Phaser.Scene{constructor(){super('boot')}
- create(){const add=(k,c)=>{if(!this.textures.exists(k))this.textures.addCanvas(k,c)};
+ preload(){preloadQ2(this)}
+ create(){const add=(k,c)=>{if(!this.textures.exists(k))this.textures.addCanvas(k,reskin(this,k,c))};
   sparkle().forEach((c,i)=>add('q_spark'+i,c));leadTex(add);TR.ruinTex(add);OPM.tex(add);raidTextures(add);wildTextures(add);signTextures(add);CT.cartTex(add);FTM.tex(add);for(const k in SP)add('sp_'+k,SP[k]);for(const k in BLD)add('b_'+k,BLD[k]);for(const k in ITEM)add('i_'+k,ITEM[k]);for(const k in WALK)add('w_'+k,WALK[k]);for(const k in BIG){add('big_'+k+'_in',BIG[k].inner);add('big_'+k+'_roof',BIG[k].roof)}
   for(const n in PEOPLE)for(const f in PEOPLE[n])add('c_'+n+'_'+f,PEOPLE[n][f]);for(const k in PROPS)add('pr_'+k,PROPS[k]);for(const k in LIFE)add('l_'+k,LIFE[k]);add('water',waterTex(false));canalTextures(add);resourceTextures(add);facadeTextures(add);registerQingshui(this);
   genRealm();this.scene.launch('clock');bus.emit('booted')}}
@@ -128,8 +131,8 @@ window.ARM=ARMM;window.ENC=ENCM;ENCM.setUI(ui);
 {const pb=document.getElementById('panelBtn'),fb=document.getElementById('fsBtn');const fit1=()=>{const g=window.game,v=document.getElementById('view');if(g&&g.scale&&v&&v.clientWidth&&(g.scale.width!=v.clientWidth||g.scale.height!=v.clientHeight))g.scale.resize(v.clientWidth,v.clientHeight)};const fit=()=>{dispatchEvent(new Event('resize'));for(const t of[30,250,700])setTimeout(fit1,t)};
  const setPanel=(off,auto)=>{document.body.classList.toggle('nopanel',off);pb.classList.toggle('on',off);pb.title=off?'Show the side panel (P)':'Hide the side panel (P)';if(!auto)try{localStorage.setItem('cc-nopanel',off?'1':'')}catch(e){}fit()};
  // v1.20: the panel folds itself away on the road and opens when you pick something; P or the button sets your own default
- window.autoPanel=off=>{if(document.body.classList.contains('nopanel')!=off)setPanel(off,1)};window.panelPref=()=>{try{return localStorage.getItem('cc-nopanel')=='1'}catch(e){return false}};
- setPanel(localStorage.getItem('cc-nopanel')=='1');window.togglePanel=()=>setPanel(!document.body.classList.contains('nopanel'));pb.onclick=window.togglePanel;
+ window.autoPanel=off=>{if(document.body.classList.contains('nopanel')!=off)setPanel(off,1)};window.panelPref=()=>{try{const v=localStorage.getItem('cc-nopanel');return v===null?true:v=='1'}catch(e){return false}};// v1.33: settlement details stay folded until opened, unless the player chose otherwise
+ setPanel(window.panelPref(),1);window.togglePanel=()=>setPanel(!document.body.classList.contains('nopanel'));pb.onclick=window.togglePanel;
  const fsOk=document.fullscreenEnabled||document.webkitFullscreenEnabled;if(!fsOk)fb.style.display='none';
  window.toggleFull=()=>{const d=document,el=d.documentElement;if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else{const r=(el.requestFullscreen||el.webkitRequestFullscreen).call(el);if(r&&r.catch)r.catch(()=>ui.toast('This page is not allowed to go full screen here.'))}};fb.onclick=window.toggleFull;
  document.addEventListener('fullscreenchange',()=>{fb.classList.toggle('on',!!document.fullscreenElement);fit()});
