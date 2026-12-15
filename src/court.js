@@ -7,6 +7,7 @@ import {S,bus,log} from './state.js';
 import {GN} from './data.js';
 import {totals,takeGood,addGood} from './town.js';
 import * as ST from './story.js';
+import * as FAM from './family.js';
 
 const now=()=>S.y*12+S.m,at=(y,m)=>y*12+m;
 export const FACS=[
@@ -30,8 +31,8 @@ export const st=id=>court().f[id];
 export const rel=(a,b)=>court().rel[key(a,b)]||0;
 const relAdd=(a,b,n)=>{const c=court(),k=key(a,b);c.rel[k]=Math.max(-100,Math.min(100,(c.rel[k]||0)+n))};
 const clamp=v=>Math.max(0,Math.min(100,v));
-const inf=(id,n)=>{const s=st(id);s.inf=clamp(s.inf+n)};
-export const reg=(id,n)=>{const s=st(id);s.reg=Math.max(-100,Math.min(100,s.reg+n))};
+const inf=(id,n)=>{const s=st(id);if(!s)return;s.inf=clamp(s.inf+n)};
+export const reg=(id,n)=>{const s=st(id);if(!s)return;s.reg=Math.max(-100,Math.min(100,s.reg+n))};
 export function active(){return FACS.filter(f=>st(f.id).on)}
 function news(t){const c=court();c.log.unshift(`${S.y}.${S.m+1}: ${t}`);c.log.length=Math.min(c.log.length,14);log(t)}
 export function stance(id){const r=st(id).reg;return r>=40?'Patron':r>=15?'Friendly':r>-15?'Wary':r>-40?'Cold':'Hostile'}
@@ -66,7 +67,11 @@ export function monthly(){const c=court();
  // drift toward the starting influence so nobody wins outright without history's help
  for(const f of active()){const s=st(f.id);s.inf=clamp(s.inf+(f.inf-s.inf)*.03);if(s.reg>0)s.reg-=.5}
  patrons();
- if(now()>=c.next&&!pending()){c.next=now()+2+Math.floor(Math.random()*2);envoy()}}
+ // v1.32: an envoy left unanswered for three months is taken as a refusal, so the court never goes quiet
+ const pv=pending();if(pv&&now()-(pv.at||now())>=3){pv.done=true;pv.res='You never answered. They take your silence as a refusal.';reg(pv.f,-4);const e=ST.get(pv.sid);if(e){e.done=true;e.read=true;e.html=envHTML()}news(`${(F(pv.f)||{n:(ENVOY[pv.f]()||{}).from||'The palace'}).n} take${F(pv.f)?'':'s'} your silence as a refusal.`)}
+ // the higher your influence, the more often the court comes to you
+ if(now()>=c.next&&!pending()){c.next=now()+Math.max(1,3-tier())+Math.floor(Math.random()*2);envoy()}
+ licMonthly()}
 const nm=f=>f.n.replace(/^The /,'the ');const cap=t=>t[0].toUpperCase()+t.slice(1);
 const PLOT=(w,l)=>{const W=nm(w),L=nm(l);if(w.side!=l.side&&(w.side=='abroad'||l.side=='abroad')){const t=w.side=='abroad'?[`Envoys of ${W} humiliate ${L} at court.`,`${W} raid the border, and ${L} take the blame.`]:[`Pressed by ${W}, the court closes the border markets to ${L}.`,`${W} win the emperor's ear against ${L}.`];return cap(t[Math.floor(Math.random()*t.length)])}const t={court:[`A censor close to ${W} impeaches a client of ${L}.`,`A ministry passes from ${L} to ${W}.`,`Slanders against ${L} reach the emperor, to the profit of ${W}.`],army:[`A frontier victory is credited to ${W}, at the expense of ${L}.`],rebel:[`Rebels of ${W} burn estates belonging to ${L}.`],abroad:[`Envoys of ${W} undercut ${L} at the border markets.`]}[w.side]||[`${W} scheme against ${L}.`];return cap(t[Math.floor(Math.random()*t.length)])};
 const COOP=(a,b)=>cap(`${nm(a)} and ${nm(b)} trade favours: posts, silver and silence.`);
@@ -128,22 +133,70 @@ const ENVOY={
   ['Nothing to sell',()=>1,()=>{return'They bow and move on.'}]]})};
 export function pending(){return(court().env&&!court().env.done)?court().env:null}
 function envoy(){const A=active().filter(f=>ENVOY[f.id]);let tot=A.reduce((a,f)=>a+st(f.id).inf+5,0),r=Math.random()*tot;let pick=A[0];for(const f of A){r-=st(f.id).inf+5;if(r<=0){pick=f;break}}
- const c=court();const e=ENVOY[pick.id]();c.env={f:pick.id,t:e.t,done:false};const ent=ST.post(e.t,envHTML(),{kind:'court'});c.env.sid=ent.id;news(`${pick.n} ${/ and |scholars|eunuchs|^The Zhong/.test(pick.n)?'send':'sends'} someone to you: ${e.t.toLowerCase()}.`)}
-export function envHTML(){const c=court(),v=c.env;if(!v)return'';const f=F(v.f),e=ENVOY[v.f]();
+ const c=court();if(tier()>=2&&Math.random()<.2+tier()*.1){const k=HIGH[Math.min(tier(),4)][Math.floor(Math.random()*HIGH[Math.min(tier(),4)].length)];if(ENVOY[k]&&now()-((c.seen||{})[k]??-99)>=12){(c.seen=c.seen||{})[k]=now();pick={id:k,n:ENVOY[k]().from||'The palace'}}}const e=ENVOY[pick.id]();c.env={f:pick.id,t:e.t,done:false,at:now()};const ent=ST.post(e.t,envHTML(),{kind:'court'});c.env.sid=ent.id;news(`${pick.n} ${/ and |scholars|eunuchs|^The Zhong/.test(pick.n)?'send':'sends'} someone to you: ${e.t.toLowerCase()}.`)}
+export function envHTML(){const c=court(),v=c.env;if(!v)return'';const e=ENVOY[v.f]();const f=F(v.f)||{n:e.from||'The palace',lead:e.lead||'the inner court'};
  if(v.done)return`<h2>${e.t}</h2><p class="tk-meta">${f.n}</p><p>${v.res}</p><button class="btn red" data-close>Close</button>`;
- return`<h2>${e.t}</h2><p class="tk-meta">From ${f.n} (${f.lead}). They are ${stance(f.id).toLowerCase()} toward you.</p><p>${e.p}</p>${S.visiting?'<p class="hint">You are away from home: goods can only be handed over from your own stores.</p>':''}<div class="btns" style="flex-direction:column;align-items:stretch">`+
+ return`<h2>${e.t}</h2><p class="tk-meta">From ${f.n} (${f.lead}).${F(v.f)?` They are ${stance(f.id).toLowerCase()} toward you.`:''}</p><p>${e.p}</p>${S.visiting?'<p class="hint">You are away from home: goods can only be handed over from your own stores.</p>':''}<div class="btns" style="flex-direction:column;align-items:stretch">`+
   e.o.map((o,i)=>`<button class="btn ${i==0?'red':''}" data-fx="court${i}" ${o[1]()?'':'disabled'}>${o[0]}</button>`).join('')+'</div>'}
-export function answer(i){const c=court(),v=c.env;if(!v||v.done)return null;const e=ENVOY[v.f]();const o=e.o[i];if(!o||!o[1]())return null;v.res=o[2]();v.done=true;news(`${F(v.f).n}: ${v.res}`);
+export function answer(i){const c=court(),v=c.env;if(!v||v.done)return null;const e=ENVOY[v.f]();const o=e.o[i];if(!o||!o[1]())return null;v.res=o[2]();v.done=true;news(`${(F(v.f)||{n:e.from||'The palace'}).n}: ${v.res}`);
  const ent=ST.get(v.sid);if(ent){ent.done=true;ent.read=true;ent.html=envHTML()}return v.res}
 
 // a gift to any faction to buy regard; costs more the stronger they are
 export const giftCost=id=>Math.round(80+st(id).inf*4);
 export function gift(id){const c=giftCost(id);if(S.coin<c)return'Not enough cash.';S.coin-=c;reg(id,10);for(const f of active())if(f.id!=id&&rel(id,f.id)<=-40)reg(f.id,-3);return`${F(id).n} accept your gifts. Their rivals notice.`}
 
-export function html(esc,row,bar){const c=court();let o='<h3>Factions of the realm</h3><p class="hint">Who holds power in the Song world, and what they think of you. They scheme against rivals, help allies and send envoys your way.</p>';
+export function html(esc,row,bar){const c=court();let o=powerHTML(esc)+'<h3>Factions of the realm</h3><p class="hint">Who holds power in the Song world, and what they think of you. They scheme against rivals, help allies and send envoys your way.</p>';
  for(const side of[['court','At court in Kaifeng'],['army','The armies'],['rebel','In revolt'],['abroad','Beyond the borders']]){const L=FACS.filter(f=>f.side==side[0]&&st(f.id).on);if(!L.length)continue;o+=`<h4>${side[1]}</h4>`;
   for(const f of L){const s=st(f.id),sd=stance(f.id);const foes=active().filter(g=>g!=f&&rel(f.id,g.id)<=-40).map(nm),pals=active().filter(g=>g!=f&&rel(f.id,g.id)>=30).map(nm);
    o+=`<div class="fac"><div class="row"><span><b>${esc(f.n)}</b><br><small>${esc(f.lead)}</small></span><span class="${s.reg>=15?'ok':s.reg<=-15?'bad':''}">${sd}</span></div>`+
    `<div class="row"><span>Influence</span><span>${bar(s.inf,'#c08a3a')}</span></div><p class="hint">${esc(f.d)}${pals.length?' Allies: '+esc(pals.join(', '))+'.':''}${foes.length?' Rivals: '+esc(foes.join(', '))+'.':''}</p>`+
    `<div class="row"><span><small>Send gifts to raise their regard</small></span><span><button class="mini" data-act="cgift" data-f="${f.id}" ${S.coin<giftCost(f.id)?'disabled':''}>Gifts (${giftCost(f.id)})</button></span></div></div>`}}
  if(c.log.length)o+='<h4>Court news</h4><p class="hint">'+c.log.slice(0,8).map(esc).join('<br>')+'</p>';return o}
+
+// ---------- v1.32: your own standing at court grows with your influence ----------
+// Alvin: "more interaction with court also, as my influence grows". Influence opens five tiers. Each tier opens
+// petitions you can make yourself (paid in influence, each with its own wait), brings envoys more often, and from
+// the third tier the council, the palace and finally the emperor himself send for you.
+export const TIERS=[[0,'Outsider','The court does not know your name.'],[10,'Known at court','Clerks in the ministries know your name. You may petition.'],[30,'Well connected','Ministers receive you. Licences and the yin privilege for your sons are open.'],[60,'A power at court','The council asks your opinion. You can impeach a minister or present a daughter at the palace.'],[100,'Grandee of the realm','The emperor receives you in person.']];
+export const tier=()=>{const v=S.inf||0;let t=0;TIERS.forEach((x,i)=>{if(v>=x[0])t=i});return t};
+const cd=()=>(court().cd=court().cd||{});
+export const ACTS={
+ relief:{b:'Send the petition',t:1,n:'Petition for tax relief for your town',inf:8,wait:6,d:'Mood +8 and 300 cash of remitted levies.',do:()=>{S.happy=Math.min(100,S.happy+8);S.coin+=300;return'The prefecture remits a season of levies. The town cheers. Mood +8, 300 cash.'}},
+ audience:{t:1,n:'Call on a faction',inf:6,wait:2,pick:1,d:'Regard +12 with the faction you choose. Their rivals notice.',do:f=>{reg(f,12);for(const g of active())if(g.id!=f&&rel(f,g.id)<=-40)reg(g.id,-3);return`${F(f).lead} receives you over tea. Regard +12.`}},
+ licence:{b:'Seek the licence',t:2,n:'Seek an imperial licence for salt and tea',inf:15,wait:12,d:'A year of licensed trade: 140 cash a month.',do:()=>{court().lic={until:now()+12,pay:140};return'The Salt and Tea Bureau grants your house a licence for a year. 140 cash a month.'}},
+ title:{b:'Ask for the title',t:2,n:'Ask for an honorary title',inf:20,wait:12,d:'Renown +15, court favour +5, clan standing +6.',do:()=>{S.qfame=(S.qfame||0)+15;S.rep.court=Math.min(100,S.rep.court+5);const Fm=FAM.fam();Fm.honour=(Fm.honour||0)+6;return'You are made Gentleman for Court Service, a title for your tablet and your gate. Renown +15, clan standing +6.'}},
+ impeach:{t:3,n:'Impeach a minister',inf:30,wait:8,pick:'court',d:'Their influence -10. One time in four it rebounds on you.',do:f=>{if(Math.random()<.25){S.rep.court=Math.max(0,S.rep.court-10);reg(f,-30);return`The impeachment fails. ${F(f).n} have long memories. Court favour -10.`}inf(f,-10);reg(f,-30);for(const g of active())if(rel(f,g.id)<=-40)reg(g.id,15);S.rep.court=Math.min(100,S.rep.court+5);return`Your memorial is read aloud. A minister of ${F(f).n} is sent to a post in Lingnan. Their rivals are delighted.`}},
+ emperor:{b:'Request an audience',t:4,n:'Seek an audience with the emperor',inf:50,wait:12,d:'Ask Huizong for one boon.',do:()=>{const e=ST.post('An audience with the emperor',boonHTML(),{kind:'court'});court().boon=e.id;return'You are summoned to the Hall of Literary Virtue. Open the Chronicle to make your request.'}}};
+export function canAct(k){const A=ACTS[k];if(!A)return'';if(tier()<A.t)return`Needs ${TIERS[A.t][0]} influence (${TIERS[A.t][1].toLowerCase()})`;if((S.inf||0)<A.inf)return`Costs ${A.inf} influence`;const w=cd()[k];if(w&&now()<w)return`Again in ${w-now()} month${w-now()>1?'s':''}`;if(S.visiting&&k=='relief')return'Only from your own town';return''}
+export function act(k,f){const A=ACTS[k];const e=canAct(k);if(e)return e;if(A.pick&&!f)return'Choose a faction';S.inf-=A.inf;cd()[k]=now()+A.wait;const r=A.do(f);news(r);bus.emit('rival');return r}
+function licMonthly(){const l=court().lic;if(!l)return;if(now()>=l.until){court().lic=null;log('Your salt and tea licence has run out.');return}S.coin+=l.pay}
+const BOONS=[['Silver from the privy purse: 2,000 cash',()=>{S.coin+=2000;return'Eunuchs carry in chests of silver. 2,000 cash.'}],
+ ['A command: 60 men of the Imperial Guard',()=>{S.party.army=(S.party.army||0)+60;S.merit=(S.merit||0)+10;return'Sixty guardsmen in red coats march to your town. Merit +10.'}],
+ ['A noble title for your house',()=>{const Fm=FAM.fam();Fm.honour=(Fm.honour||0)+25;S.qfame=(S.qfame||0)+30;S.rep.court=Math.min(100,S.rep.court+10);return'Your house is ennobled. Clan standing +25, renown +30, court favour +10.'}],
+ ['The emperor\'s calligraphy for your gate',()=>{S.happy=Math.min(100,S.happy+15);S.rep.people=Math.min(100,(S.rep.people||50)+10);return'Four characters in the slender gold script hang over your gate. The whole town comes to look. Mood +15.'}]];
+function boonHTML(){return`<h2>An audience with the emperor</h2><p>Huizong looks up from a painting of cranes. "We have heard of your house. Ask."</p><div class="btns" style="flex-direction:column;align-items:stretch">`+BOONS.map((b,i)=>`<button class="btn ${i==0?'red':''}" data-fx="boon${i}">${b[0]}</button>`).join('')+'</div>'}
+export function boon(i){const c=court();if(!c.boon)return'';const b=BOONS[i];if(!b)return'';const e=ST.get(c.boon);c.boon=null;const r=b[1]();news('The emperor grants your request. '+r);if(e){e.done=true;e.read=true;e.html=`<h2>An audience with the emperor</h2><p>${r}</p><button class="btn red" data-close>Close</button>`}return r}
+// envoys that only come to people of standing
+const HIGH={2:['council'],3:['council','garden'],4:['council','garden','summon']};
+ENVOY.council=()=>({from:'The Council of State',lead:'the chief councillors',t:'The council asks your view',p:'A councillor\'s secretary sets out the question in a long letter: should the court honour the Alliance at Sea with the Jin, or keep faith with the old Liao treaty? Your answer will be read aloud.',o:[
+ ['Back the alliance with the Jin',()=>1,()=>{reg('eunuch',15);reg('cai',8);reg('yuanyou',-10);reg('zhong',-6);S.inf+=4;return'Tong Guan\'s people are delighted. The old frontier men call you reckless. Influence +4.'}],
+ ['Keep faith with the Liao treaty',()=>1,()=>{reg('yuanyou',12);reg('zhong',10);reg('eunuch',-12);S.inf+=4;return'The conservatives quote you approvingly. The eunuchs strike your name from a list. Influence +4.'}],
+ ['Urge the court to strengthen the frontier first',()=>1,()=>{reg('zhong',18);S.rep.court=Math.min(100,S.rep.court+3);return'Zhong Shidao writes to thank you. Court favour +3.'}]]});
+ENVOY.garden=()=>({from:'The palace',lead:'the emperor\'s household',t:'A party in the Genyue garden',p:'You are invited to the emperor\'s rock garden for an evening of poems, lanterns and rare stones. Guests are expected to bring a gift worthy of the eye of the Son of Heaven.',o:[
+ ['Present 3 jade',()=>have('jade',3),()=>{give('jade',3);S.rep.court=Math.min(100,S.rep.court+8);S.inf+=10;reg('flower',12);return'The emperor turns your jade in the lamplight and smiles. Influence +10, court favour +8.'}],
+ ['Present 6 porcelain',()=>have('porcelain',6),()=>{give('porcelain',6);S.rep.court=Math.min(100,S.rep.court+6);S.inf+=8;return'The celadon is admired by the whole party. Influence +8.'}],
+ ['Present 600 cash in a lacquer box',()=>S.coin>=600,()=>{S.coin-=600;S.inf+=6;reg('cai',8);return'The chamberlain accepts it for the privy purse. Influence +6.'}],
+ ['Send regrets',()=>1,()=>{S.rep.court=Math.max(0,S.rep.court-4);return'Your absence is noted. Court favour -4.'}]]});
+ENVOY.summon=()=>({from:'The emperor',lead:'Huizong',t:'Summoned by the emperor',p:'A eunuch in purple brings a yellow scroll: the emperor wishes to hear of conditions in the south from your own lips.',o:[
+ ['Speak plainly about the Flower and Rock levy',()=>1,()=>{reg('flower',-25);reg('yuanyou',15);S.rep.people=Math.min(100,(S.rep.people||50)+8);S.inf+=8;return'The emperor is silent a long while. Zhu Mian\'s men will not forgive you, but the south will. Influence +8.'}],
+ ['Praise the peace and prosperity of the realm',()=>1,()=>{reg('cai',12);reg('flower',8);S.inf+=12;return'The emperor is pleased. Influence +12.'}],
+ ['Warn of the Jin',()=>1,()=>{reg('zhong',15);reg('eunuch',-10);S.inf+=6;S.rep.court=Math.min(100,S.rep.court+4);return'Few at court want to hear it. The frontier families do. Influence +6.'}]]});
+export function powerHTML(esc){const t=tier(),v=Math.round(S.inf||0);let o=`<h3>Your standing at court: ${TIERS[t][1]}</h3><p class="tk-meta">Influence ${v}${TIERS[t+1]?` · ${TIERS[t+1][1].toLowerCase()} at ${TIERS[t+1][0]}`:''}</p><p class="hint">${TIERS[t][2]} Influence comes from your town, your offices, your wives' families and your children's posts (clan standing ${FAM.standing()}).</p>`;
+ const lic=court().lic;if(lic)o+=`<p class="ok">Imperial licence: ${lic.pay} cash a month for ${lic.until-now()} more months.</p>`;
+ for(const [k,A] of Object.entries(ACTS)){const e=canAct(k);const locked=tier()<A.t;o+=`<div class="fac"><p style="margin:2px 0"><b>${esc(A.n)}</b><br><small>${esc(A.d)} Costs ${A.inf} influence.</small></p>`;
+  if(locked)o+=`<p class="hint">${esc(e)}</p>`;
+  else if(A.pick){const L=active().filter(f=>A.pick=='court'?f.side=='court':f.side!='abroad'||f.id=='goryeo');o+='<p>'+L.map(f=>`<button class="mini" data-act="cact" data-k="${k}" data-f="${f.id}" ${e?'disabled title="'+esc(e)+'"':''}>${esc(f.n.replace(/^The /,''))}</button>`).join(' ')+'</p>'+(e?`<p class="hint">${esc(e)}</p>`:'')}
+  else o+=`<p><button class="mini" data-act="cact" data-k="${k}" ${e?'disabled title="'+esc(e)+'"':''}>${esc(A.b||A.n)}</button>${e?` <small class="hint">${esc(e)}</small>`:''}</p>`;
+  o+='</div>'}
+ const sons=FAM.fam().kids.filter(k=>k.boy&&!k.done&&!k.dead&&FAM.stageOf(k)=='adult');if(sons.length)o+='<p class="hint">Sons of age can be recommended for office from your residence: '+sons.map(s=>esc(s.n)).join(', ')+'.</p>';
+ return o}

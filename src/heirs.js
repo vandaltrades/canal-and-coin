@@ -31,9 +31,9 @@ export function die(cause){const h=hero();if(h.dying)return;h.dying=1;const nm=h
  ST.post(ret?'Handing over the house':'The head of the house is dead',html)}
 export function succeed(k){const h=hero();if(!h.dying)return'';const S0=sons();const F=FAM.fam();let t='';
  if(k=='A'){S.coin=Math.round(S.coin*.7);S.rank=Math.max(0,S.rank-1);h.name=F.sur+' '+['Wen','Jun','Ping','Heng','Shou','An'][Math.floor(Math.random()*6)];h.born=now()-20*12;t=`${h.name}, a nephew of twenty, is adopted as heir. The clan keeps 30% of the cash and the court ranks him one step lower.`}
- else{const i=+k.slice(0,-1),mode=k.slice(-1);const s=S0[i];if(!s)return'';h.name=s.n;h.born=s.by*12+s.bm;s.dead=1;s.done='head of the house';
+ else{const i=+k.slice(0,-1),mode=k.slice(-1);const s=S0[i];if(!s)return'';h.name=s.n;h.born=now()-FAM.monthsOld(s);s.dead=1;s.done='head of the house';
   if(mode=='d'){const n=S0.length;const keep=Math.round(S.coin/n);for(const o of S0)if(o!==s){o.done='own branch';(F.links=F.links||[]).push({fam:'merchant',n:o.n,branch:1})}S.coin=keep;t=`${s.n} becomes head of the house. The estate is divided ${n} ways; his brothers set up their own branches and stay on good terms.`}
-  else{for(const o of S0)if(o!==s){o.done='feuding';if(Math.random()<.6)feuds().push({n:o.n,since:S.y});else o.done='own branch'}t=`${s.n} inherits the undivided house.${feuds().some(f=>!f.ok)?' Some of his brothers storm out, swearing the house was stolen from them.':' His brothers bow, though not happily.'}`}
+  else{for(const o of S0)if(o!==s){o.done='feuding';if(o.talent!='filial'&&Math.random()<.6)feuds().push({n:o.n,since:S.y});else o.done='own branch'}t=`${s.n} inherits the undivided house.${feuds().some(f=>!f.ok)?' Some of his brothers storm out, swearing the house was stolen from them.':' His brothers bow, though not happily.'}`}
   S.rank=Math.max(0,S.rank-(S.path=='wen'?1:0))}
  h.gen++;h.dying=0;log(t+` The ${['','second','third','fourth','fifth','sixth'][h.gen-1]||h.gen+'th'} generation begins.`);bus.emit('toast','A new head of the house');return t}
 export function reconcile(i){const f=feuds()[i];if(!f||f.ok)return'';if(!count('clanhall'))return'You need a clan temple to hold the rites of reconciliation.';if(S.coin<300)return'A feast and offerings cost 300.';S.coin-=300;f.ok=1;

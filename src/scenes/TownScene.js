@@ -177,13 +177,18 @@ export default class TownScene extends Phaser.Scene{
   const ic=this.add.image(from[0],from[1],'i_'+e.g).setDepth(9000).setScale(1.25);this.tweens.add({targets:ic,x:to[0],y:to[1],duration:420,ease:'Quad.easeInOut',onUpdate:tw=>{ic.y-=Math.sin(tw.progress*Math.PI)*1.2},onComplete:()=>ic.destroy()});
   const tx=this.add.text(sx,sy-10,(take?'-1 ':'+1 ')+(GN[e.g]||e.g),{fontFamily:'monospace',fontSize:'9px',color:take?'#ffd8a0':'#d8ffc0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,1).setDepth(9001).setResolution(2);
   this.tweens.add({targets:tx,y:sy-26,alpha:0,duration:1100,delay:150,onComplete:()=>tx.destroy()})}
- // your wives and children live in the residence: they wander its rooms and the children grow with the years
+ // your wives and children live in the residence: they wander its rooms and the children grow with the years.
+ // v1.32 (Alvin: "i should see kids after getting married"): with the roof on, the children play in front of the
+ // house and the mothers of babies sit out with them, so the family is seen from the street too.
  famUpdate(dt,time){this.famS=this.famS||{};const m=S.visiting?null:blds().find(b=>b.k=='manor'&&!b.site);const v=m&&this.vis[m.id];const mem=v&&v.inner?FAM.members():[];const seen={};
+  const inA=v&&v.inner?v.inner.alpha:0,out=inA<.5;const babyMum={};for(const p of mem)if(p.by!=null&&FAM.stageOf(p)=='baby')babyMum[p.mother]=1;
   for(const p of mem){seen[p.id]=1;let s=this.famS[p.id];if(!s){ensureTex(this,p.key,p.look);s=this.famS[p.id]={img:this.add.image(0,0,'c_'+p.key+'_downi').setOrigin(.5,1),x:20+Math.random()*80,y:40+Math.random()*40,tx:0,ty:0,wait:Math.random()*2}}
-   const W=m.w*T,H=m.h*T,baby=p.by!=null&&FAM.stageOf(p)=='baby';let moving=false,dx=0,dy=1;
+   const W=m.w*T,H=m.h*T,kid=p.by!=null,st=kid?FAM.stageOf(p):'',baby=st=='baby';let moving=false,dx=0,dy=1;
+   const showOut=out&&(kid&&st!='adult'||babyMum[p.id]||p.rank=='wife');
+   if(s.out!==out){s.out=out;s.tx=0;s.wait=Math.random();if(out){s.x=12+Math.random()*(W-24);s.y=H+2+Math.random()*10}else{s.x=20+Math.random()*(W-40);s.y=40+Math.random()*(H-48)}}
    if(baby){const mo=this.famS[p.mother];if(mo){s.x=mo.x+8;s.y=mo.y+2}}
-   else if(s.wait>0)s.wait-=dt;else{if(!s.tx){s.tx=14+Math.random()*(W-28);s.ty=36+Math.random()*(H-44)}const ex=s.tx-s.x,ey=s.ty-s.y,d=Math.hypot(ex,ey),sp=(p.by!=null?20:13)*dt;if(d<=sp){s.x=s.tx;s.y=s.ty;s.tx=0;s.wait=1+Math.random()*4}else{s.x+=ex/d*sp;s.y+=ey/d*sp;moving=true;dx=ex;dy=ey}}
-   const fr=face(p.key,dx,dy,moving,time);s.img.setTexture(fr.k).setFlipX(fr.flip).setScale(FAM.scaleOf(p)).setPosition(Math.round(m.x*T+s.x),Math.round(m.y*T+s.y)).setDepth(m.y*T+s.y).setAlpha(v.inner.alpha)}
+   else if(s.wait>0)s.wait-=dt;else{if(!s.tx){if(out){s.tx=10+Math.random()*(W-20);s.ty=H+Math.random()*14}else{s.tx=14+Math.random()*(W-28);s.ty=36+Math.random()*(H-44)}}const ex=s.tx-s.x,ey=s.ty-s.y,d=Math.hypot(ex,ey),sp=(kid?(out?26:20):13)*dt;if(d<=sp){s.x=s.tx;s.y=s.ty;s.tx=0;s.wait=out&&kid?.4+Math.random()*1.5:1+Math.random()*4}else{s.x+=ex/d*sp;s.y+=ey/d*sp;moving=true;dx=ex;dy=ey}}
+   const fr=face(p.key,dx,dy,moving,time);s.img.setTexture(fr.k).setFlipX(fr.flip).setScale(FAM.scaleOf(p)).setPosition(Math.round(m.x*T+s.x),Math.round(m.y*T+s.y)).setDepth(m.y*T+s.y+(out?2:0)).setAlpha(out?(showOut?1:0):inA)}
   for(const id in this.famS)if(!seen[id]){this.famS[id].img.destroy();delete this.famS[id]}}
  piles(b,v){const st=B[b.k].kind=='store'?b.st:b.site?b.site.have:(b.k=='market'||b.k=='wharf'||b.k=='port')?b.st:null;const sig=JSON.stringify([st,b.out,b.inv]);if(sig==v.sig)return;v.sig=sig;v.pile.removeAll(true);
   const icon=(g,x,y)=>v.pile.add(this.add.image(x,y,'i_'+g).setOrigin(0));

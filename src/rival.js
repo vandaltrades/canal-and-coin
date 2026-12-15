@@ -25,7 +25,7 @@ export function monthly(){const r=rival();if(r.ruined||r.allied){if(r.allied){co
  if(Math.random()>(r.hate/140))return;
  const acts=['undercut','undercut','bribe','poach'];if(r.hate>55)acts.push('raid');const a=acts[Math.floor(Math.random()*acts.length)];
  if(a=='undercut'){const tw=pickTown(),g=EXPORTS[Math.floor(Math.random()*7)];S.slump=S.slump||{};S.slump[tw.id+':'+g]=mi()+2;note(r,`The Shen clan dumped cheap ${GN[g].toLowerCase()} in ${tw.n}. Prices there will be low for two months.`)}
- else if(a=='bribe'){if(S.inf>=r.inf*2){note(r,'The Shen tried to buy a censor against you, but your friends at court turned him away.');return}S.rep.court=Math.max(0,S.rep.court-5);r.inf+=2;note(r,'A censor bought by the Shen accuses you of irregular accounts. Court favour -5.')}
+ else if(a=='bribe'){const Fm=FAM.fam();if(Fm.shield){Fm.shield=0;note(r,'Your wife\'s uncle at the ministry warned you in time: the censor bought by the Shen finds nothing.');return}if(S.inf>=r.inf*2){note(r,'The Shen tried to buy a censor against you, but your friends at court turned him away.');return}S.rep.court=Math.max(0,S.rep.court-5);r.inf+=2;note(r,'A censor bought by the Shen accuses you of irregular accounts. Court favour -5.')}
  else if(a=='poach'){S.happy=Math.max(0,S.happy-4);note(r,'Shen agents lured some of your craftsmen away with higher pay. Mood -4.')}
  else if(a=='raid'){const lost=Math.min(S.coin,Math.round(100+r.wealth*.02));S.coin-=lost;note(r,`Hired thugs, paid with Shen silver, burned one of your storehouses. You lost ${lost} cash.`)}
  bus.emit('rival')}
