@@ -1,8 +1,8 @@
 // chars.js: chibi people (24x32), big trees, bushes and rocks. Drawn in code, outlined, softly shadowed.
 import {mk,rnd} from './art.js';
 
-const SKIN=['#f2cfa6','#e8b98c','#d6a172'],SKD=['#d8a882','#c99a70','#b88458'];
-const shade=(c,f)=>{const n=parseInt(c.slice(1),16);const ch=k=>Math.max(0,Math.min(255,Math.round(((n>>k)&255)*f)));return'#'+((ch(16)<<16)|(ch(8)<<8)|ch(0)).toString(16).padStart(6,'0')};
+export const SKIN=['#f2cfa6','#e8b98c','#d6a172'],SKD=['#d8a882','#c99a70','#b88458'];
+export const shade=(c,f)=>{const n=parseInt(c.slice(1),16);const ch=k=>Math.max(0,Math.min(255,Math.round(((n>>k)&255)*f)));return'#'+((ch(16)<<16)|(ch(8)<<8)|ch(0)).toString(16).padStart(6,'0')};
 
 // o: {skin, hair, style:'bun'|'short'|'long'|'top', robe, trim, legs, hat:null|'cone'|'futou'|'helm'|'cap'|'band'|'fur', pole, weapon:null|'spear'|'saber'|'staff', fan}
 // Chibi people, 32x32, drawn from Song dress references: scholars in long round-collar robes and futou caps with long
@@ -37,7 +37,8 @@ export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],
   if(o.mirror&&!back&&!side){r(11,16,2,3,o.mirror);r(10,17,4,1,o.mirror);p(11,16,'#ffffff');p(12,18,shade(o.mirror,.6))}
   if(o.scarf&&!back){r(9,13,6,2,o.scarf);if(!side){p(12,15,shade(o.scarf,.7));r(11,16,1,3,o.scarf);r(13,16,1,2,o.scarf)}}
   // ---- arms (swing opposite the legs) ----
-  if(side&&pose){}else if(side){const ax=11+st*-2;r(ax,15,3,7,rbd);r(ax,15,1,7,rb);r(ax,22,3,2,sk)}else{const al=-st,ar=st;r(6,15+al,2,7,o.armor&&o.armor!='leather'?(o.armor=='gold'?'#a07818':'#6a7078'):rb);r(16,15+ar,2,7,o.armor&&o.armor!='leather'?(o.armor=='gold'?'#806010':'#5a6068'):rbd);r(6,22+al,2,2,sk);r(16,22+ar,2,2,skd)}
+  if(side&&pose){}else if(o.hug&&!side){// v1.19: both arms bent to hold a load against the chest (hands are drawn over the load)
+   if(back){r(5,15,2,6,rb);r(17,15,2,6,rbd);r(5,20,2,1,rbd);r(17,20,2,1,shade(rb,.55))}else{r(6,15,2,4,rb);r(7,18,2,3,rb);r(16,15,2,4,rbd);r(15,18,2,3,rbd)}}else if(side){const ax=11+st*-2;r(ax,15,3,7,rbd);r(ax,15,1,7,rb);r(ax,22,3,2,sk)}else{const al=-st,ar=st;r(6,15+al,2,7,o.armor&&o.armor!='leather'?(o.armor=='gold'?'#a07818':'#6a7078'):rb);r(16,15+ar,2,7,o.armor&&o.armor!='leather'?(o.armor=='gold'?'#806010':'#5a6068'):rbd);r(6,22+al,2,2,sk);r(16,22+ar,2,2,skd)}
   if(o.pads){const pc=o.pads,pd=shade(pc,.6);if(side){r(10,14,4,3,pc);p(13,15,pd)}else if(!back){r(5,14,3,3,pc);r(16,14,3,3,pc);p(6,15,pd);p(17,15,pd);p(5,16,'#ffffff');p(18,16,'#ffffff')}else{r(5,14,3,3,pc);r(16,14,3,3,pc)}}
   // ---- head ----
   const fs=o.face||'round',bald=o.style=='bald'||o.style=='jurchen'||o.style=='tangut';
@@ -121,7 +122,10 @@ function drawPose(r,p,P,o,C){const[hx,hy]=P.H,a=(P.a||0)*Math.PI/180,ux=Math.cos
 export const PEOPLE={};
 const FOLK=[{robe:'#d8ccb0',legs:'#5a4a3a',len:'short',hat:'bamboo',belt:1},{robe:'#c9a46a',beizi:'#4f7a52',len:'long',style:'bun',hair:'#2a1a10'},{robe:'#7a8a96',len:'short',legs:'#3a3a3a',style:'top',belt:1},
  {robe:'#e8dcc4',beizi:'#b8463a',len:'long',style:'twin',hair:'#3a2418',skin:1},{robe:'#8a6a4a',len:'knee',hat:'soft',belt:1},{robe:'#a89a7a',len:'short',hat:'band',skin:2,legs:'#4a3a2a',belt:1},{robe:'#5f7f8a',len:'knee',hat:'jin',round:1}];
-FOLK.forEach((o,i)=>{PEOPLE['folk'+i]=chibi(o);PEOPLE['porter'+i]=chibi({...o,len:'short',beizi:null,pole:1,hat:i%2?'bamboo':'band',style:'top',belt:1})});
+// v1.19: porters carry loads by hand (no shoulder pole). porterN walks empty-handed, porterhN holds a load to the chest
+// (front and back views); side-on lifting and carrying frames are drawn per pose in porterart.js from PORTER_LOOK.
+export const PORTER_LOOK=FOLK.map((o,i)=>({...o,len:'short',beizi:null,hat:i%2?'bamboo':'band',style:'top',belt:1}));
+FOLK.forEach((o,i)=>{PEOPLE['folk'+i]=chibi(o);PEOPLE['porter'+i]=chibi(PORTER_LOOK[i]);PEOPLE['porterh'+i]=chibi({...PORTER_LOOK[i],hug:1,nofight:1})});
 PEOPLE.hero_wen=chibi({robe:'#4a6a9a',round:1,len:'long',hat:'futou',fan:1,jade:1,beltc:'#2a1a10'});// scholar-official: round-collar robe, winged futou
 PEOPLE.hero_wu=chibi({robe:'#a8352a',len:'knee',hat:'jin',sheath:1,armor:'leather',skin:1,legs:'#4a2a20',boots:'#2a1a10'});
 // the soldier hero's dress follows his rank: from militia captain in a leather jerkin to grand marshal in gilt armour and a phoenix-winged helm

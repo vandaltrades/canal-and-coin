@@ -21,23 +21,30 @@ function roof(d,x,y,w,h,o={}){const{r,p}=d;const P=o.P||{b:C.tile,d:C.tileD,l:C.
    const m=i%4;if(edge){if((yy-ry+i)%4==0)col=mix(col,P.d,.35)}else{col=m==0?mix(col,P.d,.6):m==1?mix(col,P.h,.45):m==2?col:mix(col,P.d,.22);const cy=(yy-ry)%6;if(cy==5&&m)col=mix(col,P.d,.35);else if(cy==0&&m==1)col=mix(col,'#ffffff',.18)}
    p(x+i,yy,col)}
   // round tile-end caps (wadang) and drip tiles (dishui) along the eave, then the dark lip
-  const m=i%4;if(m==0){p(x+i,bot-1,P.d);p(x+i,bot,P.d);p(x+i,bot+1,mix(P.d,'#000000',.3))}else{p(x+i,bot-1,m==2?P.h:P.l);p(x+i,bot,m==2?P.l:P.b);p(x+i,bot+1,m==2?P.d:'rgba(0,0,0,.35)')}p(x+i,bot+2,'rgba(0,0,0,.25)')}
+  const m=i%4;if(m==0){p(x+i,bot-1,P.d);p(x+i,bot,P.d);p(x+i,bot+1,mix(P.d,'#000000',.3))}else{p(x+i,bot-1,m==2?P.h:P.l);p(x+i,bot,m==2?P.l:P.b);p(x+i,bot+1,m==2?P.d:'rgba(0,0,0,.35)')}p(x+i,bot+2,'rgba(0,0,0,.32)');p(x+i,bot+3,'rgba(0,0,0,.18)');p(x+i,bot+4,'rgba(0,0,0,.08)')}// dark contact shadow under the eave
  if(xs){// little gable faces at the ends of the upper roof, with bargeboards and a hanging-fish ornament
   const gh=Math.round(h*.42);for(const side of[0,1]){for(let k=0;k<gh;k++){const span=Math.round(hip*.85*k/gh);for(let j=0;j<=span;j++){const xx=side?x+w-hip-1+j:x+hip-j;p(xx,ry+1+k,j==span?P.d:mix(C.wallS,'#000000',side?.25:.05))}}
    const gx=side?x+w-hip-1:x+hip;for(let k=0;k<gh;k++){const xx=side?gx+Math.round(hip*.85*k/gh):gx-Math.round(hip*.85*k/gh);p(xx,ry+1+k,C.woodD);p(side?xx+1:xx-1,ry+1+k,P.d)}p(gx+(side?2:-2),ry+3,C.gold);p(gx+(side?2:-2),ry+4,C.red);r(side?gx:gx-Math.round(hip*.85),ry+gh,Math.round(hip*.85)+1,1,P.d)}
   // hip seams from the gable feet down to the eave corners
   const g2=Math.round(h*.42);for(let k=0;k<h-g2-2;k++){const t=k/(h-g2-2);const yy=ry+g2+1+k;p(x+Math.round(hip*.15+hip*.85*(1-t)*.0)+Math.round(hip*(1-t))-1,yy,P.d);p(x+w-Math.round(hip*(1-t)),yy,P.d)}}
  // ridge with chiwen (owl-tail ornaments) at both ends
- const r0=x+hip+1,r1=x+w-hip-1;if(o.ridge!==false){r(r0,ry-2,r1-r0,3,C.ridge);r(r0,ry-2,r1-r0,1,mix(C.ridge,P.l,.4));for(let cx=r0+3;cx<r1-2;cx+=5)p(cx,ry-1,mix(C.ridge,P.l,.3));
+ const r0=x+hip+1,r1=x+w-hip-1;if(o.ridge!==false){// v1.19: a raised ridge, slate highlight along its crown, a dark course under it
+ r(r0,ry-3,r1-r0,4,C.ridge);r(r0+1,ry-3,r1-r0-2,1,mix(C.ridge,P.h||P.l,.62));r(r0,ry-2,r1-r0,1,mix(C.ridge,P.l,.35));r(r0,ry+1,r1-r0,1,mix(P.d,'#000000',.3));for(let cx=r0+3;cx<r1-2;cx+=4)p(cx,ry-1,mix(C.ridge,P.l,.3));
  if(o.chiwen!==false)for(const[sx,dir]of[[r0-1,1],[r1,-1]]){r(sx-1,ry-6,3,5,C.ridge);p(sx+dir,ry-7,C.ridge);p(sx+dir*2,ry-8,C.ridge);p(sx+dir*2,ry-7,C.ridge);p(sx,ry-5,P.l);p(sx-dir,ry-7,C.ridge)}}
  // upturned corner tips
  for(const[cx,dir]of[[x,-1],[x+w-1,1]]){p(cx+dir,y+h-lift(0)-1,P.d);p(cx+dir,y+h-lift(0)-2,P.d);p(cx+2*dir,y+h-lift(0)-3,P.d)}
  // rafter ends under the eave
  for(let i=2;i<w-2;i+=2)p(x+i,y+h+2-lift(i),o.rafter||C.woodL)}
-function thatchRoof(d,x,y,w,h){const{r,p}=d;for(let i=0;i<w;i++){const bot=y+h-(i<2||i>w-3?1:0);for(let yy=y+2;yy<bot;yy++){const t=(yy-y)/h;let col=mix(C.thatchL,C.thatch,Math.min(1,t*1.4));if((i*7+yy*3)%5==0)col=C.thatchD;else if((i*5+yy)%7==0)col=C.thatchL;p(x+i,yy,col)}
-  // ragged straw fringe along the eave
-  p(x+i,bot,(i%2)?C.thatchD:C.thatch);if(i%3==0)p(x+i,bot+1,C.thatchD);p(x+i,bot+2,'rgba(0,0,0,.3)')}
- r(x+2,y,w-4,3,C.thatchD);r(x+2,y,w-4,1,C.thatch);for(let cx=x+5;cx<x+w-4;cx+=6){r(cx,y-1,2,5,'#7a5420')}}// rope-bound ridge
+// v1.19 (handoff kit sheet): thatch laid in three stepped bands, each with a lit top, combed straw streaks, a ragged
+// dark lower edge and a soft shadow on the band below; three shades of straw only
+function thatchRoof(d,x,y,w,h){const{r,p}=d;const top=y+2,bh=Math.max(4,Math.round((h-2)/3));
+ for(let k=0;k<3;k++){const y0=top+k*bh,y1=k==2?y+h:y0+bh,inset=(2-k)*2;
+  for(let i=inset;i<w-inset;i++){const edge=i<inset+2||i>w-inset-3,bot=y1-(k==2&&edge?1:0);
+   for(let yy=y0;yy<bot;yy++){const t=(yy-y0)/(bot-y0);let col=t<.22?C.thatchL:C.thatch;
+    if((i*3+k)%4==0&&t>.15)col=C.thatchD;else if((i+yy*2+k)%9==0)col=C.thatchL;if(k<2&&yy<y0+1&&i%2)col=mix(C.thatchL,'#ffffff',.15);p(x+i,yy,col)}
+   // ragged straw ends at the foot of the band, and its shadow on the next band down
+   p(x+i,bot,(i+k)%2?C.thatchD:C.thatch);if((i+k)%3==0)p(x+i,bot+1,C.thatchD);if(k<2)p(x+i,bot+1+((i+k)%3==0?1:0),'rgba(60,30,0,.35)');else p(x+i,bot+2,'rgba(0,0,0,.35)')}}
+ r(x+6,y,w-12,3,C.thatchD);r(x+6,y,w-12,1,C.thatch);for(let cx=x+8;cx<x+w-7;cx+=6){r(cx,y-1,2,5,'#7a5420')}}// rope-bound ridge
 function wall(d,x,y,w,h,o={}){const{r,p}=d;r(x,y,w,h,o.c||C.wall);r(x,y,w,2,mix(o.c||C.wall,'#000000',.18));r(x+w-2,y,2,h,o.s||C.wallS);
  // timber frame: posts and a lintel
  if(o.frame!==false){r(x,y,2,h,C.wood);r(x+w-2,y,2,h,C.woodD);r(x,y+2,w,1,C.wood);if(o.mid)r(x+(w>>1)-1,y,2,h,C.wood)}
