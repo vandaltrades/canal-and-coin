@@ -1,3 +1,4 @@
+import cargo from './cargo.png';
 // Opt-in textures for standard and saved footprints. The game owns movement and inventory.
 import district from './district.png';
 import rooms from './rooms.png';
@@ -10,7 +11,7 @@ import flora from './flora.png';
 export const Q2ON=typeof location=='undefined'||new URLSearchParams(location.search).get('q2')!=='0';
 export const enabled=Q2ON;
 export function preloadQ2(scene) {
- if(enabled) for(const [k,url] of Object.entries({people,build,flora,rooms,halls,district})) scene.load.image('q2-'+k,url);
+ if(enabled) for(const [k,url] of Object.entries({cargo,people,build,flora,rooms,halls,district})) scene.load.image('q2-'+k,url);
 }
 function blit(scene,ctx,group,id,x,y,w,h) {
  const [a,b,r,d]=map[group][id];

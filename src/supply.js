@@ -32,7 +32,7 @@ export const ownedTowns=()=>(S.towns||[]).map(i=>TOWNS[i]).filter(tw=>tw&&tw.spe
 export function st(tw){S.vsup=S.vsup||{};let s=S.vsup[tw.id];if(!s){s=S.vsup[tw.id]={st:Math.round(cap(tw)/2),note:''}}if(!s.got)s.got={};return s}
 const MATS=new Set();for(const k in B){const m=B[k].mat;if(m)for(const g in m)MATS.add(g)}
 const onWay=g=>convoys().filter(c=>c.sup&&c.to=='home').reduce((a,c)=>a+(c.cargo[g]||0),0)+(S.supW||[]).filter(w=>w.g==g).reduce((a,w)=>a+w.n,0);
-const roomAtHome=()=>T.atHome(()=>{let r=0;for(const b of T.blds())if(B[b.k].kind=='store'&&T.done(b))r+=B[b.k].cap-Object.values(b.st).reduce((a,c)=>a+c,0);return r});
+const roomAtHome=g=>T.atHome(()=>{let r=0;for(const b of T.blds())if(B[b.k].kind=='store'&&T.done(b))r+=(B[b.k].perGood?T.roomFor(b,g):B[b.k].cap-Object.values(b.st).reduce((a,c)=>a+c,0));return r});
 
 // how much of g Qingshui should keep: building materials and workshop inputs it uses, and any food when the larder looks thin
 export function want(g){return T.atHome(()=>{let w=0;
@@ -57,7 +57,7 @@ function toQingshui(tw,g,n,shared){const s=st(tw);const a=startOf(tw),b=home().g
 function dispatch(tw){const s=st(tw),g=tw.spec;if(busy(tw))return 0;
  const short=lack(g);if(!short)return 1;
  if(s.st<1){s.note='Qingshui needs it, but the storehouse is empty';return 0}
- const room=roomAtHome();if(room<3){s.note='Qingshui needs it, but your stores are full';return 1}
+ const room=roomAtHome(g);if(room<3){s.note='Qingshui needs it, but your stores are full';return 1}
  const n=Math.min(s.st,short,30,room);if(n<3&&n<s.st&&!T.FOOD.includes(g))return 1;
  toQingshui(tw,g,n,0);return 0}
 // v1.26 (Alvin: "automatic sharing of resources with the nearest town, but prioritising Qingshui. Once its needs are met,
@@ -81,7 +81,7 @@ const onRoadTo=o=>convoys().filter(c=>c.sup==2&&c.to==o.id).reduce((a,c)=>a+Obje
 // shared stock goes back to Qingshui first when it runs short, from the town nearest home
 function recall(){const done=new Set();for(const g of new Set(ownedTowns().flatMap(tw=>Object.keys(st(tw).got||{})))){let short=lack(g);if(!short)continue;
   const L=holders(g).filter(tw=>!busy(tw)&&!done.has(tw.id));const h=home();L.sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y));
-  for(const tw of L){if(short<=0)break;const room=roomAtHome();if(room<3)return;const n=Math.min(st(tw).got[g],short,30,room);if(n<1)continue;if(toQingshui(tw,g,n,1)){short-=n;done.add(tw.id)}}}}
+  for(const tw of L){if(short<=0)break;const room=roomAtHome(g);if(room<3)return;const n=Math.min(st(tw).got[g],short,30,room);if(n<1)continue;if(toQingshui(tw,g,n,1)){short-=n;done.add(tw.id)}}}}
 // Qingshui first: its own shortages, then shared stock called home, and only then surplus to your other towns
 export function check(){const free=ownedTowns().filter(tw=>dispatch(tw));recall();for(const tw of free)if(!busy(tw))share(tw)}
 
@@ -98,12 +98,12 @@ function shareIn(c){const g=Object.keys(c.cargo)[0],n=g?c.cargo[g]:0;const to=TO
 // the wagon reaches Qingshui's road gate: it drives into town (or unloads at once if you are away from home)
 function gateTile(){const rd=[];for(let y=0;y<T.H;y++)for(let x=0;x<T.W;x++){const c=T.at(x,y);if(c&&c.road)rd.push([x,y])}if(!rd.length)return null;
  const e=([x,y])=>Math.min(x,y,T.W-1-x,T.H-1-y);let best=rd[0];for(const r of rd)if(e(r)<e(best))best=r;return best}
-function storeFor(n){let best=null,bs=-1;for(const b of T.blds()){if(B[b.k].kind!='store'||!T.done(b))continue;const room=B[b.k].cap-Object.values(b.st).reduce((a,c)=>a+c,0);const sc=Math.min(room,n)+(b.k=='warehouse'?1000:0)*(room>0);if(room>0&&sc>bs){bs=sc;best=b}}return best}
-function deliver(g,n,from,dst){T.atHome(()=>{let left=n;if(dst&&B[dst.k]){const room=B[dst.k].cap-Object.values(dst.st).reduce((a,c)=>a+c,0);const k=Math.max(0,Math.min(room,left));if(k){dst.st[g]=(dst.st[g]||0)+k;left-=k}}if(left>0)T.addGood(g,left);if(T.FOOD.includes(g))T.foodIn(n)});
+function storeFor(n,g){let best=null,bs=-1;for(const b of T.blds()){if(B[b.k].kind!='store'||!T.done(b))continue;const room=(B[b.k].perGood?T.roomFor(b,g):B[b.k].cap-Object.values(b.st).reduce((a,c)=>a+c,0));const sc=Math.min(room,n)+(b.k=='warehouse'?1000:0)*(room>0);if(room>0&&sc>bs){bs=sc;best=b}}return best}
+function deliver(g,n,from,dst){T.atHome(()=>{let left=n;if(dst&&B[dst.k]){const room=(B[dst.k].perGood?T.roomFor(dst,g):B[dst.k].cap-Object.values(dst.st).reduce((a,c)=>a+c,0));const k=Math.max(0,Math.min(room,left));if(k){dst.st[g]=(dst.st[g]||0)+k;left-=k}}if(left>0)T.addGood(g,left);if(T.FOOD.includes(g))T.foodIn(n)});
  const tw=TOWNS.find(t=>t.id==from);log(`The wagon from ${tw?tw.n:'your village'} unloaded ${qty(n,g)}${dst?' into the '+B[dst.k].n.toLowerCase():''}.`);bus.emit('toast',`${qty(n,g)} from ${tw?tw.n:'your village'} unloaded`)}
 bus.on('supArrive',c=>{if(c.sup==2){shareIn(c);return}const g=Object.keys(c.cargo)[0],n=g?c.cargo[g]:0;if(!n)return;
  if(S.visiting){deliver(g,n,c.from,null);return}
- const gt=gateTile(),dst=storeFor(n),path=gt&&dst?T.roadPath(gt,T.doors(dst)):null;if(!path){deliver(g,n,c.from,dst);return}
+ const gt=gateTile(),dst=storeFor(n,g),path=gt&&dst?T.roadPath(gt,T.doors(dst)):null;if(!path){deliver(g,n,c.from,dst);return}
  (S.supW=S.supW||[]).push({id:c.id,g,n,from:c.from,x:gt[0],y:gt[1],path:path.slice(1),dst:dst.id})});
 // called every frame with the town clock: wagons in town roll to the store door
 export function townTick(dt){const L=S.supW;if(!L||!L.length)return;

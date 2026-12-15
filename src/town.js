@@ -135,8 +135,12 @@ const stores=()=>blds().filter(b=>B[b.k].kind=='store'&&done(b));
 export function total(g){let n=0;for(const b of stores())n+=b.st[g]||0;return n}
 export function totals(){const o={};for(const g of GOODS)o[g]=0;for(const b of stores())for(const g in b.st)o[g]+=b.st[g];return o}
 const used=b=>Object.values(b.st).reduce((a,v)=>a+v,0)+Object.values(b.inc).reduce((a,v)=>a+v,0);
+export function roomFor(b,g){
+ const d=B[b.k],free=d.cap-used(b);
+ return d.perGood?Math.max(0,Math.min(free,d.perGood-(b.st[g]||0)-(b.inc[g]||0))):free
+}
 export function storeCap(){return stores().reduce((a,b)=>a+B[b.k].cap,0)}
-export function addGood(g,n){if(n<0)return takeGood(g,-n,true);for(const b of stores()){const room=B[b.k].cap-used(b);const k=Math.min(room,n);if(k>0){b.st[g]=(b.st[g]||0)+k;n-=k}if(n<=0)return true}return n<=0}
+export function addGood(g,n){if(n<0)return takeGood(g,-n,true);for(const b of stores()){const room=roomFor(b,g);const k=Math.min(room,n);if(k>0){b.st[g]=(b.st[g]||0)+k;n-=k}if(n<=0)return true}return n<=0}
 export function takeGood(g,n,partial,why){if(!partial&&total(g)<n)return false;if(FOOD.includes(g)&&homeNow())foodOut(why||S._fc||'Other uses',Math.min(n,total(g)));for(const b of stores()){const k=Math.min(b.st[g]||0,n);b.st[g]=(b.st[g]||0)-k;n-=k;if(n<=0)break}return true}
 export const near=(x,y,d,f)=>{for(let j=-d;j<=d;j++)for(let i=-d;i<=d;i++){const c=at(x+i,y+j);if(c&&f(c,x+i,y+j))return true}return false};
 const adjT=(b,f)=>{for(let j=b.y-1;j<=b.y+b.h;j++)for(let i=b.x-1;i<=b.x+b.w;i++){if((i<b.x||i>=b.x+b.w)&&(j<b.y||j>=b.y+b.h))continue;if(i>=b.x&&i<b.x+b.w&&j>=b.y&&j<b.y+b.h)continue;const c=at(i,j);if(c&&f(c))return true}return false};
@@ -254,10 +258,10 @@ function assign(p){const d0={x:p.x,y:p.y};
  // 1. deliver to whoever needs something
  for(const n of needs()){if(FOOD.includes(n.g)&&B[n.dst.k].kind=='make'&&spareFood(n.g)<=0){const pr=sourceFor(n.g,n.dst,true);if(pr&&start(p,pr,n.dst,n.g))return true;continue}const srcs=n.fromStore?stores().filter(s=>door(s)&&avail(s,n.g)>0&&linked(s,n.dst)).sort((a,b)=>dist(a,n.dst)-dist(b,n.dst)).slice(0,6):sourcesFor(n.g,n.dst);for(const src of srcs)if(start(p,src,n.dst,n.g))return true}
  // 2. haul what is left over from producers into storage: the warehouse first (Alvin), any store with room after that
- const room=s=>door(s)&&used(s)<B[s.k].cap,wh=()=>stores().filter(s=>s.k=='warehouse'&&room(s));
- for(const b of blds()){if(!done(b)||!B[b.k].out||B[b.k].kind=='store'||!door(b))continue;const g=outOf(b);if(b.out-(b.res[g]||0)<=0)continue;const dst=(wh().sort((a,c)=>dist(a,b)-dist(c,b))[0])||stores().filter(room).sort((a,c)=>dist(a,b)-dist(c,b))[0];if(dst&&start(p,b,dst,g))return true}
+ const room=(s,g)=>door(s)&&roomFor(s,g)>0,wh=g=>stores().filter(s=>s.k=='warehouse'&&room(s,g));
+ for(const b of blds()){if(!done(b)||!B[b.k].out||B[b.k].kind=='store'||!door(b))continue;const g=outOf(b);if(b.out-(b.res[g]||0)<=0)continue;const dst=(wh(g).sort((a,c)=>dist(a,b)-dist(c,b))[0])||stores().filter(s=>room(s,g)).sort((a,c)=>dist(a,b)-dist(c,b))[0];if(dst&&start(p,b,dst,g))return true}
  // 3. nothing else to do: move overflow from a crowded stockpile or yard into a warehouse with space
- for(const s0 of stores()){if(s0.k=='warehouse'||!door(s0)||used(s0)<B[s0.k].cap*.6)continue;const dst=wh().sort((a,c)=>dist(a,s0)-dist(c,s0))[0];if(!dst)break;const g=Object.keys(s0.st).filter(g=>avail(s0,g)>0).sort((a,c)=>s0.st[c]-s0.st[a])[0];if(g&&start(p,s0,dst,g))return true}
+ for(const s0 of stores()){if(s0.k=='warehouse'||!door(s0)||used(s0)<B[s0.k].cap*.6)continue;const g=Object.keys(s0.st).filter(g=>avail(s0,g)>0&&wh(g).length).sort((a,c)=>s0.st[c]-s0.st[a])[0];if(!g)continue;const dst=wh(g).sort((a,c)=>dist(a,s0)-dist(c,s0))[0];if(start(p,s0,dst,g))return true}
  return false}
 // a porter stranded off the road network (a road was removed under them) steps onto the nearest road tile
 function nearRoad(a){for(let r=0;r<6;r++)for(let y=a[1]-r;y<=a[1]+r;y++)for(let x=a[0]-r;x<=a[0]+r;x++){const c=at(x,y);if(c&&c.road)return[x,y]}return null}
@@ -366,7 +370,7 @@ log('Finished building: '+D.n+'.');bus.emit('finished',b)}continue}
   else if(D.kind=='gather')gatherUpdate(b,dt,b.prio?S.staffP??1:staff0);
   else if(D.kind=='make'){const ok=Object.keys(D.in).every(g=>(b.inv[g]||0)>=D.in[g]);b.working=ok&&b.out<4;if(b.working){b.prog+=dt*D.rate/PROD_S*(b.prio?S.staffP??1:staff0)*(b.master?1+(b.master.sk-3)*.1:1);if(b.prog>=1){b.prog=0;for(const g in D.in)b.inv[g]-=D.in[g];b.out+=D.n_out||1;if(FOOD.includes(D.out))foodIn(D.n_out||1);S.made[D.out]=1;bus.emit('crafted',b)}}}}
  // v1.21: say so when finished workshops and fields hold goods that no store has room for (porters cannot take them)
- if(!S.visiting&&(fullT-=dt)<=0){fullT=5;const waiting=blds().filter(b=>done(b)&&outOf(b)&&B[b.k].kind!='store'&&b.out>0&&door(b));const roomy=stores().some(s=>door(s)&&used(s)<B[s.k].cap);
+ if(!S.visiting&&(fullT-=dt)<=0){fullT=5;const waiting=blds().filter(b=>done(b)&&outOf(b)&&B[b.k].kind!='store'&&b.out>0&&door(b));const roomy=waiting.some(b=>stores().some(s=>door(s)&&roomFor(s,outOf(b))>0));
   S.storeFull=waiting.length&&!roomy?waiting.length:0;if(S.storeFull&&(Date.now()-(S.fullWarn||0))>90000){S.fullWarn=Date.now();bus.emit('toast',`Your stores are full (${stores().reduce((a,s)=>a+used(s),0)}/${storeCap()}), so porters leave new goods at ${waiting.length} workshop${waiting.length>1?'s':''}. Build a storage yard or warehouse, or sell some stock.`)}}
  syncT-=dt;if(syncT<=0){syncT=1;syncPorters()}
  assignT-=dt;const doAssign=assignT<=0;if(doAssign)assignT=.3;
