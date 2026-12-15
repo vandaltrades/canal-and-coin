@@ -173,6 +173,21 @@ PEOPLE.singer=chibi({robe:'#e8c0c8',beizi:'#a8354a',len:'long',style:'coil',hair
 PEOPLE.singer2=chibi({robe:'#c8d8e8',beizi:'#3b5590',len:'long',style:'coil',hair:'#1a1010',skin:0,pin:'#c8ccd0',blush:1});PEOPLE.singer3=chibi({robe:'#f0e4c0',beizi:'#5a8a6a',len:'long',style:'coil',hair:'#1a1010',skin:1,pin:'#e0a63a',blush:1});
 PEOPLE.vendor=chibi({robe:'#c9b48a',len:'short',hat:'bamboo',pole:1,belt:1});
 PEOPLE.child=chibi({robe:'#c2412d',len:'short',style:'twin',legs:'#3a2a20'});
+// Court-floor figures are small animated sprites. The full grade costume sheets
+// in q2/ remain the detailed references and are not replaced by these figures.
+PEOPLE.court_song_ruler=chibi({robe:'#dfad32',trim:'#8a3620',round:1,len:'long',style:'top',pin:'#f7df7a',belt:1,beltc:'#a36e20',legs:'#4a2020',skin:0});
+PEOPLE.court_song_green=chibi({robe:'#42845d',round:1,len:'long',hat:'futou',belt:1,beltc:'#272322',legs:'#26201d'});
+PEOPLE.court_song_scarlet=chibi({robe:'#b63f35',round:1,len:'long',hat:'futou',belt:1,beltc:'#272322',legs:'#26201d'});
+PEOPLE.court_song_purple=chibi({robe:'#684b83',round:1,len:'long',hat:'futou',belt:1,beltc:'#272322',legs:'#26201d'});
+PEOPLE.court_song_scribe=chibi({robe:'#617488',len:'long',hat:'soft',fan:1,belt:1,legs:'#2a2420'});
+PEOPLE.court_liao_ruler=chibi({robe:'#324c86',trim:'#e8be59',len:'long',hat:'fur',fur:'#e6d7b8',belt:1,beltc:'#d1a43f',skin:1,beard:'mustache'});
+PEOPLE.court_liao_noble=chibi({robe:'#315d91',trim:'#dcc371',len:'long',hat:'fur',fur:'#e2d3b0',belt:1,skin:1,beard:'goatee'});
+PEOPLE.court_liao_guard=chibi({robe:'#4c6190',len:'knee',hat:'fur',weapon:'spear',armor:'leather',belt:1,skin:1});
+PEOPLE.court_liao_monk=chibi({robe:'#b17d35',len:'long',style:'bald',skin:1,legs:'#4b3525'});
+PEOPLE.court_jin_ruler=chibi({robe:'#73342b',trim:'#e0b65b',len:'long',style:'jurchen',hat:'fur',fur:'#f1e1bc',belt:1,beard:'full',skin:1});
+PEOPLE.court_jin_chief=chibi({robe:'#4b4c55',len:'knee',style:'jurchen',hat:'fur',fur:'#d8c6a0',armor:'iron',belt:1,skin:1,beard:'mustache'});
+PEOPLE.court_jin_guard=chibi({robe:'#3a4654',len:'knee',style:'jurchen',hat:'jinhelm',weapon:'spear',fur:'#bca782',armor:'iron',belt:1,skin:1});
+PEOPLE.court_jin_envoy=chibi({robe:'#83623c',len:'long',style:'jurchen',hat:'fur',fur:'#e3d0a8',belt:1,skin:1});
 
 // ---------- pines (48x96), bushes, rocks, stumps. v1.40: the broadleaf trees (64x96 blanks here) come from the supplied flora sheet ----------
 const LEAVES=[['#2f6e36','#4c9442','#74b956','#a6dc7a'],['#255e30','#3d803a','#5ea34a','#8cc466'],['#8e3e1a','#c0662a','#e8963a','#f8c860'],['#5a6a5a','#7a8a7a','#a8b4a8','#ffffff']];

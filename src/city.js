@@ -49,7 +49,7 @@ function genCity0(id){const P=CITIES[id];const keep={town:S.town,people:S.people
 // v0.95: frontier towns and the cities of the Xia, Liao and Jin can be walked into
 for(const id of['lanzhou','xining','yanan','daizhou','xiongzhou'])CITIES[id]={plan:'frontier',north:1,land:{a:'pasture',b:id=='xining'||id=='lanzhou'?'river':'mountain',inland:1},size:1,spec:['garrison','ranch','market','escort','temple']};
 for(const e of ECITIES)CITIES[e.id]={plan:e.str>380?'grid':'frontier',gap:6,north:1,foreign:e.st=='xia'?'xia':'north',land:{a:'pasture',b:e.st=='xia'?'mountain':'river',inland:1},size:e.str>380?2:1,spec:['garrison','ranch','ranch','market','temple',e.salt?'saltw':'escort']};
-export const CITY_V=7;
+export const CITY_V=8;
 const LANDJOBS={fertile:['mulberry','paddy'],river:['fishery','clay'],forest:['woodcut','hunter','saw'],mountain:['quarry','mine'],pasture:['ranch','ranch']};
 function build(P){const id=S.town.city0;const[x0,y0,x1,y1]=P.plan=='river'?[8,10,42,19]:P.plan=='frontier'?[12,5,40,23]:P.plan=='port'?[11,5,39,20]:(BOX[P.size]||BOX[1]);const cx=26,cy=14;
  const h=[...(id||'x')].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7)>>>0;const rr=(n)=>((h>>>(n%24))+n*2654435761>>>0)%1000/1000;
