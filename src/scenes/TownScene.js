@@ -216,7 +216,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   this.heroC.setPosition(Math.round(this.hp.x),Math.round(this.hp.y)).setDepth(this.hp.y+1);
   // v1.18 (playtest): a gold ring at the hero's feet and a small marker overhead, so you can pick yourself out of a crowd
   if(!this.hmark){this.hring=this.add.ellipse(0,0,30,11).setStrokeStyle(2,0xf2c14e,.95).setFillStyle(0xf2c14e,.18);const g=this.add.graphics();g.fillStyle(0xf2c14e,1).fillTriangle(-5,0,5,0,0,6).lineStyle(1,0x5a3a10,1).strokeTriangle(-5,0,5,0,0,6);this.hmark=g}
-  {const hx=Math.round(this.hp.x),hy=Math.round(this.hp.y),bob=Math.sin(this.time.now/260)*2;const show=true;this.hring.setPosition(hx,hy-2).setDepth(this.hp.y-1).setVisible(show);this.hmark.setPosition(hx,hy-62+bob).setDepth(9e5-3).setVisible(show)}
+  {const hx=Math.round(this.hp.x),hy=Math.round(this.hp.y),bob=Math.sin(this.time.now/260)*2;const show=true;this.hring.setPosition(hx,hy-2).setDepth(this.hp.y-1).setVisible(show);this.hmark.setPosition(hx,hy-55+bob).setDepth(9e5-3).setVisible(show)}
   {const fr=(this.heroFX&&FX.frame(this.heroFX,'hero',this.time.now))||face(heroKey(S),this.lastMv[0],this.lastMv[1],moving,this.walkT=(this.walkT||0)+dt*1000*Math.max(.6,sp/MAX));this.heroS.setTexture(fr.k).setFlipX(fr.flip);const hf=this.heroFX;if(hf&&(hf.atk||hf.rec)){const[ox,oy,oa]=FX.offset(hf,this.time.now);this.heroS.setPosition(Math.round(ox),Math.round(oy)).setAngle(oa)}else if(this.heroS.x||this.heroS.y||this.heroS.angle)this.heroS.setPosition(0,0).setAngle(0)}
   const tx=Math.floor(this.hp.x/T),ty=Math.floor((this.hp.y-4)/T);S.hero.x=tx;S.hero.y=ty;
   if(moving){const l=this.trail[this.trail.length-1];if(!l||Math.hypot(l[0]-this.hp.x,l[1]-this.hp.y)>10){this.trail.push([this.hp.x,this.hp.y]);if(this.trail.length>20)this.trail.shift()}}
@@ -242,8 +242,8 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
  move(p){const t=this.tile(p);this.hover=t;if(ui.tool){const e=why(ui.tool,t.x,t.y);this.hl.setPosition(t.x*T,t.y*T).setFillStyle(e?0xc2412d:0x5fd06a,.38).setVisible(true);const sz=B[ui.tool].sz||[1,1];this.hl.setSize(sz[0]*T,sz[1]*T);this.hlG.setPosition(t.x*T,t.y*T).setSize(sz[0]*T+1,sz[1]*T+1).setTint(e?0xffb0a0:0xc8ffc0).setVisible(true);ui.tip(e||B[ui.tool].n,p);const r=B[ui.tool].r;this.ring.setVisible(!!r);if(r)this.ring.setPosition(t.x*T+16,t.y*T+16).setRadius(r*T)}else{this.hlG.setVisible(false);this.hl.setVisible(false);this.ring.setVisible(false)}
   // travellers from other towns say where they are from when you point at them (Alvin)
   if(!ui.tool&&this.life){const w=this.cameras.main.getWorldPoint(p.x,p.y),who=this.life.at(w.x,w.y);if(!this.vlab)this.vlab=this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'11px',color:'#fff',backgroundColor:'rgba(43,27,20,.88)',padding:{x:4,y:2}}).setOrigin(.5,1).setDepth(9e5+2).setResolution(3);
-   const q=this.sq;if(q&&q.img.visible&&Math.abs(w.x-q.x)<14&&w.y<q.y+4&&w.y>q.y-54){this.vlab.setText(this.squadParts().map(([k,v])=>k+' '+v).join(' · ')).setPosition(Math.round(q.x),Math.round(q.y-64)).setVisible(true)}else
-   if(who&&who.person.traveller)this.vlab.setText(`${who.person.name}, a ${who.person.job} from ${who.person.from}`).setPosition(Math.round(who.x),Math.round(who.y-52)).setVisible(true);else this.vlab.setVisible(false)}
+   const q=this.sq;if(q&&q.img.visible&&Math.abs(w.x-q.x)<14&&w.y<q.y+4&&w.y>q.y-47){this.vlab.setText(this.squadParts().map(([k,v])=>k+' '+v).join(' · ')).setPosition(Math.round(q.x),Math.round(q.y-64)).setVisible(true)}else
+   if(who&&who.person.traveller)this.vlab.setText(`${who.person.name}, a ${who.person.job} from ${who.person.from}`).setPosition(Math.round(who.x),Math.round(who.y-45)).setVisible(true);else this.vlab.setVisible(false)}
   if(!p.isDown||!this.dragStart)return;const dx=p.x-this.dragStart.x,dy=p.y-this.dragStart.y;
   if(ui.tool&&p.button==0&&DRAG[ui.tool]){const key=t.x+','+t.y;if(key!=this.painting){
     // v1.12: a fast drag skips tiles; fill the gap with a 4-connected line so roads and canals are really joined
@@ -272,7 +272,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   if(!this.tsp){const b=blds().find(b=>b.k=='yamen')||blds().find(b=>b.k=='market');const d=b?(door(b)||[b.x,b.y+b.h]):[26,15];
    const s=this.add.image(0,0,'c_vendor_downi').setOrigin(.5,1).setInteractive({useHandCursor:true});s.on('pointerdown',()=>bus.emit('traderClick'));
    this.tsp={s,st:this.add.image(0,0,'q_spark0').setScale(1.2).setTint(0x9fe0ff),x:d[0]*T+16+40,y:d[1]*T+34}}
-  const G=this.tsp,t=time/1000,ox=Math.sin(t*.3)*14,mv=Math.abs(Math.cos(t*.3))>.25,fr=face('vendor',Math.cos(t*.3),0,mv,time);G.s.setTexture(fr.k).setFlipX(fr.flip).setPosition(G.x+ox,G.y).setDepth(G.y);G.st.setTexture('q_spark'+(Math.floor(time/300)%2)).setPosition(G.x+ox,G.y-58+Math.sin(t*3)*2).setDepth(9e5)}
+  const G=this.tsp,t=time/1000,ox=Math.sin(t*.3)*14,mv=Math.abs(Math.cos(t*.3))>.25,fr=face('vendor',Math.cos(t*.3),0,mv,time);G.s.setTexture(fr.k).setFlipX(fr.flip).setPosition(G.x+ox,G.y).setDepth(G.y);G.st.setTexture('q_spark'+(Math.floor(time/300)%2)).setPosition(G.x+ox,G.y-51+Math.sin(t*3)*2).setDepth(9e5)}
  guestUpdate(time){const g=S.visiting?null:GU.visiting();if(!g){if(this.gst){this.gst.s.destroy();this.gst.st.destroy();this.gst=null}return}
   if(!this.gst||this.gst.id!=g.id){if(this.gst){this.gst.s.destroy();this.gst.st.destroy()}const key='guest_'+g.id;ensureTex(this,key,g.look);
    const b=blds().find(b=>b.k=='teahouse'&&done(b))||blds().find(b=>b.k=='market'&&done(b))||blds().find(b=>b.k=='yamen');const d=b?(door(b)||[b.x,b.y+b.h]):[26,15];
@@ -287,7 +287,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
    const t=this.add.text(x,y-54,'!!',{fontFamily:'Nunito',fontSize:'14px',fontStyle:'bold',color:'#ffdddd',stroke:'#7a1010',strokeThickness:4}).setOrigin(.5,1).setDepth(9e5).setResolution(2);
    for(const o of[a,b,t]){o.setInteractive({useHandCursor:true});o.on('pointerdown',()=>ui.modal(QRL.html(s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]))))}
    this.qSpr=[a,b,t];this.qSpr.qid=q.a+'_'+q.since;this.qSpr.x=x;this.qSpr.y=y}
-  const[a,b,t]=this.qSpr,sh=Math.sin(time/90)>0?1:0;a.x=this.qSpr.x-11+sh;b.x=this.qSpr.x+11-sh;t.y=this.qSpr.y-54+Math.sin(time/200)*2;t.setText(Math.floor(time/600)%2?'!!':'#@!')}
+  const[a,b,t]=this.qSpr,sh=Math.sin(time/90)>0?1:0;a.x=this.qSpr.x-11+sh;b.x=this.qSpr.x+11-sh;t.y=this.qSpr.y-47+Math.sin(time/200)*2;t.setText(Math.floor(time/600)%2?'!!':'#@!')}
  // v1.03 weather you can see: rain, snow or petals fall across the screen; mist lies on the water at dawn
  // v1.03: festival fireworks over the Great Pagoda in the evenings after it is finished
  festUpdate(time){if(S.visiting||!LM.festive()||nightF()<.25||time<(this.fwT||0))return;this.fwT=time+900+Math.random()*1400;
@@ -363,7 +363,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   const q=this.sq;for(const o of[q.img,q.flag,q.txt])o.setVisible(!hide);if(hide){q.x=this.hp.x;q.y=this.hp.y;return}
   const lm=this.lastMv||[0,1],L=Math.hypot(lm[0],lm[1])||1,tx=this.hp.x-lm[0]/L*22,ty=this.hp.y-lm[1]/L*12+2;const dx=tx-q.x,dy=ty-q.y,d=Math.hypot(dx,dy);if(d>1){const k=Math.min(1,.12+d/200);q.x+=dx*k;q.y+=dy*k}
   const fr=face('soldier',dx||lm[0],dy||lm[1],d>2,time);q.img.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(q.x),Math.round(q.y)).setDepth(q.y);q.flag.setPosition(Math.round(q.x+5),Math.round(q.y-30)).setDepth(q.y+.1);
-  q.txt.setText('×'+n).setPosition(Math.round(q.x),Math.round(q.y-52)).setDepth(9e5)}
+  q.txt.setText('×'+n).setPosition(Math.round(q.x),Math.round(q.y-45)).setDepth(9e5)}
  // one swing of an axe, pick or bow every ~0.8s: wind up, strike, and the tree shakes or chips fly
  choreAnim(s,dir,time,a){const g=s.tl;g.clear();const k=s.kind;const cyc=k=='hunter'?2200:820,f=(time%cyc)/cyc;
   if(k=='hunter'){// draw, hold, loose
