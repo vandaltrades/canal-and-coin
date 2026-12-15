@@ -90,7 +90,13 @@ export function cargoTex(g,icon){const k=cargoKind(g);return mk(16,14,({r,p,el,X
 export function handsTex(skin){return mk(18,5,({r,p})=>{const s=SKIN[skin],sd=SKD[skin];r(1,1,3,3,s);r(14,1,3,3,s);p(3,3,sd);p(16,3,sd)},1)}
 
 // ---------- texture cache: built on first use, never per tick ----------
+// v1.25 (Alvin: lag in town): each new pose costs two drawn canvases and two GPU uploads. They are made lazily, and a busy
+// town asked for dozens in one frame. Now at most two new poses are drawn per frame; a porter waiting on one shows the
+// nearest pose already made for that robe and action, and gets the right one a frame or two later.
+const PF={frame:-1,n:0,last:{}};
 export function ensurePorterFrame(scene,robe,f,platform){const key='pk'+robe+'_'+f.key;if(scene.textures.exists(key+'b'))return key;
+ const fr=scene.game.loop.frame,act0=(f.key.match(/^[a-z]+/)||[''])[0],lk=robe+'_'+act0;if(PF.frame!==fr){PF.frame=fr;PF.n=0}
+ if(PF.n>=2){const old=PF.last[lk];if(old&&scene.textures.exists(old+'b'))return old}PF.n++;PF.last[lk]=key;
  const o=PORTER_LOOK[robe%PORTER_LOOK.length];const[act]=f.key.match(/^[a-z]+/);const S=act=='carry'?sample('carry',0,f.d,0):sample(act,f.t,0,platform);
  scene.textures.addCanvas(key+'b',mk(CW,CH,d=>drawSide(d,o,S,'b'),1));scene.textures.addCanvas(key+'a',mk(CW,CH,d=>drawSide(d,o,S,'a'),1));return key}
 export function ensureCargo(scene,g,ITEM){const key='cg_'+g;if(!scene.textures.exists(key))scene.textures.addCanvas(key,cargoTex(g,ITEM&&ITEM[g]));return key}
