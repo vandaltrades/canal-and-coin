@@ -1,3 +1,4 @@
+import {reskin,preloadQ2} from './q2/atlas.js';
 import * as PORTERART from './porterart.js';
 import {facadeTextures} from './facade.js';
 import {registerQingshui} from './qingshui.js';
@@ -51,7 +52,8 @@ import {canalTextures,resourceTextures} from './canalart.js';
 import RealmScene from './scenes/RealmScene.js';
 
 class Boot extends Phaser.Scene{constructor(){super('boot')}
- create(){const add=(k,c)=>{if(!this.textures.exists(k))this.textures.addCanvas(k,c)};
+ preload(){preloadQ2(this)}
+ create(){const add=(k,c)=>{if(!this.textures.exists(k))this.textures.addCanvas(k,reskin(this,k,c))};
   sparkle().forEach((c,i)=>add('q_spark'+i,c));leadTex(add);TR.ruinTex(add);OPM.tex(add);raidTextures(add);wildTextures(add);signTextures(add);CT.cartTex(add);FTM.tex(add);for(const k in SP)add('sp_'+k,SP[k]);for(const k in BLD)add('b_'+k,BLD[k]);for(const k in ITEM)add('i_'+k,ITEM[k]);for(const k in WALK)add('w_'+k,WALK[k]);for(const k in BIG){add('big_'+k+'_in',BIG[k].inner);add('big_'+k+'_roof',BIG[k].roof)}
   for(const n in PEOPLE)for(const f in PEOPLE[n])add('c_'+n+'_'+f,PEOPLE[n][f]);for(const k in PROPS)add('pr_'+k,PROPS[k]);for(const k in LIFE)add('l_'+k,LIFE[k]);add('water',waterTex(false));canalTextures(add);resourceTextures(add);facadeTextures(add);registerQingshui(this);
   genRealm();this.scene.launch('clock');bus.emit('booted')}}

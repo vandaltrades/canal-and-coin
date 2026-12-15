@@ -1,3 +1,4 @@
+import {porterBody} from './q2/atlas.js';
 // porterart.js (v1.19, from the Qingshui animation handoff): porters pick goods up by hand, carry them against the
 // chest and set them down at the door. Everything is drawn in code at native pixels, one character scale.
 // The simulation (town.js arrive) still owns every unit of stock: this file only reads p.act / p.load / p.carry.
@@ -97,7 +98,7 @@ export function ensurePorterFrame(scene,robe,f,platform){const key='pk'+robe+'_'
  const fr=scene.game.loop.frame,act0=(f.key.match(/^[a-z]+/)||[''])[0],lk=robe+'_'+act0;if(PF.frame!==fr){PF.frame=fr;PF.n=0}
  if(PF.n>=2){const old=PF.last[lk];if(old&&scene.textures.exists(old+'b'))return old}PF.n++;PF.last[lk]=key;
  const o=PORTER_LOOK[robe%PORTER_LOOK.length];const[act]=f.key.match(/^[a-z]+/);const S=act=='carry'?sample('carry',0,f.d,0):sample(act,f.t,0,platform);
- scene.textures.addCanvas(key+'b',mk(CW,CH,d=>drawSide(d,o,S,'b'),1));scene.textures.addCanvas(key+'a',mk(CW,CH,d=>drawSide(d,o,S,'a'),1));return key}
+ scene.textures.addCanvas(key+'b',porterBody(scene,S)||mk(CW,CH,d=>drawSide(d,o,S,'b'),1));scene.textures.addCanvas(key+'a',mk(CW,CH,d=>drawSide(d,o,S,'a'),1));return key}
 export function ensureCargo(scene,g,ITEM){const key='cg_'+g;if(!scene.textures.exists(key))scene.textures.addCanvas(key,cargoTex(g,ITEM&&ITEM[g]));return key}
 export function ensureHands(scene,skin){const key='ph_hands'+skin;if(!scene.textures.exists(key))scene.textures.addCanvas(key,handsTex(skin));return key}
 export const LOOK_SKIN=robe=>(PORTER_LOOK[robe%PORTER_LOOK.length].skin||0);
