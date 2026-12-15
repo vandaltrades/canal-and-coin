@@ -42,32 +42,15 @@ export function frameOf(action,t,dist,platform){if(action=='pick'||action=='drop
 // part 'b' = body with the far arm (behind the load); part 'a' = the near arm alone, drawn over the load
 const CW=48,CH=52,OX=24,OY=48;// canvas; local (0,0) is the ground under the feet
 function line(p,x0,y0,x1,y1,w,c){const n=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)));for(let i=0;i<=n;i++){const x=Math.round(x0+(x1-x0)*i/n),y=Math.round(y0+(y1-y0)*i/n);for(let a=0;a<w;a++)for(let b=0;b<w;b++)p(x-(w>>1)+a,y-(w>>1)+b,c)}}
-function drawSide(d,o,S,part){const P=(x,y,c)=>d.p(OX+x,OY+y,c),R=(x,y,w,h,c)=>d.r(OX+x,OY+y,w,h,c);
- const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],rb=o.robe,rbd=shade(rb,.7),rbl=shade(rb,1.2),lg=o.legs||'#3a2a20',lgd=shade(lg,.72),hr=o.hair||'#2a1a10',shoe='#1d140e';
- const hip=[Math.round(-2*S.bend),Math.round((-11+5*S.bend-S.bob)*1.1)],sh=[S.sx,S.sy];
+// v1.40: the body comes from the supplied people sheet (porterBody); only the near arm over the load is drawn here
+function drawSide(d,o,S){const P=(x,y,c)=>d.p(OX+x,OY+y,c),R=(x,y,w,h,c)=>d.r(OX+x,OY+y,w,h,c);
+ const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],rb=o.robe,rbl=shade(rb,1.2);
+ const sh=[S.sx,S.sy];
  const elbow=(h)=>[Math.round((sh[0]+h[0])/2-1),Math.round((sh[1]+h[1])/2+2)];
- if(part=='a'){// near arm: sleeve to the elbow, forearm and hand over the lower corner of the load
-  const h=[S.hx,S.hy],e=elbow(h);line(P,sh[0]+1,sh[1]+2,e[0],e[1],3,rb);line(P,e[0],e[1],h[0],h[1],2,rb);P(sh[0]+2,sh[1]+2,rbl);
-  R(h[0]-1,h[1]-1,3,3,sk);P(h[0]+1,h[1]+1,skd);return}
- d.el(OX+Math.round(S.bend*2),OY-1,8,2,'rgba(0,0,0,.26)');
- // legs: far leg first, darker; knees come forward as the porter crouches; feet stay planted unless walking
- for(const f of[-1,1]){const foot=Math.round(f*(1+4*S.stride))+(S.bend>.05?Math.round(f*1):0),knee=[Math.round(f*1+5*S.bend+S.stride*f*2),-7+Math.round(S.bend*1)];const c=f<0?lgd:lg;
-  line(P,hip[0]+f,hip[1],knee[0],knee[1],2,c);line(P,knee[0],knee[1],foot,-3,2,c);R(foot-1,-2,4,2,shoe);P(foot+2,-2,f<0?shoe:'#3a2a20')}
- // far arm reaches for the far side of the load (it stays behind the body and the load)
- const fh=[S.hx+3,S.hy-1],fe=elbow(fh);line(P,sh[0]-1,sh[1]+2,fe[0]+1,fe[1],2,rbd);line(P,fe[0]+1,fe[1],fh[0],fh[1],2,rbd);R(fh[0],fh[1],2,2,skd);
- // jacket: stacked spans from the hip to the shoulder, a dark back edge, a lit front, the belt a third of the way up
- const n=Math.max(1,Math.round(Math.hypot(sh[0]-hip[0],sh[1]-hip[1])));
- for(let i=-2;i<=n;i++){const t=Math.max(0,i)/n,cx=Math.round(hip[0]+(sh[0]-hip[0])*t),cy=Math.round(hip[1]+(sh[1]-hip[1])*Math.max(0,i)/n)+(i<0?-i:0);
-  R(cx-3,cy,7,1,rb);P(cx-4,cy,rbd);P(cx+3,cy,rbl);if(i==Math.round(n*.3)){R(cx-3,cy,7,1,o.beltc||'#2a1a10')}}
- R(hip[0]-4,hip[1]+2,9,1,rbd);// hem
- // collar crossing to the right (jiaoling) seen side-on
- P(sh[0]+2,sh[1]+1,shade(rb,.55));P(sh[0]+1,sh[1]+2,shade(rb,.55));
- // head tips forward with the bend. v1.33 (art brief): the broad chibi head and conical bamboo hat of folk.js
- const hx=sh[0]+1+Math.round(S.bend*2),hy=sh[1]-1;const x0=hx-6,y0=hy-13;
- R(hx-1,hy-1,3,2,skd);R(x0+1,y0,12,13,sk);R(x0,y0+2,14,9,sk);R(x0+2,y0+13,9,1,skd);R(x0+13,y0+3,1,8,skd);
- R(x0,y0,8,6,hr);R(x0,y0+2,4,8,hr);R(x0+1,y0-1,10,1,hr);P(x0+5,y0+1,shade(hr,1.7));// hair, swept back
- R(x0+10,y0+6,1,3,'#2b1b14');P(x0+11,y0+6,'#ffffff');P(x0+11,y0+10,'#e89a8a');P(x0+14,y0+8,skd);// eye with a glint, cheek, nose
- {const c='#dcc07e',cd='#a88a48',cl='#f2dc9c';for(let k=0;k<6;k++){const w=6+k*4;R(x0+7-w/2,y0-6+k,w,1,k%2?c:cl)}R(x0-7,y0,28,2,c);R(x0-7,y0+1,28,1,cd);for(let x=x0-5;x<x0+20;x+=4)P(x,y0,cd)}}
+ // near arm: sleeve to the elbow, forearm and hand over the lower corner of the load
+ const h=[S.hx,S.hy],e=elbow(h);line(P,sh[0]+1,sh[1]+2,e[0],e[1],3,rb);line(P,e[0],e[1],h[0],h[1],2,rb);P(sh[0]+2,sh[1]+2,rbl);
+ R(h[0]-1,h[1]-1,3,3,sk);P(h[0]+1,h[1]+1,skd)
+}
 
 // ---------- loads: each good gets a shape you can read at a glance ----------
 const SACK={rice:['#e9dcb4','#c8b488','#fff4d0'],wheat:['#d8bf86','#b09660','#f0dca8'],soy:['#cdb98a','#a8946a','#e8d8aa'],salt:['#e8e6de','#bcbab0','#ffffff'],flour:['#f0ebdc','#c8c2b0','#ffffff'],
@@ -98,7 +81,7 @@ export function ensurePorterFrame(scene,robe,f,platform){const key='pk'+robe+'_'
  const fr=scene.game.loop.frame,act0=(f.key.match(/^[a-z]+/)||[''])[0],lk=robe+'_'+act0;if(PF.frame!==fr){PF.frame=fr;PF.n=0}
  if(PF.n>=2){const old=PF.last[lk];if(old&&scene.textures.exists(old+'b'))return old}PF.n++;PF.last[lk]=key;
  const o=PORTER_LOOK[robe%PORTER_LOOK.length];const[act]=f.key.match(/^[a-z]+/);const S=act=='carry'?sample('carry',0,f.d,0):sample(act,f.t,0,platform);
- scene.textures.addCanvas(key+'b',porterBody(scene,S)||mk(CW,CH,d=>drawSide(d,o,S,'b'),1));scene.textures.addCanvas(key+'a',mk(CW,CH,d=>drawSide(d,o,S,'a'),1));return key}
+ scene.textures.addCanvas(key+'b',porterBody(scene,S)||mk(CW,CH,()=>{}));scene.textures.addCanvas(key+'a',mk(CW,CH,d=>drawSide(d,o,S),1));return key}
 export function ensureCargo(scene,g,ITEM){const key='cg_'+g;if(!scene.textures.exists(key))scene.textures.addCanvas(key,cargoTex(g,ITEM&&ITEM[g]));return key}
 export function ensureHands(scene,skin){const key='ph_hands'+skin;if(!scene.textures.exists(key))scene.textures.addCanvas(key,handsTex(skin));return key}
 export const LOOK_SKIN=robe=>(PORTER_LOOK[robe%PORTER_LOOK.length].skin||0);

@@ -3,14 +3,13 @@ import civ from './SongCivil.png';
 import merch from './Merchants.png';
 import army from './SongArmy.png';
 import boxes from './regions.json';
-import {Q2ON} from './atlas.js';
 const career={
  wen:['SongCivil',civ,[0,2,4,6,8]],
  fu:['Merchants',merch,[0,2,4,6,8]],
  wu:['SongArmy',army,[0,1,6,7,8]]
 };
 export function portrait(state){
- if(!Q2ON||!career[state.path])return '';
+ if(!career[state.path])return '';
  const [id,url,steps]=career[state.path],idx=steps[state.rank];
  if(idx==null)return '';
  const [x,y,r,b]=boxes[id][idx];

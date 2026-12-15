@@ -10,6 +10,7 @@ export const shade=(c,f)=>{const n=parseInt(c.slice(1),16);const ch=k=>Math.max(
 // working folk in short jackets and trousers, women in knee-length beizi over skirts. Walk cycles have 4 frames + idle.
 // o: {skin,hair,style:'bun'|'twin'|'short'|'top', robe, trim, legs, len:'long'|'knee'|'short', hat:'futou'|'soft'|'helm'|'bamboo'|'jin'|'band'|'fur'|null,
 //     armor, beizi:color, belt, pole, weapon:'spear'|'saber'|'staff', fan, purse, jade, basket}
+// o.q2walk: the walk frames come from the supplied people sheet (src/q2/atlas.js), so they are left blank here
 export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],hr=o.hair||'#2a1a10',hrl=shade(hr,1.7),rb=o.robe,rbd=shade(rb,.7),rbl=shade(rb,1.2),tr=o.trim||shade(rb,.55),lg=o.legs||'#3a2a20',len=o.len||'knee';
  // Slim proportions: about 1.3 tiles tall, head under a third of the height, narrow shoulders, long legs.
  // pose: a fighting frame drawn side-on on a wider sheet (88px, body centred) with the arm and weapon really moving
@@ -91,7 +92,7 @@ export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],
   if(o.weapon=='saber'){r(19,15,1,12,'#c8ccd0');r(18,25,3,1,'#6b4430')}if(o.weapon=='staff')r(20,2,1,35,'#8a5a32');if(o.sheath&&!back){r(side?7:5,21,1,9,'#2a1a10');p(side?7:5,20,'#e0a63a');r(side?6:4,22,3,1,'#c8a050')}if(o.baton&&!back){r(side?15:17,17,1,6,'#e0a63a');p(side?15:17,16,'#fff0a0');p(side?15:17,23,'#c2412d')}if(o.sash&&!back&&!side){p(9,15,o.sash);p(10,16,o.sash);p(11,17,o.sash);p(12,18,o.sash);p(13,19,o.sash);p(14,20,o.sash)}
   if(o.fan&&!back){r(17,19+(-st>0?1:0),4,3,'#f4ecd0');p(18,20,'#3b5590');p(20,21,'#8a5a32')}
   if(o.abacus&&!back){r(1,18,5,4,'#6b4430');r(2,19,3,2,'#3a2a1c');p(2,19,'#e0a63a');p(4,20,'#e0a63a')}},1);
- for(const dir of['down','up','side']){for(let f=0;f<4;f++)F[dir+f]=draw(dir,f);F[dir+'i']=draw(dir,'i')}
+ for(const dir of['down','up','side']){for(let f=0;f<4;f++)F[dir+f]=o.q2walk?mk(32,50,()=>{}):draw(dir,f);F[dir+'i']=o.q2walk?mk(32,50,()=>{}):draw(dir,'i')}
  if(!o.nofight){const w=weaponOf(o),P=POSES[w];for(let i=0;i<4;i++)F['a'+i]=draw('side',0,{...P[i],w});F.h=draw('side',0,{...POSES.hit,w,ouch:1});F.k=draw('side',0,{...POSES.block,w})}return F}
 
 // ---------- fighting poses (Alvin: the fights must read properly) ----------
@@ -130,7 +131,7 @@ const FOLK=[{robe:'#d8ccb0',legs:'#5a4a3a',len:'short',hat:'bamboo',belt:1},{rob
 // v1.19: porters carry loads by hand (no shoulder pole). porterN walks empty-handed, porterhN holds a load to the chest
 // (front and back views); side-on lifting and carrying frames are drawn per pose in porterart.js from PORTER_LOOK.
 export const PORTER_LOOK=FOLK.map((o,i)=>({...o,len:'short',beizi:null,hat:i%2?'bamboo':'band',style:'top',belt:1}));
-FOLK.forEach((o,i)=>{PEOPLE['folk'+i]=chibi(o);PEOPLE['porter'+i]=chibi(PORTER_LOOK[i]);PEOPLE['porterh'+i]=chibi({...PORTER_LOOK[i],hug:1,nofight:1})});
+FOLK.forEach((o,i)=>{PEOPLE['folk'+i]=chibi(o);PEOPLE['porter'+i]=chibi({...PORTER_LOOK[i],q2walk:1});PEOPLE['porterh'+i]=chibi({...PORTER_LOOK[i],q2walk:1,nofight:1})});
 PEOPLE.hero_wen=chibi({robe:'#4a6a9a',round:1,len:'long',hat:'futou',fan:1,jade:1,beltc:'#2a1a10'});// scholar-official: round-collar robe, winged futou
 PEOPLE.hero_wu=chibi({robe:'#a8352a',len:'knee',hat:'jin',sheath:1,armor:'leather',skin:1,legs:'#4a2a20',boots:'#2a1a10'});
 // the soldier hero's dress follows his rank: from militia captain in a leather jerkin to grand marshal in gilt armour and a phoenix-winged helm
@@ -143,7 +144,7 @@ export const WU_LOOKS=[
 WU_LOOKS.forEach((o,i)=>{PEOPLE['hero_wu'+i]=chibi(o)});
 export const heroKey=S=>S.path=='wu'?'hero_wu'+Math.max(0,Math.min(4,S.rank||0)):'hero_'+S.path;
 // v1.24 (kit sheet merchant): rich brown-red robe with gold trim and belt, black cap, goatee, purse and abacus
-PEOPLE.hero_fu=chibi({robe:'#8a4430',beizi:'#c8962c',len:'long',hat:'soft',purse:1,abacus:1,belt:1,beltc:'#e0a63a',jade:1,beard:'goatee',beardc:'#2a1a10',brow:'thick',legs:'#3a2a20'});// merchant: soft-tailed cap, purse, abacus
+PEOPLE.hero_fu=chibi({q2walk:1,robe:'#8a4430',beizi:'#c8962c',len:'long',hat:'soft',purse:1,abacus:1,belt:1,beltc:'#e0a63a',jade:1,beard:'goatee',beardc:'#2a1a10',brow:'thick',legs:'#3a2a20'});// merchant: soft-tailed cap, purse, abacus
 PEOPLE.soldier=chibi({robe:'#a8352a',len:'knee',hat:'helm',weapon:'spear',armor:1,legs:'#4a2a20'});
 PEOPLE.soldier_nw=chibi(Object.assign({robe:'#a8352a',len:'knee',hat:'helm',weapon:'spear',armor:1,legs:'#4a2a20'},{weapon:null}));// hands free: the weapon is drawn separately while striking
 PEOPLE.escort=chibi({robe:'#c8a040',len:'short',hat:'band',weapon:'saber',skin:1,belt:1,legs:'#3a2a20'});
@@ -173,16 +174,11 @@ PEOPLE.singer2=chibi({robe:'#c8d8e8',beizi:'#3b5590',len:'long',style:'coil',hai
 PEOPLE.vendor=chibi({robe:'#c9b48a',len:'short',hat:'bamboo',pole:1,belt:1});
 PEOPLE.child=chibi({robe:'#c2412d',len:'short',style:'twin',legs:'#3a2a20'});
 
-// ---------- big trees (64x96), pines (48x96), bushes, rocks, stumps ----------
+// ---------- pines (48x96), bushes, rocks, stumps. v1.40: the broadleaf trees (64x96 blanks here) come from the supplied flora sheet ----------
 const LEAVES=[['#2f6e36','#4c9442','#74b956','#a6dc7a'],['#255e30','#3d803a','#5ea34a','#8cc466'],['#8e3e1a','#c0662a','#e8963a','#f8c860'],['#5a6a5a','#7a8a7a','#a8b4a8','#ffffff']];
 function clump(d,cx,cy,rad,P,g){const{el,p}=d;el(cx,cy+1,rad,rad-1,P[0]);el(cx-1,cy-1,rad-1,rad-2,P[1]);el(cx-2,cy-2,Math.max(1,rad-3),Math.max(1,rad-4),P[2]);
  for(let i=0;i<rad*2;i++){const a=g()*6.28,rr=rad*(.4+g()*.5);p(Math.round(cx-2+Math.cos(a)*rr*.6),Math.round(cy-2+Math.sin(a)*rr*.5),P[3])}
  for(let i=0;i<rad*3;i++){const a=g()*6.28;p(Math.round(cx+Math.cos(a)*rad),Math.round(cy+Math.sin(a)*(rad-1)),P[i%2?0:1])}}
-export function bigTree(season,v){const g=rnd(v*977+season*31+5);const P=LEAVES[season];return mk(64,96,d=>{const{r,p,el}=d;el(32,90,22,5,'rgba(0,0,0,.25)');
- r(28,58,8,32,'#6b4430');r(33,58,3,32,'#4a2f22');r(29,60,1,28,'#8a5a3a');r(24,86,6,4,'#6b4430');r(34,86,7,4,'#4a2f22');r(26,62,4,2,'#6b4430');r(35,66,5,2,'#4a2f22');
- if(season==3&&v%2==0){for(const[x,y,w]of[[18,40,14],[34,36,14],[24,26,10],[30,20,6]]){r(x,y,w,2,'#5a3d2a');p(x,y-1,'#ffffff');p(x+w-1,y-1,'#ffffff')}r(31,22,2,40,'#5a3d2a');return}
- const cl=[[32,44,17],[18,52,12],[46,52,12],[24,32,12],[40,30,13],[32,22,11],[14,40,9],[50,40,9]];cl.sort((a,b)=>a[1]-b[1]);for(const[x,y,rr]of cl)clump(d,x+Math.round((g()-.5)*4),y,rr,P,g);
- if(season==3)for(let i=0;i<30;i++)p(10+Math.floor(g()*44),12+Math.floor(g()*30),'#ffffff');if(v%3==1&&season<2)for(let i=0;i<10;i++){p(14+Math.floor(g()*36),26+Math.floor(g()*26),'#e8504a')}},1)}
 export function pineTree(season,v){const g=rnd(v*131+season*7+3);return mk(48,96,d=>{const{r,p,el}=d;el(24,90,16,4,'rgba(0,0,0,.25)');r(21,70,6,20,'#5a3d22');r(24,70,3,20,'#3e2a18');
  const P=season==3?['#1f4a30','#2c6040','#3f7a52','#ffffff']:['#1f4a2c','#2c6438','#3f8048','#64a462'];
  for(let i=0;i<6;i++){const y=74-i*11,w=20-i*2.6;for(let row=0;row<14;row++){const ww=Math.max(1,Math.round(w*(row/14)));const yy=y-14+row;r(24-ww,yy,ww*2,1,row>10?P[0]:P[1]);if(row%3==2){p(24-ww-1,yy,P[0]);p(24+ww,yy,P[0])}if(row>4&&g()<.6)p(24-ww+1+Math.floor(g()*ww),yy,P[2])}
@@ -197,7 +193,7 @@ export function rockProp(v){return mk(36,28,({r,p,el})=>{el(18,25,15,3,'rgba(0,0
  else{el(14,19,10,7,'#625c52');el(13,17,9,6,'#857e70');el(12,15,7,4,'#a29a8a');r(9,13,4,1,'#c8c0b0');el(25,21,7,5,'#5f594f');el(24,19,6,4,'#7f786a');el(23,17,4,2,'#9a9282');p(21,16,'#c8c0b0');
   r(15,15,1,3,'#4f4a42');p(16,18,'#4f4a42');for(const[x,y]of[[5,24],[31,23],[9,25]])p(x,y,'#8a8274');r(19,24,3,1,'#5a9a48');p(20,23,'#7ac05a')}},1)}
 export function stump(){return mk(32,24,({r,p,el})=>{el(16,20,9,3,'rgba(0,0,0,.25)');r(10,10,12,9,'#6b4430');r(18,10,4,9,'#4a2f22');el(16,10,6,2,'#c8a070');el(16,10,3,1,'#a07848');p(15,10,'#8a6040');r(7,17,4,2,'#6b4430');r(21,17,5,2,'#4a2f22')},1)}
-export const PROPS={};for(let s=0;s<4;s++){for(let v=0;v<3;v++){PROPS['tree'+s+v]=bigTree(s,v);PROPS['bush'+s+v]=bush(s,v)}for(let v=0;v<2;v++)PROPS['pine'+s+v]=pineTree(s,v)}
+export const PROPS={};for(let s=0;s<4;s++){for(let v=0;v<3;v++){PROPS['tree'+s+v]=mk(64,96,()=>{});PROPS['bush'+s+v]=bush(s,v)}for(let v=0;v<2;v++)PROPS['pine'+s+v]=pineTree(s,v)}
 for(let v=0;v<2;v++)PROPS['rock'+v]=rockProp(v);PROPS.stump=stump();
 // pick the texture key for a person walking in direction (dx,dy)
 export function face(name,dx,dy,moving,t){const side=Math.abs(dx)>Math.abs(dy)*1.1;const dir=side?'side':dy<0?'up':'down';const f=moving?Math.floor(t/110)%4:'i';return{k:'c_'+name+'_'+dir+f,flip:side&&dx<0}}

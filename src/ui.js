@@ -153,7 +153,9 @@ function tabs(){const g=grpOf(ui.tab);ui.last=ui.last||{};ui.last[g]=ui.tab;docu
  const sub=$('#subt');if(sub){const L=TABG[g];const h=L.length>1?L.map(([k,n])=>`<button data-t="${k}" class="${k==ui.tab?'on':''}">${esc(k=='here'?hereLabel():n)}${k=='story'?'<span class="badge sb" style="display:none"></span>':''}</button>`).join(''):'';if(sub.innerHTML!=h)sub.innerHTML=h;sub.style.display=h?'':'none'}
  const n=S.town?ST.unread():0;for(const bd of document.querySelectorAll('#storyBadge,#subt .sb')){bd.textContent=n>9?'9+':n;bd.style.display=n?'':'none'}}
 let ICON={};
-function makeIcons(){if(!Object.keys(ICON).length){for(const k of TOOLS){let c=BLD[k]||BLD[k+'0']||(k=='house'?BLD.H2:k=='paddy'?BLD.pd_grow0:k=='tea'?BLD.tea0:k=='kiln'?BLD.kiln0:null);if(BIG[k])c=BIG[k].roof;if(k=='yard')c=BLD.yard;
+// v1.40: icons come from the game's own textures, so the build tray shows the same (supplied) art as the town
+const texImg=n=>{const g=window.game;return g&&g.textures.exists(n)?g.textures.get(n).getSourceImage():null};
+function makeIcons(){if(!Object.keys(ICON).length&&window.game&&game.textures.exists('b_H2')){for(const k of TOOLS){const n=BIG[k]?'big_'+k+'_roof':k=='yard'?'b_yard':BLD[k]?'b_'+k:BLD[k+'0']?'b_'+k+'0':k=='house'?'b_H2':k=='paddy'?'b_pd_grow0':k=='tea'?'b_tea0':k=='kiln'?'b_kiln0':null;const c=n&&texImg(n);
   const cv=document.createElement('canvas');cv.width=48;cv.height=48;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
   if(c){const sc=Math.min(48/c.width,48/c.height);const w=Math.round(c.width*sc),h=Math.round(c.height*sc);x.drawImage(c,0,0,c.width,c.height,(48-w)>>1,48-h,w,h)}
   else{x.fillStyle=k=='road'?'#a8845a':k=='canal'?'#4f98c4':'#c2412d';x.fillRect(8,16,32,28);x.fillStyle=k=='road'?'#bf9c70':k=='canal'?'#80c2e2':'#f4e8d0';if(k=='bull'){x.fillRect(14,28,20,4)}else x.fillRect(12,20,24,4)}ICON[k]=cv.toDataURL()}}}
