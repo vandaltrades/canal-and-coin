@@ -51,9 +51,12 @@ import TownScene from './scenes/TownScene.js';
 import {canalTextures,resourceTextures} from './canalart.js';
 import RealmScene from './scenes/RealmScene.js';
 import CourtScene from './scenes/CourtScene.js';
+import kaifengCourt from './capart/kaifeng-court.webp';
+import liaoCourt from './capart/liao-court.webp';
+import jinCourt from './capart/jin-court.webp';
 
 class Boot extends Phaser.Scene{constructor(){super('boot')}
- preload(){preloadQ2(this);for(const k of ['kaifeng','liao','jin'])this.load.image('court_'+k,new URL('./capart/'+k+'-court.webp',import.meta.url).href)}
+ preload(){preloadQ2(this);for(const [k,url] of Object.entries({kaifeng:kaifengCourt,liao:liaoCourt,jin:jinCourt}))this.load.image('court_'+k,url)}
  create(){const add=(k,c)=>{if(!this.textures.exists(k))this.textures.addCanvas(k,reskin(this,k,c))};
   sparkle().forEach((c,i)=>add('q_spark'+i,c));leadTex(add);TR.ruinTex(add);OPM.tex(add);raidTextures(add);wildTextures(add);signTextures(add);CT.cartTex(add);FTM.tex(add);for(const k in SP)add('sp_'+k,SP[k]);for(const k in BLD)add('b_'+k,BLD[k]);for(const k in ITEM)add('i_'+k,ITEM[k]);for(const k in WALK)add('w_'+k,WALK[k]);for(const k in BIG){add('big_'+k+'_in',BIG[k].inner);add('big_'+k+'_roof',BIG[k].roof)}
   for(const n in PEOPLE)for(const f in PEOPLE[n])add('c_'+n+'_'+f,PEOPLE[n][f]);for(const k in PROPS)add('pr_'+k,PROPS[k]);for(const k in LIFE)add('l_'+k,LIFE[k]);add('water',waterTex(false));canalTextures(add);resourceTextures(add);facadeTextures(add);registerQingshui(this);
