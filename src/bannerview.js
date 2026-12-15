@@ -4,6 +4,7 @@
 // The squad is clickable: hit() tells the scene whether a world point lands on it.
 import {face} from './chars.js';
 import {size,colOf} from './armies.js';
+import {stars} from './veterans.js';
 
 // a tall war flag on a pole in the army's colour, with a gold border and a gold character-like mark
 function flagTex(scene,col){const k='abn_'+col.replace('#','');if(scene.textures.exists(k))return k;
@@ -26,7 +27,7 @@ export class Squad{
   for(let i=0;i<n;i++){const c=i%cols,rw=Math.floor(i/cols),x=Math.round(px+(c-(cols-1)/2)*11+(rw%2?5:0)),y=Math.round(py-rw*7);
    const fr=face('soldier',dx||1,dy||(mv?0:1),mv,time+i*90);this.men[i].setTexture(fr.k).setFlipX(fr.flip).setPosition(x,y).setDepth(y);minx=Math.min(minx,x);maxx=Math.max(maxx,x)}
   const fx=maxx+6,fy=py-rows*7+4;this.flag.setPosition(fx,fy+Math.round(Math.sin(time/400)*1)).setDepth(py+1);
-  this.txt.setText(label||`${a.n.replace(' Banner','')} ×${size(a)}`).setPosition(Math.round(px),Math.round(fy-44)).setDepth(this.top);
+  this.txt.setText((label||`${a.n.replace(' Banner','')} ×${size(a)}`)+(stars(a.xp)?' '+stars(a.xp):'')).setPosition(Math.round(px),Math.round(fy-44)).setDepth(this.top);
   this.box={x:minx-10,y:fy-58,w:maxx-minx+30,h:py-fy+62};
   this.ring.setPosition(Math.round(px+3),Math.round(py+1)).setSize(maxx-minx+26,12).setDisplaySize(maxx-minx+26,12).setDepth(py-2).setVisible(!!(this.hover||this.sel));this.ring.setStrokeStyle(this.sel?2:1,this.sel?0x7cff9a:0xffd040,.9).setFillStyle(this.sel?0x7cff9a:0xffd040,this.sel?.22:.18)}
  hit(wx,wy){const b=this.box;return wx>=b.x&&wx<=b.x+b.w&&wy>=b.y&&wy<=b.y+b.h}
