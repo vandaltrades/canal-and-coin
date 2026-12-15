@@ -2,7 +2,7 @@ const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1280,height:900}});
 const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.goto('http://localhost:4173/');await p.waitForTimeout(1200);await p.evaluate(()=>localStorage.clear());await p.goto('http://localhost:4173/');await p.waitForTimeout(1800);
-await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForTimeout(2500);
+await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForTimeout(2500);await p.evaluate(()=>{if(S.open&&!S.open.how)S.open.how='self';ui.close()});
 await p.evaluate(()=>{ui.tab='story';ui.sub='und';ui.refresh()});await p.waitForTimeout(300);
 await p.locator('aside').screenshot({path:'/tmp/locked.png'});
 await p.evaluate(()=>{for(const h of dbg.blds())if(h.k=='house')h.p=Math.max(h.p,30);S.rank=1;S.coin=5000;HH.house().push({id:'t1',n:'Li Mei',role:'manager',xp:200,since:1120});UN.refreshOffers(true);ui.refresh()});await p.waitForTimeout(800);

@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1440,height:900}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
 const U='http://localhost:4173/';let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
 await p.goto(U);await p.waitForTimeout(1000);await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1500);
-await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForTimeout(2500);await p.evaluate(()=>ui.close());
+await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForTimeout(2500);await p.evaluate(()=>{if(S.open&&!S.open.how)S.open.how='self';ui.close()});
 ok(await p.evaluate(()=>{const t=Object.values(dbg.totals()).reduce((a,v)=>a+v,0);return t<=dbg.storeCap()}),'storage starts within capacity');
 const o=await p.evaluate(()=>{S.deal={to:'mingzhou',from:'linan',g:'porcelain',n:10,bonus:90,y:S.y};S.cargo={};ui.refresh();return document.querySelector('#opp').innerText});
 ok(/Go to Hangzhou to buy porcelain/.test(o),'order card points to Hangzhou for porcelain: '+o.split('\n').slice(0,4).join(' | '));
@@ -14,5 +14,5 @@ const lay=await p.evaluate(()=>{const r=s=>document.querySelector(s).getBounding
 ok(!lay.ho&&!lay.to&&!lay.tt,'tip card, order card, build tray and toast do not overlap '+JSON.stringify(lay));
 await p.evaluate(()=>{document.querySelector('#planBtn').click();document.querySelector('#hints [data-hint="next"]').click()});const tip=await p.evaluate(()=>document.querySelector('#hints').innerText);
 await p.goto(U);await p.waitForTimeout(1500);await p.evaluate(()=>{const c=document.querySelector('[data-continue]');if(c)c.click()});await p.waitForTimeout(2500);
-const tip2=await p.evaluate(()=>{const h=document.querySelector('#hints');return h?h.innerText:''});ok(!/Tip 1 of/.test(tip2),'tips do not reset on reload ('+tip.match(/Tip \d+/)+' -> '+(tip2.match(/Tip \d+/)||'none')+')');
+const tip2=await p.evaluate(()=>{const h=document.querySelector('#hints');return h?h.innerText:''});ok(!/Welcome to Qingshui/.test(tip2),'a dismissed tip stays dismissed after reload (now: '+(tip2.split('\n')[0]||'none')+')');
 console.log(errs.slice(0,3));ok(!errs.length,'no page errors');await b.close();process.exit(bad?1:0)})();

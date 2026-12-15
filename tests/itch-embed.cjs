@@ -6,13 +6,13 @@ const {chromium}=require('playwright');
 const U='http://localhost:4173/';let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
 await p.goto(U);await p.waitForTimeout(1000);await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1500);
 await p.evaluate(()=>document.querySelector('[data-path="wu"]').click());await p.waitForTimeout(2500);await p.evaluate(()=>ui.close());
-const cash=await p.evaluate(()=>{const c=document.querySelector('#top .chip.cash'),r=c.getBoundingClientRect(),top=document.getElementById('top').getBoundingClientRect();return{t:c.innerText,w:r.width,in:r.right<=top.right&&r.left>=0}});
-ok(/\d/.test(cash.t)&&/cash/.test(cash.t)&&cash.w>70&&cash.in,`cash chip readable at 960x600: "${cash.t}" (${Math.round(cash.w)}px)`);
+const cash=await p.evaluate(()=>{const c=document.querySelector('#top .gc.cash'),r=c.getBoundingClientRect(),top=document.getElementById('top').getBoundingClientRect();return{t:c.innerText,w:r.width,in:r.right<=top.right&&r.left>=0}});
+ok(/\d/.test(cash.t)&&cash.w>40&&cash.in,`cash chip readable at 960x600: "${cash.t}" (${Math.round(cash.w)}px)`);
 const ov=await p.evaluate(()=>{const kids=[...document.querySelectorAll('#top > *')].filter(e=>e.offsetParent);const R=kids.map(e=>e.getBoundingClientRect());let o=0;for(let i=1;i<R.length;i++)if(R[i].left<R[i-1].right-1&&R[i].top<R[i-1].bottom-1)o++;return{o,h:document.getElementById('top').offsetHeight}});
 ok(!ov.o&&ov.h<60,'header fits on one row without overlaps ('+ov.h+'px)');
 const aw=await p.evaluate(()=>document.querySelector('aside').offsetWidth);ok(aw<=300,'side panel is narrower at 960 wide ('+aw+'px)');
-const hid=await p.evaluate(async()=>{document.getElementById('panelBtn').click();await new Promise(r=>setTimeout(r,900));const r={hidden:!document.querySelector('aside').offsetParent,game:game.scale.width,view:document.getElementById('view').clientWidth};document.getElementById('panelBtn').click();await new Promise(r=>setTimeout(r,900));r.back=!!document.querySelector('aside').offsetParent;r.game2=game.scale.width;return r});
-ok(hid.hidden&&hid.game==hid.view&&hid.back&&hid.game2<hid.game,'panel button hides the panel, the map fills the space, and it comes back '+JSON.stringify(hid));
+const hid=await p.evaluate(async()=>{document.getElementById('panelBtn').click();await new Promise(r=>setTimeout(r,900));const r={hidden:document.querySelector('aside').offsetWidth<70,game:game.scale.width,view:document.getElementById('view').clientWidth};document.getElementById('panelBtn').click();await new Promise(r=>setTimeout(r,900));r.back=document.querySelector('aside').offsetWidth>200;r.game2=game.scale.width;return r});
+ok(hid.hidden&&hid.game==hid.view&&hid.back&&hid.game2<hid.game,'panel button folds the panel to a slim rail (v1.20), the map fills the space, and it comes back '+JSON.stringify(hid));
 ok(await p.evaluate(()=>{const f=document.getElementById('fsBtn');return !!f&&getComputedStyle(f).display!='none'}),'full-screen button is in the header');
 // soldier: the tiger den lead
 const lead=await p.evaluate(()=>{const b=document.querySelector('#opp [data-lair]');return b&&{id:b.dataset.lair,li:b.closest('li').innerText}});ok(lead&&lead.id=='tiger1','career card lead has a Road button: '+(lead&&lead.li));

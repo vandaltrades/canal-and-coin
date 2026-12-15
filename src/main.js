@@ -95,7 +95,7 @@ import * as SH from './shipping.js';window.SH=SH;bus.on('monthHome',SH.collect);
 import * as EXM from './exam.js';window.EX=EXM;
 import * as FTM from './fortress.js';window.FT=FTM;bus.on('month',FTM.monthly);
 import {growTown} from './town.js';
-import * as VEN from './venture.js';window.VE=VEN;import * as LDM from './leads.js';window.LD=LDM;import * as PAM from './pacts.js';window.PA=PAM;import * as FXM from './fightfx.js';window.FX=FXM;import './shops.js';import * as OPM from './outposts.js';window.OP=OPM;bus.on('monthHome',OPM.monthly);import * as SFM from './shopfront.js';bus.on('monthHome',SFM.monthly);import * as AUM from './auction.js';bus.on('month',AUM.monthly);window.AUM=AUM;bus.on('month',VEN.monthly);
+import * as VEN from './venture.js';window.VE=VEN;import * as LDM from './leads.js';window.LD=LDM;import * as PAM from './pacts.js';window.PA=PAM;import * as FXM from './fightfx.js';window.FX=FXM;import './shops.js';import * as OPM from './outposts.js';window.OP=OPM;bus.on('monthHome',OPM.monthly);import * as SFM from './shopfront.js';bus.on('monthHome',SFM.monthly);import * as AUM from './auction.js';bus.on('month',AUM.monthly);window.AUM=AUM;bus.on('month',VEN.monthly);import * as OPNM from './opening.js';bus.on('month',OPNM.monthly);window.OPN=OPNM;
 bus.on('leaveTown',()=>{if(S.deal)S.deal.left=1});
 import * as CRM from './crafts.js';window.CR=CRM;
 import * as HEM from './heirs.js';window.HE=HEM;bus.on('month',HEM.monthly);
@@ -112,7 +112,9 @@ import {PEOPLE as PEOPLE_X} from './chars.js';window.PEOPLE=PEOPLE_X;
 window.ARM=ARMM;window.ENC=ENCM;ENCM.setUI(ui);
 // v1.17 small screens (itch.io embeds at 960x600): hide or show the side panel (P) and go full screen (F)
 {const pb=document.getElementById('panelBtn'),fb=document.getElementById('fsBtn');const fit1=()=>{const g=window.game,v=document.getElementById('view');if(g&&g.scale&&v&&v.clientWidth&&(g.scale.width!=v.clientWidth||g.scale.height!=v.clientHeight))g.scale.resize(v.clientWidth,v.clientHeight)};const fit=()=>{dispatchEvent(new Event('resize'));for(const t of[30,250,700])setTimeout(fit1,t)};
- const setPanel=off=>{document.body.classList.toggle('nopanel',off);pb.classList.toggle('on',off);pb.title=off?'Show the side panel (P)':'Hide the side panel (P)';try{localStorage.setItem('cc-nopanel',off?'1':'')}catch(e){}fit()};
+ const setPanel=(off,auto)=>{document.body.classList.toggle('nopanel',off);pb.classList.toggle('on',off);pb.title=off?'Show the side panel (P)':'Hide the side panel (P)';if(!auto)try{localStorage.setItem('cc-nopanel',off?'1':'')}catch(e){}fit()};
+ // v1.20: the panel folds itself away on the road and opens when you pick something; P or the button sets your own default
+ window.autoPanel=off=>{if(document.body.classList.contains('nopanel')!=off)setPanel(off,1)};window.panelPref=()=>{try{return localStorage.getItem('cc-nopanel')=='1'}catch(e){return false}};
  setPanel(localStorage.getItem('cc-nopanel')=='1');window.togglePanel=()=>setPanel(!document.body.classList.contains('nopanel'));pb.onclick=window.togglePanel;
  const fsOk=document.fullscreenEnabled||document.webkitFullscreenEnabled;if(!fsOk)fb.style.display='none';
  window.toggleFull=()=>{const d=document,el=d.documentElement;if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else{const r=(el.requestFullscreen||el.webkitRequestFullscreen).call(el);if(r&&r.catch)r.catch(()=>ui.toast('This page is not allowed to go full screen here.'))}};fb.onclick=window.toggleFull;
