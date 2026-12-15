@@ -1,4 +1,5 @@
 import * as FX from '../fightfx.js';
+import {waterLayer} from '../waterlayer.js';
 import * as AU from '../audio.js';
 import Harvest from '../harvest.js';
 import * as CT from '../carts.js';
@@ -51,7 +52,7 @@ export default class TownScene extends Phaser.Scene{
  constructor(){super('town')}
  create(){this.dead=0;this.nightR=null;this.glows=[];this.glowSig=null;this.wl=null;this.pv=null;this.heroFX=null;this.sq=null;this.vlab=null;this.gst=null;this.tsp=null;try{pruneTex(this,[S.people,S.home&&S.home.people])}catch(e){console.warn(e)}this.qimg={};this.bSpr=null;this.train=null;this.unloading=0;this.supS=null;{const off=bus.on('supUnload',e=>{if(this.dead||!e.dst)return;const d=door(e.dst)||[e.dst.x,e.dst.y+e.dst.h];for(let k=0;k<Math.min(5,Math.ceil(e.n/4));k++)this.carryTo(e.x*T+10,e.y*T+26,d[0]*T+16,d[1]*T+20,e.g,k*420)});this.events.once('shutdown',off)}this.events.once('shutdown',()=>{this.dead=1;if(this.paintQ||this.wq){TC.key=null;this.paintQ=null;this.wq=null;GWgen++}});this.leaving=0;this.ground=this.textures.exists('tground')?this.textures.get('tground'):this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};this.famS={};
   this.cameras.main.setBounds(-64,-64,W*T+128,H*T+128);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
-  this.waterL=this.add.tileSprite(0,0,W*T,H*T,'water').setOrigin(0).setDepth(-2);this.add.image(0,0,'tground').setOrigin(0).setDepth(0);this.props={};this.lastMv=[0,1];
+  this.waterL=waterLayer(this);this.add.image(0,0,'tground').setOrigin(0).setDepth(0);this.props={};this.lastMv=[0,1];
   this.hl=this.add.rectangle(0,0,T,T,0xfff0b4,.35).setOrigin(0).setDepth(9e5).setVisible(false);
   // v1.04 build mode: the plot shows as a glowing green tile grid (red where it cannot go)
   if(!this.textures.exists('fx_grid')){const c=this.textures.createCanvas('fx_grid',32,32),x=c.getContext();x.fillStyle='rgba(200,255,190,.85)';x.fillRect(0,0,32,1);x.fillRect(0,0,1,32);x.fillStyle='rgba(255,255,255,.18)';x.fillRect(1,1,30,30);c.refresh()}
@@ -334,7 +335,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   const dt=Math.min(.1,delta/1000);this.discUpdate(time);this.wxUpdate(time,dt);this.festUpdate(time);this.quarrelUpdate(time);this.guestUpdate(time);this.traderUpdate(time);if(this.raid){this.raid.update(dt,time,this.hp);if(this.raid.done)this.raid=null}if(this.wild)this.wild.update(dt,time);this.nightUpdate(dt,time);if(this.caravan){this.caravan.update(dt,time);if(this.caravan.done)this.caravan=null}this.wallT=(this.wallT||0)-dt;if(this.wallT<=0){this.wallT=1.5;this.syncWalls()}this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
   if(time>4000&&delta<20&&(this._rp=(this._rp|0)+1)%3==0&&!realmReady()){realmStart(this.textures);realmStep(3,{x:S.hero.rx??64,y:S.hero.ry??51,r:26})}
   this.paintStep(time);if(this.dirtyR){for(const e of this.dirtyR)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3);this.dirtyR=null;this.syncTrees()}if(this.treesDirty){this.treesDirty=0;this.syncTrees()}
-  this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
+  
   this.heroUpdate(dt);
   this.pileT=(this.pileT||0)-dt;const doP=this.pileT<=0;if(doP)this.pileT=.4;
   for(const b of blds()){const v=this.vis[b.id];if(!v)continue;if(v.img&&b.k!='yard'){const t=this.texFor(b);if(v.img.texture.key!=t)v.img.setTexture(t)}if(doP)this.piles(b,v)

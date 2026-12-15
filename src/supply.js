@@ -8,6 +8,7 @@ import {TOWNS,GN,B,qty} from './data.js';
 import {realmPath,pathDays} from './realm.js';
 import * as T from './town.js';
 import {convoys} from './convoy.js';
+import * as OWN from './owned.js';
 
 // one good per town, none repeated (checked by tests/village-supply.cjs)
 export const SPEC={
@@ -25,12 +26,12 @@ for(const tw of TOWNS){const g=SPEC[tw.id];if(g){tw.spec=g;if(tw.pro&&!tw.pro.in
 
 const home=()=>TOWNS.find(t=>t.home);
 const tierOf=tw=>tw.tier=='hamlet'?0:tw.tier=='village'?1:2;
-export const rate=tw=>[3,4,6][tierOf(tw)];
-export const cap=tw=>[20,30,50][tierOf(tw)];
+export const rate=tw=>[3,4,6][tierOf(tw)]+OWN.bonus(tw.id).rate;
+export const cap=tw=>[20,30,50][tierOf(tw)]+OWN.bonus(tw.id).cap;
 export const ownedTowns=()=>(S.towns||[]).map(i=>TOWNS[i]).filter(tw=>tw&&tw.spec);
-export function st(tw){S.vsup=S.vsup||{};let s=S.vsup[tw.id];if(!s){s=S.vsup[tw.id]={st:Math.round(cap(tw)/2),note:''}}return s}
+export function st(tw){S.vsup=S.vsup||{};let s=S.vsup[tw.id];if(!s){s=S.vsup[tw.id]={st:Math.round(cap(tw)/2),note:''}}if(!s.got)s.got={};return s}
 const MATS=new Set();for(const k in B){const m=B[k].mat;if(m)for(const g in m)MATS.add(g)}
-const onWay=g=>convoys().filter(c=>c.sup).reduce((a,c)=>a+(c.cargo[g]||0),0)+(S.supW||[]).filter(w=>w.g==g).reduce((a,w)=>a+w.n,0);
+const onWay=g=>convoys().filter(c=>c.sup&&c.to=='home').reduce((a,c)=>a+(c.cargo[g]||0),0)+(S.supW||[]).filter(w=>w.g==g).reduce((a,w)=>a+w.n,0);
 const roomAtHome=()=>T.atHome(()=>{let r=0;for(const b of T.blds())if(B[b.k].kind=='store'&&T.done(b))r+=B[b.k].cap-Object.values(b.st).reduce((a,c)=>a+c,0);return r});
 
 // how much of g Qingshui should keep: building materials and workshop inputs it uses, and any food when the larder looks thin
@@ -43,19 +44,56 @@ export function foodAlarm(){return T.atHome(()=>{const fs=T.foodStats();return (
 export function lack(g){const have=T.atHome(()=>T.total(g)),way=onWay(g);let short=want(g)-have-way;if(T.FOOD.includes(g)){const fa=foodAlarm();if(fa)short=Math.max(short,fa-way)}return Math.max(0,short)}
 
 function startOf(tw){return tw.gate||[tw.x,tw.y+1]}
-function dispatch(tw){const s=st(tw),g=tw.spec;if(convoys().some(c=>c.sup&&c.from==tw.id))return;
- const short=lack(g);if(!short){s.note='Qingshui has enough';return}
- if(s.st<1){s.note='Qingshui needs it, but the storehouse is empty';return}
- const room=roomAtHome();if(room<3){s.note='Qingshui needs it, but your stores are full';return}
- const n=Math.min(s.st,short,30,room);if(n<3&&n<s.st&&!T.FOOD.includes(g)){s.note='Qingshui has enough';return}
- const a=startOf(tw),b=home().gate;const p=realmPath(a,b);if(!p){s.note='No road to Qingshui';return}
- s.st-=n;const c={id:(S.cvid=(S.cvid||0)+1),sup:1,from:tw.id,to:'home',path:[a,...p],i:0,cargo:{[g]:n},escort:'guards',str:20+(tw.def||0),st:'in',take:0,lbl:qty(n,g)+' for Qingshui'};
- convoys().push(c);s.note=`Sent ${qty(n,g)} (about ${pathDays(p)} days)`;
- log(`Qingshui is short of ${GN[g].toLowerCase()}. ${tw.n} sends a wagon with ${n} loads, about ${pathDays(p)} days on the road.`);bus.emit('toast',`${tw.n} sends ${qty(n,g)} to Qingshui`);bus.emit('convoys')}
-export function check(){for(const tw of ownedTowns())dispatch(tw)}
+const busy=tw=>convoys().some(c=>c.sup&&c.from==tw.id);
+function spawn(tw,to,g,n,p){const dest=to?to.n:'Qingshui';
+ const c={id:(S.cvid=(S.cvid||0)+1),sup:to?2:1,from:tw.id,to:to?to.id:'home',path:[startOf(tw),...p],i:0,cargo:{[g]:n},escort:'guards',str:20+(tw.def||0),st:'in',take:0,dest,lbl:qty(n,g)+' for '+dest};
+ convoys().push(c);bus.emit('convoys');return c}
+// v1.26: a town's storehouse also holds goods your other towns shared with it (s.got); Qingshui still comes first for those
+const holders=g=>ownedTowns().filter(tw=>tw.spec!=g&&(st(tw).got||{})[g]>0);
+function toQingshui(tw,g,n,shared){const s=st(tw);const a=startOf(tw),b=home().gate;const p=realmPath(a,b);if(!p){s.note='No road to Qingshui';return 0}
+ if(shared){s.got[g]-=n;if(s.got[g]<=0)delete s.got[g]}else s.st-=n;spawn(tw,null,g,n,p);s.note=`Sent ${qty(n,g)} to Qingshui (about ${pathDays(p)} days)`;
+ log(`Qingshui is short of ${GN[g].toLowerCase()}. ${tw.n} sends ${porters(n)} porters with ${n} loads, about ${pathDays(p)} days on the road.`);bus.emit('toast',`${tw.n} sends ${qty(n,g)} to Qingshui`);return n}
+// returns true when Qingshui does not need this town's speciality now, so its surplus may go elsewhere
+function dispatch(tw){const s=st(tw),g=tw.spec;if(busy(tw))return 0;
+ const short=lack(g);if(!short)return 1;
+ if(s.st<1){s.note='Qingshui needs it, but the storehouse is empty';return 0}
+ const room=roomAtHome();if(room<3){s.note='Qingshui needs it, but your stores are full';return 1}
+ const n=Math.min(s.st,short,30,room);if(n<3&&n<s.st&&!T.FOOD.includes(g))return 1;
+ toQingshui(tw,g,n,0);return 0}
+// v1.26 (Alvin: "automatic sharing of resources with the nearest town, but prioritising Qingshui. Once its needs are met,
+// excess goods get physically transported to the other"). When Qingshui has enough of a town's speciality and the
+// storehouse is filling up, the surplus is carried by porters along the realm road to your nearest other town.
+export const KEEP=tw=>Math.ceil(cap(tw)*.3),FULL=tw=>Math.ceil(cap(tw)*.6);
+const gotN=s=>Object.values(s.got||{}).reduce((a,c)=>a+c,0);
+export const gotCap=tw=>cap(tw);
+const pathMemo=new Map();
+function road(a,b){const k=a.id+'>'+b.id;if(!pathMemo.has(k))pathMemo.set(k,realmPath(startOf(a),startOf(b)));return pathMemo.get(k)}
+// the other towns you own, nearest first by days on the road
+export function neighbours(tw){return ownedTowns().filter(o=>o!=tw).map(o=>({tw:o,p:road(tw,o)})).filter(x=>x.p).map(x=>({...x,d:pathDays(x.p)})).sort((a,b)=>a.d-b.d)}
+export const porters=n=>Math.max(2,Math.min(6,Math.ceil(n/5)));
+function share(tw){const s=st(tw),g=tw.spec;if(s.st<FULL(tw)){s.note=`Qingshui has enough; the surplus goes out once the storehouse holds ${FULL(tw)}`;return}
+ const N=neighbours(tw);if(!N.length){s.note=ownedTowns().length>1?'Qingshui has enough; no road to your other towns':'Qingshui has enough; buy another town to share the surplus with';return}
+ for(const{tw:o,p,d}of N){const room=gotCap(o)-gotN(st(o))-onRoadTo(o);if(room<4)continue;
+  const n=Math.min(s.st-KEEP(tw),room,30);if(n<4)return;s.st-=n;spawn(tw,o,g,n,p);s.note=`Qingshui has enough: sent ${qty(n,g)} to ${o.n} (about ${d} days)`;
+  log(`Qingshui has all the ${GN[g].toLowerCase()} it needs, so ${tw.n} sends its surplus: ${porters(n)} porters carry ${n} loads to ${o.n}, about ${d} days on the road.`);bus.emit('toast',`${tw.n} shares ${qty(n,g)} with ${o.n}`);return}
+ s.note='Qingshui has enough, and your other towns\' storehouses are full'}
+const onRoadTo=o=>convoys().filter(c=>c.sup==2&&c.to==o.id).reduce((a,c)=>a+Object.values(c.cargo).reduce((x,y)=>x+y,0),0);
+// shared stock goes back to Qingshui first when it runs short, from the town nearest home
+function recall(){const done=new Set();for(const g of new Set(ownedTowns().flatMap(tw=>Object.keys(st(tw).got||{})))){let short=lack(g);if(!short)continue;
+  const L=holders(g).filter(tw=>!busy(tw)&&!done.has(tw.id));const h=home();L.sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y));
+  for(const tw of L){if(short<=0)break;const room=roomAtHome();if(room<3)return;const n=Math.min(st(tw).got[g],short,30,room);if(n<1)continue;if(toQingshui(tw,g,n,1)){short-=n;done.add(tw.id)}}}}
+// Qingshui first: its own shortages, then shared stock called home, and only then surplus to your other towns
+export function check(){const free=ownedTowns().filter(tw=>dispatch(tw));recall();for(const tw of free)if(!busy(tw))share(tw)}
 
 // each month owned towns make their speciality
-bus.on('month',()=>{for(const tw of ownedTowns()){const s=st(tw);s.st=Math.min(cap(tw),s.st+rate(tw))}});
+// v1.26: a town that receives your other towns' goods uses up to 2 of each a month, and each kind it uses
+// lets it make one more of its own speciality the next month (at most +3)
+bus.on('month',()=>{for(const tw of ownedTowns()){const s=st(tw);s.st=Math.min(cap(tw),s.st+rate(tw)+(s.boost||0));let used=0;
+ for(const g in s.got){const k=Math.min(2,s.got[g]);if(k>0){s.got[g]-=k;used++}if(s.got[g]<=0)delete s.got[g]}s.boost=Math.min(3,used)}});
+// porters with your surplus reach another town of yours
+function shareIn(c){const g=Object.keys(c.cargo)[0],n=g?c.cargo[g]:0;const to=TOWNS.find(t=>t.id==c.to),fr=TOWNS.find(t=>t.id==c.from);if(!to||!n)return;
+ if(!S.towns.includes(TOWNS.indexOf(to))){const back=fr&&S.towns.includes(TOWNS.indexOf(fr));if(back){const s=st(fr);s.st=Math.min(cap(fr),s.st+n)}log(`${to.n} is no longer yours; the porters from ${fr?fr.n:'your town'} turned back with ${qty(n,g)}.`);return}
+ const s=st(to);s.got[g]=(s.got[g]||0)+n;log(`Porters from ${fr?fr.n:'your town'} set down ${qty(n,g)} in ${to.n}'s storehouse.`);bus.emit('toast',`${qty(n,g)} from ${fr?fr.n:'your town'} reached ${to.n}`)}
 
 // the wagon reaches Qingshui's road gate: it drives into town (or unloads at once if you are away from home)
 function gateTile(){const rd=[];for(let y=0;y<T.H;y++)for(let x=0;x<T.W;x++){const c=T.at(x,y);if(c&&c.road)rd.push([x,y])}if(!rd.length)return null;
@@ -63,7 +101,7 @@ function gateTile(){const rd=[];for(let y=0;y<T.H;y++)for(let x=0;x<T.W;x++){con
 function storeFor(n){let best=null,bs=-1;for(const b of T.blds()){if(B[b.k].kind!='store'||!T.done(b))continue;const room=B[b.k].cap-Object.values(b.st).reduce((a,c)=>a+c,0);const sc=Math.min(room,n)+(b.k=='warehouse'?1000:0)*(room>0);if(room>0&&sc>bs){bs=sc;best=b}}return best}
 function deliver(g,n,from,dst){T.atHome(()=>{let left=n;if(dst&&B[dst.k]){const room=B[dst.k].cap-Object.values(dst.st).reduce((a,c)=>a+c,0);const k=Math.max(0,Math.min(room,left));if(k){dst.st[g]=(dst.st[g]||0)+k;left-=k}}if(left>0)T.addGood(g,left);if(T.FOOD.includes(g))T.foodIn(n)});
  const tw=TOWNS.find(t=>t.id==from);log(`The wagon from ${tw?tw.n:'your village'} unloaded ${qty(n,g)}${dst?' into the '+B[dst.k].n.toLowerCase():''}.`);bus.emit('toast',`${qty(n,g)} from ${tw?tw.n:'your village'} unloaded`)}
-bus.on('supArrive',c=>{const g=Object.keys(c.cargo)[0],n=g?c.cargo[g]:0;if(!n)return;
+bus.on('supArrive',c=>{if(c.sup==2){shareIn(c);return}const g=Object.keys(c.cargo)[0],n=g?c.cargo[g]:0;if(!n)return;
  if(S.visiting){deliver(g,n,c.from,null);return}
  const gt=gateTile(),dst=storeFor(n),path=gt&&dst?T.roadPath(gt,T.doors(dst)):null;if(!path){deliver(g,n,c.from,dst);return}
  (S.supW=S.supW||[]).push({id:c.id,g,n,from:c.from,x:gt[0],y:gt[1],path:path.slice(1),dst:dst.id})});
@@ -76,11 +114,15 @@ export function townTick(dt){const L=S.supW;if(!L||!L.length)return;
 let chk=0;export function tick(dt){townTick(dt);if((chk-=dt)<=0){chk=12;try{check()}catch(e){console.warn(e)}}}
 
 // panels
+const gotTxt=s=>Object.entries(s.got||{}).filter(([g,n])=>n>0).map(([g,n])=>qty(n,g)).join(', ');
 export function ownHTML(tw,own,esc){const g=tw.spec;if(!g)return'';const why=WHY[tw.id]||GN[g].toLowerCase();
- if(!own)return`<p><b>Speciality:</b> ${esc(why)}. No other town you can own makes ${GN[g].toLowerCase()}. Once ${esc(tw.n)} is yours it makes ${rate(tw)} a month and sends a wagon whenever Qingshui runs short.</p>`;
- const s=st(tw),cv=convoys().find(c=>c.sup&&c.from==tw.id);
- return`<p><b>Speciality:</b> ${esc(why)}. Its storehouse holds ${s.st} / ${cap(tw)} ${GN[g].toLowerCase()} (+${rate(tw)} a month). ${cv?'A wagon is on the road to Qingshui.':esc(s.note||'It sends a wagon whenever Qingshui runs short.')}</p>`+
+ if(!own)return`<p><b>Speciality:</b> ${esc(why)}. No other town you can own makes ${GN[g].toLowerCase()}. Once ${esc(tw.n)} is yours it makes ${rate(tw)} a month and sends porters whenever Qingshui runs short. When Qingshui has enough, the surplus goes to your nearest other town.</p>`;
+ const s=st(tw),cv=convoys().find(c=>c.sup&&c.from==tw.id),N=neighbours(tw),gt=gotTxt(s);
+ return`<p><b>Speciality:</b> ${esc(why)}. Its storehouse holds ${s.st} / ${cap(tw)} ${GN[g].toLowerCase()} (+${rate(tw)}${s.boost?' and +'+s.boost+' from shared goods':''} a month). ${cv?esc('Porters are on the road with '+(cv.lbl||'goods')+'.'):esc(s.note||'It sends porters whenever Qingshui runs short.')}</p>`+
+  `<p><b>Sharing:</b> Qingshui first. Surplus over ${FULL(tw)} goes to ${N.length?esc(N[0].tw.n)+' ('+N[0].d+' days away)':'your nearest other town, once you own one'}. `+
+  (gt?`Shared goods here: ${esc(gt)}. It uses up to 2 of each a month and makes more ${GN[g].toLowerCase()} for it; Qingshui can call them back if it runs short.`:'No goods shared here from your other towns yet.')+'</p>'+
+  (()=>{const L=OWN.list(tw.id);return`<p><b>Your buildings here:</b> ${L.length?esc(L.join(', ')):'none yet. Walk in and build: the headman buys the materials, and stores and workshops you add raise its storehouse and output.'}</p>`})()+
   `<p><button class="mini" data-act="supload" data-t="${tw.id}" ${s.st?'':'disabled'}>Load its storehouse onto your carts</button></p>`}
-export function realmHTML(esc,row){const L=ownedTowns();if(!L.length)return'<h3>Your towns\' specialities</h3><p class="hint">Every town and village you can buy makes one good no other makes. Once yours, it sends that good to Qingshui by wagon whenever Qingshui runs short.</p>';
- return'<h3>Your towns\' specialities</h3>'+L.map(tw=>{const s=st(tw),cv=convoys().find(c=>c.sup&&c.from==tw.id);return row(esc(tw.n)+' <small>'+GN[tw.spec]+'</small>',s.st+'/'+cap(tw)+' · '+(cv?'wagon on the road':esc(s.note||'waiting')))}).join('')}
+export function realmHTML(esc,row){const L=ownedTowns();if(!L.length)return'<h3>Your towns\' specialities</h3><p class="hint">Every town and village you can buy makes one good no other makes. Once yours, porters carry it to Qingshui whenever Qingshui runs short, and the surplus to your nearest other town.</p>';
+ return'<h3>Your towns\' specialities</h3><p class="hint">Qingshui is served first. Surplus is carried on foot to your nearest other town, where it lifts that town\'s own output.</p>'+L.map(tw=>{const s=st(tw),cv=convoys().find(c=>c.sup&&c.from==tw.id),gt=gotTxt(s);return row(esc(tw.n)+' <small>'+GN[tw.spec]+'</small>',s.st+'/'+cap(tw)+' · '+(cv?esc('porters on the road: '+(cv.lbl||'')):esc(s.note||'waiting'))+(gt?' · holds '+esc(gt):''))}).join('')}
 export function load(id,room){const tw=TOWNS.find(t=>t.id==id);if(!tw||!tw.spec)return 0;const s=st(tw);const n=Math.max(0,Math.min(s.st,room));if(!n)return 0;s.st-=n;S.cargo[tw.spec]=(S.cargo[tw.spec]||0)+n;return n}
