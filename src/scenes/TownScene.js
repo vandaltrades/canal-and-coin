@@ -38,6 +38,7 @@ import * as WX from '../weather.js';
 import * as QRL from '../quarrels.js';
 import {ensureTex as ensT,lookOf as lookO} from '../villagers.js';
 import {styleOf} from '../foreign.js';
+import * as CAPX from '../capitalart.js';
 import {Squad} from '../bannerview.js';
 import * as ARMS from '../armies.js';
 
@@ -68,7 +69,7 @@ export default class TownScene extends Phaser.Scene{
   this.events.once('shutdown',()=>{if(this.raid){this.raid.end();this.raid.destroy();this.raid=null}});this.events.once('shutdown',()=>{if(this.caravan)this.caravan.destroy()});this.wild=new Wild(this);this.events.once('shutdown',()=>{if(this.wild){this.wild.destroy();this.wild=null}});this.offs=[bus.on('harvest',e=>{if(this.harvest)this.harvest.play(e.b,e.g,e.at,e.dur)}),bus.on('treeFell',e=>{const im=this.props[e.y*W+e.x];if(!im||S.visiting)return;const f=this.add.image(im.x,im.y,im.texture.key).setOrigin(.5,1).setDepth(im.depth+1);const dir=Math.random()<.5?-1:1;this.tweens.add({targets:f,angle:dir*88,duration:900,ease:'Quad.easeIn',onComplete:()=>{if(this.cameras.main.worldView.contains(f.x,f.y))AU.SFX.thud();this.tweens.add({targets:f,alpha:0,delay:500,duration:700,onComplete:()=>f.destroy()})}})}),bus.on('caravan',()=>{if(!this.caravan&&!S.visiting)this.caravan=new Caravan(this)}),bus.on('raidTown',en=>{if(!this.raid&&!S.visiting)this.raid=new Raid(this,en)}),bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e);TC.regions=[]}else this.dirty=1}),bus.on('pickup',e=>this.tally(e,1)),bus.on('drop',e=>this.tally(e,0)),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];this.events.once('shutdown',()=>{this.offs.forEach(f=>f());this.bSpr=null;this.life&&this.life.destroy();this.pSpr=[];this.gSpr={};this.props={};this.lairs={};this.vis={}});
   bus.emit('scene','town')}
  // ---------- ground ----------
- classOf(x,y){const m=this.cmemo,i=y*W+x;if(m&&m[i]>=0)return m[i];const v=this.classOf0(x,y);if(m)m[i]=v;return v}
+ classOf(x,y){const m=this.cmemo,i=y*W+x;if(m&&m[i]>=0)return m[i];const v=CAPX.ground(this.classOf0(x,y));if(m)m[i]=v;return v}
  // v1.04: streets are flagstone; the strip between a street and a building is paved too, so towns read as paved lanes, not grass
  classOf0(x,y){const c=at(x,y);if(!c)return K.grass;if(c.road&&!isW(c)&&c.t!='S')return K.pave;
   if(c.t=='G'&&!c.road){const nb=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>at(x+dx,y+dy)).filter(Boolean);if(nb.some(n=>n.road&&!isW(n))&&(c.bi>=0||nb.some(n=>n.bi>=0)))return K.pave}switch(c.t){case'R':return K.water;case'C':return K.canal;case'S':return K.sea;case'B':return K.sand;case'H':case'K':{const d=this.hd?this.hd[y*W+x]:1;return d>=5?K.mtn:d>=3||c.t=='K'?K.rock:K.hill}}return c.poor?K.north:K.grass}
@@ -76,8 +77,8 @@ export default class TownScene extends Phaser.Scene{
   while(q.length){const[x,y]=q.shift();const d=hd[y*W+x];for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;const i=ny*W+nx;if(hd[i]>d+1){hd[i]=d+1;q.push([nx,ny])}}}for(let i=0;i<hd.length;i++)if(hd[i]==99)hd[i]=3}
  heightAt(px,py){const hd=this.hd,fx=px/T-.5,fy=py/T-.5,x=Math.floor(fx),y=Math.floor(fy),tx=fx-x,ty=fy-y;const v=(i,j)=>{i=Math.max(0,Math.min(W-1,i));j=Math.max(0,Math.min(H-1,j));const c=at(i,j);return c.t=='H'||c.t=='K'?hd[j*W+i]:0};
   const a=v(x,y),b=v(x+1,y),c=v(x,y+1),d=v(x+1,y+1);return a+(b-a)*tx+(c-a)*ty+(a-b-c+d)*tx*ty+(vn(px,py,22,31)-.5)*1.1+(vn(px,py,7,33)-.5)*.3}
- paintRegion(x0,y0,x1,y1){if(!this.hd)this.heights();x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(W,x1);y1=Math.min(H,y1);if(this.wq&&!this.noRef)this.wq.dirty.push([x0,y0,x1,y1]);const s=seasonOf(S.m),cf=(x,y)=>this.classOf(x,y),g=this.gctx;
-  this.cmemo=new Int8Array(W*H).fill(-1);setTownStyle(1);paint(g,W,H,T,cf,s,x0,y0,x1,y1,()=>0,(px,py)=>this.heightAt(px,py));sprinkle(g,W,H,T,cf,s,x0,y0,x1,y1);setTownStyle(0);this.cmemo=null;
+ paintRegion(x0,y0,x1,y1){if(!this.hd)this.heights();x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(W,x1);y1=Math.min(H,y1);if(this.wq&&!this.noRef)this.wq.dirty.push([x0,y0,x1,y1]);const s=CAPX.season(seasonOf(S.m)),cf=(x,y)=>this.classOf(x,y),g=this.gctx;
+  this.cmemo=new Int8Array(W*H).fill(-1);setTownStyle(CAPX.snow()?2:1);paint(g,W,H,T,cf,s,x0,y0,x1,y1,()=>0,(px,py)=>this.heightAt(px,py));sprinkle(g,W,H,T,cf,s,x0,y0,x1,y1);setTownStyle(0);this.cmemo=null;
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const c=at(x,y);if(c.road&&isW(c))bridgeSlice(g,x,y,at,isW,s)}
   if(!this.noRef)this.ground.refresh()}
  // v0.96 perf: a whole-town repaint (new season, entering a city) froze the game for over 2 seconds.
@@ -94,8 +95,8 @@ export default class TownScene extends Phaser.Scene{
   if(w){// v1.21 (Alvin: lag): chunks are painted by a worker thread; the game keeps running while they arrive
    if(!this.hd)this.heights();const cls=new Int8Array(W*H),hm=new Int8Array(W*H);this.cmemo=new Int8Array(W*H).fill(-1);
    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,c=at(x,y);cls[i]=this.classOf(x,y);hm[i]=c.t=='H'||c.t=='K'?this.hd[i]:0}this.cmemo=null;
-   const gen=++GWgen,s=seasonOf(S.m),jobs=this.paintQ.splice(0);this.wq={gen,n:jobs.length,jobs,dirty:[],s};GWH=e=>this.workerChunk(e);
-   w.postMessage({grid:{gen,W,H,T,cls,hm}});jobs.forEach(([,x,y],job)=>w.postMessage({gen,job,s,x0:x,y0:y,x1:Math.min(W,x+6),y1:Math.min(H,y+6)}));return}
+   const gen=++GWgen,s=CAPX.season(seasonOf(S.m)),jobs=this.paintQ.splice(0);this.wq={gen,n:jobs.length,jobs,dirty:[],s};GWH=e=>this.workerChunk(e);
+   w.postMessage({grid:{gen,W,H,T,cls,hm,snow:CAPX.snow()}});jobs.forEach(([,x,y],job)=>w.postMessage({gen,job,s,x0:x,y0:y,x1:Math.min(W,x+6),y1:Math.min(H,y+6)}));return}
   const t0=performance.now();this.noRef=1;
   // v1.21 (Alvin: lag): the 2304x1728 ground texture is re-uploaded only when a chunk you can see was painted
   // (at most every 0.4 s), or every 2 s for chunks off screen, instead of every 0.35 s regardless
@@ -106,27 +107,27 @@ export default class TownScene extends Phaser.Scene{
   if(m.err){// the worker could not paint: fall back to painting on this thread
    GW=0;this.paintQ=(this.paintQ||[]).concat(q.jobs);this.wq=null;return}
   const g=this.gctx,s=q.s;g.putImageData(new ImageData(new Uint8ClampedArray(m.buf),m.w,m.h),m.x0*T,m.y0*T);
-  const cf=(x,y)=>this.classOf(x,y);setTownStyle(1);sprinkle(g,W,H,T,cf,s,m.x0,m.y0,m.x1,m.y1);setTownStyle(0);
+  const cf=(x,y)=>this.classOf(x,y);setTownStyle(CAPX.snow()?2:1);sprinkle(g,W,H,T,cf,s,m.x0,m.y0,m.x1,m.y1);setTownStyle(0);
   for(let y=m.y0;y<m.y1;y++)for(let x=m.x0;x<m.x1;x++){const c=at(x,y);if(c.road&&isW(c))bridgeSlice(g,x,y,at,isW,s)}
   // anything repainted on this thread since the snapshot (a new road, a building) wins over the older chunk
   for(const d of q.dirty)if(d[2]>m.x0&&d[0]<m.x1&&d[3]>m.y0&&d[1]<m.y1){this.noRef=1;this.paintRegion(Math.max(d[0],m.x0),Math.max(d[1],m.y0),Math.min(d[2],m.x1),Math.min(d[3],m.y1));this.noRef=0}
   q.n--;const v=this.cameras.main.worldView,now=performance.now();if((m.x1*T>v.x&&m.x0*T<v.right&&m.y1*T>v.y&&m.y0*T<v.bottom))this.pqSeen=1;
   if(q.n<=0||(this.pqSeen&&now-(this.pqT||0)>300)||now-(this.pqT||0)>1500){this.pqT=now;this.pqSeen=0;this.ground.refresh()}
   if(q.n<=0){this.wq=null;if(this.paintQ&&!this.paintQ.length)this.paintQ=null}}
- redrawAll(){this.season=seasonOf(S.m);const key=this.season;if(TC.ref!==S.town.t||TC.key!==key){this.hd=null;this.paintAll(TC.ref!==S.town.t);TC.ref=S.town.t;TC.key=key}else if(TC.regions.length){for(const e of TC.regions)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3)}TC.regions=[];this.syncTrees()}
- syncTrees(){const s=seasonOf(S.m);const nearW=(x,y)=>[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>{const n=at(x+a,y+b);return n&&(n.t=='R'||n.t=='C')});const nearRoad=(x,y)=>[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>{const n=at(x+a,y+b);return n&&n.road});const hsh=(x,y,k)=>{let h=(x*374761393+y*668265263+k*982451653)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296};
+ redrawAll(){this.season=CAPX.season(seasonOf(S.m));const key=this.season;if(TC.ref!==S.town.t||TC.key!==key){this.hd=null;this.paintAll(TC.ref!==S.town.t);TC.ref=S.town.t;TC.key=key}else if(TC.regions.length){for(const e of TC.regions)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3)}TC.regions=[];this.syncTrees()}
+ syncTrees(){const s=CAPX.season(seasonOf(S.m));const nearW=(x,y)=>[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>{const n=at(x+a,y+b);return n&&(n.t=='R'||n.t=='C')});const nearRoad=(x,y)=>[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>{const n=at(x+a,y+b);return n&&n.road});const hsh=(x,y,k)=>{let h=(x*374761393+y*668265263+k*982451653)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296};
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,c=at(x,y);let key=null,ox=16,oy=T;const r=hsh(x,y,1);
    if(c.t=='F'){key=c.t=='F'&&(r<.35||c.wild==1)?'pr_pine'+s+(r<.17?0:1):'pr_tree'+s+Math.floor(r*3);ox=8+Math.floor(hsh(x,y,2)*16);oy=T-2+Math.floor(hsh(x,y,3)*6)}
    else if(c.stump)key='pr_stump';
    else if(c.bi<0&&c.rare){key='pr_rare_'+c.rare.g;ox=16;oy=T-2}
    else if(c.bi<0&&c.ore&&r<.6){key='pr_ore_'+c.ore;ox=6+Math.floor(hsh(x,y,2)*20);oy=T-4}
    else if(c.bi<0&&!c.road&&!isW(c)&&c.t!='S'){if(c.mead&&c.t=='G'&&r<.3){key='pr_flower'+Math.floor(hsh(x,y,4)*3);ox=6+Math.floor(hsh(x,y,2)*20);oy=8+Math.floor(hsh(x,y,3)*22)}else if(c.t=='G'&&r<.2&&nearW(x,y)){if(r<.11){key='pr_willow'+s+Math.floor(hsh(x,y,4)*3);ox=10+Math.floor(hsh(x,y,2)*12);oy=T-2}}else if(c.t=='G'&&r<.065&&r>=.045&&(S.visiting||c.bi<0&&nearRoad(x,y))){key='pr_blossom'+s+Math.floor(hsh(x,y,4)*3);ox=10+Math.floor(hsh(x,y,2)*12);oy=T-2}else if(c.t=='G'&&r>=.065&&r<.085&&nearRoad(x,y)){key='pr_lamp';ox=16;oy=T-3}else if((c.t=='G')&&r<.045)key='pr_bush'+s+Math.floor(hsh(x,y,4)*3);else if((c.t=='H'||c.t=='K')&&r<(c.t=='K'?.12:.05))key='pr_rock'+(r<.03?0:1);else if(c.t=='B'&&r<.05)key='pr_rock1'}
-   let im=this.props[i];if(!key){if(im){im.destroy();delete this.props[i]}continue}
+   key=CAPX.treeKey(key,r);let im=this.props[i];if(!key){if(im){im.destroy();delete this.props[i]}continue}
    if(!im){im=this.props[i]=this.add.image(x*T+ox,y*T+oy,key).setOrigin(.5,1).setDepth(y*T+oy)}else if(im.texture.key!=key)im.setTexture(key);im.clearTint()}
   for(const z of ZONES){if(S.zones[z.id]){if(this.lairs[z.id]){this.lairs[z.id].destroy();delete this.lairs[z.id]}continue}if(!this.lairs[z.id])this.lairs[z.id]=this.add.image(z.lx*T,(z.ly+1)*T,z.k=='tiger'?'sp_lair_t':'sp_lair_b').setOrigin(0,1).setDepth((z.ly+1)*T)}}
  // ---------- buildings ----------
- texFor(b){const s=seasonOf(S.m),f=Math.floor(this.time.now/300)%3;
-  if(b.k=='pagoda')return b.site?(b.stage?'b_pagoda'+b.stage:'b_site3'):'b_pagoda3';if(b.site)return'b_site'+Math.min(5,b.w);if(b.k=='house'){const m=(b.x*7+b.y*3)%2?'m':'';const e=S.visiting&&WARS.ec(S.visiting),st=e?styleOf(WARS.owner(e)):'';if(st&&b.w>=3)return'b_'+st+'H'+Math.min(3,Math.max(1,b.l));return(b.w>=3?'b_H':'b_h')+Math.max(1,b.l)+m}
+ texFor(b){const s=CAPX.season(seasonOf(S.m)),f=Math.floor(this.time.now/300)%3;
+  if(b.k=='pagoda')return b.site?(b.stage?'b_pagoda'+b.stage:'b_site3'):'b_pagoda3';if(b.site)return'b_site'+Math.min(5,b.w);if(b.k=='house'){const cap=CAPX.houseTex(b);if(cap)return cap;const m=(b.x*7+b.y*3)%2?'m':'';const e=S.visiting&&WARS.ec(S.visiting),st=e?styleOf(WARS.owner(e)):'';if(st&&b.w>=3)return'b_'+st+'H'+Math.min(3,Math.max(1,b.l));return(b.w>=3?'b_H':'b_h')+Math.max(1,b.l)+m}
   if(b.k=='paddy'){const st=s==3?'frozen':S.m>=8&&S.m<=9?'ripe':S.m>=2&&S.m<=7?'grow':'fallow';return'b_pd_'+st+s}
   if(b.k=='tea')return'b_tea'+s;if(['kiln','teawk','brew','saltw'].includes(b.k))return'b_'+b.k+(b.working?f:0);return'b_'+b.k}
  finalTex(b){if(b.k=='pagoda')return'b_pagoda'+((b.stage||0)+1);if(BIG[b.k])return'big_'+bk(b)+'_roof';if(b.k=='house')return b.w>=3?'b_H1':'b_h1';const s=b.site;delete b.site;const t=this.texFor(b);b.site=s;return t}
@@ -166,7 +167,7 @@ export default class TownScene extends Phaser.Scene{
    (b.w>1?FRONT[b.k]||[]:[]).slice(0,1).forEach((k,i)=>{const px=b.x*T+18;v['fp'+i]=this.add.image(px,by+8,'pp_'+k).setOrigin(.5,1).setDepth(by+8)})}
   if(v.roof&&b.k=='manor'&&!b.upg){const t='big_'+bk(b);if(v.roof.texture.key!=t+'_roof'){v.roof.setTexture(t+'_roof');v.inner.setTexture(t+'_in')}}
   if(v.img&&b.k!='yard'){const t=this.texFor(b);if(v.img.texture.key!=t)v.img.setTexture(t)}}
-  if(this.season!=seasonOf(S.m))this.redrawAll();this.syncTrees()}
+  if(this.season!=CAPX.season(seasonOf(S.m)))this.redrawAll();this.syncTrees()}
  // where goods sit on a building, so a porter's load can be seen leaving or arriving there
  spot(b){const v=this.vis[b.id],bx=b.x*T,by=(b.y+b.h)*T;if(b.k=='warehouse'&&v&&v.bay)return[bx+18,by-8];if(b.k=='yard')return[bx+28,b.y*T+30];if(b.site||b.upg)return[bx+b.w*T/2,by-12];if(B[b.k].out&&!BIG[b.k])return[bx+24,by-12];return[bx+b.w*T/2,by-6]}
  // porters load and unload by hand now; only a small tally floats over the store
@@ -204,7 +205,7 @@ export default class TownScene extends Phaser.Scene{
   if(st&&b.k=='market'){Object.entries(st).filter(([,n])=>n>0).sort((a,c)=>c[1]-a[1]).slice(0,2).forEach(([g,n],j)=>heap(g,Math.min(n,7),j?bx+b.w*T-8:bx+8,by+4));return}
   if(st){const sp=Math.min(16,(b.w*T-4)/4);Object.entries(st).filter(([,n])=>n>0).sort((a,c)=>c[1]-a[1]).slice(0,b.w>1?4:2).forEach(([g,n],j)=>heap(g,n,bx+8+j*sp,by-1))}}
  // ---------- walking ----------
- walkable(x,y,fx,fy){const c=at(x,y);if(!c)return false;// the wilds can be entered to hunt; only hills and rock need a cut path
+ walkable(x,y,fx,fy){const c=at(x,y);if(!c)return false;if(c.capb)return false;// the wilds can be entered to hunt; only hills and rock need a cut path
 if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.bi);if(!B[b.k].enter||b.site)return false;const f=at(fx,fy);const dx=b.x+Math.floor(b.w/2),dy=b.y+b.h-1;if(!f||f.bi!=b.id)return x==dx&&y==dy&&fy==y+1}
   const f=at(fx,fy);if(f&&f.bi>=0&&c.bi!=f.bi&&B[bld(f.bi).k].enter){const b=bld(f.bi);if(!(fx==b.x+Math.floor(b.w/2)&&fy==b.y+b.h-1&&y==fy+1))return false}
   if(c.road)return true;return!(isW(c)||c.t=='S')}
@@ -332,7 +333,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   // a true pause: the clock, townsfolk, animations and the hero all stop until play resumes
   const paused=!ui.speed&&!ui.modalOpen;if(paused!=!!this.paused){this.paused=paused;this.tweens.timeScale=paused?0:1;this.time.timeScale=paused?0:1;if(paused){this.pauseTx=this.add.text(0,0,'Paused  (press space or a speed button)',{fontFamily:'monospace',fontSize:'14px',color:'#fff',backgroundColor:'#2a1a10cc',padding:{x:8,y:4}}).setOrigin(.5,0).setScrollFactor(0).setDepth(1e6)}else if(this.pauseTx){this.pauseTx.destroy();this.pauseTx=null}}
   if(this.pauseTx)this.pauseTx.setPosition(this.scale.width/2,10);if(paused){this.campUpdate(time);return}
-  const dt=Math.min(.1,delta/1000);this.discUpdate(time);this.wxUpdate(time,dt);this.festUpdate(time);this.quarrelUpdate(time);this.guestUpdate(time);this.traderUpdate(time);if(this.raid){this.raid.update(dt,time,this.hp);if(this.raid.done)this.raid=null}if(this.wild)this.wild.update(dt,time);this.nightUpdate(dt,time);if(this.caravan){this.caravan.update(dt,time);if(this.caravan.done)this.caravan=null}this.wallT=(this.wallT||0)-dt;if(this.wallT<=0){this.wallT=1.5;this.syncWalls()}this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
+  const dt=Math.min(.1,delta/1000);this.discUpdate(time);this.wxUpdate(time,dt);this.festUpdate(time);this.quarrelUpdate(time);this.guestUpdate(time);this.traderUpdate(time);if(this.raid){this.raid.update(dt,time,this.hp);if(this.raid.done)this.raid=null}if(this.wild)this.wild.update(dt,time);this.nightUpdate(dt,time);if(this.caravan){this.caravan.update(dt,time);if(this.caravan.done)this.caravan=null}this.wallT=(this.wallT||0)-dt;if(this.wallT<=0){this.wallT=1.5;this.syncWalls();CAPX.sync(this)}this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
   if(time>4000&&delta<20&&(this._rp=(this._rp|0)+1)%3==0&&!realmReady()){realmStart(this.textures);realmStep(3,{x:S.hero.rx??64,y:S.hero.ry??51,r:26})}
   this.paintStep(time);if(this.dirtyR){for(const e of this.dirtyR)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3);this.dirtyR=null;this.syncTrees()}if(this.treesDirty){this.treesDirty=0;this.syncTrees()}
   

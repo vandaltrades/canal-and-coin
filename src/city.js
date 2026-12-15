@@ -5,6 +5,7 @@ import {B,CAP,TOWNS} from './data.js';
 import {newTown,at,why,add,blds,W,H} from './town.js';
 import {residents} from './villagers.js';
 import {ECITIES} from './ecities.js';
+import * as CAPX from './capitalart.js';
 
 // size: 1 market town, 2 prefectural city, 3 great city. spec: the trades the city is known for.
 export const CITIES={
@@ -48,7 +49,7 @@ function genCity0(id){const P=CITIES[id];const keep={town:S.town,people:S.people
 // v0.95: frontier towns and the cities of the Xia, Liao and Jin can be walked into
 for(const id of['lanzhou','xining','yanan','daizhou','xiongzhou'])CITIES[id]={plan:'frontier',north:1,land:{a:'pasture',b:id=='xining'||id=='lanzhou'?'river':'mountain',inland:1},size:1,spec:['garrison','ranch','market','escort','temple']};
 for(const e of ECITIES)CITIES[e.id]={plan:e.str>380?'grid':'frontier',gap:6,north:1,foreign:e.st=='xia'?'xia':'north',land:{a:'pasture',b:e.st=='xia'?'mountain':'river',inland:1},size:e.str>380?2:1,spec:['garrison','ranch','ranch','market','temple',e.salt?'saltw':'escort']};
-export const CITY_V=5;
+export const CITY_V=6;
 const LANDJOBS={fertile:['mulberry','paddy'],river:['fishery','clay'],forest:['woodcut','hunter','saw'],mountain:['quarry','mine'],pasture:['ranch','ranch']};
 function build(P){const id=S.town.city0;const[x0,y0,x1,y1]=P.plan=='river'?[8,10,42,19]:P.plan=='frontier'?[12,5,40,23]:P.plan=='port'?[11,5,39,20]:(BOX[P.size]||BOX[1]);const cx=26,cy=14;
  const h=[...(id||'x')].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7)>>>0;const rr=(n)=>((h>>>(n%24))+n*2654435761>>>0)%1000/1000;
@@ -57,7 +58,7 @@ function build(P){const id=S.town.city0;const[x0,y0,x1,y1]=P.plan=='river'?[8,10
  const lake=(a,b,c,d)=>{for(let y=b;y<=d;y++)for(let x=a;x<=c;x++){const t=at(x,y);if(!t||t.bi>=0)continue;const ex=(x-(a+c)/2)/((c-a)/2+.5),ey=(y-(b+d)/2)/((d-b)/2+.5);if(ex*ex+ey*ey<=1){t.t='R';t.road=0}}};
  for(let y=0;y<H;y++)for(let x=0;x<W;x++)at(x,y).wild=0;
  // v1.04: 'Needs dry ground' used to slip through, so homes were built over the canals
- const put=(k,x,y)=>{const e=why(k,x,y);if(e&&!/^Needs (\d+ people|1 stone)/.test(e))return null;S.coin=1e6;return add(k,x,y,true)};
+ const put=(k,x,y)=>{if(CAPX.blocks(k,x,y))return null;const e=why(k,x,y);if(e&&!/^Needs (\d+ people|1 stone)/.test(e))return null;S.coin=1e6;return add(k,x,y,true)};
  const near=(k,px,py,rad=6)=>{for(let r=0;r<=rad;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!=r)continue;const b=put(k,px+dx,py+dy);if(b)return b}return null};
  // ---- the street plan, by the kind of city ----
  const homesAt=[];// rectangles where houses may go, with a density step
@@ -76,6 +77,7 @@ function build(P){const id=S.town.city0;const[x0,y0,x1,y1]=P.plan=='river'?[8,10
  else if(P.plan=='lane'){const half=Math.round(4+P.size*14);road(cx-half,cy,cx+half,cy);road(cx,cy-3,cx,H-1);homesAt.push([cx-half,cy-3,cx+half,cy-1,P.size<.3?4:3],[cx-half,cy+1,cx+half,cy+3,P.size<.3?4:3])}
  else if(P.plan=='frontier'){road(x0,y0,x1,y0);road(x0,y1,x1,y1);road(x0,y0,x0,y1);road(x1,y0,x1,y1);road(cx,0,cx,H-1);road(6,cy,44,cy);
   homesAt.push([x0,y0,cx-6,y1,1],[cx+6,y0,x1,y1,1])}// a wide drill ground stays open at the centre
+ CAPX.pre(id,{cx,cy,road,near});// v1.34: Kaifeng's palace gate and Imperial Way
  // ---- the heart: each city's own landmarks first ----
  if(P.size>=.5)near('market',cx-3,cy+2);if(P.size>1&&P.plan!='frontier')near('market',cx+3,cy+6);
  if(P.plan=='frontier'){near('garrison',cx-2,cy-3,3);near('garrison',cx+2,cy+3,3);near('escort',cx+7,cy-6);near('yard',cx-8,cy+5)}
@@ -102,4 +104,5 @@ function build(P){const id=S.town.city0;const[x0,y0,x1,y1]=P.plan=='river'?[8,10
  const tw=TOWNS.find(t=>t.id==id),pro=tw&&tw.pro||[];
  const wl=P.size<.3?.2:P.size<1?.45:P.size==1?.7:P.size==2?1:1.5;
  for(const b of blds()){if(B[b.k].kind=='store'){for(const g of['rice','logs','planks','tiles','stone','fish','tea','salt','silk','wine','porcelain']){if(rr(g.length*7+g.charCodeAt(0))>wl+.2)continue;b.st[g]=Math.min(12,(b.st[g]||0)+Math.max(1,Math.round((P.north&&g=='rice'?3:6)*wl)))}for(const g of pro)b.st[g]=Math.min(40,(b.st[g]||0)+Math.round(20*wl))}
-  if(b.k=='market'){b.st={rice:P.north?8:30,fish:P.plan=='port'||P.plan=='river'?30:8,tea:P.tea?30:10,salt:12,wine:12};for(const g in b.st)b.st[g]=Math.round(b.st[g]*wl*(.6+rr(g.charCodeAt(1))*.8));for(const g of pro)b.st[g]=Math.round(40*wl)}}}
+  if(b.k=='market'){b.st={rice:P.north?8:30,fish:P.plan=='port'||P.plan=='river'?30:8,tea:P.tea?30:10,salt:12,wine:12};for(const g in b.st)b.st[g]=Math.round(b.st[g]*wl*(.6+rr(g.charCodeAt(1))*.8));for(const g of pro)b.st[g]=Math.round(40*wl)}}
+ CAPX.dress(id,{cx,cy,road})}
