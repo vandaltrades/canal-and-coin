@@ -99,7 +99,7 @@ bus.on('booted',()=>{initUI(start);if(sessionStorage.getItem('cc-autoload')){ses
 bus.on('leaveTown',()=>{if(ui.mode!='town')return;S.hero.mode='realm';if(S.visiting){const tw=TW.find(t=>t.id==S.visiting)||WARM.ec(S.visiting);goHome();[S.hero.rx,S.hero.ry]=tw.gate||RM.gateOf(tw)}else{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}save();grace();go('realm')});
 // visiting a great city: swap its map and people in, keep your own town safe in S.home
 function goHome(){if(!S.visiting)return;S.xt[S.visiting]={town:S.town,people:S.people,v:CITY_V};S.town=S.home.town;S.people=S.home.people;delete S.home;delete S.visiting}
-bus.on('enterCity',id=>{S.xt=S.xt||{};if(!S.xt[id]||(S.xt[id].v||1)<CITY_V&&S.visiting!=id&&!OWN.isOwned(id))S.xt[id]=genCity(id);if(!S.visiting){S.home={town:S.town,people:S.people};S.town=S.xt[id].town;S.people=S.xt[id].people;S.visiting=id}S.hero.mode='town';S.hero.x=26;S.hero.y=33;ui.ctx=null;save();go('town')});
+bus.on('enterCity',id=>{S.xt=S.xt||{};if(!S.xt[id]||(S.xt[id].v||1)<CITY_V&&S.visiting!=id&&!OWN.isOwned(id))S.xt[id]=genCity(id);if(!S.visiting){S.home={town:S.town,people:S.people};S.town=S.xt[id].town;S.people=S.xt[id].people;S.visiting=id}S.hero.mode='town';S.hero.x=26;S.hero.y=33;const hp=S.town.heart;if(hp){S.hero.x=hp[0];S.hero.y=hp[1];ui.setZoom(2)}ui.ctx=null;save();go('town')});// v1.35: a capital opens close up on its heart
 bus.on('enterTown',()=>{goHome();S.tradeLoad={};S.hero.mode='town';S.hero.x=26;S.hero.y=30;save();go('town')});
 bus.on('sendHome',()=>{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate});
 setInterval(()=>{if(S.town)checkAch()},3000);

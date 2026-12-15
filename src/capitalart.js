@@ -1,4 +1,4 @@
-// capitalart.js (v1.34, Alvin sent reference pictures of three capitals): original pixel art and street dressing
+// capitalart.js (v1.34; v1.37 composed hearts from the V2 pack art, Alvin sent reference pictures of three capitals): original pixel art and street dressing
 // for Kaifeng (the Xuande palace gate, the Imperial Way with its lanterns and an official procession), the Liao cities
 // (dense-eave brick pagodas, Khitan felt-tent camps, horse pens and carpet stalls, golden birches) and the Jurchen Jin
 // cities (a great log hall under snowy thatch, pit houses, a smithy, fur racks, snowy pines). Only the general mood
@@ -7,7 +7,7 @@ import {S} from './state.js';
 import {mk,BLD} from './art.js';
 import {PROPS} from './chars.js';
 import {at,isW,bld,remove,W,H} from './town.js';
-import {B} from './data.js';
+import {B,CAP} from './data.js';
 import {K} from './ground.js';
 
 // ---- which look a city has ----
@@ -189,43 +189,114 @@ export function treeKey(key,r){const c=cult();if(!key||!c||c=='kaifeng')return k
  if(c=='liao'){if(/^pr_willow/.test(key))return'pr_birch'+n;if(/^pr_tree/.test(key))return r<.25?key:'pr_birch'+n;if(/^pr_blossom/.test(key))return'pr_maple'+(n%2);return key}
  if(/^pr_pine/.test(key))return'pr_pine3'+(n%2);if(/^pr_tree/.test(key)||/^pr_willow/.test(key))return r<.45?'pr_pine3'+(n%2):'pr_sbirch'+n;if(/^pr_blossom/.test(key)||/^pr_bush/.test(key))return'pr_berry'+(n%2);return key}
 
-// ---- Kaifeng's palace gate and Imperial Way are laid before any other building, so nothing is built across them ----
-export function pre(id,o){if(cultOf(id)!='kaifeng')return;const T=S.town,{cx}=o,gy=6;T.capd=[];T.wallT=3;
- // the yamen and yard every town starts with move aside to the edge of the avenue
- const moved=[];for(let j=gy-2;j<H-1;j++)for(let i=cx-5;i<cx+5;i++){if(j>gy&&(i<cx-1||i>cx+1))continue;const t=at(i,j);if(t&&t.bi>=0){const b=bld(t.bi);if(b.k!='house')moved.push([b.k,b.x<cx?cx-2-b.w:cx+3,b.y]);remove(b)}}
- for(let j=gy-2;j<=gy;j++)for(let i=cx-5;i<cx+5;i++){const t=at(i,j);if(!t)continue;if(t.t=='F')t.t='G';t.wild=0;if(i>=cx-1&&i<=cx+1)t.road=1;else{t.capb=1;t.road=0}}
- T.capd.push({k:'kf_gate',x:cx-5,y:gy,w:10,h:3});for(let j=gy+1;j<H-1;j++)for(let i=cx-1;i<=cx+1;i++){const t=at(i,j);if(!t||t.t=='S')continue;if(isW(t)){t.stoneBr=1;t.road=1;continue}if(t.t=='F'||t.t=='H'||t.t=='K')t.t='G';t.road=1;t.capb=0}
- for(let j=gy+1;j<H-1;j++)for(let i=cx-1;i<=cx+1;i++)at(i,j).capw=1;for(const[k,x,y]of moved)o.near(k,x,y,6)}
-// city.js asks this before it puts a building down
+// ================= v1.35: new pieces for the composed capital hearts =================
+// the palace city's golden roofs beyond the gate
+BLD.kf_palace=mk(640,96,d=>{const{r}=d;for(const[x,y,w,h]of[[0,40,150,16],[490,40,150,16],[120,22,130,18],[390,22,130,18],[230,6,180,22]]){r(x+8,y+h,w-16,30,RED);for(let i=x+12;i<x+w-12;i+=10)r(i,y+h,3,30,REDD);roofC(d,x,y,w,h,GOLDR)}
+ r(0,84,640,12,'#c8bca4');r(0,84,640,1,MARBL);for(let x=0;x<640;x+=8)r(x,80,2,16,MARB)});
+// the palace wall either side of the gate: red wall on marble, a corner pavilion and a ramp
+BLD.kf_wing=mk(128,176,d=>{const{r,p}=d;shadow(d,64,172,62,4);r(0,70,128,92,RED);r(0,70,128,3,REDL);for(let y=80;y<150;y+=9)for(let x=((y/9|0)%2)*8;x<128;x+=16)r(x,y,6,1,'#962a22');
+ r(0,146,128,16,MARB);r(0,146,128,1,MARBL);for(let x=0;x<128;x+=12)r(x,147,1,14,MARBD);r(0,162,128,12,MARBD);
+ r(0,62,128,8,MARB);for(let x=2;x<128;x+=8)r(x,58,2,12,MARBL);// balustrade
+ front(d,30,34,68,24,{});brackets(d,26,29,76);roofC(d,16,10,96,20,GOLDR);lantern(d,34,58);lantern(d,94,58);
+ for(let i=0;i<9;i++){r(4+i*4,162-i*10,40-i*4,10,i%2?MARB:MARBD);r(4+i*4,162-i*10,40-i*4,1,MARBL)}},1);
+BLD.kf_rail=mk(32,22,d=>{const{r}=d;r(0,10,32,8,MARB);r(0,10,32,1,MARBL);r(0,17,32,2,MARBD);for(const x of[0,15,30]){r(x,4,3,16,MARBL);r(x,3,3,2,MARBD)}r(4,12,9,3,MARBD);r(19,12,9,3,MARBD)},1);
+// Liao: grey brick wall with crenels, a gatehouse with red doors and blue banners, the steppe beyond
+BLD.lo_wall=mk(64,80,d=>{const{r}=d;r(0,24,64,52,'#8f8c84');r(0,24,64,2,'#aaa79e');for(let y=30;y<74;y+=6)for(let x=((y/6|0)%2)*6;x<64;x+=12)r(x,y,10,1,'#76736c');for(let x=0;x<64;x+=8){r(x,16,5,8,'#8f8c84');r(x,16,5,1,'#b4b1a8')}r(0,74,64,4,'#6f6c64')},1);
+BLD.lo_gate=mk(160,150,d=>{const{r,el}=d;shadow(d,80,146,78,4);r(0,60,160,86,'#8f8c84');r(0,60,160,2,'#aaa79e');for(let y=66;y<140;y+=6)for(let x=((y/6|0)%2)*6;x<160;x+=12)r(x,y,10,1,'#76736c');
+ r(56,92,48,54,'#2a2420');el(80,92,24,14,'#2a2420');r(60,100,18,46,'#a8322a');r(82,100,18,46,'#a8322a');for(const x of[64,70,88,94])for(let y=106;y<140;y+=6)r(x,y,2,2,GOLD);r(56,140,48,6,'#d8c8a0');
+ for(let x=0;x<160;x+=8){r(x,52,5,8,'#8f8c84')}front(d,28,24,104,26,{wall:'#e4dac4'});brackets(d,24,19,112);roofC(d,10,0,140,20,GREY);
+ for(const x of[14,138]){r(x,26,2,34,LOGD);r(x+2,28,10,22,BLUE);r(x+2,28,10,1,FELTL);r(x+2,49,10,2,FELTL)}lantern(d,40,50);lantern(d,120,50)},1);
+BLD.lo_far=mk(320,60,d=>{const{r,el}=d;for(const[x,s]of[[30,10],[70,7],[200,9],[260,6]]){el(x,50,s,s*.6,FELT);r(x-s,50,s*2,6,FELTD);r(x-1,50-s*.6-3,2,3,GOLD)}
+ const horse=(x,y,c)=>{r(x,y,10,5,c);r(x+8,y-4,3,6,c);r(x+9,y-5,4,2,c);r(x+1,y+5,1,4,c);r(x+8,y+5,1,4,c)};horse(110,44,'#8a5432');horse(130,48,'#f0ece4');horse(150,42,'#5a3a22');horse(290,46,'#8a5432')},1);
+BLD.lo_fenceV=mk(12,40,d=>{const{r}=d;for(let y=0;y<34;y+=6){r(3,y,6,5,y%12?LOG:LOGD)}r(4,0,2,40,LOGD)},1);
+BLD.lo_censer=mk(28,40,d=>{const{r,el}=d;shadow(d,14,38,11,2);el(14,26,10,7,'#7a6a3a');el(14,24,9,5,'#a08a48');r(6,30,2,8,'#5a4a2a');r(20,30,2,8,'#5a4a2a');r(12,32,4,6,'#5a4a2a');r(5,19,18,3,'#c0a050');el(14,12,4,4,'rgba(220,220,220,.6)');el(17,5,4,3,'rgba(220,220,220,.4)')},1);
+BLD.lo_loom=mk(56,48,d=>{const{r}=d;shadow(d,28,46,26,2);for(const x of[4,48])r(x,6,3,40,LOG);r(2,6,52,3,LOGD);r(8,10,40,26,BLUE);for(let y=12;y<34;y+=4)for(let x=10;x<46;x+=6){r(x,y,3,1,FELTL);r(x+1,y+1,1,1,'#b8342a')}r(6,36,44,4,LOGD);r(10,40,6,6,'#efe6d0')},1);
+// Jin: snowy palisade, a gate tower of logs and thatch, a trader's stall
+BLD.jn_pal=mk(32,56,d=>{const{r,p}=d;for(let x=0;x<32;x+=4){const h=46+((x*7)%5);r(x,56-h,3,h,x%8?LOG:LOGD);r(x+1,56-h-1,1,1,LOGD);r(x,56-h,3,2,SNOW)}r(0,22,32,2,LOGD);r(0,44,32,2,LOGD);r(0,52,32,4,SNOWD)},1);
+BLD.jn_gate=mk(140,130,d=>{const{r}=d;shadow(d,70,126,68,4);for(const x of[6,118]){logwall(d,x,40,16,86)}r(22,48,96,6,LOG);r(22,48,96,1,LOGL);
+ r(26,54,40,72,'#6a4428');r(74,54,40,72,'#6a4428');for(let x=28;x<66;x+=5)r(x,54,1,72,LOGD);for(let x=76;x<114;x+=5)r(x,54,1,72,LOGD);r(26,80,88,3,LOGD);r(26,104,88,3,LOGD);
+ thatchS(d,0,10,140,30);lantern(d,30,40,'#e05a28');lantern(d,108,40,'#e05a28')},1);
+BLD.jn_stall=mk(100,80,d=>{const{r}=d;shadow(d,50,76,46,3);for(const x of[4,92])r(x,22,4,54,LOGD);thatchS(d,0,6,100,20);r(6,28,88,6,'#a8282a');for(let x=6;x<94;x+=12){r(x,34,6,4,'#a8282a')}
+ r(10,54,80,20,'#7a5232');r(10,54,80,2,'#9a7048');r(14,46,12,8,'#e8e2d4');r(28,44,14,10,'#8a5a3a');r(44,48,10,6,'#c89030');r(56,46,12,8,'#3e5a2a');r(70,44,14,10,'#5a4030');for(let x=20;x<84;x+=10)r(x,36,2,8,'#b07a48')},1);
+
+// ---- the atlas of painted figures, trees and Song shopfronts (from the V2 handoff pack), drawn at half scale ----
+import ATL from './capart/capitals.png';
+import FR from './capart/capitals.json';
+let atlImg=null;if(typeof Image!='undefined'){atlImg=new Image();atlImg.src=ATL}
+function atlas(sc){if(sc.textures.exists('capat'))return true;if(!atlImg||!atlImg.complete||!atlImg.naturalWidth)return false;const t=sc.textures.addImage('capat',atlImg);for(const n in FR){const[x,y,w,h]=FR[n];t.add(n,0,x,y,w,h)}return true}
+
+// ---- composing a capital's heart: everything here is laid before the city's own buildings ----
 export function blocks(k,x,y){const[w,h]=B[k]&&B[k].sz||[1,1];for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const t=at(i,j);if(t&&(t.capb||t.capw))return true}return false}
-// ---- laying out the capital's landmarks (city.js calls this once the streets and houses are in) ----
-const FT={kf_gate:[10,3],lo_pagoda:[3,3],lo_yurt:[3,2],lo_yurtR:[2,2],lo_horses:[3,2],lo_rugs:[3,2],jn_hall:[8,3],jn_forge:[3,2],jn_furs:[2,1],jn_meat:[1,1],jn_logs:[1,1],jn_sled:[3,1],jn_pit:[2,2],lo_rider:[2,1]};
-export function dress(id,o){const c=cultOf(id);if(!c)return;const T=S.town;T.capd=T.capd||[];const{cx,cy}=o;
- const okT=(i,j,rm,road)=>{const t=at(i,j);if(!t||isW(t)||t.t=='S'||t.t=='H'||t.t=='K'||t.capb||t.capw||t.stoneBr)return false;if(t.road&&!road)return false;if(t.bi>=0){const b=bld(t.bi);if(!rm||!b||b.k!='house')return false}return true};
- const fits=(x,y,w,h,rm,road)=>{for(let j=y-h+1;j<=y;j++)for(let i=x;i<x+w;i++)if(!okT(i,j,rm,road))return false;return true};
- const take=(k,x,y,w,h,pass)=>{for(let j=y-h+1;j<=y;j++)for(let i=x;i<x+w;i++){const t=at(i,j);if(t.bi>=0)remove(bld(t.bi));if(t.t=='F')t.t='G';t.wild=0;if(!(pass&&pass(i,j))){t.capb=1;t.road=0}}T.capd.push({k,x,y,w,h});return true};
- const near=(k,px,py,rad=8,rm=1)=>{const[w,h]=FT[k]||[1,1];for(let r=0;r<=rad;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!=r)continue;const x=px+dx,y=py+dy;
-  if(x<1||y<h||x+w>=W-1||y>=H-1)continue;if(fits(x,y,w,h,0,0))return take(k,x,y,w,h)}
-  if(rm)for(const rd of[0,1])for(let r=0;r<=rad;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!=r)continue;const x=px+dx,y=py+dy;if(x<1||y<h||x+w>=W-1||y>=H-1)continue;if(fits(x,y,w,h,1,rd))return take(k,x,y,w,h)}return false};
- const prop=(k,x,y)=>{const t=at(x,y);if(!t||t.bi>=0||isW(t)||t.capb||t.stoneBr)return;if(t.t=='F')t.t='G';T.capd.push({k,x,y,w:1,h:1,nb:1})};
- if(c=='kaifeng'){
-  const gy=6;for(const[x,y]of[[cx-3,gy+1],[cx+3,gy+1]])prop('kf_lion',x,y);for(const x of[cx-5,cx+5])prop('kf_banner',x,gy+1);
-  for(let y=gy+3;y<H-6;y+=3){const t=at(cx,y);if(t&&isW(t))continue;for(const x of[cx-2,cx+2])prop('kf_lamp',x,y)}
-  for(let y=gy+2;y<H-2;y++){const t=at(cx,y);if(t&&isW(t)){for(const x of[cx-2,cx+2]){prop('kf_lion',x,y-1);prop('kf_lion',x,y+1)}break}}
-  T.proc={x:cx,y0:gy+2,y1:Math.min(H-8,gy+11)};return}
- if(c=='liao'){T.wallT=3;near('lo_pagoda',cx-8,cy-4,10);near('lo_yurt',cx+5,cy-1,8);near('lo_yurtR',cx+9,cy-2,8);near('lo_yurt',cx+7,cy+3,8);near('lo_horses',cx+2,cy+6,8);near('lo_rugs',cx-3,cy+3,8);near('lo_rider',cx+1,cy+1,6,0);
-  for(const[x,y]of[[cx+3,cy-4],[cx+11,cy-4],[cx-5,cy-8],[cx-11,cy-8]])prop('lo_banner',x,y);return}
- T.wallT=1;near('jn_hall',cx-4,cy-5,10);near('jn_forge',cx-9,cy+1,8);near('jn_furs',cx+6,cy+1,8);near('jn_furs',cx+8,cy+3,8);near('jn_meat',cx-6,cy+5,8);near('jn_sled',cx+1,cy+2,6,0);for(const[x,y]of[[cx-11,cy+5],[cx+10,cy-3],[cx+3,cy+7]])near('jn_logs',x,y,4,0)}
+export function pre(id,o){const c=cultOf(id);if(!c)return;const T=S.town,{cx,cy}=o;T.capd=[];T.walk=[];T.boats=[];
+ const R=c=='kaifeng'?[16,1,36,21]:c=='liao'?[15,0,37,19]:[14,2,38,21];
+ // clear the heart: houses go, the yamen, market and other halls move just outside it
+ const moved=[];for(let j=R[1];j<=R[3];j++)for(let i=R[0];i<=R[2];i++){const t=at(i,j);if(!t)continue;if(t.bi>=0){const b=bld(t.bi);if(b.k!='house')moved.push([b.k,b.x,R[3]+3]);remove(b)}
+  t.capw=1;t.road=0;t.wild=0;if(t.t=='F'||t.t=='H'||t.t=='K')t.t='G';if(c!='kaifeng'&&(t.t=='C'||t.t=='R')){t.t='G';t.stoneBr=0}}
+ const road=(x0,y0,x1,y1)=>{for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++){const t=at(i,j);if(!t)continue;if(t.t=='C'||t.t=='R'){t.stoneBr=1}t.road=1}};
+ const solid=(k,x,y,w,h,q={})=>{for(let j=y-h+1;j<=y;j++)for(let i=x;i<x+w;i++){const t=at(i,j);if(!t)continue;if(!(q.pass&&q.pass(i,j))){t.capb=1}}T.capd.push({k,x,y,w,h,ox:q.ox||0,oy:q.oy||0,fx:q.fx||0})};
+ const deco=(k,x,y,q={})=>T.capd.push({k,x,y,w:1,h:1,nb:1,ox:q.ox||0,oy:q.oy||0,fx:q.fx||0});
+ const folk=(k,x,y,ox=0,oy=0,fx=0)=>deco(k,x,y,{ox,oy,fx});
+ if(c=='kaifeng'){T.wallT=3;const gy=6;T.heart=[25,10];
+  road(R[0],7,R[2],17);road(25,0,27,6);road(25,18,27,H-2);
+  deco('kf_palace',26,3,{ox:-16});solid('kf_gate',21,gy,10,3,{pass:(i)=>i>=25&&i<=27});solid('kf_wing',17,gy,4,3);solid('kf_wing',31,gy,4,3,{fx:1});
+  for(const[x,fx]of[[24,0],[28,1]]){deco('@fl14',x,7,{fx});deco('kf_banner',x+(fx?1:-1),7)}
+  solid('@bd1',16,11,4,3);solid('@bd3',16,16,4,3);solid('@bd8',20,13,4,2);solid('@bd7',33,11,4,3);solid('@bd10',33,16,4,3);solid('@bd9',29,14,4,2);
+  for(const y of[9,12,15])for(const x of[24,28])deco('@fl9',x,y);
+  for(let x=R[0];x<=R[2];x++){if(x>=25&&x<=27)continue;deco('kf_rail',x,17,{oy:-2});deco('kf_rail',x,19,{oy:-2})}
+  for(const x of[24,28])deco('@fl14',x,20);
+  for(const[k,x]of[['@fl1',17],['@fl0',21],['@fl0',31],['@fl1',35],['@fl7',23],['@fl1',29]])deco(k,x,21);
+  for(const[k,x,y,ox,oy]of[['@fl10',23,13,6,0],['@fl11',23,11,4,0],['@fl10',32,13,-4,0],['@fl11',19,17,0,-6],['@fl10',33,17,0,-6]])deco(k,x,y,{ox,oy});
+  // officials lining the avenue, guards at the gate, shopkeepers and townsfolk
+  for(const[k,x,y,ox,oy]of[['@sa1',25,7,-6],['@sa2',27,7,6],['@sa0',23,7,0],['@sa0',29,7,0],['@sc3',24,8,8],['@sc4',28,8,-8],['@sc0',24,10,8],['@sc1',28,10,-8],['@sc6',24,13,8],['@sc7',28,13,-8],['@sc3',24,15,8],['@sc4',28,15,-8],
+   ['@me3',17,12,6],['@me1',19,12,0],['@me0',21,14,0],['@pp15',23,14,-4],['@me4',34,12,0],['@me5',36,12,-4],['@pp8',30,15,0],['@me2',32,15,0],['@pp10',20,11,0],['@pp13',21,11,8],['@pp9',31,11,0],['@pp14',32,11,10],
+   ['@pp11',22,16,0],['@pp10',30,16,10],['@pp13',23,16,10],['@me7',35,17,0,-8],['@pp11',31,20,0],['@pp9',22,20,6],['@me6',18,17,0,-8],['@pp10',19,17,0,-8]])folk(k,x,y,ox,oy);
+  T.walk.push({f:['@pp5','@pp7'],a:[17,12],b:[23,12]},{f:['@pp1','@pp3'],a:[29,12],b:[35,12]},{fv:['@pp4','@pp6'],a:[24,9],b:[24,16]},{f:['@pp5','@pp7'],a:[20,15],b:[28,15]});
+  T.boats.push({k:'@fl13',y:18,x0:R[0]-4,x1:R[2]+4,t:0},{k:'@fl12',y:18,x0:R[0]-4,x1:R[2]+4,t:.5});
+  T.proc={x:26,y0:gy+2,y1:gy+9}}
+ else if(c=='liao'){T.wallT=0;T.heart=[24,11];
+  deco('lo_far',20,2);deco('lo_far',32,2,{fx:1});for(const[k,x,y]of[['@fl3',16,1],['@fl3',35,1],['@fl6',22,1],['@fl3',29,0]])deco(k,x,y);
+  for(let x=R[0];x<=R[2];x+=2){if(x>=24&&x<=29)continue;solid('lo_wall',x,4,2,1)}solid('lo_gate',24,4,5,2,{pass:i=>i==26||i==27});
+  road(26,0,27,8);road(25,9,26,12);road(24,13,25,R[3]);road(22,10,29,13);
+  solid('lo_pagoda',16,13,3,3);solid('@bd0',19,9,4,3);solid('LH3',19,17,4,3);deco('sp_stupaL',22,12,{ox:8});solid('lo_censer',20,11,1,1);
+  for(const[k,x,y,ox]of[['@monk',19,11,0],['@monk',21,13,6],['@monk',17,14,8],['@monk',23,10,0],['@fl9',23,9,10],['@fl9',23,13,10],['@fl3',15,7,0],['@fl3',15,9,10],['@fl6',18,6,0],['@fl3',22,6,0],['@fl3',15,17,0],['@fl6',23,17,0],['@fl3',23,19,10]])folk(k,x,y,ox);
+  for(let x=30;x<=R[2];x++)deco('lo_fence',x,6);for(let y=7;y<=15;y++)deco('lo_fenceV',30,y,{ox:-12});
+  solid('lo_yurt',31,9,3,2);solid('lo_yurt',34,12,3,2);solid('lo_yurtR',31,13,2,2);solid('lo_yurtR',35,16,2,2);solid('lo_rugs',31,17,3,2);solid('lo_loom',34,18,2,1);
+  for(const[x,y]of[[32,10],[36,8],[33,15]])deco('lo_banner',x,y);solid('lo_horses',27,16,3,2);
+  for(const[k,x,y,ox]of[['@la3',28,8,0],['@la4',29,11,0],['@la5',23,15,0],['@la1',32,11,8],['@la2',35,14,0],['@la6',29,13,8],['@la7',30,17,-8],['@la8',33,17,0],['@la0',26,10,0],['@pp10',36,18,0],['@pp13',34,15,-6],['@pp11',23,16,-4],['@la1',28,14,0],['@la6',37,10,0],['@pp14',36,13,0]])folk(k,x,y,ox);
+  deco('lo_rider',25,12,{ox:8});T.walk.push({fv:['@pp4','@pp6'],a:[26,5],b:[26,11]},{f:['@pp1','@pp3'],a:[22,12],b:[29,12]})}
+ else{T.wallT=0;T.heart=[25,13];
+  for(let y=R[1];y<=R[3];y++){const x0=32+Math.floor((y-R[1])/5);for(let x=x0;x<x0+3;x++){const t=at(x,y);if(t){t.t='R';t.road=0}}}
+  road(22,8,29,14);road(25,15,26,R[3]);road(29,12,36,12);
+  solid('jn_hall',21,7,8,3);
+  for(const[k,x,y,ox,oy]of[['@ja8',24,8,16,-6],['@ja2',22,8,8,0],['@ja7',27,8,0,0],['@ja1',23,9,0,0],['@ja6',20,7,0,4],['@ja6',29,7,0,4],['@ja0',26,9,8,0]])folk(k,x,y,ox,oy);
+  solid('jn_forge',15,8,3,2);solid('jn_pit',15,12,2,2);solid('jn_pit',18,14,2,2);solid('jn_meat',16,16,1,1);deco('jn_logs',18,9);deco('jn_logs',20,12);solid('jn_sled',22,12,3,1);
+  solid('jn_furs',28,9,2,1);solid('jn_furs',29,11,2,1);solid('jn_stall',27,15,3,2);
+  for(let x=R[0];x<=R[2];x++){if(x>=24&&x<=27)continue;const t=at(x,19);if(t&&t.t=='R')continue;solid('jn_pal',x,19,1,1)}solid('jn_gate',24,19,4,1,{pass:i=>i==25||i==26});
+  for(const[k,x,y,ox]of[['@ja6',23,20,8],['@ja6',28,20,-8],['@ja0',19,10,0],['@ja2',16,9,10],['@pp11',17,16,8],['@pp13',24,14,0],['@ja1',30,9,-4],['@ja0',30,14,0],['@me0',28,13,0],['@ja3',27,12,0],['@ja1',21,15,0],['@pp10',20,16,0],['@ja7',31,16,0]])folk(k,x,y,ox);
+  for(const[k,x,y]of[['pr_pine30',14,4],['pr_pine31',16,3],['pr_sbirch0',19,3],['pr_pine30',30,4],['@fl5',29,3],['pr_sbirch1',36,5],['pr_pine31',14,14],['pr_sbirch2',14,18],['pr_pine30',20,18],['@fl3',30,18],['pr_berry0',23,17],['pr_berry1',17,6],['pr_pine31',37,10],['@fl5',37,15]])deco(k,x,y);
+  T.walk.push({fv:['@pp4','@pp6'],a:[25,10],b:[25,18]},{f:['@pp5','@pp7'],a:[17,10],b:[22,10]})}
+ for(const[k,x,y]of moved)o.near(k,x,y,8)}
+// homes ring the heart, so the city keeps its people
+export function dress(id,o){const c=cultOf(id);if(!c||c=='kaifeng')return;const R=c=='liao'?[15,0,37,19]:[14,2,38,21];let n=0;
+ for(let y=R[1];y<=R[3]+9&&n<60;y+=2)for(let x=R[0]-9;x<=R[2]+9&&n<60;x+=3){if(x>=R[0]-1&&x<=R[2]+1&&y<=R[3]+1)continue;const b=o.put('house',x,y);if(b){b.l=1+((x+y)%3?1:0);b.p=CAP[b.l];b.fed=true;n++}}}
 
 // ---- drawing them in the town scene (called every second or so; rebuilds only when the city changes) ----
-export function sync(sc){const T=S.town,TS=32,key=T&&T.capd&&S.visiting?S.visiting+':'+T.capd.length:'';if(sc.capKey===key)return;sc.capKey=key;
+const texOf=k=>k[0]=='@'?['capat',k.slice(1)]:/^(pr_|sp_)/.test(k)?[k,null]:['b_'+k,null];
+export function sync(sc){const T=S.town,TS=32,key=T&&T.capd&&S.visiting?S.visiting+':'+T.capd.length:'';if(sc.capKey===key)return;if(key&&!atlas(sc))return;sc.capKey=key;
  (sc.capImgs||[]).forEach(i=>i.destroy());sc.capImgs=[];if(sc.capTw){sc.capTw.forEach(t=>t.remove());}sc.capTw=[];if(!key)return;
- for(const it of T.capd){const bx=(it.x+it.w/2)*TS,by=(it.y+1)*TS;if(!sc.textures.exists('b_'+it.k))continue;sc.capImgs.push(sc.add.image(bx,by,'b_'+it.k).setOrigin(.5,1).setDepth(by-(it.nb?2:0)))}
+ const img=(k,x,y,dep)=>{const[t,f]=texOf(k);if(f?!sc.textures.get(t).has(f):!sc.textures.exists(t))return null;const im=sc.add.image(x,y,t,f||undefined).setOrigin(.5,1).setDepth(dep);if(f)im.setScale(.5);sc.capImgs.push(im);return im};
+ for(const it of T.capd){const bx=(it.x+it.w/2)*TS+(it.ox||0),by=(it.y+1)*TS+(it.oy||0);const im=img(it.k,bx,by,by-(it.nb?2:0));if(im&&it.fx)im.setFlipX(true)}
+ // townsfolk walking to and fro
+ for(const w of T.walk||[]){const im=img((w.f||w.fv)[0],0,0,0);if(!im)continue;const st={t:Math.random(),d:1};const len=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1])*TS;
+  const step=()=>{st.t+=st.d*24*.09/len;if(st.t>1){st.t=1;st.d=-1}if(st.t<0){st.t=0;st.d=1}const x=(w.a[0]+(w.b[0]-w.a[0])*st.t+.5)*TS,y=(w.a[1]+(w.b[1]-w.a[1])*st.t+1)*TS-4;const ph=Math.floor(st.t*len/7)%2;
+   if(w.f){im.setTexture('capat',w.f[ph].slice(1));im.setFlipX(st.d<0)}else{im.setTexture('capat',w.fv[st.d>0?0:1].slice(1))}im.setPosition(x,w.f?y:y-ph).setDepth(y)};step();sc.capTw.push(sc.time.addEvent({delay:90,loop:true,callback:step}))}
+ // boats on the canal
+ for(const b of T.boats||[]){const im=img(b.k,0,0,0);if(!im)continue;const st={t:b.t,d:1};const step=()=>{st.t+=st.d*.0016;if(st.t>1){st.d=-1}if(st.t<0){st.d=1}im.setFlipX(st.d<0);const x=(b.x0+(b.x1-b.x0)*st.t)*TS,y=(b.y+1)*TS-6+Math.round(Math.sin(st.t*60));im.setPosition(x,y).setDepth((b.y)*TS+2)};step();sc.capTw.push(sc.time.addEvent({delay:90,loop:true,callback:step}))}
  const P=T.proc;if(!P)return;// the procession walks the Imperial Way, there and back
- const parts=[['kf_g',-14,-34],['kf_g',14,-34],['kf_',-10,-12],['kf_',10,-12],['kf_sedan',0,30],['kf_',-10,62],['kf_',10,62],['kf_g',-14,84],['kf_g',14,84]];
- const imgs=parts.map(([k,dx])=>{const im=sc.add.image(0,0,k=='kf_sedan'?'b_kf_sedan0':'b_'+k+'d0').setOrigin(.5,1);sc.capImgs.push(im);return im});
+ const parts=[['@sa1',-14,-34],['@sa2',14,-34],['@sc3',-10,-12],['@sc4',10,-12],['kf_sedan',0,30],['@sc6',-10,62],['@sc7',10,62],['@sa0',-14,84],['@sa0',14,84]];
+ const imgs=parts.map(([k])=>img(k=='kf_sedan'?'kf_sedan0':k,0,0,0));
  const st={y:P.y0*TS,dir:1,f:0};const x0=P.x*TS+16;
- const place=()=>parts.forEach(([k,dx,dy],i)=>{const im=imgs[i],yy=st.y+(st.dir>0?dy:-dy);im.setPosition(x0+dx,yy).setDepth(yy);
-  im.setTexture(k=='kf_sedan'?'b_kf_sedan'+st.f:'b_'+k+(st.dir>0?'d':'u')+st.f)});
+ const place=()=>parts.forEach(([k,dx,dy],i)=>{const im=imgs[i];if(!im)return;const yy=st.y+(st.dir>0?dy:-dy);im.setPosition(x0+dx,yy-(k!='kf_sedan'&&st.f?1:0)).setDepth(yy);if(k=='kf_sedan')im.setTexture('b_kf_sedan'+st.f)});
  place();sc.capTw.push(sc.time.addEvent({delay:90,loop:true,callback:()=>{st.y+=st.dir*1.2;if(st.y>P.y1*TS)st.dir=-1;if(st.y<P.y0*TS)st.dir=1;st.f=(Math.floor(st.y/6)%2+2)%2;place()}}))}
+
 if(typeof window!='undefined')window.CAPX={cultOf,cult,season,snow,houseTex,treeKey};
