@@ -99,10 +99,20 @@ BLD.h3m=mk(52,80,d=>{const{r,p}=d;shadow(d,26,77,23,3);
  roof(d,0,26,52,10,{type:'gable',lift:2,chiwen:false});roof(d,3,8,46,20,{type:'xieshan',lift:4});wineFlag(d,47,6,46);huanmen(d,38,40,14,14)},1);
 
 // ---------- market: stalls under big parasols ----------
-BLD.market=mk(48,56,d=>{const{r,p}=d;shadow(d,24,53,22,3);r(2,34,44,20,'#c9b48a');for(let x=3;x<46;x+=5)p(x,40+(x%3)*4,'#b8a274');
- for(const[x,y,c]of[[4,40,'#8a5a32'],[26,44,'#8a5a32']]){r(x,y,18,6,c);r(x,y,18,1,'#a5703f');for(let i=x+1;i<x+17;i+=4){r(i,y-3,3,3,['#e8e0cc','#c9973f','#a5503a','#8fc0a6'][i%4])}}
- parasol(d,13,20,13,'#e2d6b0');parasol(d,35,24,12,'#b8463a');
- r(8,49,3,4,'#a5703f');r(40,49,4,3,'#c9973f')},1);
+// v1.22 (Alvin's reference pictures): the market is two striped-awning stalls on posts, counters of
+// produce in baskets, sacks and a barrel, with a red lantern hanging from each awning
+function stallAt(d,x,y,w,cA,cB,goods){const{r,p}=d;const INK='#3a2418';
+ for(const px of[x+1,x+w-3]){r(px,y+4,2,26,INK);r(px,y+4,1,26,'#8a5a32')}
+ r(x-1,y,w+2,9,INK);for(let i=0;i*6<w;i++){const c=i%2?cB:cA;r(x+i*6,y+1,Math.min(6,w-i*6),6,c);r(x+i*6,y+1,Math.min(6,w-i*6),1,'rgba(255,255,255,.25)');r(x+i*6,y+7,Math.min(6,w-i*6),3,c);p(x+i*6+2,y+10,c)}
+ r(x-1,y+10,w+2,1,'rgba(0,0,0,.25)');
+ r(x,y+20,w,10,INK);r(x+1,y+21,w-2,8,'#9a5a34');r(x+1,y+21,w-2,1,'#c07a48');for(let i=x+4;i<x+w-2;i+=6)r(i,y+22,1,7,'#7a4428');
+ goods.forEach((g,k)=>{const gx=x+2+k*Math.floor((w-4)/goods.length);r(gx,y+15,9,6,INK);r(gx+1,y+16,7,4,'#c69a52');r(gx+1,y+16,7,1,'#e0b868');for(let q=0;q<4;q++)p(gx+1+q*2,y+14+(q%2),g);r(gx+2,y+14,5,2,g);p(gx+3,y+14,'rgba(255,255,255,.5)')});
+ const lx=x+w-1;r(lx,y+10,1,2,INK);r(lx-2,y+12,5,6,'#c2412d');r(lx-1,y+13,3,4,'#f08a5a');r(lx-2,y+18,5,1,'#e0a63a')}
+BLD.market=mk(64,64,d=>{const{r,p,el}=d;shadow(d,32,60,30,3);r(2,52,60,10,'#b9a47a');for(let x=4;x<60;x+=7)p(x,55+(x%3)*2,'#a8936a');
+ stallAt(d,3,20,28,'#3f7a4a','#efe2c0',['#6fb24a','#e2843a','#f0c850']);
+ stallAt(d,34,24,27,'#b8463a','#efe2c0',['#e8e0cc','#a5503a']);
+ // sacks and a barrel at the front corners
+ el(8,58,5,4,'#3a2418');el(8,57,4,4,'#c9a86a');r(6,54,4,1,'#8a6a3a');el(56,57,5,5,'#3a2418');r(52,51,9,10,'#8a5a32');r(52,52,9,1,'#b07848');r(52,55,9,1,'#4a3020');r(52,59,9,1,'#4a3020')},1);
 
 // ---------- yamen sign, warehouse, granary: Song-style refits ----------
 BLD.granary=mk(48,60,d=>{const{r,p}=d;shadow(d,24,57,20,3);for(const x of[8,20,32])r(x,48,3,8,C.woodD);r(5,46,38,3,C.wood);

@@ -40,6 +40,8 @@ import {styleOf} from '../foreign.js';
 
 // painted town canvas survives trips to the realm; edits made while away are queued
 const TC={ref:null,key:-1,regions:[]};
+// v1.22: a wide, soft, warm ellipse of lantern light for the ground in front of lit buildings at night
+function poolTex(sc){if(sc.textures.exists('fx_pool'))return;const c=document.createElement('canvas');c.width=64;c.height=40;const x=c.getContext('2d');x.scale(1,40/64);const g=x.createRadialGradient(32,32,2,32,32,32);g.addColorStop(0,'rgba(255,170,80,.55)');g.addColorStop(.5,'rgba(240,120,50,.22)');g.addColorStop(1,'rgba(200,90,40,0)');x.fillStyle=g;x.fillRect(0,0,64,64);sc.textures.addCanvas('fx_pool',c)}
 // v1.21: one shared worker paints ground chunks; GW=0 means workers are unavailable (painting stays on this thread)
 let GW=null,GWH=null,GWgen=0;function groundWorker(){if(GW===null){try{GW=new Worker(new URL('../groundworker.js',import.meta.url),{type:'module'});GW.onmessage=e=>{if(GWH)GWH(e)};GW.onerror=e=>{console.warn('ground worker',e.message);if(GWH)GWH({data:{gen:GWgen,err:1}});GW=0}}catch(e){GW=0}}return GW}bus.on('ground',e=>{if(e&&e.x!=null)TC.regions.push(e)});
 const DRAG={road:1,bridge:1,canal:1,house:1,paddy:1,wheat:1,soy:1,greens:1,lotus:1,pepper:1,tea:1,mulberry:1,bull:1};
@@ -115,7 +117,7 @@ export default class TownScene extends Phaser.Scene{
    else if(c.stump)key='pr_stump';
    else if(c.bi<0&&c.rare){key='pr_rare_'+c.rare.g;ox=16;oy=T-2}
    else if(c.bi<0&&c.ore&&r<.6){key='pr_ore_'+c.ore;ox=6+Math.floor(hsh(x,y,2)*20);oy=T-4}
-   else if(c.bi<0&&!c.road&&!isW(c)&&c.t!='S'){if(c.mead&&c.t=='G'&&r<.3){key='pr_flower'+Math.floor(hsh(x,y,4)*3);ox=6+Math.floor(hsh(x,y,2)*20);oy=8+Math.floor(hsh(x,y,3)*22)}else if(c.t=='G'&&r<.2&&nearW(x,y)){if(r<.11){key='pr_willow'+s+Math.floor(hsh(x,y,4)*3);ox=10+Math.floor(hsh(x,y,2)*12);oy=T-2}}else if(c.t=='G'&&r<.065&&r>=.045&&(S.visiting||c.bi<0&&nearRoad(x,y))){key='pr_blossom'+s+Math.floor(hsh(x,y,4)*3);ox=10+Math.floor(hsh(x,y,2)*12);oy=T-2}else if((c.t=='G')&&r<.045)key='pr_bush'+s+Math.floor(hsh(x,y,4)*3);else if((c.t=='H'||c.t=='K')&&r<(c.t=='K'?.12:.05))key='pr_rock'+(r<.03?0:1);else if(c.t=='B'&&r<.05)key='pr_rock1'}
+   else if(c.bi<0&&!c.road&&!isW(c)&&c.t!='S'){if(c.mead&&c.t=='G'&&r<.3){key='pr_flower'+Math.floor(hsh(x,y,4)*3);ox=6+Math.floor(hsh(x,y,2)*20);oy=8+Math.floor(hsh(x,y,3)*22)}else if(c.t=='G'&&r<.2&&nearW(x,y)){if(r<.11){key='pr_willow'+s+Math.floor(hsh(x,y,4)*3);ox=10+Math.floor(hsh(x,y,2)*12);oy=T-2}}else if(c.t=='G'&&r<.065&&r>=.045&&(S.visiting||c.bi<0&&nearRoad(x,y))){key='pr_blossom'+s+Math.floor(hsh(x,y,4)*3);ox=10+Math.floor(hsh(x,y,2)*12);oy=T-2}else if(c.t=='G'&&r>=.065&&r<.085&&nearRoad(x,y)){key='pr_lamp';ox=16;oy=T-3}else if((c.t=='G')&&r<.045)key='pr_bush'+s+Math.floor(hsh(x,y,4)*3);else if((c.t=='H'||c.t=='K')&&r<(c.t=='K'?.12:.05))key='pr_rock'+(r<.03?0:1);else if(c.t=='B'&&r<.05)key='pr_rock1'}
    let im=this.props[i];if(!key){if(im){im.destroy();delete this.props[i]}continue}
    if(!im){im=this.props[i]=this.add.image(x*T+ox,y*T+oy,key).setOrigin(.5,1).setDepth(y*T+oy)}else if(im.texture.key!=key)im.setTexture(key);im.clearTint()}
   for(const z of ZONES){if(S.zones[z.id]){if(this.lairs[z.id]){this.lairs[z.id].destroy();delete this.lairs[z.id]}continue}if(!this.lairs[z.id])this.lairs[z.id]=this.add.image(z.lx*T,(z.ly+1)*T,z.k=='tiger'?'sp_lair_t':'sp_lair_b').setOrigin(0,1).setDepth((z.ly+1)*T)}}
@@ -131,18 +133,22 @@ export default class TownScene extends Phaser.Scene{
   if(!S.visiting&&t>(S.town.wt||0)){log('Qingshui raises a '+WALLS[t].toLowerCase()+'.');bus.emit('toast',WALLS[t]+' raised')}S.town.wt=t;
   for(const it of plan.items){const k=it.k=='gate'?'b_gate'+t:it.k=='tower'?'b_tower'+t:'b_wall'+t+it.k;const bottom=(it.y+1)*T+(it.k=='gate'||it.k=='tower'?2:0);const im=this.add.image(it.x*T+16,bottom,k).setOrigin(.5,1).setDepth(bottom-(it.k=='v'?16:0));this.wallImgs.push(im)}}
  // dusk falls: the town darkens, lanterns glow over doors, markets and the night market
- nightUpdate(dt,time){tickDay(dt*ui.speed);const n=nightF();AU.setNight(n>.5);if(n<.3&&Math.random()<dt/14)AU.SFX.bird();if(!this.nightR){this.nightR=this.add.rectangle(0,0,6000,4000,0x0a1238,0).setOrigin(0).setScrollFactor(0).setDepth(8e5);this.glowT=0;this.glows=[]}
-  this.nightR.setFillStyle(0x0a1238,n*.55).setVisible(n>.01);// v1.19: glows are cached per building and rebuilt only when the town changes (they used to be destroyed and
+ nightUpdate(dt,time){tickDay(dt*ui.speed);const n=nightF();AU.setNight(n>.5);if(n<.3&&Math.random()<dt/14)AU.SFX.bird();if(!this.nightR){this.nightR=this.add.rectangle(0,0,6000,4000,0x1a1840,0).setOrigin(0).setScrollFactor(0).setDepth(8e5);this.glowT=0;this.glows=[]}
+  this.nightR.setFillStyle(0x1a1840,n*.5).setVisible(n>.01);// v1.19: glows are cached per building and rebuilt only when the town changes (they used to be destroyed and
   // remade every 3 s); lit houses get warm windows; lanterns near open water throw broken reflections on it
   const sig=n>0?blds().length+':'+S.town.nid+':'+(S.visiting||''):'';if(sig!=this.glowSig){this.glowSig=sig;this.glows.forEach(g=>g.destroy());this.glows=[];const refl=[];
    if(n>0){for(const b of blds()){if(b.site)continue;const pts=[];const cx=(b.x+b.w/2)*T,by=(b.y+b.h)*T;
     if(b.k=='house'){const im=this.vis[b.id]&&this.vis[b.id].img,h=im?im.height:60,w=im?im.width:48;pts.push([cx-Math.round(w*.2),by-Math.round(h*.42),.45],[cx+Math.round(w*.2),by-Math.round(h*.42),.45])}else if(b.k=='nightmkt')for(let i=0;i<6;i++)pts.push([b.x*T+8+i*10,by-46+(i%2)*10,1]);else if(['market','teahouse','yamen','temple','exchange','escort','jiulou','restaurant','inn','den','courtesan'].includes(b.k))pts.push([cx-12,by-20,.9],[cx+12,by-20,.9]);else if(b.w>=2&&!['yard','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry','road','canal','bridge','mpath','pagoda','well','ranch','mine','quarry','clay','woodcut','warehouse'].includes(b.k))pts.push([cx,by-14,.5]);
     for(const[x,y,s]of pts)this.glows.push(this.add.image(x,y,'fx_glow').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(s));
+    // v1.22 (Alvin's night reference): lit fronts spill a warm pool of light onto the street in front of them
+    if(pts.length){poolTex(this);const pw=Math.min(3.2,.9+b.w*.45);const g=this.add.image(cx,by+6,'fx_pool').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(pw,pw*.8);g.pool=1;this.glows.push(g)}
     // a reflection on the first open-water tile just below a lit front
     if(pts.length&&pts[0][2]>=.5){const tx=Math.floor(cx/T);for(let dy=0;dy<4;dy++){const ty=b.y+b.h+dy,c=at(tx,ty);if(c&&isW(c)&&!c.road&&!c.bridge){refl.push({id:b.id,x:tx*T+16,y:ty*T+16});break}if(c&&c.b)break}}}}
+   // v1.22: street lantern posts light up too
+   if(n>0){poolTex(this);for(const i in this.props){const im=this.props[i];if(im.texture.key!='pr_lamp')continue;for(const dx of[-9,7])this.glows.push(this.add.image(im.x+dx,im.y-24,'fx_glow').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(.45));const g=this.add.image(im.x,im.y+4,'fx_pool').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(1.6,1.3);g.pool=1;this.glows.push(g)}}
    if(!this.wl){this.wl=waterLights(this,8e5+.5);this.events.once('shutdown',()=>{this.wl=null;this.glowSig=null})}this.wl.sync(refl)}
   if(this.wl)this.wl.update(dt*1000,n);
-  for(const g of this.glows)g.setAlpha(n*(.75+.15*Math.sin(time/300+g.x)));S.night=n>.6}
+  for(const g of this.glows)g.setAlpha(g.pool?n*.55:n*(.75+.15*Math.sin(time/300+g.x)));S.night=n>.6}
  syncAll(){for(const id in this.vis)if(!S.town.bl[id])this.killVis(id);for(const b of blds()){let v=this.vis[b.id];const big=BIG[b.k]&&!b.site;
   if(v&&v.big!==!!big){this.killVis(b.id);v=null}
   if(!v){v=this.vis[b.id]={big:!!big};const bottom=(b.y+b.h)*T;
