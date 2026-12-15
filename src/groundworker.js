@@ -8,5 +8,5 @@ function heightAt(px,py){const{W,H,T,hm}=G,fx=px/T-.5,fy=py/T-.5,x=Math.floor(fx
 const fake={img:null,createImageData:(w,h)=>new ImageData(w,h),putImageData(img){this.img=img}};
 self.onmessage=e=>{const m=e.data;if(m.grid){G=m.grid;return}
  if(!G||m.gen!==G.gen)return;const{W,H,T,cls}=G,cf=(x,y)=>cls[y*W+x];
- setTownStyle(1);fake.img=null;paint(fake,W,H,T,cf,m.s,m.x0,m.y0,m.x1,m.y1,()=>0,heightAt);setTownStyle(0);
+ setTownStyle(G.snow?2:1);fake.img=null;paint(fake,W,H,T,cf,m.s,m.x0,m.y0,m.x1,m.y1,()=>0,heightAt);setTownStyle(0);
  const img=fake.img;if(!img)return;self.postMessage({gen:m.gen,job:m.job,x0:m.x0,y0:m.y0,x1:m.x1,y1:m.y1,w:img.width,h:img.height,buf:img.data.buffer},[img.data.buffer])};

@@ -22,7 +22,7 @@ const C={};for(const k in PAL)C[k]=PAL[k].map(s=>s.map(hex));
 // tile class codes
 export const K={water:0,sea:1,grass:2,dirt:3,sand:4,hill:5,rock:6,north:7,farm:8,stone:9,canal:10,mtn:11,pave:12};
 // v1.04 canal-town look (Alvin): towns pave their streets with flagstones and wall their rivers with stone embankments.
-let TOWN=0;export function setTownStyle(v){TOWN=v?1:0}
+let TOWN=0,SNOW=0;export function setTownStyle(v){TOWN=v?1:0;SNOW=v==2?1:0}// v1.34: 2 = a Jurchen town under patchy snow
 const WARP={0:7,1:9,2:7,3:5,4:8,5:12,6:12,7:7,8:3,9:2,10:0,11:12,12:2};
 // terrain height: hills are one step up, rocky ground two, peaks three. Each step is a cliff face CH px tall.
 const LV={5:1,6:2,11:3};export const lvOf=c=>LV[c]||0;const CH=20;
@@ -55,6 +55,7 @@ export function paint(ctx,W,H,T,classOf,season,x0=0,y0=0,x1=W,y1=H,wildAt,height
     if(gym==0||sx==0)col=lerp(col,[62,58,60],.55);else if(gym==1||sx==1)col=lerp(col,[255,252,240],.16);else if(gym==9)col=lerp(col,pal[0],.25);
     const up=at(x,y-1),dn=at(x,y+1),lf=at(x-1,y),rt=at(x+1,y),up2=at(x,y-2),dn2=at(x,y+2),lf2=at(x-2,y),rt2=at(x+2,y),gr=c2=>land(c2)&&c2!=K.pave;
     if(gr(up)||gr(dn)||gr(lf)||gr(rt))col=lerp(pal[0],[80,72,60],.3);else if(gr(up2)||gr(dn2)||gr(lf2)||gr(rt2))col=lerp(pal[2],[255,255,250],.2)}
+   if(SNOW&&s<3&&(name=='grass'||name=='north'||name=='farm'||name=='dirt'||name=='pave')){const n=vn(gx,gy,30,61)*.8+vn(gx,gy,8,62)*.2+(h-.5)*.02,th=name=="pave"?.66:.6;if(n>th+.015)col=lerp([236,241,244],[250,252,253],Math.min(1,(n-th)*6));else if(n>th)col=lerp(col,[214,222,226],.6);else if(n>th-.02)col=lerp(col,[150,140,110],.18)}
    if(name=='farm'){if(gy%6==0)col=lerp(col,pal[0],.4);const fx=Math.floor(gx/32),fy=Math.floor(gy/32);if(gx%32==0||gy%32==0)col=hex('#8a7a4a');col=lerp(col,hash(fx,fy,7)<.5?pal[2]:pal[0],.15)}
    const L=lv(c);
    if(c==K.rock&&vn(gx,gy,16,13)*.7+vn(gx,gy,5,17)*.3+(h-.5)*.06<.62){const G=C.grass[s];col=lerp(G[0],G[1],mid*.8);if(h<.05)col=lerp(col,G[0],.6)}

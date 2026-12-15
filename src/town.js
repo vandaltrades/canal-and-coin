@@ -466,7 +466,7 @@ export function monthly(){for(const b of blds())b.mul=null;const rep={tax:0,com:
 
 // ---------- walls: the town fortifies itself as it grows ----------
 export const WALLS=['No wall','Wooden palisade','Rammed-earth wall','Grey brick city wall'];
-export function wallTier(){const P=pop();return P>=600?3:P>=250?2:P>=60?1:0}
+export function wallTier(){if(S.visiting&&S.town&&S.town.wallT)return S.town.wallT;const P=pop();return P>=600?3:P>=250?2:P>=60?1:0}
 const CORE=new Set(['house','market','temple','teahouse','yamen','academy','exchange','warehouse','garrison','escort','yard','saw','tilekiln','worm','silk','teawk','brew']);
 export function wallBox(){let x0=99,y0=99,x1=-1,y1=-1;for(const b of blds()){if(!CORE.has(b.k))continue;x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.w-1);y1=Math.max(y1,b.y+b.h-1)}
  if(x1<0)return null;return[Math.max(1,x0-2),Math.max(1,y0-2),Math.min(W-2,x1+2),Math.min(H-2,y1+2)]}
