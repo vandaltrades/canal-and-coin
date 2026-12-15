@@ -22,14 +22,14 @@ export function snap(){const P=S.party||{},T=S.troops||{};return{yamen:P.yamen||
 const CAP=200;// most figures drawn per side; above that each figure stands for several men
 const sumL=l=>Object.values(l||{}).reduce((a,b)=>a+b,0);
 function sideYou(sn,lost){const disc=((S.wuguan&&S.wuguan.grads)||[]).filter(g=>g.role=='follow'||g.role=='army').length;
- const G=[{k:'soldier',n:sn.yamen+sn.army+sn.spear,f:0},{k:'escort',n:sn.biaoju+sn.merc+sn.priv+disc,f:0},{k:'soldier',n:sn.arch,o:{bow:1},f:1},{k:'soldier',n:sn.cav,o:{horse:1},f:2}].filter(g=>g.n>0);
+ const G=[{k:'soldier',n:sn.yamen+sn.army+sn.spear,f:0},{k:'escort',n:sn.biaoju+sn.merc+sn.priv+disc,f:0},{k:'soldier',n:sn.arch,o:{bow:1},f:1},{k:'q3_songcavalry',n:sn.cav,o:{horse:1},f:2}].filter(g=>g.n>0);
  const M=G.reduce((a,g)=>a+g.n,0),ratio=Math.max(1,Math.ceil(M/CAP));for(const g of G)g.n=Math.max(1,Math.round(g.n/ratio));
  const L=sumL(lost);let doom=Math.round(L/ratio);if(L>0&&!doom)doom=1;return{G,ratio,men:M,doom}}
 function sideFoe(en,win){const k=en.k;if(BEAST[k]){const[a,b]=BEAST[k];const n=Math.round(rnd(a,b));return{G:[{k,n,o:{beast:1},f:0}],ratio:1,men:n,doom:win?n:0}}
  const per={bandit:1.5,jin:3,liao:3,xia:2.5}[k]||1.6,men=Math.max(3,Math.round(en.str/per)),ratio=Math.max(1,Math.ceil(men/CAP)),n=Math.max(2,Math.round(men/ratio));let G;
- if(k=='jin'||k=='liao'){const h=Math.round(n*.6);G=[{k:'jinfoot',n:n-h,f:0},{k:'jinrider',n:Math.ceil(h/2),o:{horse:1,bow:1},f:1},{k:'jinrider',n:Math.floor(h/2),o:{horse:1},f:2}];if(en.str>80)G.push({k:'jinchief',n:1,o:{horse:1},f:2})}
+ if(k=='jin'||k=='liao'){const h=Math.round(n*.6),foot=k=='liao'?'liaofoot':'jinfoot',rider=k=='liao'?'liaorider':'jinrider';G=[{k:foot,n:n-h,f:0},{k:rider,n:Math.ceil(h/2),o:{horse:1,bow:1},f:1},{k:rider,n:Math.floor(h/2),o:{horse:1},f:2}];if(en.str>80)G.push({k:k=='liao'?'q3_liaocavalry':'jinchief',n:1,o:{horse:1},f:2})}
  else if(k=='xia'){const h=Math.round(n*.55);G=[{k:'xiafoot',n:n-h,f:0},{k:'xiarider',n:Math.ceil(h/2),o:{horse:1,bow:1},f:1},{k:'xiarider',n:Math.floor(h/2),o:{horse:1},f:2}]}
- else if(k=='bandit'){const b=Math.round(n*.15);G=[{k:'bandit',n:n-b,f:0},{k:'bandit',n:b,o:{bow:1},f:1}]}
+ else if(k=='bandit'){const b=Math.round(n*.15);G=[{k:'q3_banditred',n:Math.ceil((n-b)/2),f:0},{k:'q3_banditgrey',n:Math.floor((n-b)/2),f:0},{k:'bandit',n:b,o:{bow:1},f:1}]}
  else G=[{k:'soldier',n:Math.round(n*.8),o:{tint:1},f:0},{k:'soldier',n:n-Math.round(n*.8),o:{tint:1,bow:1},f:1}];
  G=G.filter(g=>g.n>0);const F=G.reduce((a,g)=>a+g.n,0);return{G,ratio,men,doom:Math.round(F*(win?.7:.2))}}
 // the field: sky, far hills, ground by the land you stand on and the season

@@ -1,4 +1,6 @@
 import {reskin,preloadQ2} from './q2/atlas.js';
+import {preloadQ3,registerQ3,skin as q3Skin} from './q3/atlas.js';
+import {registerCrops} from './q3/crops.js';
 import * as PORTERART from './porterart.js';
 import {facadeTextures} from './facade.js';
 import {registerQingshui} from './qingshui.js';
@@ -11,7 +13,7 @@ import Phaser from 'phaser';
  C.prototype.willRender=function(cam){if(!WR.call(this,cam))return false;if(this.parentContainer||this.scrollFactorX!==1||this.scrollFactorY!==1)return true;const v=cam.worldView;if(!v.width)return true;
   const w=this.displayWidth,h=this.displayHeight,l=this.x-this.originX*w,t=this.y-this.originY*h;return l<v.right+M&&l+w>v.x-M&&t<v.bottom+M&&t+h>v.y-M}}}
 import {S,load,save,bus,log} from './state.js';
-import {MONTH_S,BASE as BASE0} from './data.js';
+import {MONTH_S,BASE as BASE0,GOODS} from './data.js';
 import './foreign.js';
 import './weather.js';
 const fixPrices=()=>{S.price=S.price||{};for(const g in BASE0)if(!isFinite(S.price[g]))S.price[g]=BASE0[g];if(!isFinite(S.coin))S.coin=0;if(S.price.horse<80)S.price.horse=BASE0.horse};// horses got scarcer (Alvin)
@@ -56,9 +58,9 @@ import liaoCourt from './capart/liao-court.webp';
 import jinCourt from './capart/jin-court.webp';
 
 class Boot extends Phaser.Scene{constructor(){super('boot')}
- preload(){preloadQ2(this);for(const [k,url] of Object.entries({kaifeng:kaifengCourt,liao:liaoCourt,jin:jinCourt}))this.load.image('court_'+k,url)}
- create(){const add=(k,c)=>{if(!this.textures.exists(k))this.textures.addCanvas(k,reskin(this,k,c))};
-  sparkle().forEach((c,i)=>add('q_spark'+i,c));leadTex(add);TR.ruinTex(add);OPM.tex(add);raidTextures(add);wildTextures(add);signTextures(add);CT.cartTex(add);FTM.tex(add);for(const k in SP)add('sp_'+k,SP[k]);for(const k in BLD)add('b_'+k,BLD[k]);for(const k in ITEM)add('i_'+k,ITEM[k]);for(const k in WALK)add('w_'+k,WALK[k]);for(const k in BIG){add('big_'+k+'_in',BIG[k].inner);add('big_'+k+'_roof',BIG[k].roof)}
+ preload(){preloadQ2(this);preloadQ3(this);for(const [k,url] of Object.entries({kaifeng:kaifengCourt,liao:liaoCourt,jin:jinCourt}))this.load.image('court_'+k,url)}
+ create(){registerQ3(this);registerCrops(this);const add=(k,c)=>{if(!this.textures.exists(k))this.textures.addCanvas(k,reskin(this,k,c))};
+  sparkle().forEach((c,i)=>add('q_spark'+i,c));leadTex(add);TR.ruinTex(add);OPM.tex(add);raidTextures(add);wildTextures(add);signTextures(add);CT.cartTex(add);FTM.tex(add);for(const k in SP)add('sp_'+k,SP[k]);for(const k in BLD)add('b_'+k,BLD[k]);for(const g of GOODS){const c=q3Skin(this,'i_'+g);if(c)ITEM[g]=c}for(const k in ITEM)add('i_'+k,ITEM[k]);for(const k in WALK)add('w_'+k,WALK[k]);for(const k in BIG){add('big_'+k+'_in',BIG[k].inner);add('big_'+k+'_roof',BIG[k].roof)}
   for(const n in PEOPLE)for(const f in PEOPLE[n])add('c_'+n+'_'+f,PEOPLE[n][f]);for(const k in PROPS)add('pr_'+k,PROPS[k]);for(const k in LIFE)add('l_'+k,LIFE[k]);add('water',waterTex(false));canalTextures(add);resourceTextures(add);facadeTextures(add);registerQingshui(this);
   genRealm();this.scene.launch('clock');bus.emit('booted')}}
 // v1.16: the route bar says where you are headed, and why you have stopped (a fight, a pause, a closed border)
