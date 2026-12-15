@@ -8,6 +8,7 @@
 //   or sack it (a fortune in loot, but the people curse you and the enemy wants revenge).
 // - At peace, the frontier cities hold border markets where horses are cheap, unlike in Song.
 import {S,bus,log} from './state.js';
+import * as VET from './veterans.js';
 import {count,addGood,total,takeGood} from './town.js';
 import * as ST from './story.js';
 import * as TRP from './troops.js';
@@ -147,10 +148,10 @@ export function captured(id){const e=ec(id);return`<h2>${e.n} has fallen</h2><p>
  <div class="plan"><div><b>Sack it</b><br><small>Three days of looting: about ${Math.round(e.loot*1.5)} cash and ${e.horses*4} horses now. The court pays less, the people curse your name, and the city lies in ruins for two years.</small></div><button class="btn" data-wx="esack:${id}">Sack</button></div>`}
 const takeMen=n=>{const out={};for(const k of['priv','merc','army','yamen','biaoju']){const t=Math.min(n,P()[k]||0);if(t){P()[k]-=t;out[k]=t;n-=t}}return n>0?null:out};
 export function hold(id){const e=ec(id);const m=takeMen(10);if(!m)return'You need 10 men to leave as a garrison.';E()[id]={held:1,gar:10,since:now()};
- const rw=Math.round(e.loot*.4);S.coin+=rw;S.merit=(S.merit||0)+Math.round(e.str/20);S.rep.court=Math.min(100,(S.rep.court||50)+10);S.qfame=(S.qfame||0)+8;S.wins++;
+ const rw=Math.round(e.loot*.4);S.coin+=rw;S.merit=(S.merit||0)+Math.round(e.str/20);S.rep.court=Math.min(100,(S.rep.court||50)+10);S.qfame=(S.qfame||0)+8;S.wins++;VET.partyWin(2);
  log(`You hold ${e.n}. The court sends ${rw} cash for land recovered.`);bus.emit('realmChanged');return`${e.n} is yours. The court sends ${rw} cash and ${Math.round(e.str/20)} merit.`}
 export function sack(id){const e=ec(id);const cash=Math.round(e.loot*1.5),hs=e.horses*4;S.coin+=cash;S.cargo.horse=(S.cargo.horse||0)+hs;E()[id]={sacked:now()};const rw=Math.round(e.loot*.1);S.coin+=rw;S.merit=(S.merit||0)+Math.round(e.str/40);
- S.rep.people=Math.max(0,(S.rep.people||50)-6);S.rep.court=Math.max(0,(S.rep.court||50)-2);S.wins++;log(`You sacked ${e.n}: ${cash} cash and ${hs} horses.`);bus.emit('realmChanged');
+ S.rep.people=Math.max(0,(S.rep.people||50)-6);S.rep.court=Math.max(0,(S.rep.court||50)-2);S.wins++;VET.partyWin(2);log(`You sacked ${e.n}: ${cash} cash and ${hs} horses.`);bus.emit('realmChanged');
  return`${e.n} burns. You carry off ${cash} cash and ${hs} horses (on your carts); the court adds ${rw}.`}
 // a bannered army takes a city without you (v0.95): hold it with men from the army, or sack it
 export function armyTakes(id,gar,pol){const e=ec(id);
