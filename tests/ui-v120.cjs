@@ -13,9 +13,9 @@ for(const [W,H] of [[1440,900],[960,600]]){const p=await b.newPage({viewport:{wi
  ok(top.n>=3&&!top.ov&&top.fit,`${W}x${H}: top bar groups do not overlap or run under the buttons `+JSON.stringify(top));
  if(W==1440)ok(top.labels.join()=='Treasury,Population,Economy,Authority','four groups: '+top.labels.join());
  const tabs=await p.evaluate(()=>[...document.querySelectorAll('.tabs [data-g] span:not(.badge)')].map(e=>e.textContent).join());ok(tabs=='Character,Settlement,Realm,Records','tabs grouped: '+tabs);
- const obj=await p.evaluate(()=>{const o=document.querySelector('#opp');return{k:o.querySelectorAll('.obj-k').length,secs:o.querySelectorAll('.obj-sec').length,more:!!o.querySelector('[data-obj="more"]'),t:o.innerText}});
+ const obj=await p.evaluate(()=>{const o=document.querySelector((ui.objOpen=1,ui.refresh(),'')+'#opp');return{k:o.querySelectorAll('.obj-k').length,secs:o.querySelectorAll('.obj-sec').length,more:!!o.querySelector('[data-obj="more"]'),t:o.innerText}});
  ok(obj.k==1&&obj.secs==0&&obj.more&&/Order for Mingzhou/.test(obj.t),'one tracked objective (the order), the rest folded');
- const obj2=await p.evaluate(()=>{document.querySelector('#opp [data-obj="more"]').click();const n=document.querySelectorAll('#opp .obj-sec').length;document.querySelector('#opp [data-obj="track"][data-k="career"]').click();return{n,t:document.querySelector('#opp').innerText.slice(0,80),track:S.track}});
+ const obj2=await p.evaluate(()=>{document.querySelector((ui.objOpen=1,ui.refresh(),'')+'#opp [data-obj="more"]').click();const n=document.querySelectorAll((ui.objOpen=1,ui.refresh(),'')+'#opp .obj-sec').length;document.querySelector((ui.objOpen=1,ui.refresh(),'')+'#opp [data-obj="track"][data-k="career"]').click();return{n,t:document.querySelector((ui.objOpen=1,ui.refresh(),'')+'#opp').innerText.slice(0,80),track:S.track}});
  ok(obj2.n>=2&&obj2.track=='career'&&/Career/.test(obj2.t),'secondaries expand and any can be tracked: '+obj2.t.split('\n').slice(0,2).join(' | '));
  await p.evaluate(()=>{S.track=null;ui.refresh()});
  const homeTip=await p.evaluate(()=>document.querySelector('#hints').innerText);ok(/Welcome to Qingshui/.test(homeTip),'home tip shows in Qingshui');

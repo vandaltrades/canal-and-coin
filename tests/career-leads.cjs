@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 const U='http://localhost:4173/';let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
 await p.goto(U);await p.waitForTimeout(1000);await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1500);
 await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForTimeout(2000);await p.evaluate(()=>{if(S.open&&!S.open.how)S.open.how='self';ui.close()});
-const r=await p.evaluate(()=>{S.track='career';S.rank=1;S.traded=4200;S.rep.merch=50;S.coin=2000;ui.refresh();const card=document.querySelector('#opp').innerText;
+const r=await p.evaluate(()=>{S.track='career';S.rank=1;S.traded=4200;S.rep.merch=50;S.coin=2000;ui.refresh();const card=document.querySelector((ui.objOpen=1,ui.refresh(),'')+'#opp').innerText;
  const mz=TOWNS.find(t=>t.id=='mingzhou');const g=FA.of('mingzhou').find(f=>f.type=='guild');g.att=40;ui.show({type:'town',tw:mz});const pane=document.querySelector('#pane').innerText;
  const m1=LD.patron(mz),f1=S.rep.merch;const m2=LD.patron(mz);
  const yz=TOWNS.find(t=>t.id=='yangzhou');S.cargo.rice=20;const m3=LD.army(yz);

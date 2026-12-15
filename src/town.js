@@ -47,18 +47,35 @@ export const ZONES=[{id:1,n:'Tiger hills',k:'tiger',str:30,loot:120,get lx(){ret
 // old saves were laid out on a 48x36 map: keep it in the top-left corner and grow new land east and south
 export function growTown(tw){if(!tw||!tw.t||tw.t.length==W*H)return false;const ow=48,oh=Math.round(tw.t.length/48);const nt=genTown(tw.seed||1,tw.land);
  for(let y=0;y<oh&&y<H;y++)for(let x=0;x<ow&&x<W;x++)nt[y*W+x]=tw.t[y*ow+x];if(S.zones)for(const c of nt)if(c.wild&&S.zones[c.wild])c.wild=0;tw.t=nt;tw.grown=1;return true}
-export function newTown(forced){const seed=(Math.random()*1e9)|0,land=forced||landOf(seed);const tt=genTown(seed,land,true);S.town={t:tt,bl:{},nid:1,seed,land,zl:tt.zl,lay:2};const dx=tt.dx||0,fl=tt.flip;
+// v1.33 (Qingshui art brief): ?seed=N (and ?flip=0|1) lock a new game's valley for visual tests and screenshots
+const QS=()=>{try{return new URLSearchParams(location.search)}catch(e){return null}};
+export function newTown(forced){const q=QS(),qs=q&&q.get('seed');const seed=qs&&!S._gen?(+qs>>>0)||1:(Math.random()*1e9)|0,land=forced||landOf(seed);const tt=genTown(seed,land,true);if(q&&q.get('flip')&&!S._gen)tt.flip=q.get('flip')=='1';S.town={t:tt,bl:{},nid:1,seed,land,zl:tt.zl,lay:2};
+ // v1.33 designed opening street (new home towns only): the street meets the canal on a stone bridge left of centre,
+ // the yamen stands just east of the water, cottages with kitchen gardens line the south side on both banks
+ const K=S._gen?-1:canalAt(tt,14),des=K>0;if(des){tt.dx=K-(tt.flip?18:17)}
+ const dx=tt.dx||0,fl=tt.flip;
  const clearArea=(x,y,w,h)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const c=at(i,j);if(c&&c.t!='R'&&c.t!='C'){c.t='G';c.wild=0}}};
  clearArea(13+dx,9,24,9);for(let j=9;j<18;j++)for(let i=13+dx;i<37+dx;i++){const c=at(i,j);if(c){delete c.ore;c.wild=0;if(c.t=='R'&&i!=26+dx)c.t='G'}}for(let x=10+dx;x<39+dx;x++){const c=at(x,14);if(!c)continue;c.road=1;c.wild=0;if(!isW(c))c.t=c.t=='S'?'S':'G'}for(let y=5;y<34;y++){const c=at(26+dx,y);if(!c||c.t=='S')continue;c.road=1;c.wild=0;if(!isW(c)&&c.t!='B')c.t='G'}
  // the starting houses sit west or east of the main street, the yamen and teahouse swap sides too
- if(!fl){add('yamen',20+dx,10,true);add('teahouse',27+dx,10,true);for(const x of[13,16,19]){const h=add('house',x+dx,15,true);h.l=1;h.p=6}add('yard',22+dx,15,true)}
- else{add('yamen',27+dx,10,true);add('teahouse',21+dx,10,true);for(const x of[27,30,33]){const h=add('house',x+dx,15,true);h.l=1;h.p=6}add('yard',23+dx,15,true)}
+ const HX=des?(fl?[14,19,27]:[13,18,21]):(fl?[27,30,33]:[13,16,19]),YX=des?(fl?22:24):(fl?23:22);
+ if(des)for(let y=9;y<=20;y++)for(let x=K-4;x<=K+16;x++){const c=at(x,y);if(c&&c.t!='C'&&c.t!='S'){c.t='G';c.wild=0;delete c.ore}}
+ if(!fl){add('yamen',20+dx,10,true);add('teahouse',27+dx,10,true);for(const x of HX){const h=add('house',x+dx,15,true);h.l=1;h.p=6}add('yard',YX+dx,des?16:15,true)}
+ else{add('yamen',27+dx,10,true);add('teahouse',21+dx,10,true);for(const x of HX){const h=add('house',x+dx,15,true);h.l=1;h.p=6}add('yard',YX+dx,des?16:15,true)}
  // Alvin: a merchant starts with a market already standing
  // each path starts with its own building already standing (Alvin): merchant a market, soldier a garrison, scholar a printing house
- const sx=fl?20+dx:28+dx,P0=S._gen?'':S.path;if(P0=='fu'){const mk=add('market',sx,15,true);mk.st={rice:12,tea:6,salt:6,fish:6}}
+ const sx=des?(fl?24+dx:28+dx):fl?20+dx:28+dx,P0=S._gen?'':S.path;const sy=des?16:15;if(P0=='fu'){const mk=add('market',sx,sy,true);mk.st={rice:12,tea:6,salt:6,fish:6}}
  else if(P0=='wu'){add('garrison',sx,15,true);S.party.yamen=Math.max(S.party.yamen||0,15)}
- else if(P0=='wen'){add('printer',sx,15,true)}
- starterHome(dx);S.town.rs=1;seedRare(4);const ym=S.town.bl[1];const ss=startStock(land);ym.st=ss.st;const BON=S._gen?{}:{fu:{logs:10,planks:8,tiles:6,stone:4,rice:15},wen:{paper:12},wu:{}}[S.path]||{};for(const[g,n]of Object.entries(BON))ym.st[g]=(ym.st[g]||0)+n;S.coin+=ss.coin;spillStart(ym)}
+ else if(P0=='wen'){add('printer',sx,sy,true)}
+ if(des)for(let x=(fl?K+4:K+7);x<(fl?K+8:K+13);x++){const c=at(x,18);if(c&&c.bi<0&&!isW(c)){c.road=1;c.t='G';c.wild=0}}// a back lane so the yard and the path building open their fronts to a road
+ starterHome(dx);if(des)dressStreet(K,fl);S.town.rs=1;seedRare(4);const ym=S.town.bl[1];const ss=startStock(land);ym.st=ss.st;const BON=S._gen?{}:{fu:{logs:10,planks:8,tiles:6,stone:4,rice:15},wen:{paper:12},wu:{}}[S.path]||{};for(const[g,n]of Object.entries(BON))ym.st[g]=(ym.st[g]||0)+n;S.coin+=ss.coin;spillStart(ym)}
+const canalAt=(t,y)=>{for(let x=0;x<W;x++)if(t[y*W+x].t=='C')return x;return-1};
+// v1.33: the opening street's dressing. Kitchen gardens behind the two cottages nearest the canal, a market stall on the
+// north side of the street, willows on the banks and a blossom tree. All of it is ground dressing on open tiles: a
+// building placed there clears it, and the hero starts on the street by the bridge, facing the yamen.
+function dressStreet(K,fl){const put=(x,y,k)=>{const c=at(x,y);if(c&&c.bi<0&&!c.road&&!isW(c)&&c.t=='G'){c.deco=k;return true}return false};
+ for(const hx of[K-4,K+1])for(let i=0;i<3;i++)put(hx+i,18,i==1?'gate':'garden'+((hx+i)%2));
+ put(fl?K+14:K+8,13,'stall');put(K-1,12,'willow');put(K-1,21,'willow');put(fl?K+15:K+14,18,'blossom');put(K-6,17,'blossom');put(K+2,13,'lamp');
+ S.hero.x=K+(fl?6:3);S.hero.y=14}
 // v1.32 (Alvin: marriage and children never came up in play): every new game starts with your own thatched
 // residence standing on the main street, so the matchmaker calls from the first season.
 function starterHome(dx){if(S._gen||blds().some(b=>b.k=='manor'))return;const[w,h]=sz('manor');const cx=26+dx,cy=12;const C=[];
@@ -97,7 +114,7 @@ export function mulOf(b){const land=S.town.land,k=b.k;const cells=[];for(let j=b
 export const oreBeside=fake=>{for(let j=fake.y-1;j<=fake.y+fake.h;j++)for(let i=fake.x-1;i<=fake.x+fake.w;i++){const c=at(i,j);if(c&&c.ore&&!c.wild)return c.ore}return null};
 export function add(k,x,y,instant){const[w,h]=sz(k),id=S.town.nid++;const b={id,k,x,y,w,h,st:{},inv:{},out:0,prog:0,l:0,p:0,res:{},inc:{}};
  if(!instant&&(B[k].mat||k!='road')){b.site={need:{...(B[k].mat||{})},have:{},prog:0}}
- for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)at(i,j).bi=id;S.town.bl[id]=b;bus.emit('built',b);if(b.site&&!door(b))bus.emit('toast',`The ${B[k].n.toLowerCase()} needs a road along one side, or porters cannot bring its materials.`);return b}
+ for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const c=at(i,j);c.bi=id;delete c.deco}S.town.bl[id]=b;bus.emit('built',b);if(b.site&&!door(b))bus.emit('toast',`The ${B[k].n.toLowerCase()} needs a road along one side, or porters cannot bring its materials.`);return b}
 export function remove(b){for(let j=b.y;j<b.y+b.h;j++)for(let i=b.x;i<b.x+b.w;i++)at(i,j).bi=-1;delete S.town.bl[b.id];for(const p of porters)if(p.job&&(p.job.src==b.id||p.job.dst==b.id))cancel(p);bus.emit('removed',b)}
 
 // ---------- queries ----------
