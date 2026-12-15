@@ -8,31 +8,41 @@ import {rat,cheapest,dayCost,gateOf} from './realm.js';
 import * as WAR from './war.js';
 import * as ST from './story.js';
 import {count} from './town.js';
+import * as MA from './martial.js';
+import * as VET from './veterans.js';
 
 const P=()=>S.party;
 export const list=()=>S.armies||(S.armies=[]);
 // what one man is worth in the field, by kind, and how well the house commands them
-const PER={yamen:1,biaoju:2,merc:3,army:2,priv:1.5};
+const PER={yamen:1,biaoju:2,merc:3,army:2,priv:1.5,disc:3};
 export const LEAD={wu:1.25,wen:1,fu:.7};
 const LEADN={wu:'Your officers drill them as regulars',wen:'Led by a civil commissioner',fu:'Hired men under a merchant banner: brave enough, but they break sooner'};
 const SURN=['Han','Yue','Zhang','Liu','Wang','Zhao','Li','Yang','Wu','Guo','Shi','Ma'],GIVEN=['Shizhong','Fei','Jun','Guang','De','Kui','Tong','Zhen','Yan','Hu','Bao','Rong'];
 const BANNERS=['Black Tiger','Red Phoenix','Iron Pine','White Horse','Thunder','Green River','Golden Wing','Mountain Wolf'];
-export function str(a){let s=0;for(const k in a.men)s+=(a.men[k]||0)*(PER[k]||1);return Math.round(s*(LEAD[S.path]||1)*(a.drill?1.05:1))}
+export function str(a){let s=0;for(const k in a.men)s+=(a.men[k]||0)*(PER[k]||1);return Math.round(s*(LEAD[S.path]||1)*(a.drill?1.05:1)*VET.mult(a.xp))}
 export const size=a=>Object.values(a.men).reduce((x,y)=>x+y,0);
 export const cap=()=>Math.max(1,count('garrison'));// one banner per garrison
 // which men the house may put under a banner
-const KINDS=()=>S.path=='fu'?['priv','merc','biaoju']:S.path=='wu'?['army','merc','yamen']:['army','yamen','merc'];
-export const spare=()=>KINDS().reduce((a,k)=>a+(P()[k]||0),0);
+// v1.24 (Alvin): school drill sergeants posted to the army count as men for a banner ('disc'); each is a named
+// graduate, kept in a.discs, who goes back to the school's army post when the banner stands down.
+const KINDS=()=>S.path=='fu'?['priv','merc','biaoju','disc']:S.path=='wu'?['army','disc','merc','yamen']:['army','yamen','merc','disc'];
+const avail=k=>k=='disc'?MA.drillers().length:(P()[k]||0);
+export const spare=()=>KINDS().reduce((a,k)=>a+avail(k),0);
+export const spareParts=()=>KINDS().map(k=>[k,avail(k)]).filter(x=>x[1]>0);
+function take(a,k,n){if(n<=0)return 0;a.xp=VET.blend(a.xp,size(a),k=='disc'?3:VET.xpOf(k),n);if(k=='disc'){const ids=MA.toBanner(n,a.id);a.discs=(a.discs||[]).concat(ids);n=ids.length}else P()[k]-=n;a.men[k]=(a.men[k]||0)+n;return n}
+function giveBack(a,k,n){if(n<=0)return;if(k=='disc'){const ids=(a.discs||[]).splice(0,n);MA.fromBanner(ids)}else P()[k]=(P()[k]||0)+n}
+// the named sergeants who fell: the banner's disc count went down in a fight
+function trimDisc(a){const L=a.discs||[];const keep=a.men.disc||0;if(L.length>keep){const dead=MA.killGrads(L.splice(keep));if(dead.length)log(`Fallen under the ${a.n}: ${dead.join(', ')}.`)}}
 export function form(n){n=Math.floor(+n);if(S.visiting)return'Raise banners in your own town.';if(list().length>=cap())return`One banner army per garrison: build another garrison to raise more.`;
  if(n<20)return'A banner army needs at least 20 men.';if(spare()<n)return`You have only ${spare()} men who can march under a banner.`;
- const men={};let left=n;for(const k of KINDS()){const t=Math.min(left,P()[k]||0);if(t){P()[k]-=t;men[k]=t;left-=t}}
  const i=list().length+(S.bannerN||0);S.bannerN=(S.bannerN||0)+1;const home=TOWNS.find(t=>t.home);const[x,y]=home.gate;
- const a={id:'b'+Date.now()%1e7+i,n:BANNERS[i%BANNERS.length]+' Banner',cmd:SURN[(i*5+3)%12]+' '+GIVEN[(i*7+1)%12],men,x,y,path:[],acc:0,order:{k:'idle'},pol:'hold',days:0};
+ const a={id:'b'+Date.now()%1e7+i,n:BANNERS[i%BANNERS.length]+' Banner',cmd:SURN[(i*5+3)%12]+' '+GIVEN[(i*7+1)%12],men:{},discs:[],x,y,path:[],acc:0,order:{k:'idle'},pol:'hold',days:0};
+ let left=n;for(const k of KINDS()){left-=take(a,k,Math.min(left,avail(k)));if(!left)break}
  list().push(a);log(`The ${a.n} is raised: ${n} men under Commander ${a.cmd}.`);bus.emit('realmChanged');return`The ${a.n} is raised: ${n} men under Commander ${a.cmd}. Give it orders on the realm map.`}
 export function disband(id){const a=list().find(x=>x.id==id);if(!a)return'';const t=rat(a.x,a.y);const home=TOWNS.find(t=>t.home);if(Math.hypot(a.x-home.gate[0],a.y-home.gate[1])>2)return'March the army home to Qingshui first.';
- for(const k in a.men)P()[k]=(P()[k]||0)+a.men[k];S.armies=list().filter(x=>x!==a);bus.emit('realmChanged');return`The ${a.n} returns to the garrison.`}
+ for(const k in a.men)giveBack(a,k,a.men[k]);S.armies=list().filter(x=>x!==a);bus.emit('realmChanged');return`The ${a.n} returns to the garrison.`}
 // armies walk any land except the sea, lakes, peaks, Dali and the Tibetan highlands; rivers only at bridges
-const cost=(c,x,y)=>!c||c.t=='S'||c.t=='L'||c.t=='M'||c.realm=='dali'||c.realm=='tubo'?1e9:(c.t=='R'||c.t=='C')&&!c.road?1e9:dayCost(x,y);
+const cost=(c,x,y)=>!c||c.t=='S'||c.t=='L'||c.realm=='dali'||c.realm=='tubo'?1e9:(c.t=='R'||c.t=='C')&&!c.road?1e9:dayCost(x,y);
 const near=(a,x,y)=>Math.abs(a.x-x)<=1&&Math.abs(a.y-y)<=1;
 // targets: enemy cities, your holdings and Song towns
 export function targets(a){const L=[];for(const e of WAR.ECITIES){const st=WAR.state(e.id);L.push({k:st.held?'city':'siege',id:e.id,n:e.n,x:e.x,y:e.y,who:st.held?'your holding':WAR.ONAME[WAR.owner(e)],str:st.held?0:WAR.siegeEnemy(e).str})}
@@ -60,22 +70,22 @@ function assault(a){const e=WAR.ec(a.order.id),en=WAR.siegeEnemy(e),grp=besieger
  S.kills=(S.kills||0)+Math.round(en.str*(win?.6:.25));const odds=`${Math.round(p*100)}% odds (your ${you} against about ${en.str} behind the walls)`;
  const allN=grp.length>1?grp.map(b=>b.n).join(', ')+' storm together. ':'';
  if(grp.length>1){// the garrison and the spoils come from the whole host: pool the men into the leading banner for the code below, then share them back
-  for(const b of grp)if(b!==a){for(const k in b.men){a.men[k]=(a.men[k]||0)+b.men[k];b.men[k]=0}b._pool=1}}
- if(!win){share(a,grp);ST.post(`${a.n} repulsed`,`<h2>The ${a.n} is thrown back from ${e.n}</h2><p>${allN}After ten days of siege Commander ${a.cmd} stormed the walls at ${odds} and failed. ${lost} men fell. The army camps outside, waiting for orders.</p><button class="btn" data-close>Close</button>`);
+  grp.forEach(trimDisc);for(const b of grp)if(b!==a){for(const k in b.men){a.men[k]=(a.men[k]||0)+b.men[k];b.men[k]=0}a.discs=(a.discs||[]).concat(b.discs||[]);b.discs=[];b._pool=1}}
+ if(!win){share(a,grp);grp.forEach(trimDisc);ST.post(`${a.n} repulsed`,`<h2>The ${a.n} is thrown back from ${e.n}</h2><p>${allN}After ten days of siege Commander ${a.cmd} stormed the walls at ${odds} and failed. ${lost} men fell. The army camps outside, waiting for orders.</p><button class="btn" data-close>Close</button>`);
   if(size(a)<5){S.armies=list().filter(x=>x!==a);log(`The ${a.n} is broken.`)}bus.emit('realmChanged');return}
- let txt;if(a.pol=='hold'){const gar=Math.min(size(a),Math.max(10,Math.round(size(a)*.3)));let need=gar;for(const k of Object.keys(a.men)){const t=Math.min(need,a.men[k]);a.men[k]-=t;need-=t}txt=WAR.armyTakes(e.id,gar,'hold')}
+ let txt;if(a.pol=='hold'){const gar=Math.min(size(a),Math.max(10,Math.round(size(a)*.3)));let need=gar;for(const k of Object.keys(a.men).sort((x,y)=>(x=='disc')-(y=='disc'))){const t=Math.min(need,a.men[k]);a.men[k]-=t;need-=t;if(k=='disc'&&t)MA.fromBanner((a.discs||[]).splice(0,t))}txt=WAR.armyTakes(e.id,gar,'hold')}
  else txt=WAR.armyTakes(e.id,0,'sack');
- share(a,grp);S.merit=(S.merit||0)+3;ST.post(`${e.n} falls`,`<h2>The ${a.n} takes ${e.n}</h2><p>${allN}After ten days of siege Commander ${a.cmd} stormed the walls at ${odds}. ${lost} men fell. ${txt}</p><button class="btn" data-close>Good</button>`);
+ share(a,grp);grp.forEach(trimDisc);for(const b of grp)if(size(b)>0)VET.bannerWin(b,2);S.merit=(S.merit||0)+3;ST.post(`${e.n} falls`,`<h2>The ${a.n} takes ${e.n}</h2><p>${allN}After ten days of siege Commander ${a.cmd} stormed the walls at ${odds}. ${lost} men fell. ${txt}</p><button class="btn" data-close>Good</button>`);
  log(`The ${a.n} took ${e.n}.`);if(size(a)<1)S.armies=list().filter(x=>x!==a);bus.emit('realmChanged')}
 // hand the pooled men back to each banner in proportion to what it brought (before losses)
 function share(a,grp){const others=grp.filter(b=>b!==a&&b._pool);const sum=grp.reduce((t,b)=>t+(b._b||0),0)||1;
- for(const b of others){const f=(b._b||0)/sum;for(const k in a.men){const t=Math.floor(a.men[k]*f);b.men[k]=(b.men[k]||0)+t;a.men[k]-=t}delete b._pool}
+ for(const b of others){const f=(b._b||0)/sum;for(const k in a.men){const t=Math.floor(a.men[k]*f);b.men[k]=(b.men[k]||0)+t;a.men[k]-=t}b.discs=(a.discs||[]).splice(0,Math.min(b.men.disc||0,(a.discs||[]).length));delete b._pool}
  for(const b of grp)delete b._b;S.armies=list().filter(b=>size(b)>=1)}
 // pay: 1 cash a man each month in the field
 bus.on('monthHome',()=>{let n=0;for(const a of list())n+=size(a);if(!n)return;const pay=Math.round(n*(S.path=='fu'?1.2:1));S.coin-=pay;if(S.rep_last)S.rep_last.up=(S.rep_last.up||0)+pay});
 // the panel for one army
 export function html(id,esc,row){const a=list().find(x=>x.id==id);if(!a)return'';const t=targets(a);const here=t.find(x=>x.d<=1);
- let h=`<h2>${esc(a.n)}</h2><p class="hint">Commander ${esc(a.cmd)}. ${LEADN[S.path]||''}.</p>`+row('Men',size(a))+Object.entries(a.men).filter(([,v])=>v>0).map(([k,v])=>row('&nbsp; '+({army:'Army regulars',yamen:'Yamen soldiers',merc:'Mercenaries',priv:'Household retainers',biaoju:'Escort guards'}[k]),v)).join('')+row('Strength',str(a))+row('Orders',a.path.length?'Marching to '+esc(a.order.n)+` (${a.path.length} leagues to go)`:a.order.k=='siege'?`Besieging ${esc(a.order.n)}: day ${Math.floor(a.days)} of 10`:'In camp'+(here?' at '+esc(here.n):''));
+ let h=`<h2>${esc(a.n)}</h2><p class="hint">Commander ${esc(a.cmd)}. ${LEADN[S.path]||''}.</p>`+row('Men',size(a))+Object.entries(a.men).filter(([,v])=>v>0).map(([k,v])=>row('&nbsp; '+({army:'Army regulars',yamen:'Yamen soldiers',merc:'Mercenaries',priv:'Household retainers',biaoju:'Escort guards',disc:'School drill sergeants'}[k]),v)).join('')+row('Rank',`${VET.rankName(a.xp)} ${VET.stars(a.xp)}${VET.mult(a.xp)>1?' (+'+Math.round((VET.mult(a.xp)-1)*100)+'% strength)':''}${VET.nextAt(a.xp)!=null?' <small>next after '+Math.max(1,Math.ceil(VET.nextAt(a.xp)-(a.xp||0)))+' more honours: a won siege gives 2</small>':''}`)+row('Strength',str(a))+row('Orders',a.path.length?'Marching to '+esc(a.order.n)+` (${a.path.length} leagues to go)`:a.order.k=='siege'?`Besieging ${esc(a.order.n)}: day ${Math.floor(a.days)} of 10`:'In camp'+(here?' at '+esc(here.n):''));
  {const fr=friends(a.id),n=size(a);if(fr.length){h+=`<h3>Send men to another banner</h3>`+fr.map(b=>`<div class="plan"><div><b>${esc(b.n)}</b> <small>${size(b)} men, alongside</small></div>${[10,Math.floor(n/2),n].filter((v,i,A)=>v>0&&A.indexOf(v)==i).map(v=>`<button class="mini" data-wx="atr:${a.id}:${b.id}_${v}">${v==n?'All '+v+' (merge)':v}</button>`).join(' ')}</div>`).join('')}
   else if(list().length>1)h+=`<p class="hint">March two banners to the same spot to move men between them.</p>`;
   if(atHome(a)){const sp=spare();h+=`<h3>The garrison</h3><p>${[10,50].map(v=>`<button class="mini" data-wx="arein:${a.id}:${v}" ${sp>=v?'':'disabled'}>Draw ${v} men</button>`).join(' ')} <button class="mini" data-wx="arein:${a.id}:${sp}" ${sp?'':'disabled'}>Draw all ${sp}</button> &nbsp; ${[10,Math.floor(n/2)].filter(v=>v>0&&v<n).map(v=>`<button class="mini" data-wx="arel:${a.id}:${v}">Send ${v} back</button>`).join(' ')}</p>`}}
@@ -86,7 +96,7 @@ export function html(id,esc,row){const a=list().find(x=>x.id==id);if(!a)return''
 // the garrison panel's banner section
 export function garrisonHTML(esc,row){let h=`<h3>Armies under a banner</h3><p>Men who follow you fight beside you. Men under a banner march on their own under a commander: to besiege and take cities of the Xia, Liao and Jin while you are elsewhere. ${S.path=='fu'?'A merchant\'s hired men are weaker man for man (x0.7), so bring big numbers.':S.path=='wu'?'Your regulars fight best under your officers (x1.25).':''} One banner per garrison; each man costs 1 cash a month in the field.</p>`;
  h+=list().map(a=>row(esc(a.n),`${size(a)} men, strength ${str(a)} <button class="mini" data-army="${a.id}">Orders</button>`)).join('');
- const sp=spare();h+=row('Men who can march',sp);
+ const sp=spare();h+=row('Men who can march',sp+(sp?' <small>('+spareParts().map(([k,v])=>v+' '+({army:'army',yamen:'yamen',merc:'mercenaries',priv:'retainers',biaoju:'escorts',disc:'school drill sergeants'}[k])).join(', ')+')</small>':''));
  if(list().length<cap())h+=`<p>${[20,50,100].map(n=>`<button class="btn red" data-act="war" data-w="banner" data-n="${n}" ${sp>=n?'':'disabled'}>Raise ${n} under a banner</button>`).join(' ')} <button class="btn red" data-act="war" data-w="banner" data-n="${sp}" ${sp>=20?'':'disabled'}>All ${sp}</button></p>`;
  else h+=`<p class="hint">Build another garrison to raise another banner.</p>`;return h}
 // v1.22: each banner flies its own colour, so armies can be told apart on the map and in town
@@ -111,10 +121,15 @@ function moveMen(from,to,n){let left=Math.min(n,size(from));const tot=size(from)
  for(const k of ks){const t=Math.min(from.men[k],Math.round(n*from.men[k]/tot),left);from.men[k]-=t;to[k]=(to[k]||0)+t;left-=t}
  for(const k of ks){if(!left)break;const t=Math.min(from.men[k],left);from.men[k]-=t;to[k]=(to[k]||0)+t;left-=t}}
 export function transfer(fid,tid,n){const a=list().find(b=>b.id==fid),b=list().find(x=>x.id==tid);if(!a||!b)return'';if(!close(a,b))return`The ${b.n} is too far away: bring the two armies together first.`;
- n=Math.min(Math.floor(+n),size(a));if(n<1)return'';moveMen(a,b.men,n);let t=`${n} men march from the ${a.n} to the ${b.n}.`;
+ n=Math.min(Math.floor(+n),size(a));if(n<1)return'';b.xp=VET.blend(b.xp,size(b),a.xp,Math.min(n,size(a)));const d0=a.men.disc||0;moveMen(a,b.men,n);{const moved=d0-(a.men.disc||0);if(moved>0)b.discs=(b.discs||[]).concat((a.discs||[]).splice(0,moved))}let t=`${n} men march from the ${a.n} to the ${b.n}.`;
  if(size(a)<1){S.armies=list().filter(x=>x!==a);t+=` The ${a.n} is folded into the ${b.n}.`}bus.emit('realmChanged');return t}
 // at home the garrison can top an army up, or take men back
 export function reinforce(id,n){const a=list().find(b=>b.id==id);if(!a)return'';if(!atHome(a))return'Only an army camped at Qingshui can draw men from the garrison.';
- n=Math.min(Math.floor(+n),spare());if(n<1)return'No spare men in the garrison.';let left=n;for(const k of KINDS()){const t=Math.min(left,P()[k]||0);if(t){P()[k]-=t;a.men[k]=(a.men[k]||0)+t;left-=t}}bus.emit('realmChanged');return`${n} men from the garrison join the ${a.n}.`}
+ n=Math.min(Math.floor(+n),spare());if(n<1)return'No spare men in the garrison.';let left=n;for(const k of KINDS()){left-=take(a,k,Math.min(left,avail(k)));if(!left)break}bus.emit('realmChanged');return`${n} men from the garrison join the ${a.n}.`}
 export function release(id,n){const a=list().find(b=>b.id==id);if(!a)return'';if(!atHome(a))return'March the army home to Qingshui first.';
- n=Math.min(Math.floor(+n),size(a)-1);if(n<1)return'';const to={};moveMen(a,to,n);for(const k in to)P()[k]=(P()[k]||0)+to[k];bus.emit('realmChanged');return`${n} men of the ${a.n} return to the garrison.`}
+ n=Math.min(Math.floor(+n),size(a)-1);if(n<1)return'';const to={};moveMen(a,to,n);for(const k in to){if(k=='disc'){MA.fromBanner((a.discs||[]).splice(0,to[k]))}else P()[k]=(P()[k]||0)+to[k]}bus.emit('realmChanged');return`${n} men of the ${a.n} return to the garrison.`}
+
+// v1.24: banners camped at Qingshui stand in the town's defence (the realm resolver and the Jin assault both count them)
+export const homeStr=()=>list().filter(atHome).reduce((t,a)=>t+str(a),0);
+// a fight at home cost a banner n men: spread the losses over its kinds, and bury the named sergeants who fell
+export function loseMen(id,n){const a=list().find(b=>b.id==id);if(!a||n<1)return;moveMen(a,{},Math.min(n,size(a)));trimDisc(a);if(size(a)<1)S.armies=list().filter(x=>x!==a)}
