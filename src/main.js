@@ -1,3 +1,6 @@
+import * as PORTERART from './porterart.js';
+import {facadeTextures} from './facade.js';
+import {registerQingshui} from './qingshui.js';
 // main.js: boots Phaser, registers the hand-drawn textures, and runs the clock
 import {qty as QTY} from './data.js';
 import Phaser from 'phaser';
@@ -46,7 +49,7 @@ import RealmScene from './scenes/RealmScene.js';
 class Boot extends Phaser.Scene{constructor(){super('boot')}
  create(){const add=(k,c)=>{if(!this.textures.exists(k))this.textures.addCanvas(k,c)};
   sparkle().forEach((c,i)=>add('q_spark'+i,c));leadTex(add);TR.ruinTex(add);OPM.tex(add);raidTextures(add);wildTextures(add);signTextures(add);CT.cartTex(add);FTM.tex(add);for(const k in SP)add('sp_'+k,SP[k]);for(const k in BLD)add('b_'+k,BLD[k]);for(const k in ITEM)add('i_'+k,ITEM[k]);for(const k in WALK)add('w_'+k,WALK[k]);for(const k in BIG){add('big_'+k+'_in',BIG[k].inner);add('big_'+k+'_roof',BIG[k].roof)}
-  for(const n in PEOPLE)for(const f in PEOPLE[n])add('c_'+n+'_'+f,PEOPLE[n][f]);for(const k in PROPS)add('pr_'+k,PROPS[k]);for(const k in LIFE)add('l_'+k,LIFE[k]);add('water',waterTex(false));canalTextures(add);resourceTextures(add);
+  for(const n in PEOPLE)for(const f in PEOPLE[n])add('c_'+n+'_'+f,PEOPLE[n][f]);for(const k in PROPS)add('pr_'+k,PROPS[k]);for(const k in LIFE)add('l_'+k,LIFE[k]);add('water',waterTex(false));canalTextures(add);resourceTextures(add);facadeTextures(add);registerQingshui(this);
   genRealm();this.scene.launch('clock');bus.emit('booted')}}
 // v1.16: the route bar says where you are headed, and why you have stopped (a fight, a pause, a closed border)
 let rbLast='';function routeBar(){const el=document.getElementById('route');if(!el)return;const g=hero.goal;let h='';
@@ -66,7 +69,7 @@ class Clock extends Phaser.Scene{constructor(){super('clock')}
   jinTick(dt,ui.mode=='town'&&!S.visiting);CV.tick(dt*30/MONTH_S);SUP.tick(dt);ARMM.tick(dt*30/MONTH_S);if(!S.visiting)econ(dt);S.mt=(S.mt||0)+dt;if(S.mt>=MONTH_S){S.mt=0;monthTick()}}}
 {const v=document.getElementById('ver');if(v)v.textContent=__VERSION__;
  // v0.96: live frame rate beside the version (Alvin's lag reports), and a note when the browser draws without the graphics card
- setInterval(()=>{const g=window.game;if(!v||!g||!g.loop)return;const f=Math.round(g.loop.actualFps),cv=g.renderer&&g.renderer.type===Phaser.CANVAS;const sv=S.savedAt?Math.round((Date.now()-S.savedAt)/60000):null;v.textContent=__VERSION__+' · '+f+' fps'+(cv?' · no GPU':'')+(S.town&&sv!=null?' · saved '+(sv<1?'just now':sv+' min ago'):'');v.title=cv?'Your browser is drawing the game without the graphics card (WebGL is off). Turn on hardware acceleration in the browser settings for a much smoother game.':'Frames per second'},1000)}window.S=S;window.bus=bus;window.dbg=town;window.ui=ui;window.game=new Phaser.Game({type:Phaser.AUTO,parent:'view',pixelArt:true,roundPixels:true,backgroundColor:'#2f75a8',scale:{mode:Phaser.Scale.RESIZE,width:'100%',height:'100%'},scene:[Boot,Clock,TownScene,RealmScene],disableContextMenu:true});
+ setInterval(()=>{const g=window.game;if(!v||!g||!g.loop)return;const f=Math.round(g.loop.actualFps),cv=g.renderer&&g.renderer.type===Phaser.CANVAS;const sv=S.savedAt?Math.round((Date.now()-S.savedAt)/60000):null;v.textContent=__VERSION__+' · '+f+' fps'+(cv?' · no GPU':'')+(S.town&&sv!=null?' · saved '+(sv<1?'just now':sv+' min ago'):'');v.title=cv?'Your browser is drawing the game without the graphics card (WebGL is off). Turn on hardware acceleration in the browser settings for a much smoother game.':'Frames per second'},1000)}window.S=S;window.bus=bus;window.dbg=town;window.__PA=PORTERART;window.ui=ui;window.game=new Phaser.Game({type:Phaser.AUTO,parent:'view',pixelArt:true,roundPixels:true,backgroundColor:'#2f75a8',scale:{mode:Phaser.Scale.RESIZE,width:'100%',height:'100%'},scene:[Boot,Clock,TownScene,RealmScene],disableContextMenu:true});
 function go(scene){const g=window.game;for(const k of['town','realm'])if(g.scene.isActive(k)||g.scene.isSleeping(k))g.scene.stop(k);g.scene.start(scene)}
 function start(fresh){fixPrices();S.hero.mode=S.hero.mode||'town';if(fresh)VEN.starter();if(growTown(S.town)){S.hero.x=Math.min(S.hero.x||24,70);log('Your prefecture has been granted more land to the east and south.')}if(S.home)growTown(S.home.town);if(!S.prioFix){// v0.97 (Alvin): stars left on finished buildings by older versions are cleared once
  for(const t of[S.town,S.home&&S.home.town])if(t&&t.bl)for(const b of Object.values(t.bl))if(!b.site&&!b.upg)b.prio=0;S.prioFix=1}JK.applyFallen();{const t=S.home?S.home.town:S.town;const n=town.mendRoads(t);if(n)log(`Road crews filled ${n} gap${n>1?'s':''} in your roads.`)}if(S.geo==1120){// v0.95 the realm grew north and west: move everything placed on the old map by the same offset
