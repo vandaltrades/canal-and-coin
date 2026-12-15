@@ -1,6 +1,6 @@
 // signs.js: make every building readable at a glance. Like the shop signs along the Qingming scroll, each trade
 // puts up a standing signboard with a little roof and a picture of what it does, and sets its wares or tools out front.
-import {mk,ITEM} from './art.js';
+import {mk,itemImg} from './art.js';
 
 const WOOD='#5a3d22',WOODL='#8a5a32',RED='#b8342a',CREAM='#f1e6c8',INK='#2b1b14',GOLD='#e0a63a';
 // icons drawn into a 16x16 box at (ox,oy)
@@ -28,7 +28,7 @@ export const SIGNS={archive:['#d8e0c8','book'],spyhall:[INK,'lantern'],bowyer:[R
 // a standing signboard: pole, little tiled cap, framed plaque with the picture
 function board(bg,icon){return mk(24,50,d=>{const{r,p,X}=d;r(11,22,2,28,WOOD);r(10,48,4,2,'#3a2a1a');
   r(1,3,22,21,WOOD);r(2,4,20,19,bg);r(2,4,20,1,'rgba(255,255,255,.35)');r(0,1,24,3,'#47515b');r(2,0,20,1,'#66737f');p(0,4,'#47515b');p(23,4,'#47515b');
-  if(icon.startsWith('g:')){const c=ITEM[icon.slice(2)];if(c){X.imageSmoothingEnabled=false;X.drawImage(c,6,7)}}else IC[icon](d,4,5)},1)}
+  if(icon.startsWith('g:')){const c=itemImg(icon.slice(2));if(c){X.imageSmoothingEnabled=false;X.drawImage(c,0,0,c.width,c.height,6,7,12,12)}}else IC[icon](d,4,5)},1)}
 
 // props set out in front: wares, tools and furniture
 const PR={

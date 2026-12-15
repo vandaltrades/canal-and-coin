@@ -3,7 +3,7 @@
 // reed awnings and wine flags, decorated gateways (cailou huanmen) over restaurant doors, big parasols at stalls.
 // Yingzao Fashi details: gently curved eaves, chiwen ridge-end ornaments, dougong bracket rows, vermilion columns,
 // straight-bar lattice windows (zhiling chuang), hip-and-gable (xieshan) roofs on important halls.
-import {mk,BLD,BIG,ROOFGEN} from './art.js';
+import {mk,BLD,BIG} from './art.js';
 
 // v1.04 canal-town palette: charcoal tiles, lime-washed walls, dark lacquered timber
 const C={tile:'#4b525b',tileD:'#2b3036',tileL:'#717b86',tileH:'#8f9aa5',ridge:'#22262b',wall:'#f6f2e9',wallS:'#dbd4c4',wood:'#5e3a28',woodD:'#3e261b',woodL:'#87593b',red:'#a8352a',redD:'#7a2520',redL:'#c8503e',stone:'#a8a294',stoneL:'#c8c2b4',stoneD:'#7f7a6e',gold:'#e0a63a',paper:'#f4ecd0',reed:'#c9a860',reedD:'#a08040',reedL:'#e2c682',thatch:'#c9973f',thatchD:'#94681f',thatchL:'#e6bb62'};
@@ -56,219 +56,15 @@ const lant=(d,x,y)=>{const{r,p}=d;p(x+1,y-2,C.woodD);p(x+1,y-1,C.woodD);r(x,y,3,
 const shadow=(d,cx,cy,rx,ry)=>d.el(cx,cy,rx,ry,'rgba(0,0,0,.24)');
 const col=(d,x,y,h)=>{const{r}=d;r(x,y,2,h,C.red);r(x+1,y,1,h,C.redD);r(x-1,y+h-2,4,2,C.stone)};
 function dougong(d,x,y,w){const{r,p}=d;r(x,y,w,3,C.redD);for(let i=x+1;i<x+w-2;i+=5){r(i,y-1,3,2,'#3f6e5c');p(i+1,y-2,'#62a388');r(i+1,y+1,1,2,C.gold)}r(x,y+3,w,1,C.woodD)}
-// wine flag: a tall pole with a long blue-edged banner (jiuqi)
-function wineFlag(d,x,y,h){const{r,p}=d;r(x,y,1,h,C.woodD);p(x,y-1,C.gold);r(x+1,y+1,6,14,C.paper);r(x+1,y+1,6,1,'#3b5590');r(x+1,y+14,6,1,'#3b5590');r(x+6,y+1,1,14,'#3b5590');r(x+3,y+4,2,1,'#2a1a10');r(x+2,y+6,4,1,'#2a1a10');r(x+3,y+8,2,3,'#2a1a10');p(x+7,y+15,'#3b5590')}
-// reed-mat awning on two poles, sloping out over the street
-function awning(d,x,y,w){const{r,p}=d;for(let k=0;k<5;k++)r(x-k,y+k,w+2*k,1,k%2?C.reed:C.reedL);r(x-5,y+5,w+10,1,C.reedD);for(let i=x-4;i<x+w+4;i+=3)p(i,y+6,C.reedD);r(x-4,y+6,1,12,C.wood);r(x+w+3,y+6,1,12,C.wood)}
-// cailou huanmen: the decorated scaffold gateway over a restaurant's door, with streamers
-function huanmen(d,cx,y,w,h){const{r,p}=d;const x=cx-(w>>1);r(x,y,1,h,C.woodD);r(x+w-1,y,1,h,C.woodD);for(let k=0;k<3;k++){r(x-1-k,y+k*4,w+2+2*k,1,C.wood);for(let i=x-k;i<x+w+k;i+=3){p(i,y+k*4-1,C.woodD);p(i+1,y+k*4+1,[C.red,'#3b5590',C.gold,'#4f9a52'][(i+k)%4])}}
- for(let i=x+1;i<x+w-1;i+=4){r(i,y+12,1,4,[C.red,C.gold,'#3b5590'][i%3]);r(i+2,y+12,1,3,'#4f9a52')}p(cx,y-2,C.red);p(cx,y-3,C.gold)}
-// big parasol over a market stall
-function parasol(d,cx,y,rad,c){const{r,p}=d;r(cx,y,1,22,C.woodD);for(let k=0;k<5;k++){const ww=Math.round(rad*(k+1)/5);r(cx-ww,y-6+k,ww*2+1,1,k<2?mix(c,'#ffffff',.25):c)}r(cx-rad,y-1,rad*2+1,1,mix(c,'#000000',.3));for(let i=cx-rad;i<=cx+rad;i+=3)p(i,y-6+Math.round(5*(1-Math.abs(i-cx)/rad)),mix(c,'#000000',.2))}
 
-// ---------- houses ----------
+// v1.40-1.42 (Alvin: "remove the older graphics once the new ones replace them"): these buildings are drawn by the
+// supplied sheets (src/q3/atlas.js, src/q2/atlas.js reskin). Only their sizes stay here, as blanks for the sheets to fill.
+for(const[k,w,h]of[['woodcut',70,74],['quarry',70,74],['clay',70,74],['well',36,44],['wheat',32,32],['soy',32,32],['greens',32,32],['lotus',32,32],['pepper',32,32],['mulberry',48,48],['saw',70,74],['worm',70,74],['kiln0',78,74],['teawk0',70,74],['brew0',70,74],['saltw0',70,74],['kiln1',78,74],['teawk1',70,74],['brew1',70,74],['saltw1',70,74],['kiln2',78,74],['teawk2',70,74],['brew2',70,74],['saltw2',70,74],['yamen',32,48],['temple',48,84],['garrison',56,64],['wharf',52,48],['port',56,70],['exchange',52,78],['escort',32,48],['yard',64,72],['h1',72,72],['h1m',72,72],['h2',76,78],['h2m',76,78],['h3',72,96],['h3m',72,96],['H1',104,100],['H1m',104,100],['H2',104,108],['H2m',104,108],['H3',104,132],['H3m',104,132],['silk',70,74],['granary',48,60],['warehouse',32,48],['market',64,64],['academy',60,66],['mill',70,74],['bunshop',70,74],['silkshop',70,80],['chinashop',70,80],['teashop',70,80],['wineshop',70,80],['pharmacy',70,80],['moneychg',70,80],['inn',70,80],['shopf',70,80],['wuguan',70,74],['clanhall',70,74],['archive',70,74],['spyhall',70,74],['bowyer',70,74],['spearsmith',70,74],['armourer',70,74],['stable',70,58],['smithy',70,74],['papermill',70,74],['printer',70,74],['boatyard',70,74],['cartwright',70,74],['tilekiln',70,74],['fishery',70,74],['hunter',70,74],['ranch',72,66],['mine',52,58],['nightmkt',72,70]])BLD[k]=mk(w,h,()=>{});
 
-// v1.40 (Alvin: "remove the older graphics once the new ones replace them"): homes, the silk shop, granary, warehouse,
-// market and academy are drawn by the supplied build sheet (src/q2/atlas.js reskin). Only their sizes stay here.
-for(const[k,w,h]of[['h1',72,72],['h1m',72,72],['h2',76,78],['h2m',76,78],['h3',72,96],['h3m',72,96],['H1',104,100],['H1m',104,100],['H2',104,108],['H2m',104,108],['H3',104,132],['H3m',104,132],['silk',70,74],['granary',48,60],['warehouse',32,48],['market',64,64],['academy',60,66]])BLD[k]=mk(w,h,()=>{});
-
-// ---------- big halls: hip-and-gable roofs with brackets, red columns and lattice ----------
-function songHall(k,w,h,o){const big=BIG[k];if(!big)return;ROOFGEN[k]=(w,h)=>songRoof(w,h,o);big.roof=songRoof(w,h,o)}
-function songRoof(w,h,o){const W=w*32,H=h*32,HT=H+28,doorX=Math.floor(w/2)*32+16;
- return mk(W+8,HT,d=>{const{r,p}=d;const rh=HT-58;shadow(d,(W+8)/2,HT-1,W/2,2);
-  const fy=rh+10,fx=6,fw=W-4;
-  // platform, columns, lattice and doors
-  wall(d,fx,fy,fw,HT-fy,{frame:false,c:o.wall,s:o.wallS});dougong(d,fx,fy,fw);for(let x=fx;x<fx+fw;x+=24)col(d,x,fy+4,HT-fy-4);col(d,fx+fw-2,fy+4,HT-fy-4);
-  const dx=doorX+4;r(dx-9,HT-24,18,24,C.woodD);r(dx-8,HT-23,16,23,'#2a1a10');r(dx-8,HT-23,3,23,C.red);r(dx+5,HT-23,3,23,C.red);
-  for(let x=fx+6;x<fx+fw-12;x+=24)if(Math.abs(x+6-dx)>20)zwin(d,x+2,fy+10,12,12);
-  r(dx-11,fy+5,22,7,'#1d1d1d');r(dx-10,fy+6,20,5,'#2a2a2a');for(let x=dx-7;x<dx+7;x+=4)r(x,fy+7,2,3,C.gold);lant(d,dx-16,fy+12);lant(d,dx+13,fy+12);
-  if(o.double){// double eaves (chongyan): a smaller hip-and-gable roof over a clerestory, then a skirt roof all round
-   const uh=Math.round(rh*.58),sy=uh-2;roof(d,18,2,W-28,uh,{type:'xieshan',P:o.P,lift:4});r(14,sy,W-20,8,C.wall);dougong(d,14,sy,W-20);for(let x=20;x<W-10;x+=16)col(d,x,sy+3,5);
-   roof(d,2,sy+6,W+4,rh-sy+0,{type:'gable',P:o.P,lift:5,ridge:false,chiwen:false})}
-  else roof(d,4,4,W,rh+4,{type:o.type||'xieshan',P:o.P,lift:5});
-  // stone platform and steps up to the door
-  r(dx-12,HT-3,24,3,C.stone);r(dx-12,HT-3,24,1,C.stoneL);r(dx-10,HT-6,20,1,C.stoneL);
-  if(o.extra)o.extra(d,W,HT,dx,fy)},1)}
-songHall('jiulou',4,4,{double:1,wall:'#e8d2a8',wallS:'#c8b088',P:{b:'#5a3a2a',d:'#3a2418',l:'#7a5240',h:'#9a6a52'},extra:(d,W,HT,dx,fy)=>{huanmen(d,dx,fy+2,34,20);wineFlag(d,W-2,6,HT-18);wineFlag(d,6,10,HT-24)}});
-songHall('qinglou',4,4,{double:1,wall:'#f0d8d8',wallS:'#d0b0b0',P:{b:'#7a2a3a',d:'#4a1a24',l:'#9a4050',h:'#b85a6a'},extra:(d,W,HT,dx,fy)=>{const{r,p,ci}=d;for(const x of[12,W-14,dx-20,dx+18]){r(x,fy-4,1,3,C.woodD);ci(x,fy+3,4,'#e0563a');r(x-3,fy+2,7,2,'#f08a6a');p(x,fy+7,C.gold)}huanmen(d,dx,fy+2,30,18)}});
-songHall('den',4,4,{wall:'#6a2a22',wallS:'#4a1c16',P:{b:'#2c2a2e',d:'#161418',l:'#46424a',h:'#5a5560'},extra:(d,W,HT,dx,fy)=>{const{r,p,ci}=d;for(const x of[14,W-12]){r(x,fy-2,1,4,C.woodD);ci(x,fy+5,4,'#c2412d');r(x-3,fy+4,7,2,'#e0563a');p(x,fy+9,C.gold)}r(dx-12,fy-12,24,8,'#2a1a10');r(dx-11,fy-11,22,6,'#c2412d');r(dx-6,fy-10,3,3,'#f0e8d8');r(dx+3,fy-10,3,3,'#f0e8d8')}});
-songHall('escort',4,4,{wall:'#e8dcc0',P:{b:'#5a6a5a',d:'#364036',l:'#7a8a76',h:'#98a892'},extra:(d,W,HT,dx,fy)=>{const{r}=d;r(W,6,2,HT-24,C.woodD);r(W-10,8,10,13,C.gold);r(W-8,11,6,1,C.red);r(W-8,14,6,1,C.red);r(W-8,17,6,1,C.red)}});
-// your residence: thatched house, tiled courtyard home, double-eaved mansion with a gilded name board
-songHall('manor1',5,4,{type:'gable',wall:'#e2d2b0',wallS:'#c8b48c',P:{b:C.thatch,d:C.thatchD,l:C.thatchL,h:'#f0d488'},extra:(d,W,HT,dx,fy)=>{const{r}=d;r(dx-28,HT-12,10,10,'#8a5a32');r(dx-28,HT-12,10,2,'#a5703f');r(dx+20,HT-8,8,6,C.reedD)}});
-songHall('manor3',5,4,{double:1,wall:'#f6f0e0',P:{b:'#353d48',d:'#1c2128',l:'#56606e',h:'#748090'},extra:(d,W,HT,dx,fy)=>{const{r,p}=d;r(dx-16,fy-8,32,10,'#1d1d1d');r(dx-15,fy-7,30,8,'#2a2a2a');for(let x=dx-11;x<dx+11;x+=5)r(x,fy-5,3,4,C.gold);
- for(const sx of[dx-34,dx+26]){r(sx,HT-10,8,8,C.stone);r(sx+1,HT-14,6,6,C.stoneL);p(sx+2,HT-12,'#2a1a10');r(sx,HT-3,8,2,C.stoneD)}for(const x of[4,W-2]){r(x,8,2,HT-30,C.woodD);d.ci(x+1,10,3,'#c2412d')}}});
-BIG.manor=BIG.manor1;
-
-BLD.yard=mk(64,72,d=>{const{r,p}=d;r(1,10,62,61,'#b9a47a');for(let y=12;y<70;y+=6)for(let x=2+(y%12?3:0);x<62;x+=7){r(x,y,6,5,'#c9b48a');r(x,y,6,1,'#d8c49c');p(x+5,y+4,'#a8936a')}
- for(let x=0;x<64;x+=3){r(x,3,2,9,'#6f8a3a');p(x,3,'#9ab85a');p(x+1,6,'#5a7230')}r(0,7,64,1,'#4a5a24');r(0,10,2,60,'#6f8a3a');r(62,10,2,60,'#5a7230');
- for(const[x,y]of[[50,58],[6,60]]){r(x,y,9,8,'#8a5a32');r(x,y,9,2,'#a5703f');r(x+4,y,1,8,'#6b4430')}d.el(58,66,6,2,'rgba(0,0,0,.2)')},1);
-
-// a wing whose ridge runs toward the viewer: we see its gable end, with bargeboards and a hanging-fish ornament
-function wing(d,x,y,w,h,wallH){const{r,p}=d;const P={b:C.tile,d:C.tileD,l:C.tileL,h:C.tileH},cx=x+(w>>1);
- for(let yy=y;yy<y+h;yy++)for(let i=0;i<w;i++){const left=i<w/2;let c=left?mix(P.h,P.b,.35):mix(P.b,P.d,.35);if((yy-y)%4==0)c=mix(c,P.d,.45);else if((yy-y)%4==1)c=mix(c,P.h,.25);if(i==(w>>1)||i==(w>>1)-1)c=C.ridge;p(x+i,yy,c)}
- // gable end facing us
- const gy=y+h;wall(d,x+2,gy+5,w-4,wallH,{});for(let k=0;k<6;k++){const half=Math.round((w/2-1)*k/5);r(cx-half,gy+k,half*2,1,k==5?C.woodD:C.wall);p(cx-half-1,gy+k,P.d);p(cx+half,gy+k,P.d)}
- p(cx,gy+1,C.gold);r(cx-1,gy+2,2,2,C.red);r(x-1,gy-1,w+2,1,P.d)}
-// ---------- bigger houses that fill a 2x2 plot (64px) with a little eave overhang ----------
-function court(d,x0){const{r,p}=d;// low courtyard wall with tile coping and a moon gate
- r(2,68,72,7,C.wall);r(2,67,72,2,C.tile);r(2,67,72,1,C.tileL);for(let x=3;x<74;x+=4)p(x,68,C.tileD);
- r(x0-6,67,13,8,'#c9b48a');d.ci(x0,73,6,'#c9b48a');r(x0-7,66,15,1,C.tileD);d.el(x0,75,6,1,'rgba(0,0,0,.15)');
- for(const k of[x0-8,x0+8])r(k,67,1,8,mix(C.wall,'#000000',.15))}
-
-// ---------- 3x3 homes (96px plots), drawn finer: stone plinths, tile courses, lattice, the clutter of a lived-in yard ----------
-const plinth=(d,x,y,w)=>{const{r,p}=d;r(x,y,w,4,C.stone);r(x,y,w,1,C.stoneL);r(x,y+3,w,1,C.stoneD);for(let i=x+3;i<x+w;i+=7)p(i,y+1,C.stoneD)};
-const lattice=(d,x,y,w,h)=>{const{r,p}=d;r(x,y,w,h,C.woodD);r(x+1,y+1,w-2,h-2,'#efe3c0');for(let i=x+2;i<x+w-1;i+=3)r(i,y+1,1,h-2,C.wood);for(let j=y+2;j<y+h-1;j+=3)r(x+1,j,w-2,1,C.wood);r(x,y+h,w,1,C.woodL)};
-const pot=(d,x,y,leaf='#4f9a52')=>{const{r,p,ci}=d;r(x,y+4,7,5,'#a5503a');r(x,y+4,7,1,'#c8704a');r(x+1,y+9,5,1,'#7a3a26');ci(x+3,y+1,3,leaf);p(x+2,y,mix(leaf,'#ffffff',.3));p(x+5,y+2,mix(leaf,'#ffffff',.2))};
-const crate=(d,x,y,w=8,h=7)=>{const{r}=d;r(x,y,w,h,'#a5703f');r(x,y,w,1,'#c8904f');r(x,y+h-1,w,1,'#7a5030');r(x+2,y,1,h,'#7a5030');r(x+w-3,y,1,h,'#7a5030')};
-const hens=(d,x,y)=>{const{r,p}=d;for(const[a,b]of[[0,0],[7,3]]){r(x+a,y+b,4,3,'#f4f0e4');p(x+a+3,y+b-1,'#f4f0e4');p(x+a+4,y+b-1,'#e0a63a');p(x+a+3,y+b-2,C.red);p(x+a+1,y+b+3,'#e0a63a')}};
-const fence=(d,x,y,w)=>{const{r,p}=d;for(let i=x;i<x+w;i+=3){r(i,y,1,10,'#8a6a40');p(i,y-1,'#a8885a')}r(x,y+3,w,1,'#7a5a30');r(x,y+7,w,1,'#7a5a30')};
-const smoke=(d,x,y)=>{const{p}=d;for(let k=0;k<5;k++)p(x+(k%2),y-k*2,'rgba(220,220,220,.45)')};
-// ---------- v1.05 shopfront dressing (Alvin: "more detail for the shops") ----------
-// striped cloth awning with a scalloped hem, shelves of goods drawn one by one, a counter, hanging signboards,
-// round lanterns, and the crates, baskets, sacks and barrels a shop spills onto the street.
-const AWN=[['#c2412d','#efe3c0'],['#3b5590','#e8e0cc'],['#4f8a4a','#efe3c0'],['#d08a2a','#f4ecd0'],['#7a3a5a','#e8d8c0']];
-function clothAwning(d,x,y,w,ci=0){const{r,p}=d;const[c1,c2]=AWN[ci%AWN.length];for(let k=0;k<6;k++){const xx=x-k,ww=w+2*k;for(let i=0;i<ww;i++){const st=Math.floor((i+k)/4)%2;let c=st?c2:c1;if(k==0)c=mix(c,'#ffffff',.18);else if(k>3)c=mix(c,'#000000',.12);p(xx+i,y+k,c)}}
- for(let i=x-6;i<x+w+6;i++){const st=Math.floor((i-x+6)/4)%2;p(i,y+6,st?mix(c2,'#000000',.15):mix(c1,'#000000',.15));if((i-x)%4!=3)p(i,y+7,st?mix(c2,'#000000',.25):mix(c1,'#000000',.25));p(i,y+8,'rgba(0,0,0,.18)')}
- r(x-6,y+6,1,14,C.woodD);r(x+w+5,y+6,1,14,C.woodD);r(x-5,y+1,w+10,1,'rgba(0,0,0,.15)')}
-const GD={// small goods drawn on shelves and counters
- jar:(d,x,y)=>{const{r,p}=d;r(x,y+1,4,4,'#7a4a2c');r(x+1,y,2,1,'#c2412d');p(x+1,y+2,'#b07a50');r(x,y+5,4,1,'#4a2a18')},
- bolt:(d,x,y,c)=>{const{r,p}=d;r(x,y+2,5,3,c);r(x,y+2,5,1,mix(c,'#ffffff',.4));p(x+4,y+3,mix(c,'#000000',.4));p(x+2,y+3,'#e0a63a')},
- vase:(d,x,y)=>{const{r,p}=d;p(x+1,y,'#f4f6f2');r(x,y+1,3,4,'#f4f6f2');r(x,y+2,3,1,'#2f4a9a');p(x+1,y+4,'#2f4a9a');r(x,y+5,3,1,'#b8c4c0')},
- basket:(d,x,y,c='#5a9a4a')=>{const{r,p}=d;r(x,y+2,5,4,'#b08a50');r(x,y+2,5,1,'#d4b070');p(x+1,y+4,'#8a6a38');p(x+3,y+4,'#8a6a38');p(x+1,y+1,c);p(x+3,y+1,c);p(x+2,y+1,mix(c,'#ffffff',.3))},
- sack:(d,x,y)=>{const{r,p}=d;r(x,y+1,5,5,'#c8b088');r(x+1,y,3,1,'#e0cca4');p(x+2,y+1,'#8a6a40');r(x,y+5,5,1,'#8a7450')},
- box:(d,x,y)=>{const{r,p}=d;r(x,y+2,5,4,'#8a1e1e');r(x,y+2,5,1,'#c8402a');p(x+2,y+3,'#e0a63a');r(x,y+5,5,1,'#4a1010')},
- tea:(d,x,y)=>{const{r,p}=d;r(x,y+1,4,5,'#4a2e1a');r(x,y+1,4,1,'#7a5a3a');r(x+1,y+3,2,1,'#c2412d')},
- shoe:(d,x,y)=>{const{r}=d;r(x,y+4,5,2,'#2a2a3a');r(x,y+4,5,1,'#4a4a6a')}};
-const KIT={silk:['bolt','bolt','bolt','box'],china:['vase','vase','jar','vase'],tea:['tea','basket','tea','jar'],wine:['jar','jar','jar','box'],herb:['basket','jar','box','basket'],money:['box','sack','box','jar'],grocer:['sack','basket','jar','sack'],mixed:['bolt','vase','basket','jar','box','sack']};
-const BCOL=['#b02840','#2f7a52','#3b4f90','#d08a2a','#7a3a5a','#e8dcc4'];
-function shelves(d,x,y,w,h,kit){const{r,p}=d;r(x,y,w,h,'#3a2a1c');r(x,y,w,1,'#2a1a10');const K=KIT[kit]||KIT.mixed;let n=0;
- for(let row=0;row*7+6<h-2;row++){const yy=y+2+row*7;r(x+1,yy+6,w-2,1,'#8a5a32');for(let i=x+2;i<x+w-5;i+=6){const g=K[(n++ +row)%K.length];GD[g](d,i,yy,BCOL[(n+row)%BCOL.length],'#5a9a4a')}}}
-function counter(d,x,y,w,kit){const{r,p}=d;r(x,y,w,6,'#6b4430');r(x,y,w,1,'#a5703f');r(x,y+5,w,1,'#3e261b');for(let i=x+3;i<x+w-2;i+=8)r(i,y+1,1,4,'#4a2f22');const K=KIT[kit]||KIT.mixed;let n=0;for(let i=x+1;i<x+w-5;i+=6)GD[K[(n++)%K.length]](d,i,y-6,BCOL[n%BCOL.length])}
-function vsign(d,x,y,h,bg='#1d1d1d',fg=C.gold){const{r,p}=d;r(x-1,y-1,8,h+2,'#6b4430');r(x,y,6,h,bg);r(x,y,6,1,mix(bg,'#ffffff',.25));const G=[[[0,0,4,1],[1,1,1,3],[3,1,1,3],[0,3,4,1]],[[1,0,2,1],[0,1,4,1],[2,2,1,2],[0,3,1,1],[3,3,1,1]],[[0,0,1,4],[1,1,3,1],[3,0,1,2],[1,3,3,1]],[[0,0,4,1],[2,1,1,3],[0,2,4,1]]];for(let k=0;k<Math.floor((h-3)/6);k++){const yy=y+3+k*6;for(const[a,b,c,e]of G[(k+x+h)%G.length])r(x+1+a,yy+b,c,e,fg)}p(x+3,y-2,'#3e261b');p(x+3,y-3,'#3e261b')}
-function rlant(d,x,y){const{r,p}=d;p(x+2,y-3,'#3e261b');p(x+2,y-2,'#3e261b');r(x+1,y-1,3,1,C.gold);r(x,y,5,5,'#d8352a');r(x+1,y-1,3,7,'#d8352a');p(x+1,y+1,'#f6a070');r(x+1,y+2,1,2,'#f08a5a');r(x+4,y+1,1,3,'#a82a20');r(x+1,y+6,3,1,C.gold);p(x+2,y+7,'#c8402a');p(x+2,y+8,'#c8402a')}
-function clutter(d,x,y,seed){const{r,p}=d;const items=[
- ()=>{r(x,y-7,9,8,'#a5703f');r(x,y-7,9,1,'#c8904f');r(x,y,9,1,'#6a4428');r(x+2,y-7,1,8,'#7a5030');r(x+6,y-7,1,8,'#7a5030');r(x,y-4,9,1,'#7a5030')},// crate
- ()=>{r(x,y-6,8,6,'#b08a50');r(x,y-6,8,1,'#d4b070');for(let i=x;i<x+8;i+=2)p(i,y-3,'#8a6a38');for(const[a,b,c]of[[1,-8,'#c8402a'],[3,-8,'#e0a63a'],[5,-8,'#c8402a'],[2,-9,'#e0a63a'],[4,-9,'#c8402a']])p(x+a,y+b,c);r(x,y,8,1,'#6a4a28')},// basket of fruit
- ()=>{for(const[a,b]of[[0,0],[5,0],[2,-4]]){r(x+a,y-5+b,6,5,'#c8b088');r(x+a,y-5+b,6,1,'#e0cca4');p(x+a+3,y-5+b,'#8a6a40')}},// sacks
- ()=>{r(x+1,y-9,6,9,'#7a5030');r(x,y-7,8,5,'#7a5030');r(x,y-8,8,1,'#3e3e44');r(x,y-3,8,1,'#3e3e44');r(x+1,y-9,6,1,'#a5703f');p(x+2,y-6,'#a5703f')},// barrel
- ()=>{r(x,y-6,7,6,'#7a4a2c');r(x+1,y-7,5,1,'#5a3420');r(x+2,y-8,3,1,'#c2412d');p(x+2,y-5,'#b07a50');r(x+8,y-4,5,4,'#7a4a2c');r(x+9,y-5,3,1,'#c2412d')},// wine jars
- ()=>{r(x,y-5,9,5,'#b08a50');r(x,y-5,9,1,'#d4b070');for(let i=x+1;i<x+8;i+=2){p(i,y-6,'#3f7a3a');p(i,y-7,'#7ab45a')}}];// greens basket
- for(let k=0;k<2;k++)items[(seed+k*3)%items.length]();}
-// two-storey shop-house: open shopfront with goods, awning, balcony with red railings, hip-and-gable roof, a shop flag
-// ---------- workshops and civic buildings: a Song building plus the yard props that say what happens there ----------
-function shop(o){const W=(o.w||52)+18,H=(o.h||64)+10;return mk(W,H,d=>{const{r,p}=d;shadow(d,W/2,H-3,W/2-3,3);
- if(o.under)o.under(d,W,H);
- const bx=o.bx??4,bw=o.bw!=null?(o.bw?o.bw+12:0):42,by=o.by??(H-36),bh=o.bh??28;if(bw>0){wall(d,bx,by,bw,bh,{c:o.wallC,mid:bw>24});
-  if(o.open){r(bx+3,by+5,bw-6,bh-8,'#3a2a1c');o.open(d,bx+3,by+5,bw-6,bh-8)}else{zwin(d,bx+4,by+6,7,7);door(d,bx+bw-12,by+7,8,bh-7,o.doorC||'#7a5233')}
-  if(o.thatch)thatchRoof(d,bx-4,by-22,bw+8,23);else roof(d,bx-4,by-22,bw+8,23,{type:o.xs?'xieshan':'gable',lift:3});if(!o.open)zwin(d,bx+16,by+6,7,7);plinth(d,bx-1,by+bh-2,bw+2)}
- if(o.props){d.X.save();d.X.translate(18,0);o.props(d,W-18,H);d.X.restore()}},1)}
-const logs=(d,x,y,n=3)=>{const{r,p}=d;for(let k=0;k<n;k++)for(let j=0;j<n-k;j++){const lx=x+j*6+k*3,ly=y-k*4;d.ci(lx+2,ly+2,2,'#8a5a32');p(lx+2,ly+2,'#c8a070');p(lx+1,ly+1,'#a5703f')}};
-const planks=(d,x,y)=>{const{r}=d;for(let k=0;k<4;k++){r(x,y-k*2,16,2,k%2?'#c8a070':'#b08858');r(x,y-k*2+1,16,1,'#8a6a40')}};
-const jar=(d,x,y,c='#6b4430')=>{const{r,p}=d;r(x+1,y,6,1,'#2a1a10');r(x,y+1,8,7,c);r(x+1,y+8,6,1,shade2(c));p(x+2,y+2,'#c89a70');r(x+1,y,6,1,'#c2412d')};
-const shade2=c=>mix(c,'#000000',.35);
-BLD.mill=shop({bw:26,props:(d,W,H)=>{const{r,p}=d;d.ci(32,H-12,8,'#8a8a8a');d.ci(32,H-12,6,'#a8a8a8');d.ci(32,H-12,2,'#5a5a5a');r(31,H-26,2,14,'#6b4430');r(22,H-26,20,2,'#6b4430');for(let k=0;k<3;k++){r(44+k*5,H-10,4,6,'#efe6d0');r(44+k*5,H-10,4,1,'#c8b890')}}});
-BLD.bunshop=shop({xs:1,props:(d,W,H)=>{const{r,p}=d;for(let k=0;k<4;k++){r(30,H-10-k*4,12,4,'#c8a070');r(30,H-10-k*4,12,1,'#e2c682')}r(28,H-6,16,4,'#5a5a5a');for(let i=0;i<3;i++)p(32+i*4,H-28-(i%2),'#dddddd');r(46,H-12,6,6,'#8a6a40');p(48,H-14,'#f8f4ea');p(50,H-14,'#f8f4ea')}});
-// the merchant's specialist shops: one shop-house each, its goods on the counter in their own colours
-const SHOPC={silkshop:['#d8a0b0','#c2412d','#e8c860','#7a9ab0'],chinashop:['#f4f4f0','#3b5590','#e8e8f0','#7a9ab0'],teashop:['#4f8a4a','#8aa060','#c9a860','#6b4430'],wineshop:['#8a5a32','#c9973f','#5a3a20','#c2412d'],pharmacy:['#8a6a40','#c9a860','#5a7a3a','#a04030'],moneychg:['#e0a63a','#c8ccd0','#b07a48','#e0a63a'],inn:['#efe3c0','#c2412d','#8a5a32','#d8c8a0']};
-const SKIT={silkshop:'silk',chinashop:'china',teashop:'tea',wineshop:'wine',pharmacy:'herb',moneychg:'money',inn:'grocer'};
-for(const k in SHOPC){const cols=SHOPC[k],kit=SKIT[k],ai=Object.keys(SHOPC).indexOf(k);BLD[k]=shop({xs:1,h:70,open:(d,x,y,w,h)=>{shelves(d,x,y,w,h-6,kit);counter(d,x,y+h-6,w,kit);clothAwning(d,x+2,y-2,w-4,ai)},
- props:(d,W,H)=>{const{r,p}=d;vsign(d,43,H-46,28,cols[1]=='#c2412d'?'#a8352a':'#1d1d1d','#f4d27a');rlant(d,-15,H-30);rlant(d,34,H-30);clutter(d,0,H-1,ai);clutter(d,24,H-1,ai+2)}})}
-BLD.shopf=shop({xs:1,h:70,open:(d,x,y,w,h)=>{shelves(d,x,y,w,h-6,'mixed');counter(d,x,y+h-6,w,'mixed');clothAwning(d,x+2,y-2,w-4,1)},props:(d,W,H)=>{const{r,p}=d;for(let k=0;k<2;k++)jar(d,30+k*8,H-12);r(44,H-18,8,8,'#c9a860');r(44,H-18,8,1,'#e2c682');p(47,H-20,'#5a9a4a');r(2,H-30,1,22,'#5a3a20');r(3,H-29,7,12,'#c2412d');p(5,H-25,'#f4d27a');p(6,H-22,'#f4d27a')}});
-BLD.saw=shop({props:(d,W,H)=>{const{r,p}=d;logs(d,36,H-14);planks(d,34,H-22);r(8,H-10,14,2,'#8a5a32');r(9,H-8,1,5,'#6b4430');r(20,H-8,1,5,'#6b4430');r(6,H-14,2,8,'#a5703f');r(22,H-14,2,8,'#a5703f');r(7,H-12,16,1,'#c8ccd0')}});
-BLD.woodcut=shop({thatch:1,bw:26,props:(d,W,H)=>{const{r,p}=d;logs(d,32,H-12,4);r(10,H-12,8,6,'#8a5a32');d.el(14,H-12,4,1,'#c8a070');r(15,H-20,1,9,'#6b4430');r(13,H-21,4,3,'#9aa2aa')}});
-BLD.worm=shop({open:(d,x,y,w,h)=>{const{r,p}=d;for(let k=0;k<3;k++){r(x,y+k*5,w,1,'#a5703f');for(let i=x+1;i<x+w-1;i+=2)p(i,y+k*5-1,'#f4f0e4')}},props:(d,W,H)=>{const{r,p}=d;for(let k=0;k<3;k++){d.el(42,H-10-k*4,6,2,'#c9a860');for(let i=0;i<5;i++)p(38+i*2,H-11-k*4,'#4f9a52')}}});
-for(let f=0;f<3;f++){
- BLD['teawk'+f]=shop({props:(d,W,H)=>{const{r,p}=d;for(let k=0;k<2;k++){d.el(42,H-10-k*7,8,2,'#c9a860');d.el(42,H-10-k*7,6,1,'#5a9a4a')}r(4,H-8,10,5,'#3a3a3a');d.el(9,H-8,5,2,'#5a5a5a');if(f)for(let i=0;i<3;i++)p(7+i*2,H-12-((i+f)%3)*2,'#dddddd')}});
- BLD['kiln'+f]=shop({w:60,bw:0,props:(d,W,H)=>{const{r,p}=d;// dragon kiln: a long brick tunnel climbing the slope, stoke holes glowing
-  for(let i=0;i<46;i++){const y=H-12-Math.round(i*.42);r(6+i,y-10,1,12,i%4==0?'#7a3a26':'#a8503a');p(6+i,y-10,'#c06a48');p(6+i,y+1,'#5a2a1a')}
-  for(let i=0;i<5;i++){const x=10+i*9,y=H-16-Math.round((x-6)*.42);r(x,y,4,4,'#2a1a10');r(x+1,y+1,2,3,['#f08a3a','#f8c040','#e0602a'][(i+f)%3])}
-  r(50,H-46,6,14,'#7a3a26');r(50,H-46,6,1,'#a8503a');logs(d,2,H-6,2);for(let k=0;k<3;k++)jar(d,38+k*7,H-12,'#7fa8a0')}});
- BLD['saltw'+f]=shop({bw:22,props:(d,W,H)=>{const{r,p}=d;for(let k=0;k<2;k++){r(28,H-20+k*9,22,6,'#6e5a3a');r(29,H-19+k*9,20,4,k?'#d8e4ea':'#a8c4d4')}d.el(12,H-6,5,3,'#f4f4f0');d.el(12,H-7,3,2,'#ffffff');if(f)for(let i=0;i<3;i++)p(32+i*6,H-24-((i+f)%3),'#e8e8e8')}});
- BLD['brew'+f]=shop({props:(d,W,H)=>{for(let k=0;k<3;k++)jar(d,30+k*7,H-14);jar(d,34,H-22);wineFlag(d,47,H-50,40);if(f){d.p(12,H-36-f,'#dddddd');d.p(13,H-38-f,'#dddddd')}}});}
-BLD.clay=shop({bw:0,props:(d,W,H)=>{const{r,p}=d;d.el(24,H-14,18,8,'#8a6a44');d.el(24,H-14,15,6,'#6f8aa0');p(18,H-16,'#a8c4d4');for(const[x,y]of[[8,H-6],[40,H-6],[44,H-12]]){d.el(x,y,5,3,'#b07a50');d.el(x-1,y-1,3,2,'#c8956a')}r(34,H-24,1,10,'#6b4430');r(32,H-25,5,3,'#8a8a8a')}});
-BLD.quarry=shop({bw:0,props:(d,W,H)=>{const{r,p}=d;for(let i=0;i<5;i++){r(4+i*9,H-30+i%2*4,9,20,i%2?'#8e8676':'#a8a090');r(4+i*9,H-30+i%2*4,9,2,'#c8c0b0')}for(let k=0;k<3;k++)r(14+k*9,H-10,8,6,'#b8b0a0'),r(14+k*9,H-10,8,1,'#d8d0c0');
- r(40,H-40,1,30,'#6b4430');r(30,H-40,20,1,'#6b4430');r(30,H-39,1,8,'#c8a070');r(28,H-31,5,4,'#9a9282')}});
-BLD.well=mk(36,44,d=>{const{r,p}=d;shadow(d,18,41,14,3);d.el(18,34,11,5,'#7f7a6e');d.el(18,33,10,4,'#a8a294');d.el(18,33,7,3,'#3a5a70');r(6,14,2,20,'#6b4430');r(28,14,2,20,'#6b4430');r(7,20,22,2,'#8a5a32');d.ci(18,21,2,'#a5703f');r(18,22,1,9,'#c8a070');r(16,30,4,3,'#6b4430');roof(d,2,4,32,11,{type:'gable',lift:2,chiwen:false})},1);
-BLD.temple=mk(48,84,d=>{const{r,p}=d;shadow(d,24,81,18,3);r(8,72,32,9,C.stone);r(8,72,32,1,C.stoneL);r(18,72,12,9,C.stoneL);for(let y=74;y<81;y+=2)r(18,y,12,1,C.stone);// pagoda: seven tiled eaves
- for(let s=0;s<6;s++){const w=26-s*3,x=24-w/2,y=62-s*10;wall(d,x+2,y,w-4,10,{c:s%2?'#efe4cc':C.wall});if(s==0)door(d,21,y+1,6,9);else zwin(d,22,y+2,4,5);roof(d,x-3,y-5,w+6,6,{type:'gable',lift:3,chiwen:false,ridge:false})}
- r(23,2,2,10,C.gold);for(let k=0;k<4;k++)r(21,5+k*2,6,1,C.gold);p(24,1,C.gold)},1);
-BLD.garrison=mk(56,64,d=>{const{r,p}=d;shadow(d,28,61,26,3);r(2,34,52,26,'#c9b48a');// walled yard
- for(let x=2;x<54;x+=1){r(x,32,1,6,'#9a8a72');if(x%4==0)r(x,30,2,2,'#9a8a72')}r(2,32,52,1,'#b8a88a');r(22,32,12,6,'#c9b48a');
- wall(d,8,40,26,16,{});door(d,26,44,6,12);zwin(d,12,44,7,6);roof(d,4,26,34,15,{type:'gable',lift:2});
- r(44,8,8,30,'#6b4430');r(43,8,10,2,'#8a5a32');r(42,4,12,5,C.tile);r(42,4,12,1,C.tileL);r(46,12,4,6,'#3a2a1c');// watchtower
- r(38,38,1,20,C.woodD);r(39,39,9,7,C.red);r(41,41,5,1,C.gold);r(41,43,5,1,C.gold);for(let x=40;x<52;x+=3){r(x,50,1,8,'#6b4430');p(x,49,'#c8ccd0')}},1);
-// stele
-BLD.wharf=mk(52,48,d=>{const{r,p}=d;shadow(d,26,45,24,2);for(let x=2;x<50;x+=1){r(x,30,1,8,x%5?'#a5703f':'#8a5a32')}r(2,30,48,1,'#c8a070');for(const x of[4,16,28,40])r(x,38,3,8,'#6b4430');
- r(38,6,2,26,'#6b4430');r(28,6,20,2,'#6b4430');r(29,8,1,10,'#c8a070');r(26,18,6,5,'#c9a860');// crane with a bale
- for(let k=0;k<3;k++)r(6+k*8,22,7,8,['#c9a860','#8a5a32','#efe3c0'][k]),r(6+k*8,22,7,1,'#e2c682')},1);
-BLD.exchange=mk(52,78,d=>{const{r,p}=d;shadow(d,26,75,23,3);wall(d,4,52,44,22);door(d,21,56,10,18,C.red);zwin(d,8,57,8,8);zwin(d,36,57,8,8);for(const x of[4,46])col(d,x,52,22);
- roof(d,0,24,52,10,{type:'gable',lift:2,chiwen:false});wall(d,6,34,40,16);for(let x=10;x<42;x+=8)zwin(d,x,37,6,8);roof(d,3,8,46,20,{type:'xieshan',lift:4});
- r(17,46,18,7,'#1d1d1d');d.ci(26,49,3,C.gold);r(25,48,2,2,'#1d1d1d');lant(d,8,48);lant(d,41,48)},1);
-BLD.port=mk(56,70,d=>{const{r,p}=d;shadow(d,28,67,25,3);wall(d,4,40,48,26,{frame:false});dougong(d,4,40,48);for(let x=4;x<52;x+=12)col(d,x,44,22);door(d,22,48,12,18);
- roof(d,0,14,56,28,{type:'xieshan',lift:5});for(const x of[2,52]){r(x,10,1,40,C.woodD);r(x+1,12,7,10,x<10?'#3b5590':C.red);r(x+2,14,5,1,C.gold)}r(20,42,16,5,'#1d1d1d');for(let x=23;x<34;x+=4)r(x,43,2,3,C.gold)},1);
-BLD.mulberry=mk(48,48,d=>{const{r,p}=d;for(let k=0;k<3;k++){const x=8+k*15;d.el(x+2,44,7,2,'rgba(0,0,0,.25)');r(x+1,30,2,14,'#6b4430');for(const[a,b,c]of[[0,26,7],[-3,30,5],[4,30,5]]){d.el(x+2+a,b,c,c-1,'#3d803a');d.el(x+1+a,b-1,c-1,c-2,'#5ea34a')}for(let i=0;i<4;i++)p(x-2+i*2,26+(i%2)*3,'#4a2040')}},1);
 
 // building sites sized to the footprint: stakes and rope, a stone footing, stacked timber
 for(const n of[1,2,3,4,5]){const w=n*32;BLD['site'+n]=mk(w,40,d=>{const{r,p}=d;r(2,10,w-4,28,'#b8a27a');for(let x=4;x<w-4;x+=6)p(x,20+(x%4),'#a08a62');r(4,32,w-8,4,C.stone);r(4,32,w-8,1,C.stoneL);
  for(const x of[2,w-4]){r(x,6,2,30,C.wood);p(x,5,C.woodL)}r(2,8,w-2,1,'#d8c38a');r(2,34,w-2,1,'#d8c38a');for(let x=8;x<w-8;x+=10)r(x,14,1,18,'rgba(107,68,48,.5)')},1)}
-// tile kiln: a beehive kiln of brick, stacks of grey tiles drying and fired
-// martial hall: wooden dummy, weapon rack, a drum on a stand
-BLD.wuguan=shop({bw:22,props:(d,W,H)=>{const{r,p}=d;r(10,H-24,3,20,'#8a5a32');r(6,H-20,11,2,'#a5703f');r(7,H-14,9,2,'#a5703f');d.el(11,H-26,3,3,'#8a5a32');
- for(let x=30;x<46;x+=4){r(x,H-26,1,20,'#7a5230');p(x,H-27,'#d8dce4')}r(28,H-24,20,1,'#6b4430');r(28,H-10,20,1,'#6b4430');d.el(55,H-14,6,6,'#8a2a1a');d.el(55,H-14,4,4,'#e8d8b0');r(52,H-8,1,6,'#6b4430');r(58,H-8,1,6,'#6b4430')}});
-// clan temple: a small hall with ancestral tablets on an altar, incense smoke and paper lanterns
-BLD.clanhall=shop({bw:20,props:(d,W,H)=>{const{r,p}=d;r(20,H-14,24,8,'#8a2a1a');r(20,H-14,24,1,'#b8443a');for(let x=23;x<42;x+=4){r(x,H-20,2,6,'#2a1a10');p(x,H-21,'#e0b040')}d.el(32,H-5,4,2,'#6b4430');r(31,H-12,1,6,'#d8d0c0');p(31,H-14,'#c8c0b0');p(32,H-16,'#c8c0b0');
- for(const x of[8,56]){d.el(x,H-26,3,4,'#d8443a');p(x,H-27,'#f8a070');r(x,H-30,1,2,'#3a2418')}}});
-// smithy: a glowing forge with bellows, an anvil, a rack of blades and a water trough
-// the scholar's offices: a records hall full of shelves, and a quiet back-room teahouse for informants
-BLD.archive=shop({bw:22,open:(d,x,y,w,h)=>{const{r}=d;r(x,y,w,h,'#3a2a1c');for(let k=0;k<3;k++){r(x+1,y+2+k*6,w-2,1,'#8a5a32');for(let i=x+2;i<x+w-2;i+=3)r(i,y+k*6-1+2-2,2,4,['#efe3c0','#d8c8a0','#c9b48a'][(i+k)%3])}}});
-BLD.spyhall=shop({bw:22,open:(d,x,y,w,h)=>{const{r,p}=d;r(x,y,w,h,'#2a1a10');r(x+2,y+h-8,w-4,2,'#6b4430');p(x+6,y+h-11,'#e8e0cc');p(x+w-8,y+h-11,'#e8e0cc');r(x+w/2-1,y+2,3,4,'#e0a63a')}});
-// soldier workshops and the stable (Alvin: the soldier path gets its own trades)
-BLD.bowyer=shop({bw:22,props:(d,W,H)=>{const{r,p}=d;for(let k=0;k<3;k++){for(let y=0;y<14;y++)p(8+k*6+Math.round(2*Math.sin(y/13*Math.PI)),H-22+y,'#8a5a32');r(8+k*6,H-22,1,14,'#e8e0c8')}r(4,H-8,24,2,'#6b4430')}});
-BLD.spearsmith=shop({bw:22,props:(d,W,H)=>{const{r,p}=d;r(4,H-28,22,2,'#6b4430');for(let k=0;k<4;k++){r(7+k*5,H-34,1,26,'#8a6a48');r(6+k*5,H-37,3,4,'#c8ccd0');p(7+k*5,H-30,'#c2412d')}}});
-BLD.armourer=shop({bw:22,props:(d,W,H)=>{const{r,p}=d;r(8,H-24,12,4,'#6b4430');r(10,H-22,8,14,'#7a8088');for(let y=H-21;y<H-8;y+=2)r(10,y,8,1,'#5a6068');r(12,H-26,4,3,'#7a8088');r(24,H-12,8,6,'#4a4a50');r(25,H-11,6,1,'#f08a3a')}});
-BLD.stable=mk(70,58,d=>{const{r,p}=d;shadow(d,35,55,32,3);r(4,22,62,30,'#8a5a32');r(4,22,62,2,'#b08060');for(let x=8;x<64;x+=12){r(x,30,9,20,'#3a2a1c');r(x,30,9,2,'#6b4430')}roof(d,2,8,66,16,{type:'gable',lift:2,chiwen:false});for(let x=0;x<70;x+=4)r(x,52,2,4,'#7a5230');r(0,53,70,1,'#8a6a48');r(20,40,10,8,'#7a4a2a');r(28,37,4,4,'#7a4a2a');p(30,38,'#1d1d1d')},1);
-BLD.smithy=shop({bw:22,props:(d,W,H)=>{const{r,p}=d;r(6,H-16,12,10,'#6a5a4a');r(6,H-16,12,1,'#8a7a6a');r(9,H-14,6,4,'#2a1a10');r(10,H-13,4,2,'#f08a3a');p(11,H-13,'#ffd060');
- r(20,H-10,8,3,'#5a5e66');r(22,H-7,4,4,'#3a3a3a');r(19,H-11,3,1,'#7a7e86');for(let x=34;x<52;x+=4){r(x,H-24,1,14,'#9aa0aa');p(x,H-25,'#d8dce4');r(x-1,H-11,3,1,'#6b4430')}r(32,H-24,22,1,'#6b4430');
- r(52,H-8,8,5,'#6b4430');r(53,H-7,6,2,'#5a8ab0')}});
-// paper mill: a pulp vat, sheets drying on a wall rack, a bundle of bamboo
-BLD.papermill=shop({bw:24,thatch:1,props:(d,W,H)=>{const{r,p}=d;d.el(14,H-8,8,4,'#6b4430');d.el(14,H-9,7,3,'#c8d8c8');r(6,H-14,1,10,'#6b4430');r(22,H-14,1,10,'#6b4430');
- for(let x=30;x<54;x+=6){r(x,H-22,5,7,'#f4ecd8');r(x,H-22,5,1,'#d8ccb0')}r(29,H-23,26,1,'#6b4430');for(let i=0;i<4;i++)r(56+i*2-8,H-12,1,9,'#7a9a4a')}});
-// printing house: a carver at a block on trestles, a stack of printed sheets, bound books on a shelf
-BLD.printer=shop({bw:24,props:(d,W,H)=>{const{r,p}=d;r(8,H-12,16,4,'#b5844f');r(8,H-12,16,1,'#d8a86a');r(9,H-8,2,5,'#6b4430');r(21,H-8,2,5,'#6b4430');for(let x=10;x<22;x+=2)p(x,H-11,'#3a2418');
- r(30,H-10,8,6,'#f4ecd8');r(30,H-10,8,1,'#d8ccb0');for(let y=H-9;y<H-4;y+=2)r(31,y,6,1,'#5a4a3a');r(42,H-22,14,1,'#6b4430');for(let x=42;x<56;x+=3)r(x,H-21,2,6,['#3a5590','#a8352a','#4a6a3a','#8a5a32','#3a3a3a'][(x/3|0)%5])}});
-// boatyard: a barge hull on trestles, ribs showing, an adze-man's sawhorse and a pot of tung oil
-BLD.boatyard=shop({bw:24,thatch:1,props:(d,W,H)=>{const{r,p}=d;r(26,H-9,3,6,'#6b4430');r(48,H-9,3,6,'#6b4430');
- r(22,H-16,32,6,'#8a5a32');r(24,H-10,28,2,'#6b4430');r(22,H-16,32,1,'#b5844f');for(let x=25;x<52;x+=4)r(x,H-21,1,6,'#a5703f');r(20,H-18,3,3,'#8a5a32');r(53,H-18,3,3,'#8a5a32');
- r(4,H-10,12,2,'#a5703f');r(5,H-8,1,5,'#6b4430');r(14,H-8,1,5,'#6b4430');d.el(10,H-4,4,3,'#3a2418');p(9,H-5,'#c9a046');planks(d,2,H-4)}});
-BLD.cartwright=shop({bw:24,props:(d,W,H)=>{const{r,p}=d;// a cart on blocks with one wheel off, spare wheels against the wall
- const wheel=(x,y,rd)=>{d.ci(x,y,rd,'#5a3a22');d.ci(x,y,rd-2,'#a5703f');d.ci(x,y,rd-3,'#00000000');for(let a=0;a<4;a++){const dx=Math.round(Math.cos(a*.785)*(rd-1)),dy=Math.round(Math.sin(a*.785)*(rd-1));p(x+dx,y+dy,'#6b4430');p(x-dx,y-dy,'#6b4430')}p(x,y,'#3a2418')};
- r(28,H-20,22,5,'#a5703f');r(28,H-20,22,1,'#c8a070');r(28,H-15,22,1,'#6b4430');r(48,H-18,10,2,'#8a5a32');r(30,H-14,3,6,'#7a5a3a');r(44,H-14,3,6,'#7a5a3a');
- wheel(36,H-12,6);wheel(14,H-14,6);wheel(20,H-12,5);planks(d,2,H-4)}});
-BLD.tilekiln=shop({bw:22,thatch:1,props:(d,W,H)=>{const{r,p}=d;d.el(38,H-14,12,10,'#8a4a32');d.el(37,H-16,10,8,'#a8603e');r(35,H-10,6,6,'#2a1a10');r(36,H-9,4,4,'#f08a3a');r(37,H-28,3,6,'#7a3a26');
- for(let k=0;k<4;k++){r(4+k*0,H-8-k*2,14,2,'#59636e');r(4,H-8-k*2,14,1,'#8a96a3')}for(let k=0;k<3;k++){r(20,H-6-k*2,10,2,'#b0784a');r(20,H-6-k*2,10,1,'#c8956a')}}});
-
-// ---------- land-specific producers ----------
-// fishery: stilt hut by the water, nets drying on poles, a basket of fish, a cormorant on its perch
-BLD.fishery=shop({thatch:1,bw:24,props:(d,W,H)=>{const{r,p}=d;for(const x of[32,46]){r(x,H-30,1,22,'#6b4430')}r(32,H-29,15,1,'#8a6a40');
- for(let y=H-28;y<H-12;y+=2)for(let x=33;x<46;x+=2)p(x+(y%4?1:0),y,'#9a9070');r(33,H-28,13,1,'#7a7050');
- r(36,H-9,8,6,C.reed);r(36,H-9,8,1,C.reedL);for(const x of[37,40,42])r(x,H-10,2,1,'#9ab0c0');
- r(48,H-14,1,9,'#6b4430');d.el(48,H-16,2,3,'#2a2a2a');p(49,H-18,'#e0a63a');p(48,H-17,'#ffffff')}});
-// hunter's lodge: log hut with antlers over the door, hides on a frame, a bow
-BLD.hunter=shop({thatch:1,bw:26,wallC:'#9a7a52',props:(d,W,H)=>{const{r,p}=d;r(14,H-32,1,3,'#e8dcc0');r(20,H-32,1,3,'#e8dcc0');r(13,H-33,1,1,'#e8dcc0');r(21,H-33,1,1,'#e8dcc0');r(15,H-30,5,1,'#e8dcc0');
- r(33,H-26,1,20,'#6b4430');r(47,H-26,1,20,'#6b4430');r(33,H-26,15,1,'#6b4430');r(35,H-24,11,13,'#b08050');r(36,H-23,9,11,'#c89a68');for(let y=H-22;y<H-12;y+=3)p(37+(y%2),y,'#8a5a32');
- r(36,H-8,10,2,'#5a3a22');d.el(40,H-6,5,2,'#8a5a32');r(28,H-20,1,13,'#4a3020');for(let y=H-19;y<H-8;y++)p(29+Math.round(Math.sin((y-H+19)/11*3.1)*2),y,'#d8c8a0')}});
-// pasture: post-and-rail paddock, a thatched byre, a hay rick and a trough
-BLD.ranch=mk(72,66,d=>{const{r,p}=d;shadow(d,36,63,33,3);d.el(36,50,32,12,'#7ab05a');for(let i=0;i<40;i++){const x=6+(i*17)%60,y=42+(i*7)%16;p(x,y,'#9ad070');p(x+1,y-1,'#5a9a4a')}
- for(let x=2;x<70;x+=6){r(x,40,2,22,'#8a6a40');p(x,39,'#a8885a')}r(2,44,68,1,'#a8885a');r(2,52,68,1,'#a8885a');r(2,60,68,1,'#8a6a40');r(30,44,12,17,'rgba(0,0,0,0)');
- wall(d,6,18,30,18,{c:'#b89a6a',s:'#9a7a4a'});r(18,24,9,12,'#3a2a1c');thatchRoof(d,2,4,38,16);
- d.el(54,34,10,8,C.thatchD);d.el(54,32,9,7,C.thatch);r(52,24,4,3,C.thatchL);r(53,22,1,3,C.woodD);
- r(44,54,14,4,'#8a5a32');r(45,54,12,1,'#6aa0c8');r(44,57,14,1,'#5a3a22')},1);
-// mine: a timbered adit cut into rock, ore cart on rails, spoil heap, windlass
-BLD.mine=mk(52,58,d=>{const{r,p}=d;shadow(d,26,55,23,3);d.el(26,30,24,20,'#7a7468');d.el(24,26,20,16,'#8e8676');d.el(20,20,12,8,'#a8a090');for(let i=0;i<14;i++)p(8+(i*13)%36,14+(i*7)%24,'#c8c0b0');
- r(16,26,20,22,'#1a1410');r(14,24,3,26,'#6b4430');r(35,24,3,26,'#6b4430');r(13,22,26,4,'#8a5a32');r(13,22,26,1,'#a5703f');r(18,26,16,2,'#0e0a08');
- for(let x=18;x<34;x+=4)r(x,47,2,1,'#5a3a22');r(16,48,20,1,'#5a5e66');r(16,50,20,1,'#5a5e66');for(let y=50;y<56;y++){r(22,y,1,1,'#5a5e66');r(30,y,1,1,'#5a5e66')}
- r(20,40,12,6,'#6b4430');r(21,39,10,2,'#9aa0aa');p(23,38,'#c8743a');p(27,38,'#9aa0aa');d.ci(22,46,1.5,'#2a2a2a');d.ci(30,46,1.5,'#2a2a2a');
- d.el(44,50,7,4,'#6a645a');d.el(44,48,5,3,'#857e70');r(3,36,1,14,'#6b4430');r(9,36,1,14,'#6b4430');r(3,37,7,2,'#8a5a32');d.ci(6,38,2,'#a5703f')},1);
 
 // ---------- town walls: wooden palisade (1), rammed earth with tile coping (2), grey brick with battlements (3) ----------
 const BRK='#8e8a82',BRKD='#6a665f',BRKL='#b4b0a8',EAR='#c8a878',EARD='#a2845a',EARL='#dcc294';
@@ -298,12 +94,3 @@ BLD.gate3=mk(124,108,d=>{const{r,p}=d;shadow(d,62,105,58,3);r(2,58,120,48,BRK);f
  wall(d,22,40,80,14,{});for(const x of[22,42,62,82,100])col(d,x,40,14);zwin(d,28,43,10,7);zwin(d,86,43,10,7);dougong(d,22,39,80);roof(d,12,28,100,13,{type:'gable',lift:3,chiwen:false});
  wall(d,34,20,56,10,{});for(const x of[34,52,72,88])col(d,x,20,10);roof(d,24,3,76,19,{type:'xieshan',lift:5});
  for(const x of[8,114]){r(x,30,1,24,C.woodD);r(x+1,31,7,10,C.red);r(x+1,31,7,1,C.redL);p(x+4,35,C.gold)}lant(d,46,60);lant(d,78,60)},1);
-
-// ---------- night market: a lane of stalls under strings of red lanterns ----------
-BLD.nightmkt=mk(72,70,d=>{const{r,p}=d;shadow(d,36,67,33,3);r(2,46,68,20,'#b8a07a');for(let x=4;x<70;x+=6)p(x,52+(x%3)*4,'#a08860');
- for(const[x,y,c]of[[4,40,'#a8352a'],[38,40,'#3f6e5c']]){r(x,y+4,30,12,'#8a5a32');r(x,y+4,30,1,'#a5703f');for(let i=x+2;i<x+28;i+=5)r(i,y+1,4,4,['#efe3c0','#e0a63a','#a5503a','#8fc0a6','#c9973f'][(i>>2)%5]);
-  for(let k=0;k<5;k++)r(x-2-k,y-6+k,34+2*k,1,k%2?c:mix(c,'#ffffff',.25));r(x-1,y-6,1,22,C.woodD);r(x+31,y-6,1,22,C.woodD)}
- // lantern strings across the lane
- for(const y of[14,24]){for(let x=2;x<70;x++){const yy=y+Math.round(Math.sin((x-2)/68*3.14)*5);p(x,yy,'#3a2a1c')}for(let x=6;x<68;x+=8){const yy=y+Math.round(Math.sin((x-2)/68*3.14)*5);r(x,yy+1,3,4,'#e0402a');p(x+1,yy+1,'#ffd070');p(x+1,yy+5,'#e0a63a')}}
- r(1,8,2,58,C.woodD);r(69,8,2,58,C.woodD);r(28,60,16,6,'#3a2a1c');for(let x=29;x<44;x+=3)p(x,61,'#e0a63a');// a brazier of roasting chestnuts
- r(30,4,12,8,'#1d1d1d');r(31,5,10,6,'#a8352a');p(34,7,C.gold);p(37,7,C.gold)},1);
