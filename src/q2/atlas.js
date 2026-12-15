@@ -1,4 +1,5 @@
 import cargo from './cargo.png';
+import {skin as q3Skin} from '../q3/atlas.js';
 // Textures for standard and saved footprints. The game owns movement and inventory.
 import district from './district.png';
 import rooms from './rooms.png';
@@ -37,6 +38,7 @@ function roomCanvas(scene,group,id,w,h){
 }
 const houses={big_teahouse_roof:1,big_warehouse_roof:2,big_academy_roof:7,b_H1:4,b_H1m:5,b_H2:6,b_H2m:6,b_H3:1,b_H3m:1,b_h1:4,b_h1m:5,b_h2:6,b_h2m:6,b_h3:1,b_h3m:1,b_silk:3,b_academy:7,b_warehouse:2,b_granary:2,b_market:8,big_yamen_roof:0};
 export function reskin(scene,key,old) {
+ const upgraded=q3Skin(scene,key,old);if(upgraded)return upgraded;
  const {width:w,height:h}=old;
  const match=/^big_(.+?)(?:_\d+x\d+)?_in$/.exec(key);
  const spec=match&&interiors[match[1]];
@@ -92,3 +94,4 @@ export function porterBody(scene,p) {
  blit(scene,c,'people',Math.abs(p.stride)>.5?7:5,0,0,22,37-Math.round(9*p.bend));
  return c.canvas;
 }
+
