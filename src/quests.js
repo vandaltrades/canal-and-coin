@@ -36,7 +36,7 @@ export const ACH=[
  ['rich','Ten thousand strings','Hold 10,000 cash',()=>S.coin>=10000,10],
  ['tiger','Tiger slayer','Clear the tiger hills',()=>!!(S.zones&&S.zones[1]),10],
  ['bandit','Scourge of bandits','Clear the bandit woods',()=>!!(S.zones&&S.zones[2]),10],
- ['lair','Lair breaker','Clear a lair out in the realm',()=>S.cleared>=1,10],
+ ['lair','Lair breaker','Clear a lair out in the realm',()=>Object.keys(S.lairs||{}).length>=1,10],
  ['win5','Veteran','Win 5 battles',()=>S.wins>=5,10],
  ['rumour','Ear to the ground','Follow 3 rumours to the end',()=>(S.leadsDone||0)>=3,10],
  ['rivalruin','House breaker','Ruin the Shen clan',()=>!!(S.rival&&S.rival.ruined),25],['married','Two houses joined','Marry into the Shen clan',()=>!!(S.rival&&S.rival.allied),25],

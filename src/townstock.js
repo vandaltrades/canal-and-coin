@@ -21,7 +21,7 @@ function init(){S.tstock=S.tstock||{};S.tpurse=S.tpurse||{}}
 export function stock(tw,g){init();const m=S.tstock[tw.id]||(S.tstock[tw.id]={});if(m[g]==null)m[g]=target(tw,g);return m[g]}
 export function purse(tw){init();if(S.tpurse[tw.id]==null)S.tpurse[tw.id]=TIERS[tier(tw)].purse;return S.tpurse[tw.id]}
 // scarce goods cost more, a glut costs less
-export function scarce(tw,g){const t=target(tw,g),s=stock(tw,g);if(t<=0)return s>0?1.1:1.4;return s<t*.3?1.3:s>t*1.6?.85:1}
+export function scarce(tw,g){const t=target(tw,g),s=stock(tw,g);if(t<=0)return s>0?1.1:1.4;return s<t*.3?1.15:s>t*1.6?.9:1}
 export function take(tw,g,n){stock(tw,g);S.tstock[tw.id][g]-=n}
 export function give(tw,g,n,cash){stock(tw,g);S.tstock[tw.id][g]+=n;purse(tw);S.tpurse[tw.id]-=cash}
 // what a town can still absorb of a good before it is glutted

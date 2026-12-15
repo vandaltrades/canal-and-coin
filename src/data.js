@@ -95,8 +95,8 @@ export const MONTH_S=160; // seconds per month at 1x (Alvin: slower again, Dec 1
 export const PROD_S=80; // workshops, farms and gatherers keep their old pace per second, so a longer month makes more
 
 export const PATHS={
- wen:{n:'Scholar',p:'Wen guan, the civil official path',bonus:'House tax +20%, mood +5, double influence, academy at 150 people.',ranks:[
-  ['Provincial graduate',()=>true,''],['County magistrate',()=>pop()>=80&&S.happy>=50&&S.exam&&S.exam.passed&&totals().books>=5,'pass the palace examination in Kaifeng, 80 people, mood 50, 5 books'],['Prefect',()=>pop()>=200&&count('temple')>0&&S.rep.court>=55&&totals().books>=15,'200 people, a temple, court favour 55, 15 books'],
+ wen:{n:'Governor',p:'Zhi zhou, the civil official path: you govern Qingshui',bonus:'House tax +20%, mood +5, double influence, academy at 150 people.',ranks:[
+  ['Acting governor',()=>true,''],['Governor',()=>pop()>=80&&S.happy>=50&&(S.judged||0)>=3&&(S.works||0)>=1,'80 people, mood 50, 3 cases judged rightly, a public work finished'],['Circuit intendant',()=>pop()>=200&&count('temple')>0&&S.rep.court>=55&&totals().books>=15,'200 people, a temple, court favour 55, 15 books'],
   ['Vice minister',()=>pop()>=400&&count('academy')>0&&S.rep.court>=65&&totals().books>=30,'400 people, an academy, court favour 65, 30 books'],['Grand councillor',()=>pop()>=700&&S.happy>=65&&S.rep.court>=80&&totals().books>=50,'700 people, mood 65, court favour 80, 50 books']]},
  wu:{n:'Soldier',p:'Wu guan, the military official path',bonus:'Hero fights like 25 men, garrisons cost half, the army unlocks a rank earlier.',ranks:[
   ['Militia captain',()=>true,''],['Commandant',()=>count('garrison')>=1&&S.wins>=1,'a garrison and 1 battle won'],['Garrison commander',()=>S.wins>=4&&S.cleared>=1||(S.merit||0)>=15,'4 battles won and a lair cleared, or 15 campaign merit'],

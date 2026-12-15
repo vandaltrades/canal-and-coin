@@ -18,9 +18,9 @@ ok(r.rank==1&&r.y1>=r.y0+10,'soldier: Commandant brings a commission of 10 men')
 r=await p.evaluate(()=>{ui.close();const c0=S.coin;S.lairs[S.commission.lair]=1;bus.emit('lairCleared');return{paid:S.coin-c0,modal:(document.querySelector('#modal')||{}).innerText||''}});
 ok(r.paid>0&&/Command fulfilled/.test(r.modal),'soldier: bounty paid when the lair falls ('+r.paid+')');
 await start('wen');
-r=await p.evaluate(()=>{S.exam={passed:1};S.happy=80;S.town.bl.zz={k:'house',p:90,x:0,y:0,l:1};const st=Object.values(S.town.bl).find(b=>b.st);st.st.books=6;MT();return{rank:S.rank,modal:(document.querySelector('#modal')||{}).innerText||'',cas:S.case}});
+r=await p.evaluate(()=>{S.judged=3;S.works=1;S.happy=80;S.town.bl.zz={k:'house',p:90,x:0,y:0,l:1};const st=Object.values(S.town.bl).find(b=>b.st);st.st.books=6;MT();return{rank:S.rank,modal:(document.querySelector('#modal')||{}).innerText||'',cas:S.case}});
 console.log(r.modal.replace(/\n+/g,' | ').slice(0,300));
-ok(r.rank==1&&/consequential case/.test(r.modal),'scholar: magistrate gets a consequential case');ok(r.cas&&r.cas.big==1,'scholar: the Willow Bend case is in the yamen');
+ok(r.rank==1&&/consequential case/.test(r.modal),'governor: promotion to Governor brings a consequential case');ok(r.cas&&r.cas.big==1,'scholar: the Willow Bend case is in the yamen');
 r=await p.evaluate(()=>{ui.close();const h0=S.happy;const msg=YM.judge(1);return{msg,dh:S.happy-h0,modal:(document.querySelector('#modal')||{}).innerText||''}});
 ok(/fields at Willow Bend go back/.test(r.msg)&&r.dh>0,'scholar: the right verdict changes lives: '+r.msg.slice(0,80));
 console.log(errs.slice(0,3));ok(!errs.length,'no page errors');await b.close();process.exit(bad?1:0)})();

@@ -30,9 +30,18 @@ const walkable=c=>c&&c.t!='R'&&c.t!='C'&&c.t!='S'&&c.bi<0;
 const wildish=c=>c&&(c.t=='F'||c.t=='H'||c.t=='K')&&c.bi<0&&!c.road;
 let nid=1;
 function mkB(k,tx,ty,zone){const K=KINDS[k];return{id:nid++,k,x:tx*T+16,y:ty*T+24,hx:tx,hy:ty,hp:K.hp,zone,st:'idle',t:Math.random()*3,cd:0}}
+// v1.18 (playtest): on some maps the tiger hills reach down to the yamen and the tiger's den sat on the main street,
+// killing guards before the first tip was read. Dens and camps keep at least SAFE tiles from the yamen.
+const SAFE=13;
+function yamenAt(){const ym=blds().find(b=>b.k=='yamen');return ym?[ym.x+(ym.w||1)/2,ym.y+(ym.h||1)/2]:[W/2,H/2]}
+function farFromYamen(tiles){const[yx,yy]=yamenAt();const d=t=>Math.hypot(t[0]-yx,t[1]-yy);const far=tiles.filter(t=>d(t)>=SAFE);if(far.length)return far;const s=[...tiles].sort((a,b)=>d(b)-d(a));return s.slice(0,Math.max(1,Math.ceil(s.length/4)))}
+function rehome(){if(S._wildSafe)return;S._wildSafe=1;const[yx,yy]=yamenAt();for(const b of S.beasts){if(!b.zone||b.hp<=0||Math.hypot(b.hx-yx,b.hy-yy)>=SAFE)continue;
+  const tiles=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(c&&c.wild==b.zone&&walkable(c))tiles.push([x,y])}if(!tiles.length)continue;
+  const f=farFromYamen(tiles);const t=f[Math.floor(Math.random()*f.length)];b.hx=t[0];b.hy=t[1];b.x=t[0]*T+16;b.y=t[1]*T+24;b.st='idle'}}
 export function beasts(){
  if(!S.beasts){const L=[];
   for(const z of ZONES){if(S.zones&&S.zones[z.id])continue;const tiles=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(c&&c.wild==z.id&&walkable(c))tiles.push([x,y])}if(!tiles.length)continue;
+   {const safe=farFromYamen(tiles);tiles.length=0;tiles.push(...safe)}
    const pick=()=>tiles[Math.floor(Math.random()*tiles.length)];const cx=z.lx,cy=z.ly;tiles.sort((a,b)=>Math.hypot(a[0]-cx,a[1]-cy)-Math.hypot(b[0]-cx,b[1]-cy));
    const near=tiles.slice(0,Math.max(4,Math.floor(tiles.length/3)));const pn=()=>near[Math.floor(Math.random()*near.length)];
    if(z.k=='tiger'){L.push(mkB('tiger',...near[0],z.id));for(let i=0;i<2;i++)L.push(mkB('boar',...pick(),z.id))}
@@ -44,7 +53,7 @@ export function beasts(){
   for(const[x,y]of spots){if(used.length>=3)break;if(used.some(([a,b])=>Math.hypot(a-x,b-y)<12))continue;used.push([x,y]);const c=at(x,y);
    const kind=used.length==1?(c.t=='F'?'bear':'wolf'):c.t=='F'?'boar':'wolf';const n=kind=='wolf'?3:kind=='boar'?2:1;for(let i=0;i<n;i++)L.push(mkB(kind,x+(i%2),y+Math.floor(i/2),0))}
   S.beasts=L}
- for(const b of S.beasts)nid=Math.max(nid,b.id+1);return S.beasts}
+ for(const b of S.beasts)nid=Math.max(nid,b.id+1);if(!S.visiting)rehome();return S.beasts}
 export const alive=zone=>beasts().filter(b=>b.hp>0&&(zone==null||b.zone==zone));
 
 // ---------- the scene side ----------

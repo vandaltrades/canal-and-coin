@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1440,height:900}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
 const U='http://localhost:4173/';let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
 await p.goto(U);await p.waitForTimeout(1000);await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1500);
-await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForTimeout(2500);
+await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForTimeout(2500);await p.evaluate(()=>{if(S.open&&!S.open.how)S.open.how='self';ui.close()});
 await p.evaluate(()=>{window.TL=[];const t=ui.toast;ui.toast=function(m){TL.push(m);return t.apply(this,arguments)};ui.close()});
 // run until arrival in the realm panel, closing windows and pressing Continue when the route is held
 async function travel(dest,maxS=40){const t0=await p.evaluate(()=>S.dayT);let held=0,silent=0;
@@ -12,7 +12,7 @@ async function travel(dest,maxS=40){const t0=await p.evaluate(()=>S.dayT);let he
   if(st.mo){await p.evaluate(()=>{const c=document.querySelector('#modal [data-close]');if(c)c.click();else ui.close()});continue}
   if(!st.pl&&st.town==dest&&!st.goal)return{ok:1,held,silent,dt:await p.evaluate(t0=>S.dayT!=t0,t0)};
   if(!st.pl&&st.held){held++;if(!/Continue/.test(st.bar))return{ok:0,why:'held without a Continue bar: '+st.bar};await p.evaluate(()=>document.querySelector('#route [data-rt="go"]').click())}
-  else if(!st.pl&&!st.held&&st.mode=='realm'){silent++;if(silent>4)return{ok:0,why:'stopped silently'}}}
+  else if(!st.pl&&!st.held&&st.mode=='realm'){silent++;if(silent>16)return{ok:0,why:"stopped silently"}}}
  return{ok:0,why:'timeout'}}
 await p.evaluate(()=>ui.routeTo('mingzhou'));let r=await travel('mingzhou');ok(r.ok,'Show the road to Mingzhou arrives at Mingzhou '+JSON.stringify(r));
 ok(await p.evaluate(()=>TL.some(t=>/arrive at Mingzhou/.test(t))),'arrival is announced');

@@ -33,11 +33,11 @@ export function paintTitle(cv){const W=cv.width=480,H=cv.height=270,x=cv.getCont
  return cv}
 
 const CN={wen:'文官',wu:'武官',fu:'商人'};
-const PERKS={wen:['Round-collar robe and winged futou of the civil service','Climb through the exams and the court','Win with influence: become chancellor, then emperor'],
+const PERKS={wen:['Round-collar robe and winged futou of a serving official','Govern Qingshui: judge cases, set taxes, order public works','Win with influence: become chancellor, then emperor'],
  wu:['Lamellar armour over a red war robe','Lead yamen men, mercenaries and armies','Win by the sword: hold the north or seize the throne'],
  fu:['Soft-tailed cap, purse and abacus','Trade cargo between towns, buy up whole towns','Win with wealth: own the realm, then the throne']};
 // save slots: on the title screen only Load is offered, in game Save and Load
-const PN={wen:'Scholar',wu:'Soldier',fu:'Merchant'};
+const PN={wen:'Governor',wu:'Soldier',fu:'Merchant'};
 export function slotsHTML(inGame){let h='<div class="slots">';for(let i=1;i<=SLOTS;i++){const m=slotMeta(i);
  h+=`<div class="slot"><b>Slot ${i}</b><span>${m?`${PN[m.path]||''}, ${m.when}, ${Number(m.coin).toLocaleString()} cash<small>saved ${new Date(m.saved).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}</small>`:'<em>Empty</em>'}</span>`+
   (inGame?`<button class="btn" data-saveslot="${i}">${m?'Overwrite':'Save here'}</button>`:'')+(m?`<button class="btn red" data-loadslot="${i}">Load</button>`:'')+(slotPrevMeta(i)?`<button class="mini" data-undoslot="${i}" title="Put back the save this slot held before it was last overwritten">Undo overwrite</button>`:'')+'</div>'}return h+'</div>'+fileHTML(inGame)}
@@ -47,7 +47,7 @@ export function fileHTML(inGame){const b=backupMeta();return`<div class="slots f
  (b?`<div class="slot"><b>Backup</b><span>${PN[b.path]||''}, ${['Winter','Winter','Spring','Spring','Spring','Summer','Summer','Summer','Autumn','Autumn','Autumn','Winter'][b.m]||''} ${b.y}, ${Number(b.coin).toLocaleString()} cash<small>autosave from ${ago(b.saved)}</small></span><button class="btn" data-restorebak>Restore backup</button></div>`:'')+'</div>'}
 export function titleHTML(save){return`<div class="title"><canvas id="ttl"></canvas><div class="tt-ver">Version ${__VERSION__}</div><div class="tt-in">
  <h1>Canal and Coin<span>運河與錢</span></h1><p class="tt-sub">1120, the Xuanhe years. Emperor Huizong rules from Kaifeng. Beyond the Liao frontier the Jurchen Jin are rising. You arrive in Qingshui, a river town by the sea. Choose who you are. Every path can end on the Dragon Throne.</p>
- ${save?`<div class="tt-save"><span>Welcome back, ${save.path=='wen'?'scholar':save.path=='wu'?'commander':'merchant'}. It is ${save.y}.</span><button class="btn red" data-continue>Continue</button></div>`:''}
+ ${save?`<div class="tt-save"><span>Welcome back, ${save.path=='wen'?'governor':save.path=='wu'?'commander':'merchant'}. It is ${save.y}.</span><button class="btn red" data-continue>Continue</button></div>`:''}
  <details class="tt-load"><summary>Load a saved game</summary>${slotsHTML(false)}</details>
  <div class="pick">${Object.entries(PATHS).map(([k,v])=>`<button class="pc" data-path="${k}"><div class="pc-art"><img data-anim="hero_${k}" alt=""></div><b>${v.n}<em>${CN[k]}</em></b><span>${v.p}</span><ul>${PERKS[k].map(t=>`<li>${t}</li>`).join('')}</ul><small>${v.bonus}</small></button>`).join('')}</div></div></div>`}
 // cycle the walk frames on the hero cards

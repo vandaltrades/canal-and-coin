@@ -5,7 +5,7 @@ const {chromium}=require('playwright');
 const U='http://localhost:4173/';let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
 for(let run=0;run<4;run++){
 await p.goto(U);await p.waitForTimeout(1000);await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1500);
-await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForTimeout(2000);
+await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForTimeout(2000);await p.evaluate(()=>{if(S.open&&!S.open.how)S.open.how='self';ui.close()});
 const r=await p.evaluate(()=>{const d=S.deal,tw=TOWNS.find(t=>t.id==d.to);
  // worst case: the buyer is already glutted with this good and has spent its purse
  S.tstock[tw.id]=S.tstock[tw.id]||{};S.tstock[tw.id][d.g]=999;S.tpurse=S.tpurse||{};S.tpurse[tw.id]=0;

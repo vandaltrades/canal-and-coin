@@ -46,9 +46,9 @@ const NORMAL=5;
 // later cases are harder: a lying witness, a suspect with powerful kin, a superior demanding a quick verdict,
 // or evidence too thin to read at first look
 const TWISTS=['conflict','influential','pressure','murky'];
-// only a scholar who has risen to county magistrate sits in judgement and runs the yamen's duties (Alvin)
-export const can=()=>S.path=='wen'&&(S.rank||0)>=1;
-export function lockWhy(){return S.path=='wen'?'Court cases and yamen duties are for the magistrate. Pass the palace examination and rise to county magistrate to take them on.':S.path=='wu'?'Cases and civil duties belong to the civil magistrate, not a military officer. Your yamen still hires and trains soldiers.':'A merchant has no standing in the magistrate\'s court. The yamen still stores goods and hires soldiers.'}
+// v1.18 (Alvin): the civil path is the governor of Qingshui, who sits in judgement and runs the yamen's duties from day one
+export const can=()=>S.path=='wen';
+export function lockWhy(){return S.path=='wen'?'Court cases and yamen duties are for the governor.':S.path=='wu'?'Cases and civil duties belong to the civil governor, not a military officer. Your yamen still hires and trains soldiers.':'A merchant has no standing in the governor\'s court. The yamen still stores goods and hires soldiers.'}
 export function newCase(){if(S.visiting||!can())return;const g=R(now()*13+(S.seed||3));const big=S.bigCase&&CASES.find(x=>x.big==S.bigCase);delete S.bigCase;const c=big||CASES[Math.floor(g()*NORMAL)];
  const n=S.cases||0;const tw=big||n<1?null:TWISTS[Math.floor(g()*TWISTS.length)];const inn=[0,1,2].filter(i=>i!=c.culprit);
  S.case={k:CASES.indexOf(c),names:c.roles.map(()=>name(g)),seen:[false,false,false],at:now(),tw,dec:inn[Math.floor(g()*2)],kin:g()<.5?c.culprit:inn[0],due:tw=='pressure'?now()+1:null,deep:[false,false,false],conf:false,big:big?big.big:0};
@@ -76,6 +76,7 @@ export const DUTIES={
  relief:{n:'Open the granary',d:'Give 20 rice to the poor. Mood rises and the gentry approve.',ok:()=>total('rice')>=20,do:()=>{takeGood('rice',20,false,'Granary opened to the poor');S.happy=Math.min(100,S.happy+6);const cl=FA.of(FA.homeId()).find(f=>f.type=='clan');cl.att=Math.min(100,cl.att+8);return'Porridge kitchens open at the yamen gate. The poor bless your name.'}},
  bounty:{n:'Post a bounty on bandits',d:'200 cash. Bandit raids are far less likely for six months.',ok:()=>S.coin>=200&&!(S.bounty>=now()),do:()=>{S.coin-=200;S.bounty=now()+6;const g=FA.of(FA.homeId()).find(f=>f.type=='gang');g.att-=10;return'Notices go up on every gate. Hunters and escort men start bringing in heads.'}},
  memorial:{n:'Send a memorial to the throne',d:'10 influence and 100 cash. Court favour rises. Once a season.',ok:()=>S.inf>=10&&S.coin>=100&&!(S.memo>=now()),do:()=>{S.inf-=10;S.coin-=100;S.memo=now()+3;S.rep.court=Math.min(100,S.rep.court+6);return'Your memorial on river works and coastal defence is read at court. The ministers note your name.'}},
+ works:{n:'Order public works',d:'Dredge the river and mend the dykes: 120 cash, 10 stone and 10 logs. Mood +5, the people +5, court favour +3. Once a season.',ok:()=>S.coin>=120&&total('stone')>=10&&total('logs')>=10&&!(S.worksT>=now()),do:()=>{S.coin-=120;takeGood('stone',10,false,'Public works');takeGood('logs',10,false,'Public works');S.worksT=now()+3;S.works=(S.works||0)+1;S.happy=Math.min(100,S.happy+5);S.rep.people=Math.min(100,(S.rep.people||50)+5);S.rep.court=Math.min(100,S.rep.court+3);log('Public works: the river is dredged and the dykes mended.');return'Labourers dredge the river and pack the dykes with stone and timber. Boats move freely and the fields are safe from the next flood. Mood +5, court favour +3.'}},
  census:{n:'Run the census and land survey',d:'Once a year. Brings in back taxes, but people dislike the counting.',ok:()=>!(S.census>=S.y),do:()=>{S.census=S.y;const t=Math.round(pop()*2.5);S.coin+=t;S.happy=Math.max(0,S.happy-2);const ck=FA.of(FA.homeId()).find(f=>f.type=='clerks');ck.att=Math.min(100,ck.att+5);return`Clerks walk every field and count every household. ${t} cash in back taxes comes in.`}}};
 export function duty(k){if(!can())return lockWhy();const D=DUTIES[k];if(!D||!D.ok())return'Not possible right now.';return D.do()}
 export const corveeCrew=()=>S.corvee>=now()?3:0;
@@ -83,6 +84,9 @@ export const raidMult=()=>S.bounty>=now()?.3:1;
 export function monthly(){if(!can()){S.case=null;return}const c=S.case;if(c&&c.due&&now()>c.due){S.case=null;S.cases=(S.cases||0)+1;S.rep.court=Math.max(0,S.rep.court-4);log(`The superior prefecture took the case of ${caseOf()?caseOf().t.toLowerCase():'the plaintiffs'} out of your hands. Court favour falls.`)}
  if(!S.case&&(S.bigCase||Math.random()<.5))newCase()}
 
+// the governor's desk on the career card: what waits in the yamen right now
+export function deskLine(){if(!can())return'';const C=caseOf();const ready=Object.values(DUTIES).filter(D=>D.ok()).map(D=>D.n.toLowerCase());
+ return(C?`A case waits: <b>${C.t}</b>. `:'No case waits. ')+(ready.length?`Duties you can do now: ${ready.slice(0,3).join(', ')}.`:'No duty can be done right now.')}
 export function html(esc,row){if(!can())return`<h3>The court</h3><p class="hint">${esc(lockWhy())}</p>`;let h='';const C=caseOf();
  h+='<h3>The court</h3>';
  if(C){const c=S.case;const fn=i=>esc(c.names[i].split(' ')[0]);let tw='';
@@ -98,5 +102,6 @@ export function html(esc,row){if(!can())return`<h3>The court</h3><p class="hint"
    return`<div class="sus"><b>${esc(c.names[i])}</b>, ${esc(r)}${lines}<br><button class="mini red" data-act="yjudge" data-i="${i}">Sentence ${fn(i)}</button></div>`}).join('')+'</div>'}
  else h+='<p class="hint">No case waits for judgement. Plaintiffs beat the drum at the gate every month or two.</p>';
  if(S.judged)h+=row('Cases judged rightly',S.judged+' of '+S.cases);
- h+='<h3>Duties of the prefect</h3>'+Object.entries(DUTIES).map(([k,D])=>`<p><button class="btn" data-act="yduty" data-k="${k}" ${D.ok()?'':'disabled'}>${esc(D.n)}</button><br><small>${esc(D.d)}</small></p>`).join('');
+ h+=`<h3>Taxes: <span id="taxv">${Math.round(S.tax*100)}</span>%</h3><input type="range" id="tax" min="0" max="30" value="${Math.round(S.tax*100)}"><p class="hint">Higher taxes fill the treasury and sour the mood. 10% is the customary rate.</p>`;
+ h+='<h3>Duties of the governor</h3>'+Object.entries(DUTIES).map(([k,D])=>`<p><button class="btn" data-act="yduty" data-k="${k}" ${D.ok()?'':'disabled'}>${esc(D.n)}</button><br><small>${esc(D.d)}</small></p>`).join('');
  return h}
