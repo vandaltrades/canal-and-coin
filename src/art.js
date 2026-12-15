@@ -256,7 +256,7 @@ function vill(o){return mk(o.w,o.h,d=>{const{r,p}=d;d.sh(o.w/2,o.h-4,o.w/2-2,3);
  for(const[x,y,w,P]of o.h1){d.wall(x,y+5,w,7);d.roof(x-1,y,w+2,6,ROOF[P])}},1)}
 SP.c_village=vill({w:56,h:48,tree:1,field:1,h1:[[14,14,12,'grey'],[30,10,12,'thatch'],[8,28,11,'thatch'],[24,26,13,'grey'],[40,24,10,'thatch']]});
 SP.c_hamlet=vill({w:40,h:36,tree:1,h1:[[12,10,11,'thatch'],[22,18,12,'thatch']]});
-SP.c_linan=city({palace:1,pagoda:1});SP.c_kaifeng=city({jin:1,palace:1});SP.c_port=city({mast:1});SP.c_town=city({pagoda:1});SP.c_home=city({});
+SP.c_linan=city({palace:1,pagoda:1});SP.c_kaifeng=city({palace:1});SP.c_port=city({mast:1});SP.c_town=city({pagoda:1});SP.c_home=city({});
 SP.tiger=mk(26,16,({r,p})=>{r(4,6,16,6,'#e08a2a');for(let x=6;x<19;x+=3)r(x,6,1,6,'#2a1a10');r(18,3,6,6,'#e08a2a');p(20,5,'#2a1a10');p(22,5,'#2a1a10');r(19,7,4,2,'#f4f0e0');r(5,12,2,3,'#c87020');r(16,12,2,3,'#c87020');r(0,5,5,1,'#e08a2a')},1);
 SP.wolf=mk(24,16,({r,p})=>{r(4,7,14,5,'#8a8a8a');r(4,7,14,1,'#a8a8a8');r(16,4,6,5,'#8a8a8a');p(18,5,'#2a1a10');r(21,6,3,2,'#7a7a7a');p(17,3,'#8a8a8a');p(20,3,'#8a8a8a');r(5,12,2,3,'#6a6a6a');r(15,12,2,3,'#6a6a6a');r(0,6,5,2,'#9a9a9a')},1);
 SP.bandit=mk(16,24,({r,p})=>{r(4,22,8,1,'rgba(0,0,0,.25)');r(5,12,6,9,'#3a3a3a');r(6,7,4,5,'#e0b890');r(5,6,6,2,'#1d1d1d');r(5,9,6,1,'#5a2a2a');r(11,10,1,9,'#c8ccd0');r(5,21,2,2,'#2a1a10');r(9,21,2,2,'#2a1a10')},1);
@@ -359,3 +359,4 @@ BLD.yard=mk(64,72,d=>{const{r,p}=d;r(1,10,62,61,'#c9b48a');d.X.globalAlpha=1;for
 const GIC={};export function gIcon(g){if(GIC[g]!=null)return GIC[g];const c=ITEM[g];return GIC[g]=c?c.toDataURL():''}
 export function gName(g,name){const u=gIcon(g);return u?`<span class="gi"><img src="${u}" alt="">${name}</span>`:name}
 export{T,OUT,SP,BLD,ITEM,WALK,ROBES,BIG,seasonOf,mk,rnd,GP};
+

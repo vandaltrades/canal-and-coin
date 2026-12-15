@@ -26,6 +26,8 @@ import * as LD from '../leads.js';
 import {Squad} from '../bannerview.js';
 import * as AS from '../armysel.js';
 import * as JH from '../jinhost.js';
+import {nightF} from '../trade.js';
+import * as WX from '../weather.js';
 import * as ARM from '../armies.js';
 
 export default class RealmScene extends Phaser.Scene{
@@ -33,6 +35,8 @@ export default class RealmScene extends Phaser.Scene{
  create(){this.dead=0;this.armSpr=null;this.cvSpr=null;this.tfSpr=null;this.sqTxt=null;this.events.once('shutdown',()=>{this.dead=1});this.ground=realmStart(this.textures);realmStep(300,{x:S.hero.rx??64,y:S.hero.ry??51,r:24},true);realmFlush();this.wf=0;this.season=-1;this.over={};this.bandSpr=new Map();// v1.17: a pulsing ring marks the lair you are headed for, or the soldier's lead lair
  this.ring=this.add.circle(0,0,26).setStrokeStyle(3,0xffd040).setFillStyle(0xffd040,.12).setDepth(9e5-1).setVisible(false);this.tweens.add({targets:this.ring,scale:{from:.8,to:1.25},alpha:{from:1,to:.45},duration:900,yoyo:true,repeat:-1});this.time.addEvent({delay:400,loop:true,callback:()=>this.markLair()});
   this.waterL=waterLayer(this);for(const t of realmTiles(this.textures))this.add.image(t.x,t.y,t.k).setOrigin(0).setDepth(0);this.cameras.main.setBounds(0,0,RW*T,RH*T);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
+  this.realmNight=this.add.rectangle(0,0,1,1,0x355179,0).setOrigin(0).setScrollFactor(0).setDepth(8e5).setBlendMode(Phaser.BlendModes.MULTIPLY);
+  this.realmWeather=Array.from({length:48},(_,i)=>{const im=this.add.image(0,0,'sp_wx_rain').setScrollFactor(0).setDepth(8e5+1).setVisible(false);return{im,x:Math.random(),y:Math.random(),phase:i*.73}});
   this.heroC=this.add.container(0,0);this.heroS=this.add.image(0,0,'c_'+heroKey(S)+'_down0').setOrigin(.5,1);this.heroC.add(this.heroS);this.follow=[];for(let i=0;i<3;i++)this.follow.push(this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1).setVisible(false));
   this.dest=this.add.rectangle(0,0,T,T).setStrokeStyle(2,0xe0a63a).setOrigin(0).setDepth(9e5).setVisible(false);
   this.label=this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'11px',color:'#fff',backgroundColor:'rgba(43,27,20,.85)',padding:{x:4,y:2}}).setDepth(9e5+1).setVisible(false).setResolution(3);
@@ -129,7 +133,10 @@ export default class RealmScene extends Phaser.Scene{
  armyAt(wx,wy){if(!this.armSpr)return null;for(const[id,q]of this.armSpr)if(q.hit(wx,wy))return(S.armies||[]).find(a=>a.id==id)||null;return null}
  findArmy(id,quiet){const q=this.armSpr&&this.armSpr.get(id);const a=(S.armies||[]).find(a=>a.id==id);if(!a)return;const cm=this.cameras.main;cm.stopFollow();cm.pan(q?q.box.x+q.box.w/2:a.x*T+16,q?q.box.y+q.box.h/2:a.y*T,500,'Sine.easeInOut');if(!quiet)ui.toast(`The ${a.n}: click the flag for orders.`)}
  markLair(){if(this.dead||!this.ring)return;const g=hero.goal;let L=g&&g.want=='lair'?LAIRS.find(l=>l.x==g.x&&l.y==g.y):null;if(!L&&S.path=='wu')L=LD.nearLair();if(L&&S.lairs[L.id])L=null;this.ring.setVisible(!!L);if(L)this.ring.setPosition(L.x*T+16,L.y*T+16-8)}
- update(time,delta){if(this.dead)return;if(!ui.speed&&!ui.modalOpen){this.drawArmies(time);this.drawHosts(time);this.drawTeams(time,false);return}const dt=Math.min(.1,delta/1000);{const cm=this.cameras.main,v=cm.worldView,near={x:(v.x+v.width/2)/32,y:(v.y+v.height/2)/32,r:Math.hypot(v.width,v.height)/64+5};realmStep(6,near);if(realmDirty()&&time-(this._fl||0)>(realmNearDone(near)?30:60)){this._fl=time;realmFlush(1)}/* v1.28: one 512px tile upload per call, spread over frames */}
+ realmAtmos(time,dt){const z=this.cameras.main.zoom||1,w=this.scale.width/z,h=this.scale.height/z,n=nightF(),kind=WX.now();this.realmNight.setSize(w,h).setAlpha(Math.min(.48,n*.42));const k=kind=='rain'?'sp_wx_rain':kind=='snow'?'sp_wx_snow':kind=='petals'?'sp_wx_petal':null;
+  for(const p of this.realmWeather){const im=p.im;if(!k){im.setVisible(false);continue}if(im.texture.key!=k)im.setTexture(k);const speed=kind=='rain'?390:kind=='snow'?52:35;const sway=kind=='rain'?0:Math.sin(time/650+p.phase)*18;p.y=(p.y+speed*dt/Math.max(1,h))%1;p.x=(p.x+(kind=='rain'?70:8)*dt/Math.max(1,w))%1;im.setPosition(p.x*w+sway,p.y*h).setAlpha(kind=='rain'?.68:.72).setVisible(true)}
+ }
+ update(time,delta){if(this.dead)return;const dt=Math.min(.1,delta/1000);this.realmAtmos(time,dt);if(!ui.speed&&!ui.modalOpen){this.drawArmies(time);this.drawHosts(time);this.drawTeams(time,false);return}{const cm=this.cameras.main,v=cm.worldView,near={x:(v.x+v.width/2)/32,y:(v.y+v.height/2)/32,r:Math.hypot(v.width,v.height)/64+5};realmStep(6,near);if(realmDirty()&&time-(this._fl||0)>(realmNearDone(near)?30:60)){this._fl=time;realmFlush(1)}/* v1.28: one 512px tile upload per call, spread over frames */}
   const k=this.keys;if(!hero.path.length&&!ui.modalOpen){const mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(mx||my){const nx=S.hero.rx+(mx||0),ny=S.hero.ry+(mx?0:my);if(passable(nx,ny)||(rat(nx,ny)&&rat(nx,ny).lair)){hero.path=[[nx,ny]];hero.k=0;hero.nudge=1;if(hero.goal)hero.held=1;this.cameras.main.startFollow(this.heroC,true,.12,.12)}}}
   {const L=(S.leads||[]).filter(l=>l.kind!='market').concat(TR.maps().map(id=>TR.RUINS.find(r=>r.id==id)).filter(r=>r&&r.x!=null)),k=L.map(l=>l.id).join(',');if(k!==this.leadKey){this.leadKey=k;(this.leadSpr||[]).forEach(s=>s.destroy());this.leadSpr=L.map(l=>this.add.image(l.x*T+16,(l.y+1)*T-2,'q_lead0').setOrigin(.5,1).setDepth((l.y+1)*T+5))}
    const f=Math.floor(time/500)%2;for(const s of this.leadSpr)s.setTexture('q_lead'+f)}

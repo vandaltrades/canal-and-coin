@@ -50,9 +50,10 @@ import {ui,initUI,chooseHTML} from './ui.js';
 import TownScene from './scenes/TownScene.js';
 import {canalTextures,resourceTextures} from './canalart.js';
 import RealmScene from './scenes/RealmScene.js';
+import CourtScene from './scenes/CourtScene.js';
 
 class Boot extends Phaser.Scene{constructor(){super('boot')}
- preload(){preloadQ2(this)}
+ preload(){preloadQ2(this);for(const k of ['kaifeng','liao','jin'])this.load.image('court_'+k,new URL('./capart/'+k+'-court.webp',import.meta.url).href)}
  create(){const add=(k,c)=>{if(!this.textures.exists(k))this.textures.addCanvas(k,reskin(this,k,c))};
   sparkle().forEach((c,i)=>add('q_spark'+i,c));leadTex(add);TR.ruinTex(add);OPM.tex(add);raidTextures(add);wildTextures(add);signTextures(add);CT.cartTex(add);FTM.tex(add);for(const k in SP)add('sp_'+k,SP[k]);for(const k in BLD)add('b_'+k,BLD[k]);for(const k in ITEM)add('i_'+k,ITEM[k]);for(const k in WALK)add('w_'+k,WALK[k]);for(const k in BIG){add('big_'+k+'_in',BIG[k].inner);add('big_'+k+'_roof',BIG[k].roof)}
   for(const n in PEOPLE)for(const f in PEOPLE[n])add('c_'+n+'_'+f,PEOPLE[n][f]);for(const k in PROPS)add('pr_'+k,PROPS[k]);for(const k in LIFE)add('l_'+k,LIFE[k]);add('water',waterTex(false));canalTextures(add);resourceTextures(add);facadeTextures(add);registerQingshui(this);
@@ -78,7 +79,7 @@ class Clock extends Phaser.Scene{constructor(){super('clock')}
   jinTick(dt,ui.mode=='town'&&!S.visiting);CV.tick(dt*30/MONTH_S);TM.tick(dt*30/MONTH_S);OWN.tick(dt*30/MONTH_S);SUP.tick(dt);ARMM.tick(dt*30/MONTH_S);JHM.tick(dt*30/MONTH_S);if(!S.visiting)econ(dt);S.mt=(S.mt||0)+dt;if(S.mt>=MONTH_S){S.mt=0;monthTick()}}}
 {const v=document.getElementById('ver');if(v)v.textContent=__VERSION__;
  // v0.96: live frame rate beside the version (Alvin's lag reports), and a note when the browser draws without the graphics card
- setInterval(()=>{const g=window.game;if(!v||!g||!g.loop)return;const f=Math.round(g.loop.actualFps),cv=g.renderer&&g.renderer.type===Phaser.CANVAS;const sv=S.savedAt?Math.round((Date.now()-S.savedAt)/60000):null;v.textContent=__VERSION__+' · '+f+' fps'+(cv?' · no GPU':'')+(S.town&&sv!=null?' · saved '+(sv<1?'just now':sv+' min ago'):'');v.title=cv?'Your browser is drawing the game without the graphics card (WebGL is off). Turn on hardware acceleration in the browser settings for a much smoother game.':'Frames per second'},1000)}window.S=S;window.bus=bus;window.dbg=town;window.__PA=PORTERART;window.ui=ui;window.game=new Phaser.Game({type:Phaser.AUTO,parent:'view',pixelArt:true,roundPixels:true,backgroundColor:'#2f75a8',scale:{mode:Phaser.Scale.RESIZE,width:'100%',height:'100%'},scene:[Boot,Clock,TownScene,RealmScene],disableContextMenu:true});
+ setInterval(()=>{const g=window.game;if(!v||!g||!g.loop)return;const f=Math.round(g.loop.actualFps),cv=g.renderer&&g.renderer.type===Phaser.CANVAS;const sv=S.savedAt?Math.round((Date.now()-S.savedAt)/60000):null;v.textContent=__VERSION__+' · '+f+' fps'+(cv?' · no GPU':'')+(S.town&&sv!=null?' · saved '+(sv<1?'just now':sv+' min ago'):'');v.title=cv?'Your browser is drawing the game without the graphics card (WebGL is off). Turn on hardware acceleration in the browser settings for a much smoother game.':'Frames per second'},1000)}window.S=S;window.bus=bus;window.dbg=town;window.__PA=PORTERART;window.ui=ui;window.game=new Phaser.Game({type:Phaser.AUTO,parent:'view',pixelArt:true,roundPixels:true,backgroundColor:'#2f75a8',scale:{mode:Phaser.Scale.RESIZE,width:'100%',height:'100%'},scene:[Boot,Clock,TownScene,RealmScene,CourtScene],disableContextMenu:true});
 // v1.28 (Alvin: "got a black screen while playing"): when the graphics card resets, the browser drops the WebGL context and
 // Phaser cannot rebuild the game's drawn textures, so the picture stays black. Save, say what happened, and reload into the save.
 window.game.events.once('ready',()=>{const cv=window.game.canvas;cv.addEventListener('webglcontextlost',e=>{e.preventDefault();try{localStorage.setItem('cc-glloss',JSON.stringify({n:(JSON.parse(localStorage.getItem('cc-glloss')||'{}').n||0)+1,at:new Date().toISOString(),v:__VERSION__}))}catch(_){}
@@ -137,3 +138,4 @@ window.ARM=ARMM;window.ENC=ENCM;ENCM.setUI(ui);
  window.toggleFull=()=>{const d=document,el=d.documentElement;if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else{const r=(el.requestFullscreen||el.webkitRequestFullscreen).call(el);if(r&&r.catch)r.catch(()=>ui.toast('This page is not allowed to go full screen here.'))}};fb.onclick=window.toggleFull;
  document.addEventListener('fullscreenchange',()=>{fb.classList.toggle('on',!!document.fullscreenElement);fit()});
  addEventListener('keydown',e=>{if(e.target.tagName=='INPUT'||e.target.tagName=='TEXTAREA'||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key=='p'||e.key=='P'){window.togglePanel()}else if((e.key=='f'||e.key=='F')&&fsOk){window.toggleFull()}})}
+

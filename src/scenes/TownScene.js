@@ -41,6 +41,7 @@ import * as QRL from '../quarrels.js';
 import {ensureTex as ensT,lookOf as lookO} from '../villagers.js';
 import {styleOf} from '../foreign.js';
 import * as CAPX from '../capitalart.js';
+import {courtFor} from './CourtScene.js';
 import {Squad} from '../bannerview.js';
 import * as ARMS from '../armies.js';
 
@@ -69,6 +70,15 @@ export default class TownScene extends Phaser.Scene{
   this.input.on('pointerdown',p=>this.down(p));this.input.on('pointermove',p=>this.move(p));this.input.on('pointerup',p=>this.up(p));
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
   this.events.once('shutdown',()=>{if(this.raid){this.raid.end();this.raid.destroy();this.raid=null}});this.events.once('shutdown',()=>{if(this.caravan)this.caravan.destroy()});this.wild=new Wild(this);this.events.once('shutdown',()=>{if(this.wild){this.wild.destroy();this.wild=null}});this.offs=[bus.on('harvest',e=>{if(this.harvest)this.harvest.play(e.b,e.g,e.at,e.dur)}),bus.on('treeFell',e=>{const im=this.props[e.y*W+e.x];if(!im||S.visiting)return;const f=this.add.image(im.x,im.y,im.texture.key).setOrigin(.5,1).setDepth(im.depth+1);const dir=Math.random()<.5?-1:1;this.tweens.add({targets:f,angle:dir*88,duration:900,ease:'Quad.easeIn',onComplete:()=>{if(this.cameras.main.worldView.contains(f.x,f.y))AU.SFX.thud();this.tweens.add({targets:f,alpha:0,delay:500,duration:700,onComplete:()=>f.destroy()})}})}),bus.on('caravan',()=>{if(!this.caravan&&!S.visiting)this.caravan=new Caravan(this)}),bus.on('raidTown',en=>{if(!this.raid&&!S.visiting)this.raid=new Raid(this,en)}),bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e);TC.regions=[]}else this.dirty=1}),bus.on('pickup',e=>this.tally(e,1)),bus.on('drop',e=>this.tally(e,0)),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];this.events.once('shutdown',()=>{this.offs.forEach(f=>f());this.bSpr=null;this.life&&this.life.destroy();this.pSpr=[];this.gSpr={};this.props={};this.lairs={};this.vis={}});
+  this.courtDoor=null;const court=courtFor(S.visiting);if(court){
+   const pos=S.visiting=='kaifeng'?[26,8]:S.visiting=='yanjing'?[26,7]:[25,10];
+   const x=(pos[0]+.5)*T,y=(pos[1]+.5)*T;
+   const open=()=>{if(this.scene.isActive('court')||ui.modalOpen)return;this.hpath=[];this.scene.launch('court')};
+   this.courtDoor=this.add.text(x,y,'ENTER COURT',{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:'#ffe8ab',backgroundColor:'#30201bbb',padding:{x:5,y:3}}).setOrigin(.5).setDepth(9e5-3).setInteractive({useHandCursor:true});
+   this.courtDoor.on('pointerdown',open);
+   const key=e=>{if(e.key.toLowerCase()!='e'||e.target.tagName=='INPUT'||e.target.tagName=='TEXTAREA')return;const dx=this.hp.x-x,dy=this.hp.y-y;if(dx*dx+dy*dy<(T*4)**2)open()};
+   this.input.keyboard.on('keydown',key);this.events.once('shutdown',()=>this.input.keyboard.off('keydown',key))
+  }
   bus.emit('scene','town')}
  // ---------- ground ----------
  classOf(x,y){const m=this.cmemo,i=y*W+x;if(m&&m[i]>=0)return m[i];const v=CAPX.ground(this.classOf0(x,y));if(m)m[i]=v;return v}
@@ -455,3 +465,4 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
    const x=(f.x+(f.tx-f.x)*f.k)*T+16+(f.r%3-1)*5,y=(f.y+(f.ty-f.y)*f.k)*T+22+(f.r%2)*6;f.img.setPosition(Math.round(x),Math.round(y)).setDepth(y);{const fr=face('folk'+f.r,f.tx-f.x,f.ty-f.y,true,time*.8+f.r*100);f.img.setTexture(fr.k).setFlipX(fr.flip)}}}
  shutdown(){}
 }
+
