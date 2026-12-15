@@ -5,7 +5,7 @@ const {chromium}=require('playwright');const fs=require('fs');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1280,height:800}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
 let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
 await p.goto('http://localhost:4173/');await p.waitForTimeout(1200);await p.evaluate(()=>localStorage.clear());await p.goto('http://localhost:4173/');await p.waitForTimeout(1500);
-await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForTimeout(2500);await p.evaluate(()=>ui.close());
+await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForTimeout(2500);await p.evaluate(()=>{if(S.open&&!S.open.how)S.open.how='self';ui.close()});
 // 1. the handoff's pose checks (check.mjs), run on the game's copy of the sampler
 const pc=await p.evaluate(()=>{const {pose}=__PA;let f=0;for(let j=0;j<=100;j++){const t=j/100;for(const a of['pick','carry','drop']){const q=pose(a,t,0);
   if(q.held&&(q.handX!=q.bagX-3||q.handY!=q.bagY-3))f++;if(q.held!=(a=='pick'?t>=.36:a=='drop'?t<.68:true))f++}}
