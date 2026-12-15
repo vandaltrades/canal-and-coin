@@ -47,35 +47,6 @@ export function bridgeSlice(g,x,y,at,isW,season){const ok=(i,j)=>{const c=at(i,j
  if(horiz)g.drawImage(cv,k*32,0,32,32,x*32,y*32,32,32);else g.drawImage(cv,0,k*32,32,32,x*32,y*32,32,32)}
 const SPLAIN=t=>bridgeCanvas(true,1,t,0),SPLAINV=t=>bridgeCanvas(false,1,t,0);
 
-// ---------- trees ----------
-const WIL=[['#5e8a2e','#86b448','#aed468','#d2ec96'],['#3f6e2a','#5c903a','#7cb050','#a2cc70'],['#8a8a2a','#b0a83a','#d4c454','#ecdc80'],null];
-function willow(season,v){return mk(64,100,({r,p,el})=>{let s=(v*7919+season*31+11)>>>0;const g=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};
- el(32,95,22,4,'rgba(0,0,0,.22)');
- // gnarled leaning trunk
- const lean=v%2?1:-1;for(let yy=94;yy>36;yy--){const t=(94-yy)/58,cx=32+Math.round(lean*Math.sin(t*2.2)*5),w=Math.round(6-t*3);r(cx-(w>>1),yy,w,1,'#5a3e2a');p(cx-(w>>1),yy,'#3e2a1c');if(yy%7==0)p(cx,yy,'#7a5a3e')}
- r(26,90,4,4,'#4a3220');r(34,91,5,3,'#4a3220');
- for(const[a,b,c2,d]of[[32,44,18,30],[32,42,48,28],[32,40,30,22],[32,46,12,40],[32,46,52,38]]){const n=Math.max(Math.abs(c2-a),Math.abs(d-b));for(let i=0;i<=n;i++)p(Math.round(a+(c2-a)*i/n),Math.round(b+(d-b)*i/n),'#4a3220')}
- const P=WIL[season];
- if(!P){// winter: bare drooping withies
-  for(let i=0;i<26;i++){const x0=8+Math.floor(g()*48),y0=20+Math.floor(g()*14),len=18+Math.floor(g()*30);for(let k=0;k<len;k++)p(x0+Math.round(Math.sin(k/9)*1.2),y0+k,k%3?'#8a7658':'#a8967a')}
-  for(let i=0;i<10;i++)p(10+Math.floor(g()*44),24+Math.floor(g()*30),'#f4f6f8');return}
- // crown: soft mounds
- for(const[x,y,rx,ry]of[[32,24,20,10],[20,30,12,8],[44,30,13,8],[32,16,13,7]]){el(x,y,rx,ry,P[0]);el(x-1,y-1,rx-2,ry-2,P[1]);el(x-3,y-3,Math.max(2,rx-7),Math.max(2,ry-5),P[2])}
- // hanging strands, each a curtain of tiny leaves that sways a little
- for(let i=0;i<46;i++){const x0=6+Math.floor(g()*52),y0=22+Math.floor(g()*14),len=16+Math.floor(g()*(36-Math.abs(x0-32)*.4));const sw=g()*6;
-  for(let k=0;k<len;k++){const xx=x0+Math.round(Math.sin(k/8+sw)*1.3),yy=y0+k;const col=k%5==0?P[3]:k%3==0?P[2]:i%3==0?P[0]:P[1];p(xx,yy,col);if(k%4==1)p(xx+1,yy,P[2])}}
- for(let i=0;i<30;i++)p(10+Math.floor(g()*44),14+Math.floor(g()*20),P[3])},1)}
-const BLOS=[['#c86888','#e890a8','#f6bccb','#fde8ee'],['#3a7a3a','#4f9446','#72b058','#9ccc78'],['#a8401e','#cc6a2e','#e8963a','#f8c860'],['#c8d0d4','#e4eaee','#ffffff','#ffffff']];
-function blossom(season,v){return mk(56,72,({r,p,el})=>{let s=(v*104729+season*17+3)>>>0;const g=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};
- el(28,68,18,3,'rgba(0,0,0,.22)');
- // dark twisting trunk and boughs (plum wood is near black)
- const ln=(a,b,c2,d,w,col)=>{const n=Math.max(Math.abs(c2-a),Math.abs(d-b));for(let i=0;i<=n;i++){const xx=Math.round(a+(c2-a)*i/n),yy=Math.round(b+(d-b)*i/n);r(xx,yy,w,1,col)}};
- ln(27,67,25,50,4,'#3e2a22');ln(25,50,30,38,3,'#3e2a22');ln(26,52,12,36,2,'#3e2a22');ln(29,44,44,30,2,'#3e2a22');ln(30,38,26,22,2,'#3e2a22');ln(12,36,8,28,1,'#3e2a22');ln(44,30,48,24,1,'#3e2a22');
- p(26,60,'#5a4034');p(27,55,'#5a4034');
- const P=BLOS[season];const n=season==3?16:season==1?10:15;
- for(let i=0;i<n;i++){const x=9+Math.floor(g()*38),y=12+Math.floor(g()*28),rad=season==3?2:6+Math.floor(g()*4);if(season==3){p(x,y,P[2]);p(x+1,y,P[1]);continue}
-  el(x,y+1,rad,rad-1,P[0]);el(x-1,y,rad-1,rad-2,P[1]);el(x-2,y-1,Math.max(1,rad-3),Math.max(1,rad-3),P[2]);for(let k=0;k<5;k++)p(x-rad+1+Math.floor(g()*rad*2-1),y-rad+2+Math.floor(g()*rad*2-2),P[3])}
- if(season==0)for(let i=0;i<8;i++)p(6+Math.floor(g()*44),50+Math.floor(g()*18),i%2?P[2]:P[1])},1)}// fallen petals
 
 // ---------- boats ----------
 // side view covered sampan: banana hull with upturned ends, an arched woven canopy, a boatman in a straw hat poling from the stern
@@ -97,7 +68,8 @@ function sampanEnd(f,man=true,cargo=0){return mk(26,52,({r,p,el})=>{el(13,46,11,
  r(8,14,10,2,'#3a2818');
  if(cargo){U.bale(r,p,8,7,'#d8b850');U.sack(r,p,8,1);if(!man){U.crate(r,p,8,38);U.sack(r,p,8,33,'#e8e0cc')}}
  if(man){r(10,38,6,6,'#3b5590');r(11,36,4,3,'#e8b98c');el(13,36,5,2,'#d8b870');p(13,35,'#e8cc88');const px=f?18:20;for(let k=0;k<12;k++)p(px+Math.round(k*(f?.1:.3)),36+k,'#6b4430')}},1)}
-export function canalTextures(add){for(let s=0;s<4;s++)for(let v=0;v<3;v++){add('pr_willow'+s+v,willow(s,v));add('pr_blossom'+s+v,blossom(s,v))}
+// v1.40: willows and blossoming trees are blanks the supplied flora sheet fills
+export function canalTextures(add){for(let s=0;s<4;s++)for(let v=0;v<3;v++){add('pr_willow'+s+v,mk(64,100,()=>{}));add('pr_blossom'+s+v,mk(56,72,()=>{}))}
  for(let f=0;f<2;f++){add('l_wupeng'+f,sampanSide(f));add('l_wupengv'+f,sampanEnd(f))}add('l_wupengm',sampanSide(0,false,1));add('l_wupengmv',sampanEnd(0,false,1));add('l_wupengc0',sampanSide(0,true,1));add('l_wupengc1',sampanSide(1,true,1))}
 
 // ---------- v1.06 resources (Alvin: "how about resources", cargo sprite sheet) ----------

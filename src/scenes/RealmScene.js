@@ -30,7 +30,7 @@ import {nightF} from '../trade.js';
 import * as WX from '../weather.js';
 import * as ARM from '../armies.js';
 
-// v1.41 (lag): town names on the realm map were Phaser Text objects, each a fresh canvas and texture on every
+// v1.43 (lag): town names on the realm map were Phaser Text objects, each a fresh canvas and texture on every
 // realm redraw (entering the realm, a new season, a lair cleared). They are drawn once into cached textures now.
 function nameTex(sc,n,col){const ok=!document.fonts||document.fonts.check('bold 11px Nunito');const k='rn_'+(ok?'':'f')+col+'_'+n;if(sc.textures.exists(k))return k;const R=3,f="bold "+(11*R)+"px Nunito, sans-serif";
  const m=document.createElement('canvas').getContext('2d');m.font=f;const w=Math.ceil(m.measureText(n).width)+8*R,h=17*R;const c=sc.textures.createCanvas(k,w,h),x=c.getContext();
@@ -74,7 +74,17 @@ export default class RealmScene extends Phaser.Scene{
   RL.tag();for(const k in this.over)this.over[k].destroy();this.over={};
   for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const c=rat(x,y),i=y*RW+x;let key=null;if(c.rpl)continue;const hr=((x*374761393+y*668265263)>>>0)%100;if(c.t=='F'&&!c.road)key=hr<40?'pr_pine'+s+(hr%2):'pr_tree'+s+(hr%3);else if((c.t=='M'||c.t=='m')&&!c.road&&!c.lair&&hr<22)key=hr<14?'pr_pine'+s+(hr%2):'pr_rock'+(hr%2);else if(c.t=='H'&&hr<15)key='pr_bush'+s+(hr%3);else if((c.t=='P'||c.t=='f')&&!c.road&&hr<4)key='pr_tree'+s+(hr%3);else if(c.t=='N'&&(x*7+y*5)%23==0)key='sp_camp';
    if(key){const pr=key.startsWith('pr_');const im=this.add.image(x*T+(pr?16+(hr%9)-4:0),(y+1)*T,key).setOrigin(pr?.5:0,1).setDepth((y+1)*T);if(pr&&key.includes('tree')||key.includes('pine'))im.setScale(.8);if(c.t=='m'&&!cleared(c.reg))im.setTint(0x9a8a8a);this.over[i]=im}}
-  for(const tw of TOWNS){const im=this.add.image(tw.x*T,(tw.y+2)*T,'sp_'+tw.spr).setOrigin(0,1).setDepth((tw.y+2)*T);this.over['t'+tw.id]=im;const idx=TOWNS.indexOf(tw);if(S.towns.includes(idx)||tw.home)this.over['f'+tw.id]=this.add.image(tw.x*T+50,tw.y*T-6,'sp_flag').setOrigin(0,1).setDepth((tw.y+2)*T+1);
+  // Sparse illustrated vignettes echo the supplied realm concept while retaining
+  // the actual road, water and travel grid underneath.
+  for(let y=5;y<RH-5;y+=9)for(let x=5;x<RW-5;x+=9){const c=rat(x,y),v=((x*29+y*37)>>>0)%5;if(!c||c.road||c.town||c.ecity||c.rpl||c.lair)continue;
+   if((c.t=='P'||c.t=='f'||c.t=='N')&&v==4){const animal=c.t=='N'?(c.realm=='jin'?'jinhorse':'khitanhorse'):((x+y)%2?'sheep':'ox');this.over['liv'+x+'_'+y]=this.add.image(x*T+16,(y+1)*T,'q3-animals',animal).setOrigin(.5,1).setDisplaySize(animal.includes('horse')?56:44,animal.includes('horse')?38:32).setDepth((y+1)*T-1)}
+   const kind=(c.t=='P'||c.t=='f')?v<3?'fields':null:(c.t=='M'||c.t=='m')?v==0?'pagoda':null:(c.t=='R'||c.t=='C')?v==0?'canal':null:c.t=='H'&&v==0?'shrine':null;
+   if(!kind)continue;const im=this.add.image(x*T+16,(y+1)*T,'q3-realm',kind).setOrigin(.5,1).setDisplaySize(kind=='canal'?88:kind=='fields'?76:72,kind=='canal'?68:kind=='fields'?60:68).setDepth((y+1)*T-1).setAlpha(.94);this.over['v'+x+'_'+y]=im}
+  this.realmMotifs=[];let bridges=0,junks=0;
+  for(let y=4;y<RH-4;y++)for(let x=4;x<RW-4;x++){const c=rat(x,y);if(!c)continue;
+   if(bridges<9&&c.road&&(c.t=='R'||c.t=='C')&&(x*7+y*11)%13==0){const im=this.add.image(x*T+16,(y+1)*T,'q3-realm','bridge').setOrigin(.5,1).setDisplaySize(82,53).setDepth((y+1)*T-1);this.over['bridge'+x+'_'+y]=im;bridges++}
+   if(junks<8&&c.t=='S'&&!c.road&&(x*19+y*23)%61==0){const im=this.add.image(x*T+16,(y+1)*T,'q3-realm','junks').setOrigin(.5,1).setDisplaySize(88,63).setDepth((y+1)*T-1);this.over['junk'+x+'_'+y]=im;this.realmMotifs.push({im,y:im.y,phase:x+y});junks++}}
+  for(const tw of TOWNS){const art=tw.id=='kaifeng'?'kaifeng':tw.home?'qingshui':null,im=art?this.add.image(tw.x*T+32,(tw.y+2)*T,'q3-realm',art).setOrigin(.5,1).setDisplaySize(108,86).setDepth((tw.y+2)*T):this.add.image(tw.x*T,(tw.y+2)*T,'sp_'+tw.spr).setOrigin(0,1).setDepth((tw.y+2)*T);this.over['t'+tw.id]=im;if(tw.id=='kaifeng'&&(S.fallen||[]).includes('kaifeng')){im.setTint(0x8c8175);this.over['fall'+tw.id]=this.add.image(tw.x*T+32,(tw.y+2)*T,'q3-realm','ruins').setOrigin(.5,1).setDisplaySize(92,72).setDepth((tw.y+2)*T+1).setAlpha(.75)}const idx=TOWNS.indexOf(tw);if(S.towns.includes(idx)||tw.home)this.over['f'+tw.id]=this.add.image(tw.x*T+50,tw.y*T-6,'sp_flag').setOrigin(0,1).setDepth((tw.y+2)*T+2);
    this.over['n'+tw.id]=this.add.image(tw.x*T+32,(tw.y+2)*T+2,nameTex(this,tw.n,tw.jin?'#f4c0b0':'#fff')).setOrigin(.5,0).setDepth(9e5).setScale(1/3)}
   GA.draw(this,T,this.over);
   for(const r of TR.ruinTiles()){this.over['r'+r.id]=this.add.image(r.x*T+16,(r.y+1)*T,'sp_ruin').setOrigin(.5,1).setDepth((r.y+1)*T).setAlpha(TR.explored(r.id)?.55:1)}
@@ -85,7 +95,7 @@ export default class RealmScene extends Phaser.Scene{
    if(pl.k=='hamlet'&&(S.rpl||{})[pl.id]&&S.rpl[pl.id].pat)this.over['pf'+pl.id]=this.add.image(pl.x*T+30,pl.y*T+4,'sp_flag').setOrigin(0,1).setScale(.6).setDepth((pl.y+1)*T+1)}
   // enemy cities of the Xia and the north (Alvin): tinted by owner, our flag once held, darkened while in ruins
   for(const e of WAR.ECITIES){for(let y=e.y;y<e.y+2;y++)for(let x=e.x;x<e.x+2;x++){const c=rat(x,y);if(c)c.ecity=e.id}const st=WAR.state(e.id),o=WAR.owner(e);
-   const im=this.add.image(e.x*T,(e.y+2)*T,'sp_c_'+(o=='xia'?'xia':o=='liao'?'liao':'jin')).setOrigin(0,1).setDepth((e.y+2)*T);if(!st.held&&st.sacked&&S.y*12+S.m-st.sacked<24)im.setTint(0x7a6a60);this.over['e'+e.id]=im;
+   const art=e.id=='yanjing'?'liao':e.id=='dongjing'?'jin':null,im=art?this.add.image(e.x*T+32,(e.y+2)*T,'q3-realm',art).setOrigin(.5,1).setDisplaySize(104,84).setDepth((e.y+2)*T):this.add.image(e.x*T,(e.y+2)*T,'sp_c_'+(o=='xia'?'xia':o=='liao'?'liao':'jin')).setOrigin(0,1).setDepth((e.y+2)*T);if(!st.held&&st.sacked&&S.y*12+S.m-st.sacked<24){im.setTint(0x7a6a60);if(art)this.over['fallen'+e.id]=this.add.image(e.x*T+32,(e.y+2)*T,'q3-realm','ruins').setOrigin(.5,1).setDisplaySize(86,68).setDepth((e.y+2)*T+1).setAlpha(.7)}this.over['e'+e.id]=im;
    this.over['ef'+e.id]=this.add.image(e.x*T+50,e.y*T-6,'sp_flag').setOrigin(0,1).setDepth((e.y+2)*T+1).setTint(st.held?0xffffff:o=='xia'?0xe8e0c8:0x3a3a44);
    this.over['en'+e.id]=this.add.text(e.x*T+32,(e.y+2)*T+2,e.n,{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:st.held?'#d8f0c0':'#f4c0b0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,0).setDepth(9e5).setResolution(3)}
   // borders of the neighbour states (v0.95): a dashed line in each state's colour, and its name across its land
@@ -139,6 +149,7 @@ export default class RealmScene extends Phaser.Scene{
  findArmy(id,quiet){const q=this.armSpr&&this.armSpr.get(id);const a=(S.armies||[]).find(a=>a.id==id);if(!a)return;const cm=this.cameras.main;cm.stopFollow();cm.pan(q?q.box.x+q.box.w/2:a.x*T+16,q?q.box.y+q.box.h/2:a.y*T,500,'Sine.easeInOut');if(!quiet)ui.toast(`The ${a.n}: click the flag for orders.`)}
  markLair(){if(this.dead||!this.ring)return;const g=hero.goal;let L=g&&g.want=='lair'?LAIRS.find(l=>l.x==g.x&&l.y==g.y):null;if(!L&&S.path=='wu')L=LD.nearLair();if(L&&S.lairs[L.id])L=null;this.ring.setVisible(!!L);if(L)this.ring.setPosition(L.x*T+16,L.y*T+16-8)}
  realmAtmos(time,dt){const z=this.cameras.main.zoom||1,w=this.scale.width/z,h=this.scale.height/z,n=nightF(),kind=WX.now();this.realmNight.setSize(w,h).setAlpha(Math.min(.48,n*.42));const k=kind=='rain'?'sp_wx_rain':kind=='snow'?'sp_wx_snow':kind=='petals'?'sp_wx_petal':null;
+  for(const m of this.realmMotifs||[])m.im.y=m.y+Math.sin(time/480+m.phase)*1.4;
   for(const p of this.realmWeather){const im=p.im;if(!k){im.setVisible(false);continue}if(im.texture.key!=k)im.setTexture(k);const speed=kind=='rain'?390:kind=='snow'?52:35;const sway=kind=='rain'?0:Math.sin(time/650+p.phase)*18;p.y=(p.y+speed*dt/Math.max(1,h))%1;p.x=(p.x+(kind=='rain'?70:8)*dt/Math.max(1,w))%1;im.setPosition(p.x*w+sway,p.y*h).setAlpha(kind=='rain'?.68:.72).setVisible(true)}
  }
  update(time,delta){if(this.dead)return;const dt=Math.min(.1,delta/1000);this.realmAtmos(time,dt);if(!ui.speed&&!ui.modalOpen){this.drawArmies(time);this.drawHosts(time);this.drawTeams(time,false);return}{const cm=this.cameras.main,v=cm.worldView,near={x:(v.x+v.width/2)/32,y:(v.y+v.height/2)/32,r:Math.hypot(v.width,v.height)/64+5};realmStep(6,near);if(realmDirty()&&time-(this._fl||0)>(realmNearDone(near)?30:60)){this._fl=time;realmFlush(1)}/* v1.28: one 512px tile upload per call, spread over frames */}

@@ -24,13 +24,9 @@ export const noteBonus=()=>S.notes>0&&count('exchange')?1.08:1;
 // ---------- horse merchants ----------
 export function merchantPeople(){{PEOPLE.horsemerch=chibi({robe:'#3f6e7a',beizi:'#8a5a32',len:'knee',hat:'fur',belt:1,beltc:'#a8823a',legs:'#3a2a20',skin:2,beard:'full'});
   PEOPLE.horseboy=chibi({robe:'#7a5a3a',len:'short',hat:'band',legs:'#4a3a2a',skin:1})}}
-const qh=f=>{const c=document.createElement('canvas');c.width=26;c.height=22;const x=c.getContext('2d');const r=(a,b,w,h,col)=>{x.fillStyle=col;x.fillRect(a,b,w,h)},p=(a,b,col)=>r(a,b,1,1,col);
- x.fillStyle='rgba(0,0,0,.22)';x.beginPath();x.ellipse(13,21,10,1.6,0,0,7);x.fill();const body='#8a5a3a',dark='#5a3a22',light='#a87a52';
- [[5,0],[8,1],[17,0],[20,1]].forEach(([lx,i])=>r(lx+(f&&i?1:0)-(f&&!i?1:0),14,2,7,dark));r(4,7,17,8,body);r(5,7,15,1,light);r(4,14,17,1,dark);
- r(19,3,3,7,body);r(20,1,5,4,body);p(23,2,'#1a1a1a');r(18,1,2,8,'#2a1a10');r(2,8,2,6,'#2a1a10');// mane and tail
- r(9,6,7,3,'#a8352a');r(9,6,7,1,'#c85a40');r(11,9,3,4,'#e0a63a');// saddle cloth and a bale of goods
- return c};
-LIFE.horse0=qh(0);LIFE.horse1=qh(1);merchantPeople();
+// v1.42: the pack horse comes from the supplied animal sheet (src/q3/atlas.js); blanks keep its size
+const blank=()=>{const c=document.createElement('canvas');c.width=26;c.height=22;return c};
+LIFE.horse0=blank();LIFE.horse1=blank();merchantPeople();
 
 // once a month a caravan arrives if the town has a market or a warehouse and a road to the edge
 export function caravanMonthly(rep){if(pop()<20||!(count('market')||count('warehouse')||count('yard')))return null;

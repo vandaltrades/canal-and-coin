@@ -1,9 +1,10 @@
 import {warehouseEvent,warehouseTick} from '../q2/shelves.js';
-import {enabled as cutaways,reskin} from '../q2/atlas.js';
+import {reskin} from '../q2/atlas.js';
 import * as FX from '../fightfx.js';
 import {waterLayer} from '../waterlayer.js';
 import * as AU from '../audio.js';
 import Harvest from '../harvest.js';
+import {cropTexture,cropStage} from '../q3/crops.js';
 import * as CT from '../carts.js';
 // TownScene: draws your town and lets you walk it, enter halls, and plan buildings
 import {Caravan,tickDay,nightF} from '../trade.js';
@@ -96,7 +97,7 @@ export default class TownScene extends Phaser.Scene{
  // v0.96 perf: a whole-town repaint (new season, entering a city) froze the game for over 2 seconds.
  // Paint what you can see at once, then the rest in 6x6 chunks over the next frames, nearest first.
  paintAll(now){const cx=Math.floor((S.hero.x??W/2)),cy=Math.floor((S.hero.y??H/2)),q=[];
-  // v1.41 (Alvin: "look at the lag comprehensively"): entering a town painted the first view on this thread, a
+  // v1.43 (Alvin: "look at the lag comprehensively"): entering a town painted the first view on this thread, a
   // 0.8-1.6 s freeze on every entry. Now the worker paints it too: the ground gets flat colours at once, the view is
   // veiled for the moment the worker needs for the chunks you can see, and the game keeps running meanwhile.
   if(now&&groundWorker()){this.flatFill();this.paintAll(false);const z=this.cameras.main.zoom||1,vw=Math.ceil(this.scale.width/z/T/2)+2,vh=Math.ceil(this.scale.height/z/T/2)+2;
@@ -151,8 +152,8 @@ export default class TownScene extends Phaser.Scene{
  // ---------- buildings ----------
  texFor(b){const s=CAPX.season(seasonOf(S.m)),f=Math.floor(this.time.now/300)%3;
   if(b.k=='pagoda')return b.site?(b.stage?'b_pagoda'+b.stage:'b_site3'):'b_pagoda3';if(b.site)return'b_site'+Math.min(5,b.w);if(b.k=='house'){const cap=CAPX.houseTex(b);if(cap)return cap;const m=(b.x*7+b.y*3)%2?'m':'';const e=S.visiting&&WARS.ec(S.visiting),st=e?styleOf(WARS.owner(e)):'';if(st&&b.w>=3)return'b_'+st+'H'+Math.min(3,Math.max(1,b.l));return(b.w>=3?'b_H':'b_h')+Math.max(1,b.l)+m}
-  if(b.k=='paddy'){const st=s==3?'frozen':S.m>=8&&S.m<=9?'ripe':S.m>=2&&S.m<=7?'grow':'fallow';return'b_pd_'+st+s}
-  if(b.k=='tea')return'b_tea'+s;if(['kiln','teawk','brew','saltw'].includes(b.k))return'b_'+b.k+(b.working?f:0);return'b_'+b.k}
+  if(['paddy','wheat','soy','greens','lotus','pepper','tea','mulberry'].includes(b.k))return cropTexture(b,S.m);
+  if(['kiln','teawk','brew','saltw'].includes(b.k))return'b_'+b.k+(b.working?f:0);return'b_'+b.k}
  finalTex(b){if(b.k=='pagoda')return'b_pagoda'+((b.stage||0)+1);if(BIG[b.k])return'big_'+bk(b)+'_roof';if(b.k=='house')return b.w>=3?'b_H1':'b_h1';const s=b.site;delete b.site;const t=this.texFor(b);b.site=s;return t}
  killVis(id){const v=this.vis[id];if(!v)return;for(const k in v)if(v[k]&&v[k].destroy)v[k].destroy();delete this.vis[id]}
  // walls and gates, rebuilt when the town's tier or footprint changes
@@ -194,7 +195,7 @@ export default class TownScene extends Phaser.Scene{
  // where goods sit on a building, so a porter's load can be seen leaving or arriving there
  spot(b){const v=this.vis[b.id],bx=b.x*T,by=(b.y+b.h)*T;if(b.k=='warehouse'&&v&&v.bay)return[bx+18,by-8];if(b.k=='yard')return[bx+28,b.y*T+30];if(b.site||b.upg)return[bx+b.w*T/2,by-12];if(B[b.k].out&&!BIG[b.k])return[bx+24,by-12];return[bx+b.w*T/2,by-6]}
  // porters load and unload by hand now; only a small tally floats over the store
- tally(e,take){if(cutaways)warehouseEvent(e.b,e.g,take);if(S.visiting||!e.b||!this.vis[e.b.id])return;const sx=e.x*T+16,sy=e.y*T-20;const tx=this.add.text(sx,sy,(take?'-1 ':'+1 ')+(GN[e.g]||e.g),{fontFamily:'monospace',fontSize:'9px',color:take?'#ffd8a0':'#d8ffc0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,1).setDepth(9001).setResolution(2);this.tweens.add({targets:tx,y:sy-14,alpha:0,duration:1000,delay:500,onComplete:()=>tx.destroy()})}
+ tally(e,take){warehouseEvent(e.b,e.g,take);if(S.visiting||!e.b||!this.vis[e.b.id])return;const sx=e.x*T+16,sy=e.y*T-20;const tx=this.add.text(sx,sy,(take?'-1 ':'+1 ')+(GN[e.g]||e.g),{fontFamily:'monospace',fontSize:'9px',color:take?'#ffd8a0':'#d8ffc0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,1).setDepth(9001).setResolution(2);this.tweens.add({targets:tx,y:sy-14,alpha:0,duration:1000,delay:500,onComplete:()=>tx.destroy()})}
  // a hand from the cart carries one load to the store door on his shoulder
  carryTo(fx,fy,tx,ty,g,delay){cartHand(this,fx,fy,tx,ty,g,delay)}
  fly(e,take){if(S.visiting||!e.b||(!this.vis[e.b.id]&&!e.force))return;const[sx,sy]=e.force?[e.b.x*T+16,e.b.y*T+14]:this.spot(e.b),px=e.x*T+16,py=e.y*T+12;const from=take?[sx,sy]:[px,py],to=take?[px,py]:[sx,sy];
@@ -214,17 +215,26 @@ export default class TownScene extends Phaser.Scene{
    else if(s.wait>0)s.wait-=dt;else{if(!s.tx){if(out){s.tx=10+Math.random()*(W-20);s.ty=H+Math.random()*14}else{s.tx=14+Math.random()*(W-28);s.ty=36+Math.random()*(H-44)}}const ex=s.tx-s.x,ey=s.ty-s.y,d=Math.hypot(ex,ey),sp=(kid?(out?26:20):13)*dt;if(d<=sp){s.x=s.tx;s.y=s.ty;s.tx=0;s.wait=out&&kid?.4+Math.random()*1.5:1+Math.random()*4}else{s.x+=ex/d*sp;s.y+=ey/d*sp;moving=true;dx=ex;dy=ey}}
    const fr=face(p.key,dx,dy,moving,time);s.img.setTexture(fr.k).setFlipX(fr.flip).setScale(FAM.scaleOf(p)).setPosition(Math.round(m.x*T+s.x),Math.round(m.y*T+s.y)).setDepth(m.y*T+s.y+(out?2:0)).setAlpha(out?(showOut?1:0):inA)}
   for(const id in this.famS)if(!seen[id]){this.famS[id].img.destroy();delete this.famS[id]}}
+ // The worker, tool load and motion at each frontage reflect actual production or stock.
+ workfront(b,v,time){const D=B[b.k];if(b.site||b.upg||S.visiting||!D||!['make','service'].includes(D.kind)){if(v.worker)v.worker.setVisible(false);if(v.workGood)v.workGood.setVisible(false);return}
+  const stock=b.st&&Object.keys(b.st).find(g=>b.st[g]>0),active=D.kind=='make'?!!b.working:!!stock||['stable','inn','silkshop','chinashop','teashop','wineshop','pharmacy','moneychg','nightmkt','archive','spyhall'].includes(b.k);
+  if(!active){if(v.worker)v.worker.setVisible(false);if(v.workGood)v.workGood.setVisible(false);return}
+  const k=['archive','spyhall'].includes(b.k)?'q3_officialwife':['stable','bowyer','spearsmith','armourer'].includes(b.k)?'q3_jinworker':['silkshop','chinashop','teashop','wineshop','pharmacy','moneychg','inn','nightmkt'].includes(b.k)?'q3_merchantwife':'q3_apprentice';
+  const x=(b.x+b.w/2)*T+(b.id%2?14:-14),y=(b.y+b.h)*T+7,ph=time/500+b.id;
+  const fr=face(k,Math.cos(ph),0,Math.sin(ph)>-.25,time+b.id*60);
+  if(!v.worker)v.worker=this.add.image(x,y,fr.k).setOrigin(.5,1);v.worker.setTexture(fr.k).setFlipX(fr.flip).setPosition(x+Math.sin(ph)*5,y).setDepth(y).setVisible(true);
+  const g=D.kind=='make'?(b.out>0?D.out:Object.keys(D.in||{})[0]):stock;if(g&&this.textures.exists('i_'+g)){if(!v.workGood)v.workGood=this.add.image(x,y-25,'i_'+g).setScale(.55);v.workGood.setTexture('i_'+g).setPosition(x+Math.sin(ph)*5,y-25+Math.cos(ph*2)*2).setDepth(y+1).setVisible(true)}else if(v.workGood)v.workGood.setVisible(false)
+ }
  piles(b,v){const st=B[b.k].kind=='store'?b.st:b.site?b.site.have:(b.k=='market'||b.k=='wharf'||b.k=='port')?b.st:null;const sig=JSON.stringify([st,b.out,b.inv]);if(sig==v.sig)return;v.sig=sig;v.pile.removeAll(true);
   const icon=(g,x,y)=>v.pile.add(this.add.image(x,y,'i_'+g).setOrigin(0));
   // v1.06: a stockpile sprite per good that grows with the amount (falls back to the icon for goods with no pile art)
   const heap=(g,n,x,y)=>{const k=pileKey(g,n);v.pile.add(this.add.image(x,y,this.textures.exists(k)?k:'i_'+g).setOrigin(.5,1))};
   if(b.k=='yard'){let slot=0;for(const g of GOODS){const n=st[g]||0;if(!n)continue;const sx=b.x*T+10+(slot%4)*15,sy=b.y*T+40+Math.floor(slot/4)*22;heap(g,n,sx,sy);slot++;if(slot>=8)break}return}
   if(v.bay){v.bay.removeAll(true);const top=GOODS.filter(g=>(st[g]||0)>0).sort((a,c)=>st[c]-st[a]).slice(0,3);top.forEach((g,ci)=>{for(let i=0;i<Math.min(st[g],6);i++)v.bay.add(this.add.image(b.x*T+6+ci*15+(i%2)*5,(b.y+b.h)*T-14-Math.floor(i/2)*7,'i_'+g).setOrigin(0))})}
-  if(cutaways&&BIG[b.k]&&st&&!b.site){
+  if(BIG[b.k]&&st&&!b.site){
    const goods=GOODS.filter(g=>st[g]>0).sort((a,c)=>st[c]-st[a]);
    goods.slice(0,6).forEach((g,i)=>heap(g,st[g],b.x*T+(i%2?b.w*T-15:15),b.y*T+30+Math.floor(i/2)*31));return
   }
-  if(BIG[b.k]&&st){let slot=0;for(const g of GOODS){const n=st[g]||0;if(!n)continue;const per=Math.max(4,Math.floor((b.w*T-12)/22)),shelf=Math.floor(slot/per),sx=b.x*T+16+(slot%per)*22,sy=b.y*T+30+shelf*24;heap(g,n,sx,sy);slot++}return}
   const bx=b.x*T,by=(b.y+b.h)*T;
   if(B[b.k].out&&b.out>0)for(let i=0;i<Math.min(4,b.out);i++)icon(B[b.k].out,bx+20+(i%2)*6,by-14-Math.floor(i/2)*6);
   if(b.inv)Object.entries(b.inv).forEach(([g,n],j)=>{for(let i=0;i<Math.min(3,n);i++)icon(g,bx+1+j*12,by-13-i*4)});
@@ -264,14 +274,15 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   const nf=Math.min(4,Math.ceil((S.party.yamen+S.party.biaoju+S.party.merc+S.party.army)/10));this.follow.forEach((f,i)=>{const p=this.trail[this.trail.length-3-i*3];f.setVisible(i<nf&&!!p);if(p){f.setPosition(Math.round(p[0]),Math.round(p[1])).setDepth(p[1]);{const q=this.trail[this.trail.length-2-i*3]||p;const fr=face('soldier',q[0]-p[0],q[1]-p[1],moving,this.time.now+i*70);f.setTexture(fr.k).setFlipX(fr.flip)}}});
   // inside a hall?
   const c=at(tx,ty);const inside=c&&c.bi>=0&&BIG[bld(c.bi).k]?bld(c.bi):null;if((inside&&inside.id)!=(this.inside&&this.inside.id)){this.inside=inside;bus.emit('inside',inside)}
-  for(const id in this.vis){const v=this.vis[id];if(v.roof){const want=this.inside&&this.inside.id==id?(cutaways?0:.12):1;v.roof.alpha+=(want-v.roof.alpha)*Math.min(1,dt*8);v.inner.alpha=Math.min(1,(1-v.roof.alpha)/.8);for(let i=0;v['in'+i];i++)v['in'+i].alpha=v.inner.alpha;v.pile.alpha=v.inner.alpha;if(cutaways){if(v.bay)v.bay.alpha=v.roof.alpha;for(let j=0;v['fv'+j];j++)v['fv'+j].alpha=v.roof.alpha;}if(v.inner.alpha>.05)this.hallLife(id,v,this.time.now);else for(const q in v)if(q.startsWith('nt'))v[q].setAlpha(0)}}
+  for(const id in this.vis){const v=this.vis[id];if(v.roof){const want=this.inside&&this.inside.id==id?0:1;v.roof.alpha+=(want-v.roof.alpha)*Math.min(1,dt*8);v.inner.alpha=Math.min(1,(1-v.roof.alpha)/.8);for(let i=0;v['in'+i];i++)v['in'+i].alpha=v.inner.alpha;v.pile.alpha=v.inner.alpha;if(v.bay)v.bay.alpha=v.roof.alpha;for(let j=0;v['fv'+j];j++)v['fv'+j].alpha=v.roof.alpha;if(v.inner.alpha>.05)this.hallLife(id,v,this.time.now);else for(const q in v)if(q.startsWith('nt'))v[q].setAlpha(0)}}
   if(!this.leaving&&(tx<=0||ty<=0||tx>=W-1||ty>=H-1)){this.leaving=1;this.time.delayedCall(1,()=>bus.emit('leaveTown'))}}
  // people inside halls come alive when you look in (Alvin): soldiers drill with the spear, disciples spar in pairs,
  // the singing girls of the courtesan house stroll between the guests and sing
  hallLife(id,v,time){const b=S.town.bl[id];if(!b)return;const L=INFOLK[b.k];if(!L||!['garrison','wuguan','qinglou'].includes(b.k))return;const W=b.w*T,H=b.h*T;
-  L.forEach(([k,fx,fy],i)=>{const im=v['in'+i];if(!im)return;const bx=b.x*T+Math.min(cutaways?Math.round(fx*W/128):fx,W-10),by=b.y*T+Math.min(cutaways?Math.round(fy*H/128):fy,H-4);let x=bx,y=by,fr;
-   if(b.k=='garrison'){const ph=(time/520+i*.37)%1,lunge=ph<.3;const kk=k.replace('_nw','');fr=lunge?{k:'c_'+kk+'_nw_sidei',flip:false}:face(k,1,0,ph>.55&&ph<.8,time);x=bx+(lunge?4:0)}
-   else if(b.k=='wuguan'&&k!='master'){const dir=i%2?-1:1;const ph=Math.sin(time/380+Math.floor(i/2)*1.3);x=bx+dir*Math.round(ph*5);fr=face(k,dir,0,Math.abs(ph)<.7,time+i*90)}
+  L.forEach(([k,fx,fy],i)=>{const im=v['in'+i];if(!im)return;const bx=b.x*T+Math.min(Math.round(fx*W/128),W-10),by=b.y*T+Math.min(Math.round(fy*H/128),H-4);let x=bx,y=by,fr;
+   if(b.k=='garrison'){const ph=(time/1100+i*.27)%1,lunge=ph>.2&&ph<.66,kk=k.replace('_nw','');fr=lunge?{k:'c_'+kk+'_a'+Math.min(3,Math.floor((ph-.2)/.115)),flip:i%2==1}:face(kk,i%2?-1:1,0,ph>.72&&ph<.9,time);x=bx+(lunge?(i%2?-1:1)*Math.round(7*Math.sin((ph-.2)/.46*Math.PI)):0)}
+   else if(b.k=='wuguan'&&k!='master'){const dir=i%2?-1:1,ph=(time/1500+Math.floor(i/2)*.31)%1,strike=(Math.floor(time/1500)+i)%2==0;x=bx+dir*Math.round((ph>.2&&ph<.7?8*Math.sin((ph-.2)/.5*Math.PI):0));
+    fr=ph>.2&&ph<.7?{k:'c_'+k+'_'+(strike?'a'+Math.min(3,Math.floor((ph-.2)/.125)):'k'),flip:dir<0}:face(k,dir,0,ph<.2||ph>.7,time+i*90)}
    else if(b.k=='qinglou'&&k.startsWith('singer')&&i!=1){const a=time/2600+i*1.9,rx=Math.min(30,W/4),ry=Math.min(16,H/6);x=b.x*T+W/2+Math.cos(a)*rx+(i-1)*6;y=b.y*T+H*.55+Math.sin(a)*ry;fr=face(k,-Math.sin(a),Math.cos(a),true,time+i*70)}
    else{fr=face(k,1,1,false,time);if(b.k=='qinglou'&&k.startsWith('singer')){const n=v['nt'+i]||(v['nt'+i]=this.add.text(0,0,'♪',{fontFamily:'serif',fontSize:'10px',color:'#f4d27a',stroke:'#5a2a1a',strokeThickness:2}).setOrigin(.5,1).setResolution(3));const t=(time/1400+i*.3)%1;n.setPosition(bx+6+t*8,by-46-t*14).setAlpha(v.inner.alpha*(1-t)).setDepth(by+50)}}
    if(b.k=='qinglou'&&k.startsWith('singer')&&i!=1){const n=v['nt'+i]||(v['nt'+i]=this.add.text(0,0,'♫',{fontFamily:'serif',fontSize:'9px',color:'#ffd8e0',stroke:'#5a2a1a',strokeThickness:2}).setOrigin(.5,1).setResolution(3));const t=(time/1700+i*.45)%1;n.setPosition(x+4+t*6,y-48-t*12).setAlpha(v.inner.alpha*(1-t)*.9).setDepth(y+50)}
@@ -299,7 +310,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   if(c.rare){const hx=Math.floor(this.hp.x/T),hy=Math.floor((this.hp.y-4)/T);if(Math.max(Math.abs(hx-t.x),Math.abs(hy-t.y))>1){ui.toast(`${GN[c.rare.g]} glints up there. Cut a mountain path to reach it.`);return}
    if(this.digging)return;this.digDo(t,c,hx,hy);return}
   if(c.bi>=0){const b=bld(c.bi);
-   if(cutaways&&this.inside===b&&!b.site){
+   if(this.inside===b&&!b.site){
     const path=this.pathTo(t.x,t.y);
     if(path)this.hpath=path;
     ui.show({type:'inside',id:b.id});return
@@ -372,7 +383,8 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   
   this.heroUpdate(dt);
   this.pileT=(this.pileT||0)-dt;const doP=this.pileT<=0;if(doP)this.pileT=.4;
-  for(const b of blds()){const v=this.vis[b.id];if(!v)continue;if(v.img&&b.k!='yard'){const t=this.texFor(b);if(v.img.texture.key!=t)v.img.setTexture(t)}if(cutaways&&b.k==='warehouse'&&!b.site)warehouseTick(this,b,v,dt);else if(doP)this.piles(b,v)
+  for(const b of blds()){const v=this.vis[b.id];if(!v)continue;if(v.img&&b.k!='yard'){const t=this.texFor(b);if(v.img.texture.key!=t)v.img.setTexture(t);if(['paddy','wheat','soy','greens','lotus','pepper','tea','mulberry'].includes(b.k)){const sway=cropStage(b,S.m)>=2&&b.work<=0;v.img.setScale(1,sway?1+Math.sin(time/580+b.id)*.012:1)}}
+   this.workfront(b,v,time);if(b.k==='warehouse'&&!b.site)warehouseTick(this,b,v,dt);else if(doP)this.piles(b,v)
    // a building rises from the ground as the builders work
    const j=b.site||b.upg;if(j){const key=b.site?this.finalTex(b):b.k=='manor'?'big_'+bk({...b,l:b.upg.to})+'_roof':(b.w>=3?'b_H':'b_h')+b.upg.to+((b.x*7+b.y*3)%2?'m':'');if(!v.rise||v.rise.texture.key!=key){if(v.rise)v.rise.destroy();const big=BIG[b.k];v.rise=this.add.image(big?b.x*T-4:b.x*T+b.w*T/2,(b.y+b.h)*T+(big?2:4),key).setOrigin(big?0:.5,1).setDepth((b.y+b.h)*T+.1)}
     const h=v.rise.height,pr=Math.max(.02,j.prog);v.rise.setCrop(0,h*(1-pr),v.rise.width,h*pr);v.rise.setAlpha(b.upg?1:.95);if(b.upg&&v.img)v.img.setAlpha(1-pr)}
@@ -465,7 +477,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   if(time%500<20&&!S.visiting)CT.collect();this.train.sync(this.unloading||S.unloadNow||CT.cargoOf()>0?CT.shown(true):0);this.train.update(this.hp.x,this.hp.y,time,this.hpath.length>0||!!this.moving)}
  // move cargo into one store (anywhere when any=1); goods promised on the merchant's first venture stay aboard
  unloadInto(dst,any){let moved=0;const keep=S.deal&&!S.deal.done?S.deal.g:null;const hx=Math.floor(this.hp.x/T),hy=Math.floor(this.hp.y/T);
-  const only=any?S.unloadG:null;if(any)S.unloadG=null;const tl=any?{}:(S.tradeLoad||{});if(any){if(only){if(S.tradeLoad)delete S.tradeLoad[only]}else S.tradeLoad={}}for(const g in S.cargo){if(g==keep||only&&g!=only)continue;while(S.cargo[g]>Math.min(tl[g]||0,S.cargo[g])){let ok=false;const room=B[dst.k].perGood?town.roomFor(dst,g):B[dst.k].cap-Object.values(dst.st).reduce((a,n)=>a+n,0);if(room>0){dst.st[g]=(dst.st[g]||0)+1;if(cutaways)warehouseEvent(dst,g,false);ok=true}else if(any)ok=town.addGood(g,1);if(!ok)break;S.cargo[g]--;moved++;
+  const only=any?S.unloadG:null;if(any)S.unloadG=null;const tl=any?{}:(S.tradeLoad||{});if(any){if(only){if(S.tradeLoad)delete S.tradeLoad[only]}else S.tradeLoad={}}for(const g in S.cargo){if(g==keep||only&&g!=only)continue;while(S.cargo[g]>Math.min(tl[g]||0,S.cargo[g])){let ok=false;const room=B[dst.k].perGood?town.roomFor(dst,g):B[dst.k].cap-Object.values(dst.st).reduce((a,n)=>a+n,0);if(room>0){dst.st[g]=(dst.st[g]||0)+1;warehouseEvent(dst,g,false);ok=true}else if(any)ok=town.addGood(g,1);if(!ok)break;S.cargo[g]--;moved++;
     if(moved<=8){const d=town.door(dst)||[dst.x,dst.y+dst.h];const m0=this.train&&this.train.mem[0];const cx=m0?m0.c.x:this.hp.x-20,cy=m0?m0.c.y:this.hp.y;this.carryTo(cx,cy,d[0]*T+16,d[1]*T+20,g,(moved-1)*420)}}if(!S.cargo[g])delete S.cargo[g]}
   return moved}
  folkUpdate(dt,time){const want=Math.min(30,Math.floor(blds().reduce((a,b)=>a+(b.k=='house'?b.p:0),0)/12));const roads=[];if(this.folk.length<want){for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(at(x,y).road)roads.push([x,y])}

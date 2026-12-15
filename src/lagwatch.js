@@ -1,4 +1,4 @@
-// v1.41 (Alvin: "look at the lag comprehensively and ensure it doesnt happen"): a stall recorder. Every frame that
+// v1.43 (Alvin: "look at the lag comprehensively and ensure it doesnt happen"): a stall recorder. Every frame that
 // takes longer than 150 ms while the game is on screen is kept (last 25) in localStorage 'cc-lag' with what was going
 // on: the view, the town, the game events fired just before, and the frame rate. The version label counts them, and
 // its tooltip lists the latest, so a lag report can be answered with the exact cause instead of a guess.

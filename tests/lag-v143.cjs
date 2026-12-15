@@ -1,4 +1,4 @@
-// v1.41 (Alvin: "look at the lag comprehensively and ensure it doesnt happen"): entering a town no longer paints the
+// v1.43 (Alvin: "look at the lag comprehensively and ensure it doesnt happen"): entering a town no longer paints the
 // first view on the main thread, realm town names are cached textures, people's sprite frames are swept monthly,
 // and frames over 150 ms are recorded with their context in localStorage 'cc-lag'.
 const {chromium}=require('playwright');

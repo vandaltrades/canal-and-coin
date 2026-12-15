@@ -40,7 +40,7 @@ import * as DN from './den.js';
 import * as HH from './household.js';
 import * as DT from './dicetable.js';
 import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP,MONTH_S,qty} from './data.js';
-import {BLD,SP,BIG,ITEM,gName} from './art.js';
+import {BLD,SP,BIG,gName,itemImg} from './art.js';
 import {landName} from './land.js';
 import {reserve,horseCargo,horseStrength,DAY_S} from './trade.js';
 import {WALLS,wallTier} from './town.js';
@@ -153,7 +153,9 @@ function tabs(){const g=grpOf(ui.tab);ui.last=ui.last||{};ui.last[g]=ui.tab;docu
  const sub=$('#subt');if(sub){const L=TABG[g];const h=L.length>1?L.map(([k,n])=>`<button data-t="${k}" class="${k==ui.tab?'on':''}">${esc(k=='here'?hereLabel():n)}${k=='story'?'<span class="badge sb" style="display:none"></span>':''}</button>`).join(''):'';if(sub.innerHTML!=h)sub.innerHTML=h;sub.style.display=h?'':'none'}
  const n=S.town?ST.unread():0;for(const bd of document.querySelectorAll('#storyBadge,#subt .sb')){bd.textContent=n>9?'9+':n;bd.style.display=n?'':'none'}}
 let ICON={};
-function makeIcons(){if(!Object.keys(ICON).length){for(const k of TOOLS){let c=BLD[k]||BLD[k+'0']||(k=='house'?BLD.H2:k=='paddy'?BLD.pd_grow0:k=='tea'?BLD.tea0:k=='kiln'?BLD.kiln0:null);if(BIG[k])c=BIG[k].roof;if(k=='yard')c=BLD.yard;
+// v1.40: icons come from the game's own textures, so the build tray shows the same (supplied) art as the town
+const texImg=n=>{const g=window.game;return g&&g.textures.exists(n)?g.textures.get(n).getSourceImage():null};
+function makeIcons(){if(!Object.keys(ICON).length&&window.game&&game.textures.exists('b_H2')){for(const k of TOOLS){const n=BIG[k]?'big_'+k+'_roof':k=='yard'?'b_yard':BLD[k]?'b_'+k:BLD[k+'0']?'b_'+k+'0':k=='house'?'b_H2':k=='paddy'?'b_pd_grow0':k=='tea'?'b_tea0':k=='kiln'?'b_kiln0':null;const c=n&&texImg(n);
   const cv=document.createElement('canvas');cv.width=48;cv.height=48;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
   if(c){const sc=Math.min(48/c.width,48/c.height);const w=Math.round(c.width*sc),h=Math.round(c.height*sc);x.drawImage(c,0,0,c.width,c.height,(48-w)>>1,48-h,w,h)}
   else{x.fillStyle=k=='road'?'#a8845a':k=='canal'?'#4f98c4':'#c2412d';x.fillRect(8,16,32,28);x.fillStyle=k=='road'?'#bf9c70':k=='canal'?'#80c2e2':'#f4e8d0';if(k=='bull'){x.fillRect(14,28,20,4)}else x.fillRect(12,20,24,4)}ICON[k]=cv.toDataURL()}}}
@@ -306,7 +308,7 @@ function townP(tw){const idx=TOWNS.indexOf(tw);let h=`<h2>${esc(tw.n)}</h2>${tw.
 
  if(tw.cap){const can=S.rank>=3&&S.towns.length>=3;h+='<h3>The Dragon Throne</h3><p>'+(can?'The throne is within reach.':'Reach the fourth rank of your path and hold three towns.')+'</p>'+Object.keys(THRONE).map(m=>{const pr=Math.ceil(THRONE[m][0]*(S.path==MODE[m].p?.6:1));return`<div style="margin:4px 0"><button class="btn ${can?'red':''}" data-act="throne" data-m="${m}" ${can&&have(m)>=pr?'':'disabled'}>${THRONE[m][1]}: ${fmt(pr)} ${MODE[m].u}</button></div>`}).join('')}
  return h}
-const GIC={};function gIcon(g){if(GIC[g])return GIC[g];const c=ITEM[g];return GIC[g]=c?c.toDataURL():''}
+const GIC={};function gIcon(g){if(GIC[g])return GIC[g];const live=window.game&&game.textures.exists('i_'+g),c=itemImg(g);const u=c?c.toDataURL():'';if(live)GIC[g]=u;return u}
 function storesP(){const t=totals();let h='<h2>Stores and treasury</h2><table><tr><th>Good</th><th>In store</th><th>Price</th><th>Export</th></tr>'+GOODS.filter(g=>g!='cart').map(g=>`<tr><td><span class="gi"><img src="${gIcon(g)}" alt="">${GN[g]}</span></td><td>${t[g]}</td><td>${S.price[g].toFixed(0)}</td><td>${EXPORTS.includes(g)?`<input type="checkbox" data-exp="${g}" ${S.exp[g]?'checked':''} aria-label="Export ${GN[g]}">`:''}</td></tr>`).join('')+'</table>';
  h+=row('Carrying',cargoSum())+(CT.cargoOf()&&!S.visiting?`<p>${CT.cargoOf()} loads still on your carts. <button class="mini" data-act="unloadc">Unload into stores</button></p>`:'')+row('Keep in reserve',`<select id="keep">${[0,5,10,20,40].map(v=>`<option ${v==S.keep?'selected':''}>${v}</option>`).join('')}</select>`)+'<p class="hint">Porters carry ticked goods above the reserve to your wharf or trade office. A boat buys them each month.</p>';
  h+=`<h3>Tax rate: <span id="taxv">${Math.round(S.tax*100)}</span>%</h3><input type="range" id="tax" min="0" max="30" value="${Math.round(S.tax*100)}">`;
