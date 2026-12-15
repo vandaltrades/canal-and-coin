@@ -87,9 +87,9 @@ export const B={
  bull:{n:'Clear',c:2,d:'Remove a building, road, dug canal, or fell a forest by hand.'}
 };
 // New builds only. Never expand a saved footprint over a neighbour.
-if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('q2')!=='0'){
+{
  // v1.39 Warehouse pack: 100 of each good per warehouse is a big economy change, so it is opt-in with ?wh=100 for now
- if(new URLSearchParams(location.search).get('wh')==='100'){B.warehouse.perGood=100; B.warehouse.cap=100*GOODS.length; B.warehouse.d='Stores 100 of each good. Each shelf bundle holds ten.';}
+ if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('wh')==='100'){B.warehouse.perGood=100; B.warehouse.cap=100*GOODS.length; B.warehouse.d='Stores 100 of each good. Each shelf bundle holds ten.';}
  for(const [key,sz] of Object.entries({garrison:[7,5],wuguan:[6,4],warehouse:[5,4],manor:[7,4],shopf:[3,3]})){
    B[key].sz=sz; B[key].enter=1;
  }
