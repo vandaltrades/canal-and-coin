@@ -1,3 +1,4 @@
+import {warehouseEvent} from './q2/shelves.js';
 import {portrait as careerPortrait} from './q2/wardrobe.js';
 import * as TH from './teahouse.js';
 import * as HO from './hosting.js';
@@ -400,7 +401,7 @@ export function initUI(start){
   else if(a=='buy'||a=='sell'){const g=b.dataset.g,pr=priceAt(tw,g);let n=ui.qty||5;if(n=='Max')n=a=='buy'?Math.min(cargoCap()-cargoUsed(),Math.floor(S.coin/Math.max(1,pr)),TS.stock(tw,g)):Math.min(S.cargo[g]||0,TS.room(tw,g));if(a=='sell')n=Math.min(n,S.cargo[g]||0);if(n<=0)msg=a=='buy'?'No room or cash for any more.':'Nothing to sell.';else msg=trade(tw,g,a=='buy',n)}
   else if(a=='pact')msg=PA.sign(tw);
   else if(a=='lead')msg=b.dataset.l=='patron'?LD.patron(tw):LD.army(tw);
-  else if(a=='ldc'){const st=bld(b.dataset.b),g=b.dataset.g;if(st){const room=cargoCap()-cargoUsed();let n=b.dataset.n=='all'?(st.st[g]||0):+b.dataset.n;n=Math.min(n,st.st[g]||0,room);if(n<=0)msg=room<=0?'Your carts are full. Build more at a cartwright.':'Nothing to load.';else{st.st[g]-=n;if(!st.st[g])delete st.st[g];S.cargo[g]=(S.cargo[g]||0)+n;S.tradeLoad=S.tradeLoad||{};S.tradeLoad[g]=(S.tradeLoad[g]||0)+n;msg=`Loaded ${qty(n,g)} onto your carts for trade.`}}}
+  else if(a=='ldc'){const st=bld(b.dataset.b),g=b.dataset.g;if(st){const room=cargoCap()-cargoUsed();let n=b.dataset.n=='all'?(st.st[g]||0):+b.dataset.n;n=Math.min(n,st.st[g]||0,room);if(n<=0)msg=room<=0?'Your carts are full. Build more at a cartwright.':'Nothing to load.';else{st.st[g]-=n;if(B[st.k].perGood)warehouseEvent(st,g,true,n);if(!st.st[g])delete st.st[g];S.cargo[g]=(S.cargo[g]||0)+n;S.tradeLoad=S.tradeLoad||{};S.tradeLoad[g]=(S.tradeLoad[g]||0)+n;msg=`Loaded ${qty(n,g)} onto your carts for trade.`}}}
   else if(a=='shire'){msg=TN.hireStreet(b.dataset.k)||('You hire a '+TN.HIRE[b.dataset.k].n+' off the street.')}
   else if(a=='unhire'){TN.hireStreet(b.dataset.k,-1);msg='You let one go.'}
   else if(a=='siteatk'){const st=OP.get(+b.dataset.s),K=OP.KINDS[st.k];battleModal(K.n,{k:st.occ.k,str:st.occ.str,loot:st.occ.k=='bandit'||st.occ.k=='jin'?st.occ.str:0,after:`The way is clear: you can set up the ${K.n.toLowerCase()} as your outpost.`},()=>{OP.cleared(st.id);ui.refresh()});return}
