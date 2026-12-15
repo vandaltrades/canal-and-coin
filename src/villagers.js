@@ -62,6 +62,14 @@ export function ensureTex(scene,key,look){if(made.has(key)&&scene.textures.exist
 // drop the sprite frames of people from towns you have left, so visiting many cities does not pile up textures
 export function pruneTex(scene,people){const keep=new Set();for(const P of people)for(const id in P||{})keep.add('v'+(P[id].id??id));
  for(const key of [...made]){if(key[0]!='v'||keep.has(key))continue;for(const f of['down','up','side'])for(const s of['0','1','2','3','i']){const k='c_'+key+'_'+f+s;if(scene.textures.exists(k))scene.textures.remove(k)}made.delete(key)}}
+// v1.41 (lag): visitors, travellers and passers-by each got 15 sprite frames that stayed for as long as you stayed in
+// town (about 1,500 new textures a game year). Once a month, frames of people who are not on screen any more and do
+// not live here are dropped; they are rebuilt from the same look if that person shows up again.
+export function sweepTex(scene,people){const keep=new Set();for(const P of people)for(const id in P||{})keep.add('v'+(P[id].id??id));
+ const used=new Set();const walk=L=>{for(const o of L){if(o.texture&&o.texture.key)used.add(o.texture.key);if(o.list)walk(o.list)}};
+ for(const sc of scene.scene.manager.getScenes(false))if(sc.children)walk(sc.children.list);
+ let n=0;for(const key of [...made]){if(keep.has(key))continue;const ks=[];let busy=0;for(const f of['down','up','side'])for(const s of['0','1','2','3','i']){const k='c_'+key+'_'+f+s;if(used.has(k))busy=1;ks.push(k)}
+  if(busy)continue;for(const k of ks)if(scene.textures.exists(k))scene.textures.remove(k);made.delete(key);n++}return n}
 export function portrait(look){const F=chibi(look);return F.downi.toDataURL()}
 
 // the people of your town: one record per visible resident, kept in the save

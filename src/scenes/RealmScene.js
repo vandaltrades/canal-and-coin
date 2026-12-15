@@ -30,6 +30,11 @@ import {nightF} from '../trade.js';
 import * as WX from '../weather.js';
 import * as ARM from '../armies.js';
 
+// v1.41 (lag): town names on the realm map were Phaser Text objects, each a fresh canvas and texture on every
+// realm redraw (entering the realm, a new season, a lair cleared). They are drawn once into cached textures now.
+function nameTex(sc,n,col){const ok=!document.fonts||document.fonts.check('bold 11px Nunito');const k='rn_'+(ok?'':'f')+col+'_'+n;if(sc.textures.exists(k))return k;const R=3,f="bold "+(11*R)+"px Nunito, sans-serif";
+ const m=document.createElement('canvas').getContext('2d');m.font=f;const w=Math.ceil(m.measureText(n).width)+8*R,h=17*R;const c=sc.textures.createCanvas(k,w,h),x=c.getContext();
+ x.font=f;x.textAlign='center';x.textBaseline='top';x.lineJoin='round';x.lineWidth=3*R;x.strokeStyle='#2b1b14';x.strokeText(n,w/2,2*R);x.fillStyle=col;x.fillText(n,w/2,2*R);c.refresh();return k}
 export default class RealmScene extends Phaser.Scene{
  constructor(){super('realm')}
  create(){this.dead=0;this.armSpr=null;this.cvSpr=null;this.tfSpr=null;this.sqTxt=null;this.events.once('shutdown',()=>{this.dead=1});this.ground=realmStart(this.textures);realmStep(300,{x:S.hero.rx??64,y:S.hero.ry??51,r:24},true);realmFlush();this.wf=0;this.season=-1;this.over={};this.bandSpr=new Map();// v1.17: a pulsing ring marks the lair you are headed for, or the soldier's lead lair
@@ -70,7 +75,7 @@ export default class RealmScene extends Phaser.Scene{
   for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const c=rat(x,y),i=y*RW+x;let key=null;if(c.rpl)continue;const hr=((x*374761393+y*668265263)>>>0)%100;if(c.t=='F'&&!c.road)key=hr<40?'pr_pine'+s+(hr%2):'pr_tree'+s+(hr%3);else if((c.t=='M'||c.t=='m')&&!c.road&&!c.lair&&hr<22)key=hr<14?'pr_pine'+s+(hr%2):'pr_rock'+(hr%2);else if(c.t=='H'&&hr<15)key='pr_bush'+s+(hr%3);else if((c.t=='P'||c.t=='f')&&!c.road&&hr<4)key='pr_tree'+s+(hr%3);else if(c.t=='N'&&(x*7+y*5)%23==0)key='sp_camp';
    if(key){const pr=key.startsWith('pr_');const im=this.add.image(x*T+(pr?16+(hr%9)-4:0),(y+1)*T,key).setOrigin(pr?.5:0,1).setDepth((y+1)*T);if(pr&&key.includes('tree')||key.includes('pine'))im.setScale(.8);if(c.t=='m'&&!cleared(c.reg))im.setTint(0x9a8a8a);this.over[i]=im}}
   for(const tw of TOWNS){const im=this.add.image(tw.x*T,(tw.y+2)*T,'sp_'+tw.spr).setOrigin(0,1).setDepth((tw.y+2)*T);this.over['t'+tw.id]=im;const idx=TOWNS.indexOf(tw);if(S.towns.includes(idx)||tw.home)this.over['f'+tw.id]=this.add.image(tw.x*T+50,tw.y*T-6,'sp_flag').setOrigin(0,1).setDepth((tw.y+2)*T+1);
-   this.over['n'+tw.id]=this.add.text(tw.x*T+32,(tw.y+2)*T+2,tw.n,{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:tw.jin?'#f4c0b0':'#fff',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,0).setDepth(9e5).setResolution(3)}
+   this.over['n'+tw.id]=this.add.image(tw.x*T+32,(tw.y+2)*T+2,nameTex(this,tw.n,tw.jin?'#f4c0b0':'#fff')).setOrigin(.5,0).setDepth(9e5).setScale(1/3)}
   GA.draw(this,T,this.over);
   for(const r of TR.ruinTiles()){this.over['r'+r.id]=this.add.image(r.x*T+16,(r.y+1)*T,'sp_ruin').setOrigin(.5,1).setDepth((r.y+1)*T).setAlpha(TR.explored(r.id)?.55:1)}
   {const fp=FT.place();if(fp&&!FT.fort().gone){this.over.fort=this.add.image(fp[0]*T+16,(fp[1]+1)*T,'sp_fort').setOrigin(.5,1).setDepth((fp[1]+1)*T);const off=bus.on('fortGone',()=>{this.over.fort&&this.over.fort.destroy()});this.events.once('shutdown',off)}}
