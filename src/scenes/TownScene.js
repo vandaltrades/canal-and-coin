@@ -1,3 +1,5 @@
+import {warehouseEvent,warehouseTick} from '../q2/shelves.js';
+import {enabled as cutaways,reskin} from '../q2/atlas.js';
 import * as FX from '../fightfx.js';
 import {waterLayer} from '../waterlayer.js';
 import * as AU from '../audio.js';
@@ -29,7 +31,7 @@ import * as town from '../town.js';
 import * as FAM from '../family.js';
 const DEF={};const bkName=b=>b.k=='manor'?'manor'+Math.min(3,b.l||1):b.k;
 // halls built before the size change keep their footprint and get textures drawn at that size
-let SC=null;const bk=b=>{const n=bkName(b),d=B[b.k].sz||[1,1];if(b.w==d[0]&&b.h==d[1])return n;const key=n+'_'+b.w+'x'+b.h;if(SC&&!SC.textures.exists('big_'+key+'_roof')){const g=bigAt(n,b.w,b.h);if(!g)return n;SC.textures.addCanvas('big_'+key+'_in',g.inner);SC.textures.addCanvas('big_'+key+'_roof',g.roof)}return key};
+let SC=null;const bk=b=>{const n=bkName(b),d=BIG[n];if(d&&b.w*T==d.W&&b.h*T==d.H)return n;const key=n+'_'+b.w+'x'+b.h;if(SC&&!SC.textures.exists('big_'+key+'_roof')){const g=bigAt(n,b.w,b.h);if(!g)return n;SC.textures.addCanvas('big_'+key+'_in',reskin(SC,'big_'+key+'_in',g.inner));SC.textures.addCanvas('big_'+key+'_roof',reskin(SC,'big_'+key+'_roof',g.roof))}return key};
 import {SIGNS,PROPS as FRONT} from '../signs.js';
 import {realmStart,realmStep,realmReady} from '../painter.js';
 import * as WARS from '../war.js';
@@ -172,7 +174,7 @@ export default class TownScene extends Phaser.Scene{
  // where goods sit on a building, so a porter's load can be seen leaving or arriving there
  spot(b){const v=this.vis[b.id],bx=b.x*T,by=(b.y+b.h)*T;if(b.k=='warehouse'&&v&&v.bay)return[bx+18,by-8];if(b.k=='yard')return[bx+28,b.y*T+30];if(b.site||b.upg)return[bx+b.w*T/2,by-12];if(B[b.k].out&&!BIG[b.k])return[bx+24,by-12];return[bx+b.w*T/2,by-6]}
  // porters load and unload by hand now; only a small tally floats over the store
- tally(e,take){if(S.visiting||!e.b||!this.vis[e.b.id])return;const sx=e.x*T+16,sy=e.y*T-20;const tx=this.add.text(sx,sy,(take?'-1 ':'+1 ')+(GN[e.g]||e.g),{fontFamily:'monospace',fontSize:'9px',color:take?'#ffd8a0':'#d8ffc0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,1).setDepth(9001).setResolution(2);this.tweens.add({targets:tx,y:sy-14,alpha:0,duration:1000,delay:500,onComplete:()=>tx.destroy()})}
+ tally(e,take){if(cutaways)warehouseEvent(e.b,e.g,take);if(S.visiting||!e.b||!this.vis[e.b.id])return;const sx=e.x*T+16,sy=e.y*T-20;const tx=this.add.text(sx,sy,(take?'-1 ':'+1 ')+(GN[e.g]||e.g),{fontFamily:'monospace',fontSize:'9px',color:take?'#ffd8a0':'#d8ffc0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,1).setDepth(9001).setResolution(2);this.tweens.add({targets:tx,y:sy-14,alpha:0,duration:1000,delay:500,onComplete:()=>tx.destroy()})}
  // a hand from the cart carries one load to the store door on his shoulder
  carryTo(fx,fy,tx,ty,g,delay){cartHand(this,fx,fy,tx,ty,g,delay)}
  fly(e,take){if(S.visiting||!e.b||(!this.vis[e.b.id]&&!e.force))return;const[sx,sy]=e.force?[e.b.x*T+16,e.b.y*T+14]:this.spot(e.b),px=e.x*T+16,py=e.y*T+12;const from=take?[sx,sy]:[px,py],to=take?[px,py]:[sx,sy];
@@ -198,6 +200,10 @@ export default class TownScene extends Phaser.Scene{
   const heap=(g,n,x,y)=>{const k=pileKey(g,n);v.pile.add(this.add.image(x,y,this.textures.exists(k)?k:'i_'+g).setOrigin(.5,1))};
   if(b.k=='yard'){let slot=0;for(const g of GOODS){const n=st[g]||0;if(!n)continue;const sx=b.x*T+10+(slot%4)*15,sy=b.y*T+40+Math.floor(slot/4)*22;heap(g,n,sx,sy);slot++;if(slot>=8)break}return}
   if(v.bay){v.bay.removeAll(true);const top=GOODS.filter(g=>(st[g]||0)>0).sort((a,c)=>st[c]-st[a]).slice(0,3);top.forEach((g,ci)=>{for(let i=0;i<Math.min(st[g],6);i++)v.bay.add(this.add.image(b.x*T+6+ci*15+(i%2)*5,(b.y+b.h)*T-14-Math.floor(i/2)*7,'i_'+g).setOrigin(0))})}
+  if(cutaways&&BIG[b.k]&&st&&!b.site){
+   const goods=GOODS.filter(g=>st[g]>0).sort((a,c)=>st[c]-st[a]);
+   goods.slice(0,6).forEach((g,i)=>heap(g,st[g],b.x*T+(i%2?b.w*T-15:15),b.y*T+30+Math.floor(i/2)*31));return
+  }
   if(BIG[b.k]&&st){let slot=0;for(const g of GOODS){const n=st[g]||0;if(!n)continue;const per=Math.max(4,Math.floor((b.w*T-12)/22)),shelf=Math.floor(slot/per),sx=b.x*T+16+(slot%per)*22,sy=b.y*T+30+shelf*24;heap(g,n,sx,sy);slot++}return}
   const bx=b.x*T,by=(b.y+b.h)*T;
   if(B[b.k].out&&b.out>0)for(let i=0;i<Math.min(4,b.out);i++)icon(B[b.k].out,bx+20+(i%2)*6,by-14-Math.floor(i/2)*6);
@@ -238,12 +244,12 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   const nf=Math.min(4,Math.ceil((S.party.yamen+S.party.biaoju+S.party.merc+S.party.army)/10));this.follow.forEach((f,i)=>{const p=this.trail[this.trail.length-3-i*3];f.setVisible(i<nf&&!!p);if(p){f.setPosition(Math.round(p[0]),Math.round(p[1])).setDepth(p[1]);{const q=this.trail[this.trail.length-2-i*3]||p;const fr=face('soldier',q[0]-p[0],q[1]-p[1],moving,this.time.now+i*70);f.setTexture(fr.k).setFlipX(fr.flip)}}});
   // inside a hall?
   const c=at(tx,ty);const inside=c&&c.bi>=0&&BIG[bld(c.bi).k]?bld(c.bi):null;if((inside&&inside.id)!=(this.inside&&this.inside.id)){this.inside=inside;bus.emit('inside',inside)}
-  for(const id in this.vis){const v=this.vis[id];if(v.roof){const want=this.inside&&this.inside.id==id?.12:1;v.roof.alpha+=(want-v.roof.alpha)*Math.min(1,dt*8);v.inner.alpha=Math.min(1,(1-v.roof.alpha)/.8);for(let i=0;v['in'+i];i++)v['in'+i].alpha=v.inner.alpha;v.pile.alpha=v.inner.alpha;if(v.inner.alpha>.05)this.hallLife(id,v,this.time.now);else for(const q in v)if(q.startsWith('nt'))v[q].setAlpha(0)}}
+  for(const id in this.vis){const v=this.vis[id];if(v.roof){const want=this.inside&&this.inside.id==id?(cutaways?0:.12):1;v.roof.alpha+=(want-v.roof.alpha)*Math.min(1,dt*8);v.inner.alpha=Math.min(1,(1-v.roof.alpha)/.8);for(let i=0;v['in'+i];i++)v['in'+i].alpha=v.inner.alpha;v.pile.alpha=v.inner.alpha;if(cutaways){if(v.bay)v.bay.alpha=v.roof.alpha;for(let j=0;v['fv'+j];j++)v['fv'+j].alpha=v.roof.alpha;}if(v.inner.alpha>.05)this.hallLife(id,v,this.time.now);else for(const q in v)if(q.startsWith('nt'))v[q].setAlpha(0)}}
   if(!this.leaving&&(tx<=0||ty<=0||tx>=W-1||ty>=H-1)){this.leaving=1;this.time.delayedCall(1,()=>bus.emit('leaveTown'))}}
  // people inside halls come alive when you look in (Alvin): soldiers drill with the spear, disciples spar in pairs,
  // the singing girls of the courtesan house stroll between the guests and sing
  hallLife(id,v,time){const b=S.town.bl[id];if(!b)return;const L=INFOLK[b.k];if(!L||!['garrison','wuguan','qinglou'].includes(b.k))return;const W=b.w*T,H=b.h*T;
-  L.forEach(([k,fx,fy],i)=>{const im=v['in'+i];if(!im)return;const bx=b.x*T+Math.min(fx,W-10),by=b.y*T+Math.min(fy,H-4);let x=bx,y=by,fr;
+  L.forEach(([k,fx,fy],i)=>{const im=v['in'+i];if(!im)return;const bx=b.x*T+Math.min(cutaways?Math.round(fx*W/128):fx,W-10),by=b.y*T+Math.min(cutaways?Math.round(fy*H/128):fy,H-4);let x=bx,y=by,fr;
    if(b.k=='garrison'){const ph=(time/520+i*.37)%1,lunge=ph<.3;const kk=k.replace('_nw','');fr=lunge?{k:'c_'+kk+'_nw_sidei',flip:false}:face(k,1,0,ph>.55&&ph<.8,time);x=bx+(lunge?4:0)}
    else if(b.k=='wuguan'&&k!='master'){const dir=i%2?-1:1;const ph=Math.sin(time/380+Math.floor(i/2)*1.3);x=bx+dir*Math.round(ph*5);fr=face(k,dir,0,Math.abs(ph)<.7,time+i*90)}
    else if(b.k=='qinglou'&&k.startsWith('singer')&&i!=1){const a=time/2600+i*1.9,rx=Math.min(30,W/4),ry=Math.min(16,H/6);x=b.x*T+W/2+Math.cos(a)*rx+(i-1)*6;y=b.y*T+H*.55+Math.sin(a)*ry;fr=face(k,-Math.sin(a),Math.cos(a),true,time+i*70)}
@@ -272,7 +278,13 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   if(c.wild){const z=ZONES.find(z=>z.id==c.wild);if(z)ui.show({type:'zone',z})}
   if(c.rare){const hx=Math.floor(this.hp.x/T),hy=Math.floor((this.hp.y-4)/T);if(Math.max(Math.abs(hx-t.x),Math.abs(hy-t.y))>1){ui.toast(`${GN[c.rare.g]} glints up there. Cut a mountain path to reach it.`);return}
    if(this.digging)return;this.digDo(t,c,hx,hy);return}
-  if(c.bi>=0){const b=bld(c.bi);ui.show({type:'building',id:b.id});if(BIG[b.k]&&!b.site){const dx=b.x+Math.floor(b.w/2),dy=b.y+b.h;const path=this.pathTo(dx,dy);if(path){this.hpath=path.concat([[dx,dy-1],[dx,dy-2]].filter(([x,y])=>at(x,y)&&at(x,y).bi==b.id))}}return}
+  if(c.bi>=0){const b=bld(c.bi);
+   if(cutaways&&this.inside===b&&!b.site){
+    const path=this.pathTo(t.x,t.y);
+    if(path)this.hpath=path;
+    ui.show({type:'inside',id:b.id});return
+   }
+   ui.show({type:'building',id:b.id});if(BIG[b.k]&&!b.site){const dx=b.x+Math.floor(b.w/2),dy=b.y+b.h;const path=this.pathTo(dx,dy);if(path){this.hpath=path.concat([[dx,dy-1],[dx,dy-2]].filter(([x,y])=>at(x,y)&&at(x,y).bi==b.id))}}return}
   const path=this.pathTo(t.x,t.y);if(path){this.hpath=path;this.cameras.main.startFollow(this.heroC,true,.15,.15)}else if(c.wild)ui.toast('Cut a mountain path up into the hills to reach the beasts.');if(!c.wild)ui.show({type:'tile',x:t.x,y:t.y})}
  // walk up to a villager and speak with them
  talkTo(f){const open=()=>{f.talking=1;f.lx=this.hp.x-f.x;f.ly=this.hp.y-f.y;this.lastMv=[f.x-this.hp.x,f.y-this.hp.y];ui.talk(f.person,()=>{f.talking=0;f.wait=1})};
@@ -340,7 +352,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   
   this.heroUpdate(dt);
   this.pileT=(this.pileT||0)-dt;const doP=this.pileT<=0;if(doP)this.pileT=.4;
-  for(const b of blds()){const v=this.vis[b.id];if(!v)continue;if(v.img&&b.k!='yard'){const t=this.texFor(b);if(v.img.texture.key!=t)v.img.setTexture(t)}if(doP)this.piles(b,v)
+  for(const b of blds()){const v=this.vis[b.id];if(!v)continue;if(v.img&&b.k!='yard'){const t=this.texFor(b);if(v.img.texture.key!=t)v.img.setTexture(t)}if(cutaways&&b.k==='warehouse'&&!b.site)warehouseTick(this,b,v,dt);else if(doP)this.piles(b,v)
    // a building rises from the ground as the builders work
    const j=b.site||b.upg;if(j){const key=b.site?this.finalTex(b):b.k=='manor'?'big_'+bk({...b,l:b.upg.to})+'_roof':(b.w>=3?'b_H':'b_h')+b.upg.to+((b.x*7+b.y*3)%2?'m':'');if(!v.rise||v.rise.texture.key!=key){if(v.rise)v.rise.destroy();const big=BIG[b.k];v.rise=this.add.image(big?b.x*T-4:b.x*T+b.w*T/2,(b.y+b.h)*T+(big?2:4),key).setOrigin(big?0:.5,1).setDepth((b.y+b.h)*T+.1)}
     const h=v.rise.height,pr=Math.max(.02,j.prog);v.rise.setCrop(0,h*(1-pr),v.rise.width,h*pr);v.rise.setAlpha(b.upg?1:.95);if(b.upg&&v.img)v.img.setAlpha(1-pr)}
