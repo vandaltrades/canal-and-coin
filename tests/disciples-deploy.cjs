@@ -3,7 +3,8 @@ const {chromium}=require('playwright');
 const U='http://localhost:4173/';
 await p.goto(U);await p.waitForTimeout(1200);await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1800);
 await p.evaluate(()=>document.querySelector('[data-path="wu"]').click());await p.waitForTimeout(2500);
-const r=await p.evaluate(()=>{S.coin=9999;let wg=null;for(let y=4;y<50&&!wg;y++)for(let x=4;x<66&&!wg;x++){const c=dbg.at(x,y+4);if(!c||!c.road||dbg.why('wuguan',x,y))continue;const r=dbg.place('wuguan',x,y);if(!r||typeof r=='object'){wg=Object.values(S.town.bl).find(b=>b.k=='wuguan');delete wg.site;wg.prog=0}}
+const r=await p.evaluate(()=>{S.coin=9999;let wg=null;for(let y=4;y<50&&!wg;y++)for(let x=4;x<66&&!wg;x++){if(dbg.why('wuguan',x,y))continue;// v1.36: the school is 6x4 now; why() already insists on a road alongside
+ const r=dbg.place('wuguan',x,y);if(!r||typeof r=='object'){wg=Object.values(S.town.bl).find(b=>b.k=='wuguan');delete wg.site;wg.prog=0}}
  // an old-style school with counted postings, to check migration
  S.wuguan={style:'fist',disc:5,lvl:1,champ:{n:'Old Wolf Gu',sk:2},wins:0,losses:0,spons:1,post:{escort:2,army:1,merc:0},pol:'escort',tr:3};
  MT();const G=window.MAx?null:null;return {wg:!!wg}});

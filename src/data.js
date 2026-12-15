@@ -86,6 +86,12 @@ export const B={
  yamen:{n:'Yamen',sz:[5,4],kind:'store',cap:60,enter:1,d:'Your office and the first storehouse. Walk inside to hear petitions and hire yamen soldiers.'},
  bull:{n:'Clear',c:2,d:'Remove a building, road, dug canal, or fell a forest by hand.'}
 };
+// New builds only. Never expand a saved footprint over a neighbour.
+if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('q2')!=='0'){
+ for(const [key,sz] of Object.entries({garrison:[7,5],wuguan:[6,4],warehouse:[5,4],manor:[7,4],shopf:[3,3]})){
+   B[key].sz=sz; B[key].enter=1;
+ }
+}
 export const TOOLS=['bridge','pagoda','archive','spyhall','bowyer','spearsmith','armourer','stable','silkshop','chinashop','teashop','wineshop','pharmacy','moneychg','inn','mill','bunshop','shopf','road','mpath','canal','house','manor','woodcut','quarry','clay','well','fishery','hunter','mine','ranch','tilekiln','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry','saw','cartwright','boatyard','smithy','papermill','printer','worm','silk','teawk','kiln','saltw','brew','market','yard','warehouse','nightmkt','temple','clanhall','wuguan','garrison','escort','teahouse','jiulou','qinglou','den','wharf','port','exchange','academy','bull'];
 export const RATE=[0,.5,.9,1.4],// Alvin: early income was too punishing (was .15/.3/.5)
 CAP=[0,10,22,40];

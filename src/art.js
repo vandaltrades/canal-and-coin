@@ -349,6 +349,10 @@ BIG.manor1=hall('manor1',5,4,{roof:ROOF.thatch,floor:'#9a7650',fur:(d,W,H,dx)=>{
 BIG.manor2=hall('manor2',5,4,{roof:ROOF.grey,floor:'#a5784a',fur:(d,W,H,dx)=>{bedF(d,6,26,'#3b5590');d.r(5,24,28,2,'#8a2420');altarF(d,50,30);scrollF(d,40,4,'#5a8a6a');scrollF(d,86,4,'#8a6a9a');tableF(d,52,56);deskF(d,W-30,30);plantF(d,W-14,64);plantF(d,8,H-22);rugF(d,40,48,46,30);tableF(d,52,56)}});
 BIG.manor3=hall('manor3',5,4,{roof:ROOF.dark,floor:'#7a4a30',fur:(d,W,H,dx)=>{rugF(d,34,44,56,36);bedF(d,6,26,'#8a2420');d.r(5,24,28,2,'#e0a63a');altarF(d,50,28);scrollF(d,38,4,'#5a8a6a');scrollF(d,90,4,'#8a6a9a');screenF(d,W-38,26);tableF(d,54,54);deskF(d,6,52);qinF(d,8,H-18);pondF(d,W-38,H-26);plantF(d,W-12,52);plantF(d,30,26);for(const x of[34,92])d.r(x,22,3,H-30,'#a8352a')}});
 BIG.manor=BIG.manor1;
+if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('q2')!=='0'){
+ BIG.shopf=hall('shopf',3,3,{roof:ROOF.grey,fur:()=>{}});
+ INFOLK.shopf=[['vendor',19,45]];
+}
 BLD.yard=mk(64,72,d=>{const{r,p}=d;r(1,10,62,61,'#c9b48a');d.X.globalAlpha=1;for(let x=1;x<64;x+=6)p(x,40+(x%5),'#b8a274');for(let x=0;x<64;x+=4){r(x,4,2,8,'#8a5a32');p(x,4,'#a5703f')}r(0,8,64,1,'#6b4430');r(0,10,2,60,'#8a5a32');r(62,10,2,60,'#8a5a32')},1);
 
 // a good's name with its little picture, for lists in the side panel and dialogs
