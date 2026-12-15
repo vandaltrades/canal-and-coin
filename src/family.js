@@ -3,7 +3,7 @@
 // house and purse allowed. Each match ties you to the bride's family: merchants, officials, soldiers, gentry, scholars.
 // Children are born, toddle about the house, train in their youth and come of age at sixteen.
 //
-// v1.28 (Alvin: "i should see kids after getting married, their abilities randomised. my family influence should be
+// v1.30 (Alvin: "i should see kids after getting married, their abilities randomised. my family influence should be
 // beyond the small bonuses given by my wives... all the older mechanics dont kick in properly"):
 //  - every new game starts with a thatched residence standing, so the matchmaker is there from the first season
 //  - a bride is with child soon after the wedding (first birth about 3 months later), then every year or so

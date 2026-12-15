@@ -67,7 +67,7 @@ export function monthly(){const c=court();
  // drift toward the starting influence so nobody wins outright without history's help
  for(const f of active()){const s=st(f.id);s.inf=clamp(s.inf+(f.inf-s.inf)*.03);if(s.reg>0)s.reg-=.5}
  patrons();
- // v1.28: an envoy left unanswered for three months is taken as a refusal, so the court never goes quiet
+ // v1.30: an envoy left unanswered for three months is taken as a refusal, so the court never goes quiet
  const pv=pending();if(pv&&now()-(pv.at||now())>=3){pv.done=true;pv.res='You never answered. They take your silence as a refusal.';reg(pv.f,-4);const e=ST.get(pv.sid);if(e){e.done=true;e.read=true;e.html=envHTML()}news(`${(F(pv.f)||{n:(ENVOY[pv.f]()||{}).from||'The palace'}).n} take${F(pv.f)?'':'s'} your silence as a refusal.`)}
  // the higher your influence, the more often the court comes to you
  if(now()>=c.next&&!pending()){c.next=now()+Math.max(1,3-tier())+Math.floor(Math.random()*2);envoy()}
@@ -153,7 +153,7 @@ export function html(esc,row,bar){const c=court();let o=powerHTML(esc)+'<h3>Fact
    `<div class="row"><span><small>Send gifts to raise their regard</small></span><span><button class="mini" data-act="cgift" data-f="${f.id}" ${S.coin<giftCost(f.id)?'disabled':''}>Gifts (${giftCost(f.id)})</button></span></div></div>`}}
  if(c.log.length)o+='<h4>Court news</h4><p class="hint">'+c.log.slice(0,8).map(esc).join('<br>')+'</p>';return o}
 
-// ---------- v1.28: your own standing at court grows with your influence ----------
+// ---------- v1.30: your own standing at court grows with your influence ----------
 // Alvin: "more interaction with court also, as my influence grows". Influence opens five tiers. Each tier opens
 // petitions you can make yourself (paid in influence, each with its own wait), brings envoys more often, and from
 // the third tier the council, the palace and finally the emperor himself send for you.

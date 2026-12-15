@@ -178,7 +178,7 @@ export default class TownScene extends Phaser.Scene{
   const tx=this.add.text(sx,sy-10,(take?'-1 ':'+1 ')+(GN[e.g]||e.g),{fontFamily:'monospace',fontSize:'9px',color:take?'#ffd8a0':'#d8ffc0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,1).setDepth(9001).setResolution(2);
   this.tweens.add({targets:tx,y:sy-26,alpha:0,duration:1100,delay:150,onComplete:()=>tx.destroy()})}
  // your wives and children live in the residence: they wander its rooms and the children grow with the years.
- // v1.28 (Alvin: "i should see kids after getting married"): with the roof on, the children play in front of the
+ // v1.30 (Alvin: "i should see kids after getting married"): with the roof on, the children play in front of the
  // house and the mothers of babies sit out with them, so the family is seen from the street too.
  famUpdate(dt,time){this.famS=this.famS||{};const m=S.visiting?null:blds().find(b=>b.k=='manor'&&!b.site);const v=m&&this.vis[m.id];const mem=v&&v.inner?FAM.members():[];const seen={};
   const inA=v&&v.inner?v.inner.alpha:0,out=inA<.5;const babyMum={};for(const p of mem)if(p.by!=null&&FAM.stageOf(p)=='baby')babyMum[p.mother]=1;

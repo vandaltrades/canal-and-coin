@@ -1,4 +1,4 @@
-// v1.28 (Alvin: "i should see kids after getting married, their abilities randomised. my family influence should be
+// v1.30 (Alvin: "i should see kids after getting married, their abilities randomised. my family influence should be
 // beyond the small bonuses given by my wives. more interaction with court also, as my influence grows. all the older
 // mechanics dont kick in properly"). Plays each path from a new game through marriage, births, growing up, posts for
 // grown children, in-law requests, and the court tiers, and checks the family is drawn in the street.
