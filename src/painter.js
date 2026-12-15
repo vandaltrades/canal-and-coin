@@ -33,7 +33,7 @@ export function realmStart(textures){ensure(textures);const k=realmKey();if(k==R
 export const realmNearDone=near=>!R.queue.some(q=>Math.hypot(q[0]+2-near.x,q[1]+2-near.y)<=near.r)&&![...R.fly.values()].some(q=>Math.hypot(q[0]+2-near.x,q[1]+2-near.y)<=near.r);
 function mark(x0,y0,x1,y1){const a=Math.max(0,Math.floor((x0*T-M)/TS)),b=Math.min(NX-1,Math.floor((x1*T+M)/TS)),c=Math.max(0,Math.floor((y0*T-M)/TS)),d=Math.min(NY-1,Math.floor((y1*T+M)/TS));
  for(let j=c;j<=d;j++)for(let i=a;i<=b;i++)R.dirty.add(j*NX+i)}
-// v1.25 (Alvin: "still significant lag on the travel realm and inside town"): one 4x4 chunk costs 12-100 ms to paint, and the
+// v1.28 (Alvin: "still significant lag on the travel realm and inside town"): one 4x4 chunk costs 12-100 ms to paint, and the
 // town pre-painted the realm every third frame, so both views stuttered (and again every new season). Chunks now go to a
 // worker thread; this thread only pastes the finished pixels, adds flowers and bridges, and marks the GPU tiles dirty.
 // sync=true (entering the realm map) paints the view right here so the first frame is never blank.

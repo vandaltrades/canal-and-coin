@@ -1,4 +1,4 @@
-// v1.25 (Alvin: lag, then a black screen while playing): the animated water under the map used to be one tile sprite as big as
+// v1.28 (Alvin: lag, then a black screen while playing): the animated water under the map used to be one tile sprite as big as
 // the whole map. Phaser gives every tile sprite its own canvas and GPU texture of that size (3200x2624 on the realm map,
 // 2304x1728 in town, about 50 MB more memory on each scene change). This one only covers what the camera sees,
 // and its pattern offset follows the view so the water still sits still in the world and drifts the same way.

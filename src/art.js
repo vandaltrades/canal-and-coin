@@ -1,7 +1,7 @@
 // art.js: every sprite is drawn here, pixel by pixel, at 32px per tile.
 const T=32,OUT='#2b1b14';
 function rnd(s){s=(s|0)||1;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
-// v1.25 perf: outlined sprites read their pixels back once, so keep them on the CPU (no GPU readback stall)
+// v1.28 perf: outlined sprites read their pixels back once, so keep them on the CPU (no GPU readback stall)
 function mk(w,h,fn,ol){const c=document.createElement('canvas');c.width=w;c.height=h;const X=c.getContext('2d',ol?{willReadFrequently:true}:undefined);
  const r=(a,b,cw,ch,col)=>{X.fillStyle=col;X.fillRect(a,b,cw,ch)};
  const p=(a,b,col)=>{X.fillStyle=col;X.fillRect(a,b,1,1)};

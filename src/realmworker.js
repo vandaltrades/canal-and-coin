@@ -1,4 +1,4 @@
-// v1.25 (Alvin: "still significant lag on the travel realm and inside town"): paints realm map chunks off the main thread.
+// v1.28 (Alvin: "still significant lag on the travel realm and inside town"): paints realm map chunks off the main thread.
 // Each 4x4-tile chunk took 12-100 ms on the main thread, and the town pre-painted the realm every third frame, so both
 // the realm and the town stuttered. The painter sends a snapshot of per-tile classes, height values and wild flags;
 // this worker runs the same paint() and hands back raw pixels.

@@ -1,4 +1,4 @@
-// v1.25 (Alvin: "still significant lag on the travel realm and inside town", then "got a black screen while playing"):
+// v1.28 (Alvin: "still significant lag on the travel realm and inside town", then "got a black screen while playing"):
 // realm map chunks are painted by a worker, so neither the town (which pre-paints the realm) nor the realm map has
 // long frames; the water layer only covers the view; a lost WebGL context saves and reloads instead of staying black.
 const {chromium}=require('playwright');
