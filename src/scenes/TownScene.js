@@ -16,7 +16,7 @@ import {W,H,at,isW,bld,blds,done,porters,gatherers,place,why,ZONES,door,builders
 import {ensureTex,lookOf,pruneTex} from '../villagers.js';
 import {Wild} from '../wildlife.js';
 import * as GU from '../guests.js';
-import {ui} from '../ui.js';
+import {ui,armyModal} from '../ui.js';
 import {paint,sprinkle,K,vn,setTownStyle} from '../ground.js';
 import {bridgeSlice,pileKey,cartKey} from '../canalart.js';
 import {face,heroKey} from '../chars.js';
@@ -37,13 +37,15 @@ import * as WX from '../weather.js';
 import * as QRL from '../quarrels.js';
 import {ensureTex as ensT,lookOf as lookO} from '../villagers.js';
 import {styleOf} from '../foreign.js';
+import {Squad} from '../bannerview.js';
+import * as ARMS from '../armies.js';
 
 // painted town canvas survives trips to the realm; edits made while away are queued
 const TC={ref:null,key:-1,regions:[]};bus.on('ground',e=>{if(e&&e.x!=null)TC.regions.push(e)});
 const DRAG={road:1,bridge:1,canal:1,house:1,paddy:1,wheat:1,soy:1,greens:1,lotus:1,pepper:1,tea:1,mulberry:1,bull:1};
 export default class TownScene extends Phaser.Scene{
  constructor(){super('town')}
- create(){this.dead=0;this.nightR=null;this.glows=[];this.glowSig=null;this.wl=null;this.pv=null;this.heroFX=null;this.sq=null;this.vlab=null;this.gst=null;this.tsp=null;try{pruneTex(this,[S.people,S.home&&S.home.people])}catch(e){console.warn(e)}this.qimg={};this.bSpr=null;this.train=null;this.unloading=0;this.supS=null;{const off=bus.on('supUnload',e=>{if(this.dead||!e.dst)return;const d=door(e.dst)||[e.dst.x,e.dst.y+e.dst.h];for(let k=0;k<Math.min(5,Math.ceil(e.n/4));k++)this.carryTo(e.x*T+10,e.y*T+26,d[0]*T+16,d[1]*T+20,e.g,k*420)});this.events.once('shutdown',off)}this.events.once('shutdown',()=>{this.dead=1;if(this.paintQ){TC.key=null;this.paintQ=null}});this.leaving=0;this.ground=this.textures.exists('tground')?this.textures.get('tground'):this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};this.famS={};
+ create(){this.dead=0;this.camps=null;{const off=bus.on('findArmy',id=>this.findArmy(id));this.events.once('shutdown',()=>{off&&off();if(this.camps){for(const q of this.camps.values())q.destroy();this.camps=null}})}this.nightR=null;this.glows=[];this.glowSig=null;this.wl=null;this.pv=null;this.heroFX=null;this.sq=null;this.vlab=null;this.gst=null;this.tsp=null;try{pruneTex(this,[S.people,S.home&&S.home.people])}catch(e){console.warn(e)}this.qimg={};this.bSpr=null;this.train=null;this.unloading=0;this.supS=null;{const off=bus.on('supUnload',e=>{if(this.dead||!e.dst)return;const d=door(e.dst)||[e.dst.x,e.dst.y+e.dst.h];for(let k=0;k<Math.min(5,Math.ceil(e.n/4));k++)this.carryTo(e.x*T+10,e.y*T+26,d[0]*T+16,d[1]*T+20,e.g,k*420)});this.events.once('shutdown',off)}this.events.once('shutdown',()=>{this.dead=1;if(this.paintQ){TC.key=null;this.paintQ=null}});this.leaving=0;this.ground=this.textures.exists('tground')?this.textures.get('tground'):this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};this.famS={};
   this.cameras.main.setBounds(-64,-64,W*T+128,H*T+128);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
   this.waterL=this.add.tileSprite(0,0,W*T,H*T,'water').setOrigin(0).setDepth(-2);this.add.image(0,0,'tground').setOrigin(0).setDepth(0);this.props={};this.lastMv=[0,1];
   this.hl=this.add.rectangle(0,0,T,T,0xfff0b4,.35).setOrigin(0).setDepth(9e5).setVisible(false);
@@ -210,7 +212,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
  tile(p){const w=this.cameras.main.getWorldPoint(p.x,p.y);return{x:Math.floor(w.x/T),y:Math.floor(w.y/T)}}
  down(p){if(ui.modalOpen)return;this.dragStart={x:p.x,y:p.y,sx:this.cameras.main.scrollX,sy:this.cameras.main.scrollY,moved:0};const t=this.tile(p);
   if(ui.tool&&p.button==0){this.painting=t.x+','+t.y;const e=place(ui.tool,t.x,t.y);if(e)ui.toast(e);ui.refresh()}}
- move(p){const t=this.tile(p);this.hover=t;if(ui.tool){const e=why(ui.tool,t.x,t.y);this.hl.setPosition(t.x*T,t.y*T).setFillStyle(e?0xc2412d:0x5fd06a,.38).setVisible(true);const sz=B[ui.tool].sz||[1,1];this.hl.setSize(sz[0]*T,sz[1]*T);this.hlG.setPosition(t.x*T,t.y*T).setSize(sz[0]*T+1,sz[1]*T+1).setTint(e?0xffb0a0:0xc8ffc0).setVisible(true);ui.tip(e||B[ui.tool].n,p);const r=B[ui.tool].r;this.ring.setVisible(!!r);if(r)this.ring.setPosition(t.x*T+16,t.y*T+16).setRadius(r*T)}else{this.hlG.setVisible(false);this.hl.setVisible(false);this.ring.setVisible(false)}
+ move(p){const t=this.tile(p);this.hover=t;if(!ui.tool&&this.camps){const w=this.cameras.main.getWorldPoint(p.x,p.y),a=this.campAt(w.x,w.y);for(const[id,q]of this.camps)q.hover=a&&a.id==id;this.game.canvas.style.cursor=a?'pointer':'';if(a)ui.tip(a.n+': click for orders',p);else if(this._campTip)ui.tip('');this._campTip=!!a;}if(ui.tool){const e=why(ui.tool,t.x,t.y);this.hl.setPosition(t.x*T,t.y*T).setFillStyle(e?0xc2412d:0x5fd06a,.38).setVisible(true);const sz=B[ui.tool].sz||[1,1];this.hl.setSize(sz[0]*T,sz[1]*T);this.hlG.setPosition(t.x*T,t.y*T).setSize(sz[0]*T+1,sz[1]*T+1).setTint(e?0xffb0a0:0xc8ffc0).setVisible(true);ui.tip(e||B[ui.tool].n,p);const r=B[ui.tool].r;this.ring.setVisible(!!r);if(r)this.ring.setPosition(t.x*T+16,t.y*T+16).setRadius(r*T)}else{this.hlG.setVisible(false);this.hl.setVisible(false);this.ring.setVisible(false)}
   // travellers from other towns say where they are from when you point at them (Alvin)
   if(!ui.tool&&this.life){const w=this.cameras.main.getWorldPoint(p.x,p.y),who=this.life.at(w.x,w.y);if(!this.vlab)this.vlab=this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'11px',color:'#fff',backgroundColor:'rgba(43,27,20,.88)',padding:{x:4,y:2}}).setOrigin(.5,1).setDepth(9e5+2).setResolution(3);
    const q=this.sq;if(q&&q.img.visible&&Math.abs(w.x-q.x)<14&&w.y<q.y+4&&w.y>q.y-54){this.vlab.setText(this.squadParts().map(([k,v])=>k+' '+v).join(' · ')).setPosition(Math.round(q.x),Math.round(q.y-64)).setVisible(true)}else
@@ -223,7 +225,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
     this.painting=key;for(const[x,y]of line)place(ui.tool,x,y);ui.refresh()}return}
   if(Math.abs(dx)+Math.abs(dy)>6){this.dragStart.moved=1;this.cameras.main.stopFollow();this.cameras.main.setScroll(this.dragStart.sx-dx/this.cameras.main.zoom,this.dragStart.sy-dy/this.cameras.main.zoom)}}
  up(p){const ds=this.dragStart;this.dragStart=null;this.painting=null;if(!ds||ds.moved||ui.modalOpen)return;if(ui.tool){if(p.button==2)ui.setTool(null);return}
-  const w=this.cameras.main.getWorldPoint(p.x,p.y),who=this.life&&this.life.at(w.x,w.y);if(who){this.talkTo(who);return}
+  const w=this.cameras.main.getWorldPoint(p.x,p.y);{const a=this.campAt(w.x,w.y);if(a){armyModal(a.id);return}}const who=this.life&&this.life.at(w.x,w.y);if(who){this.talkTo(who);return}
   const t=this.tile(p),c=at(t.x,t.y);if(!c)return;
   if(c.wild){const z=ZONES.find(z=>z.id==c.wild);if(z)ui.show({type:'zone',z})}
   if(c.rare){const hx=Math.floor(this.hp.x/T),hy=Math.floor((this.hp.y-4)/T);if(Math.max(Math.abs(hx-t.x),Math.abs(hy-t.y))>1){ui.toast(`${GN[c.rare.g]} glints up there. Cut a mountain path to reach it.`);return}
@@ -289,7 +291,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
  update(time,delta){if(this.dead)return;if(!ui.tool&&this.hl&&this.hl.visible){this.hl.setVisible(false);this.hlG.setVisible(false);this.ring.setVisible(false);ui.tip('')}
   // a true pause: the clock, townsfolk, animations and the hero all stop until play resumes
   const paused=!ui.speed&&!ui.modalOpen;if(paused!=!!this.paused){this.paused=paused;this.tweens.timeScale=paused?0:1;this.time.timeScale=paused?0:1;if(paused){this.pauseTx=this.add.text(0,0,'Paused  (press space or a speed button)',{fontFamily:'monospace',fontSize:'14px',color:'#fff',backgroundColor:'#2a1a10cc',padding:{x:8,y:4}}).setOrigin(.5,0).setScrollFactor(0).setDepth(1e6)}else if(this.pauseTx){this.pauseTx.destroy();this.pauseTx=null}}
-  if(this.pauseTx)this.pauseTx.setPosition(this.scale.width/2,10);if(paused)return;
+  if(this.pauseTx)this.pauseTx.setPosition(this.scale.width/2,10);if(paused){this.campUpdate(time);return}
   const dt=Math.min(.1,delta/1000);this.discUpdate(time);this.wxUpdate(time,dt);this.festUpdate(time);this.quarrelUpdate(time);this.guestUpdate(time);this.traderUpdate(time);if(this.raid){this.raid.update(dt,time,this.hp);if(this.raid.done)this.raid=null}if(this.wild)this.wild.update(dt,time);this.nightUpdate(dt,time);if(this.caravan){this.caravan.update(dt,time);if(this.caravan.done)this.caravan=null}this.wallT=(this.wallT||0)-dt;if(this.wallT<=0){this.wallT=1.5;this.syncWalls()}this.questDraw(time);if(this.dirty){this.dirty=0;TC.key=-1;this.redrawAll()}
   if(time>4000&&delta<20&&(this._rp=(this._rp|0)+1)%3==0&&!realmReady()){realmStart(this.textures);realmStep(3,{x:S.hero.rx??64,y:S.hero.ry??51,r:26})}
   this.paintStep(time);if(this.dirtyR){for(const e of this.dirtyR)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3);this.dirtyR=null;this.syncTrees()}if(this.treesDirty){this.treesDirty=0;this.syncTrees()}
@@ -326,8 +328,17 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
    const x=a.x*T+16+side*14,y=a.y*T+26+(work?4:0);s.c.setPosition(Math.round(x),Math.round(y)).setDepth(y+2);s.it.setVisible(!!a.carry);s.c.setVisible(a.st!='idle');
    if(!work){const fr=face(s.gk||'woodcutter',a.dir||1,0,true,time);s.w.setTexture(fr.k).setFlipX(fr.flip);s.w.y=0;s.tl.clear()}
    else{const dir=-side;s.w.setTexture('c_'+(s.gk||'woodcutter')+'_sidei').setFlipX(dir<0);this.choreAnim(s,dir,time,a)}}
-  this.famUpdate(dt,time);this.life.update(dt,time);this.cartUpdate(time);this.supUpdate(time);this.squadUpdate(time)}
+  this.famUpdate(dt,time);this.life.update(dt,time);this.cartUpdate(time);this.supUpdate(time);this.squadUpdate(time);this.campUpdate(time)}
  // Alvin: the men who follow you show as one squad with its head count; in a fight they split into bodies
+ // v1.21 (Alvin): banner armies camped at home drill in front of the garrison, each under its own flag; click for orders
+ campSpot(i){const L=blds().filter(b=>done(b));const b=L.find(b=>b.k=='garrison')||L.find(b=>b.k=='yamen')||L.find(b=>b.k=='hall');
+  const cx=b?(b.x+b.w/2)*T:this.hp.x,cy=b?(b.y+b.h)*T+50:this.hp.y+40;return[cx+(i%2?1:-1)*Math.ceil(i/2)*64,cy+Math.floor(i/3)*22]}
+ campUpdate(time){const L=S.visiting||this.raid?[]:(S.armies||[]).filter(a=>ARMS.atHome(a));this.camps=this.camps||new Map();const live=new Set();
+  L.forEach((a,i)=>{live.add(a.id);let q=this.camps.get(a.id);if(!q){q=new Squad(this,a);this.camps.set(a.id,q)}const[x,y]=this.campSpot(i);q.place(a,x,y,0,1,false,time)});
+  for(const[id,q]of this.camps)if(!live.has(id)){q.destroy();this.camps.delete(id)}}
+ campAt(wx,wy){if(!this.camps)return null;for(const[id,q]of this.camps)if(q.hit(wx,wy))return(S.armies||[]).find(a=>a.id==id)||null;return null}
+ findArmy(id,quiet){if(quiet)return;const q=this.camps&&this.camps.get(id);if(q){const cm=this.cameras.main;cm.stopFollow();cm.pan(q.box.x+q.box.w/2,q.box.y+q.box.h/2,500,'Sine.easeInOut');const a=(S.armies||[]).find(a=>a.id==id);if(a)ui.toast(`The ${a.n} is in camp by the garrison: click the flag for orders.`);return}
+  ui.findArmy=id;bus.emit('leaveTown')}
  squadParts(){const P=S.party,t=S.troops||{};return[['Yamen soldiers',P.yamen],['Army',P.army],['Trained troops',(t.archer||0)+(t.spear||0)+(t.xbow||0)+(t.cav||0)],['Retainers',P.priv],['Mercenaries',P.merc],['Escorts',P.biaoju]].filter(x=>x[1]>0)}
  squadUpdate(time){const n=this.squadParts().reduce((a,x)=>a+x[1],0);const hide=!n||S.visiting||this.raid||(this.wild&&this.wild.squadOut);
   if(!this.sq){this.sq={img:this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1),flag:this.add.image(0,0,'fx_banner').setOrigin(0,1),txt:this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'10px',fontStyle:'bold',color:'#fff4d8',backgroundColor:'rgba(122,40,24,.9)',padding:{x:3,y:1}}).setOrigin(.5,1).setResolution(3),x:this.hp.x,y:this.hp.y}}
