@@ -20,6 +20,9 @@ import {ui} from '../ui.js';
 import {paint,sprinkle,K,vn,setTownStyle} from '../ground.js';
 import {bridgeSlice,pileKey,cartKey} from '../canalart.js';
 import {face,heroKey} from '../chars.js';
+import {PorterView,cartHand} from '../porterview.js';
+import {facadeProps} from '../facade.js';
+import {waterLights} from '../qingshui.js';
 import Life from '../life.js';
 import * as town from '../town.js';
 import * as FAM from '../family.js';
@@ -40,7 +43,7 @@ const TC={ref:null,key:-1,regions:[]};bus.on('ground',e=>{if(e&&e.x!=null)TC.reg
 const DRAG={road:1,bridge:1,canal:1,house:1,paddy:1,wheat:1,soy:1,greens:1,lotus:1,pepper:1,tea:1,mulberry:1,bull:1};
 export default class TownScene extends Phaser.Scene{
  constructor(){super('town')}
- create(){this.dead=0;this.heroFX=null;this.sq=null;this.vlab=null;this.gst=null;this.tsp=null;try{pruneTex(this,[S.people,S.home&&S.home.people])}catch(e){console.warn(e)}this.qimg={};this.bSpr=null;this.train=null;this.unloading=0;this.supS=null;{const off=bus.on('supUnload',e=>{if(this.dead||!e.dst)return;const d=door(e.dst)||[e.dst.x,e.dst.y+e.dst.h];for(let k=0;k<Math.min(5,Math.ceil(e.n/4));k++)this.carryTo(e.x*T+10,e.y*T+26,d[0]*T+16,d[1]*T+20,e.g,k*420)});this.events.once('shutdown',off)}this.events.once('shutdown',()=>{this.dead=1;if(this.paintQ){TC.key=null;this.paintQ=null}});this.leaving=0;this.ground=this.textures.exists('tground')?this.textures.get('tground'):this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};this.famS={};
+ create(){this.dead=0;this.nightR=null;this.glows=[];this.glowSig=null;this.wl=null;this.pv=null;this.heroFX=null;this.sq=null;this.vlab=null;this.gst=null;this.tsp=null;try{pruneTex(this,[S.people,S.home&&S.home.people])}catch(e){console.warn(e)}this.qimg={};this.bSpr=null;this.train=null;this.unloading=0;this.supS=null;{const off=bus.on('supUnload',e=>{if(this.dead||!e.dst)return;const d=door(e.dst)||[e.dst.x,e.dst.y+e.dst.h];for(let k=0;k<Math.min(5,Math.ceil(e.n/4));k++)this.carryTo(e.x*T+10,e.y*T+26,d[0]*T+16,d[1]*T+20,e.g,k*420)});this.events.once('shutdown',off)}this.events.once('shutdown',()=>{this.dead=1;if(this.paintQ){TC.key=null;this.paintQ=null}});this.leaving=0;this.ground=this.textures.exists('tground')?this.textures.get('tground'):this.textures.createCanvas('tground',W*T,H*T);this.gctx=this.ground.getContext();this.season=-1;this.wf=0;this.vis={};this.trees={};this.lairs={};this.folk=[];this.pSpr=[];this.gSpr={};this.famS={};
   this.cameras.main.setBounds(-64,-64,W*T+128,H*T+128);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
   this.waterL=this.add.tileSprite(0,0,W*T,H*T,'water').setOrigin(0).setDepth(-2);this.add.image(0,0,'tground').setOrigin(0).setDepth(0);this.props={};this.lastMv=[0,1];
   this.hl=this.add.rectangle(0,0,T,T,0xfff0b4,.35).setOrigin(0).setDepth(9e5).setVisible(false);
@@ -106,9 +109,16 @@ export default class TownScene extends Phaser.Scene{
   for(const it of plan.items){const k=it.k=='gate'?'b_gate'+t:it.k=='tower'?'b_tower'+t:'b_wall'+t+it.k;const bottom=(it.y+1)*T+(it.k=='gate'||it.k=='tower'?2:0);const im=this.add.image(it.x*T+16,bottom,k).setOrigin(.5,1).setDepth(bottom-(it.k=='v'?16:0));this.wallImgs.push(im)}}
  // dusk falls: the town darkens, lanterns glow over doors, markets and the night market
  nightUpdate(dt,time){tickDay(dt*ui.speed);const n=nightF();AU.setNight(n>.5);if(n<.3&&Math.random()<dt/14)AU.SFX.bird();if(!this.nightR){this.nightR=this.add.rectangle(0,0,6000,4000,0x0a1238,0).setOrigin(0).setScrollFactor(0).setDepth(8e5);this.glowT=0;this.glows=[]}
-  this.nightR.setFillStyle(0x0a1238,n*.55).setVisible(n>.01);this.glowT-=dt;if(this.glowT<=0){this.glowT=3;this.glows.forEach(g=>g.destroy());this.glows=[];if(n>0){for(const b of blds()){if(b.site)continue;const pts=[];const cx=(b.x+b.w/2)*T,by=(b.y+b.h)*T;
-   if(b.k=='house'&&b.l>=2)pts.push([cx,by-18,.7]);else if(b.k=='nightmkt')for(let i=0;i<6;i++)pts.push([b.x*T+8+i*10,by-46+(i%2)*10,1]);else if(['market','teahouse','yamen','temple','exchange','escort'].includes(b.k))pts.push([cx-12,by-20,.9],[cx+12,by-20,.9]);
-   for(const[x,y,s]of pts)this.glows.push(this.add.image(x,y,'fx_glow').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(s))}}}
+  this.nightR.setFillStyle(0x0a1238,n*.55).setVisible(n>.01);// v1.19: glows are cached per building and rebuilt only when the town changes (they used to be destroyed and
+  // remade every 3 s); lit houses get warm windows; lanterns near open water throw broken reflections on it
+  const sig=n>0?blds().length+':'+S.town.nid+':'+(S.visiting||''):'';if(sig!=this.glowSig){this.glowSig=sig;this.glows.forEach(g=>g.destroy());this.glows=[];const refl=[];
+   if(n>0){for(const b of blds()){if(b.site)continue;const pts=[];const cx=(b.x+b.w/2)*T,by=(b.y+b.h)*T;
+    if(b.k=='house'){const im=this.vis[b.id]&&this.vis[b.id].img,h=im?im.height:60,w=im?im.width:48;pts.push([cx-Math.round(w*.2),by-Math.round(h*.42),.45],[cx+Math.round(w*.2),by-Math.round(h*.42),.45])}else if(b.k=='nightmkt')for(let i=0;i<6;i++)pts.push([b.x*T+8+i*10,by-46+(i%2)*10,1]);else if(['market','teahouse','yamen','temple','exchange','escort','jiulou','restaurant','inn','den','courtesan'].includes(b.k))pts.push([cx-12,by-20,.9],[cx+12,by-20,.9]);else if(b.w>=2&&!['yard','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry','road','canal','bridge','mpath','pagoda','well','ranch','mine','quarry','clay','woodcut','warehouse'].includes(b.k))pts.push([cx,by-14,.5]);
+    for(const[x,y,s]of pts)this.glows.push(this.add.image(x,y,'fx_glow').setDepth(8e5+1).setBlendMode(Phaser.BlendModes.ADD).setScale(s));
+    // a reflection on the first open-water tile just below a lit front
+    if(pts.length&&pts[0][2]>=.5){const tx=Math.floor(cx/T);for(let dy=0;dy<4;dy++){const ty=b.y+b.h+dy,c=at(tx,ty);if(c&&isW(c)&&!c.road&&!c.bridge){refl.push({id:b.id,x:tx*T+16,y:ty*T+16});break}if(c&&c.b)break}}}}
+   if(!this.wl){this.wl=waterLights(this,8e5+.5);this.events.once('shutdown',()=>{this.wl=null;this.glowSig=null})}this.wl.sync(refl)}
+  if(this.wl)this.wl.update(dt*1000,n);
   for(const g of this.glows)g.setAlpha(n*(.75+.15*Math.sin(time/300+g.x)));S.night=n>.6}
  syncAll(){for(const id in this.vis)if(!S.town.bl[id])this.killVis(id);for(const b of blds()){let v=this.vis[b.id];const big=BIG[b.k]&&!b.site;
   if(v&&v.big!==!!big){this.killVis(b.id);v=null}
@@ -116,7 +126,7 @@ export default class TownScene extends Phaser.Scene{
    if(big){v.inner=this.add.image(b.x*T,b.y*T,'big_'+bk(b)+'_in').setOrigin(0).setDepth(1);(INFOLK[b.k]||[]).forEach(([k,fx,fy],i)=>{const fr=face(k,i%2?-1:1,1,false,0);v['in'+i]=this.add.image(b.x*T+fx,b.y*T+fy,fr.k).setOrigin(.5,1).setFlipX(fr.flip).setDepth(b.y*T+fy).setAlpha(0)});v.roof=this.add.image(b.x*T-4,bottom+2,'big_'+bk(b)+'_roof').setOrigin(0,1).setDepth(bottom+.5)}
    else if(b.k=='yard'){v.img=this.add.image(b.x*T,bottom,'b_yard').setOrigin(0,1).setDepth(b.y*T+20)}
    else v.img=this.add.image(b.x*T+b.w*T/2,bottom+(BLD[this.texFor(b).slice(2)]&&BLD[this.texFor(b).slice(2)].height>56?4:0),this.texFor(b)).setOrigin(.5,1).setDepth(bottom);
-   v.pile=this.add.container(0,0).setDepth(bottom+.2);v.sig='';if(b.k=='warehouse'&&big)v.bay=this.add.container(0,0).setDepth(bottom+1)}
+   facadeProps(this,b,B,BIG,T).forEach((im,i)=>v['fv'+i]=im);v.pile=this.add.container(0,0).setDepth(bottom+.2);v.sig='';if(b.k=='warehouse'&&big)v.bay=this.add.container(0,0).setDepth(bottom+1)}
   if(!b.site&&SIGNS[b.k]&&!v.sign){const by=(b.y+b.h)*T,big=BIG[b.k];v.sign=this.add.image((b.x+b.w)*T-12,by+6,'sg_'+b.k).setOrigin(.5,1).setDepth(by+6);
    (b.w>1?FRONT[b.k]||[]:[]).slice(0,1).forEach((k,i)=>{const px=b.x*T+18;v['fp'+i]=this.add.image(px,by+8,'pp_'+k).setOrigin(.5,1).setDepth(by+8)})}
   if(v.roof&&b.k=='manor'&&!b.upg){const t='big_'+bk(b);if(v.roof.texture.key!=t+'_roof'){v.roof.setTexture(t+'_roof');v.inner.setTexture(t+'_in')}}
@@ -127,10 +137,7 @@ export default class TownScene extends Phaser.Scene{
  // porters load and unload by hand now; only a small tally floats over the store
  tally(e,take){if(S.visiting||!e.b||!this.vis[e.b.id])return;const sx=e.x*T+16,sy=e.y*T-20;const tx=this.add.text(sx,sy,(take?'-1 ':'+1 ')+(GN[e.g]||e.g),{fontFamily:'monospace',fontSize:'9px',color:take?'#ffd8a0':'#d8ffc0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,1).setDepth(9001).setResolution(2);this.tweens.add({targets:tx,y:sy-14,alpha:0,duration:1000,delay:500,onComplete:()=>tx.destroy()})}
  // a hand from the cart carries one load to the store door on his shoulder
- carryTo(fx,fy,tx,ty,g,delay){this.time.delayedCall(delay,()=>{if(this.dead)return;const w=this.add.image(fx,fy,'c_porter'+(Math.floor(Math.random()*7))+'_downi').setOrigin(.5,1);const it=this.add.image(fx,fy-24,'i_'+g).setOrigin(.5,1).setVisible(false);const L=Math.hypot(tx-fx,ty-fy);const o={t:0};
-  this.tweens.add({targets:o,t:1,duration:500+L*14,onUpdate:()=>{const ph=o.t;const lift=Math.min(1,ph/.18),put=ph>.82?(ph-.82)/.18:0;const walk=ph>.18&&ph<.82?(ph-.18)/.64:ph<=.18?0:1;const x=fx+(tx-fx)*walk,y=fy+(ty-fy)*walk;
-    const key='c_porter'+(w._k||(w._k=Math.floor(Math.random()*7)))+'_'+(walk>0&&walk<1?'side'+(Math.floor(this.time.now/110)%4):'sidei');w.setTexture(key).setFlipX(tx<fx).setPosition(x,y).setDepth(y).setScale(1,ph<.18||ph>.82?.9+.1*Math.abs(Math.cos(ph*Math.PI*5)):1);
-    it.setVisible(true).setPosition(x+(ph<.18?(tx<fx?-10:10)*(1-lift):ph>.82?(tx<fx?-10:10)*put:0),y-4-(ph<.18?20*lift:ph>.82?20*(1-put):20)).setDepth(y+1)},onComplete:()=>{w.destroy();it.destroy()}})})}
+ carryTo(fx,fy,tx,ty,g,delay){cartHand(this,fx,fy,tx,ty,g,delay)}
  fly(e,take){if(S.visiting||!e.b||(!this.vis[e.b.id]&&!e.force))return;const[sx,sy]=e.force?[e.b.x*T+16,e.b.y*T+14]:this.spot(e.b),px=e.x*T+16,py=e.y*T+12;const from=take?[sx,sy]:[px,py],to=take?[px,py]:[sx,sy];
   const ic=this.add.image(from[0],from[1],'i_'+e.g).setDepth(9000).setScale(1.25);this.tweens.add({targets:ic,x:to[0],y:to[1],duration:420,ease:'Quad.easeInOut',onUpdate:tw=>{ic.y-=Math.sin(tw.progress*Math.PI)*1.2},onComplete:()=>ic.destroy()});
   const tx=this.add.text(sx,sy-10,(take?'-1 ':'+1 ')+(GN[e.g]||e.g),{fontFamily:'monospace',fontSize:'9px',color:take?'#ffd8a0':'#d8ffc0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,1).setDepth(9001).setResolution(2);
@@ -309,13 +316,8 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
    if(work&&Math.floor(time/220+i)%2==0&&(this._ht=(this._ht||0)+dt)>.9&&this.cameras.main.worldView.contains(x,y)){this._ht=0;AU.SFX.hammer()}
    if(work&&Math.random()<dt*.8){const p=this.add.image(x+(i%2?-10:10),y-8,'l_smoke').setTint(0xc9b48a).setDepth(y+1).setScale(.5);this.tweens.add({targets:p,y:y-18,alpha:0,scale:1.2,duration:700,onComplete:()=>p.destroy()})}});
   // PO
-  while(this.pSpr.length<PO.length){const c=this.add.container(0,0);const w=this.add.image(0,0,'c_porter0_down0').setOrigin(.5,1);const it=this.add.image(-10,-24,'i_logs').setOrigin(.5,1);const it2=this.add.image(10,-24,'i_logs').setOrigin(.5,1);const pm=this.add.text(0,-50,'\u2605',{fontFamily:'serif',fontSize:'11px',color:'#ffd24a',stroke:'#5a2a08',strokeThickness:3}).setOrigin(.5,1).setVisible(false);c.add([w,it,it2,pm]);this.pSpr.push({c,w,it,it2,pm})}
-  while(this.pSpr.length>PO.length)this.pSpr.pop().c.destroy();
-  PO.forEach((p,i)=>{const s=this.pSpr[i];const x=p.x*T+16,y=p.y*T+24;s.c.setPosition(Math.round(x),Math.round(y)).setDepth(y);const pd=p.job&&S.town.bl[p.job.dst];s.pm.setVisible(!!(pd&&pd.prio));const moving=p.path.length>0;const nx=p.path[0];const fr=face('porter'+(p.robe%7),nx?nx[0]-p.x:p.dir||0,nx?nx[1]-p.y:0,moving,time+i*90);s.w.setTexture(fr.k).setFlipX(fr.flip);
-   if(p.act&&p.load>0){// bend to the goods, lift them onto the pole (or set them down) and straighten
-    const ph=1-p.load/p.act.T;const bend=ph<.5?ph/.5:1-(ph-.5)/.5;const sd=p.act.dx;s.w.setTexture('c_porter'+(p.robe%7)+'_sidei').setFlipX(sd<0).setScale(1,1-.14*bend).setY(0);
-    const up=p.act.k=='pick'?Math.max(0,(ph-.35)/.65):1-Math.max(0,(ph-.2)/.6);s.it.setVisible(true).setTexture('i_'+p.act.g).setPosition(sd*(12-6*up),-2-22*up);s.it2.setVisible(p.act.k=='pick'?up>.95:up>.95);s.it2.setTexture('i_'+p.act.g)}
-   else{if(p.act)p.act=null;s.w.setScale(1,1);s.it.setPosition(-10,-24);for(const q of[s.it,s.it2]){q.setVisible(!!p.carry);if(p.carry)q.setTexture('i_'+p.carry)}}});
+  // v1.19: porters lift, carry and set down each load by hand; hall doors open for them (porterview.js)
+  if(!this.pv){this.pv=new PorterView(this);this.events.once('shutdown',()=>{if(this.pv){this.pv.destroy();this.pv=null}})}this.pv.update(PO,time,dt);
   // woodcutters
   for(const id in this.gSpr)if(!GA[id]||!S.town.bl[id]){this.gSpr[id].c.destroy();delete this.gSpr[id]}
   for(const id in GA){const a=GA[id];let s=this.gSpr[id];if(!s){const c=this.add.container(0,0);const gb=S.town.bl[id],gk=gb&&gb.k=='hunter'?'hunter':'woodcutter';const w=this.add.image(0,0,'c_'+gk+'_down0').setOrigin(.5,1);const it=this.add.image(8,-10,'i_'+(gb&&(gb.ore||B[gb.k].out)||'logs')).setOrigin(.5,1);const tl=this.add.graphics();c.add([w,tl,it]);s=this.gSpr[id]={c,w,it,gk,tl,kind:gb&&gb.k,ph:0}}
