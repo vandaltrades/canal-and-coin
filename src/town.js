@@ -58,7 +58,15 @@ export function newTown(forced){const seed=(Math.random()*1e9)|0,land=forced||la
  const sx=fl?20+dx:28+dx,P0=S._gen?'':S.path;if(P0=='fu'){const mk=add('market',sx,15,true);mk.st={rice:12,tea:6,salt:6,fish:6}}
  else if(P0=='wu'){add('garrison',sx,15,true);S.party.yamen=Math.max(S.party.yamen||0,15)}
  else if(P0=='wen'){add('printer',sx,15,true)}
- S.town.rs=1;seedRare(4);const ym=S.town.bl[1];const ss=startStock(land);ym.st=ss.st;const BON=S._gen?{}:{fu:{logs:10,planks:8,tiles:6,stone:4,rice:15},wen:{paper:12},wu:{}}[S.path]||{};for(const[g,n]of Object.entries(BON))ym.st[g]=(ym.st[g]||0)+n;S.coin+=ss.coin;spillStart(ym)}
+ starterHome(dx);S.town.rs=1;seedRare(4);const ym=S.town.bl[1];const ss=startStock(land);ym.st=ss.st;const BON=S._gen?{}:{fu:{logs:10,planks:8,tiles:6,stone:4,rice:15},wen:{paper:12},wu:{}}[S.path]||{};for(const[g,n]of Object.entries(BON))ym.st[g]=(ym.st[g]||0)+n;S.coin+=ss.coin;spillStart(ym)}
+// v1.28 (Alvin: marriage and children never came up in play): every new game starts with your own thatched
+// residence standing on the main street, so the matchmaker calls from the first season.
+function starterHome(dx){if(S._gen||blds().some(b=>b.k=='manor'))return;const[w,h]=sz('manor');const cx=26+dx,cy=12;const C=[];
+ for(let y=7;y<=19;y++)for(let x=9+dx;x<=40+dx;x++)C.push([x,y]);C.sort((a,b)=>Math.hypot(a[0]-cx,a[1]-cy)-Math.hypot(b[0]-cx,b[1]-cy));
+ const fits=(x,y)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const c=at(i,j);if(!c||c.bi>=0||c.road||c.wild||(c.t!='G'&&c.t!='B'))return false}return true};
+ // the gate faces south, so first look for a spot with the street running past the front
+ const front=(x,y)=>{for(let i=x+1;i<x+w-1;i++){const c=at(i,y+h);if(c&&c.road)return true}return false};
+ for(const pass of[front,(x,y)=>adjT({x,y,w,h},c=>c.road)])for(const[x,y]of C)if(fits(x,y)&&pass(x,y)){add('manor',x,y,true);return}}
 // v1.16 (Alvin: storage started at 129/100): the starting stock no longer overfills the yamen. What its 60 cannot hold
 // goes to the storage yard, and any food still left over goes onto the merchant's market stalls.
 function spillStart(ym){const cap=b=>B[b.k].cap,sum=b=>Object.values(b.st).reduce((a,v)=>a+v,0);const yd=blds().find(b=>b.k=='yard');const mk=blds().find(b=>b.k=='market');
