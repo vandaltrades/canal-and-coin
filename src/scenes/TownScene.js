@@ -4,6 +4,7 @@ import * as FX from '../fightfx.js';
 import {waterLayer} from '../waterlayer.js';
 import * as AU from '../audio.js';
 import Harvest from '../harvest.js';
+import {cropTexture,cropStage} from '../q3/crops.js';
 import * as CT from '../carts.js';
 // TownScene: draws your town and lets you walk it, enter halls, and plan buildings
 import {Caravan,tickDay,nightF} from '../trade.js';
@@ -71,7 +72,7 @@ export default class TownScene extends Phaser.Scene{
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
   this.events.once('shutdown',()=>{if(this.raid){this.raid.end();this.raid.destroy();this.raid=null}});this.events.once('shutdown',()=>{if(this.caravan)this.caravan.destroy()});this.wild=new Wild(this);this.events.once('shutdown',()=>{if(this.wild){this.wild.destroy();this.wild=null}});this.offs=[bus.on('harvest',e=>{if(this.harvest)this.harvest.play(e.b,e.g,e.at,e.dur)}),bus.on('treeFell',e=>{const im=this.props[e.y*W+e.x];if(!im||S.visiting)return;const f=this.add.image(im.x,im.y,im.texture.key).setOrigin(.5,1).setDepth(im.depth+1);const dir=Math.random()<.5?-1:1;this.tweens.add({targets:f,angle:dir*88,duration:900,ease:'Quad.easeIn',onComplete:()=>{if(this.cameras.main.worldView.contains(f.x,f.y))AU.SFX.thud();this.tweens.add({targets:f,alpha:0,delay:500,duration:700,onComplete:()=>f.destroy()})}})}),bus.on('caravan',()=>{if(!this.caravan&&!S.visiting)this.caravan=new Caravan(this)}),bus.on('raidTown',en=>{if(!this.raid&&!S.visiting)this.raid=new Raid(this,en)}),bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e);TC.regions=[]}else this.dirty=1}),bus.on('pickup',e=>this.tally(e,1)),bus.on('drop',e=>this.tally(e,0)),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];this.events.once('shutdown',()=>{this.offs.forEach(f=>f());this.bSpr=null;this.life&&this.life.destroy();this.pSpr=[];this.gSpr={};this.props={};this.lairs={};this.vis={}});
   this.courtDoor=null;const court=courtFor(S.visiting);if(court){
-   const pos=S.visiting=='kaifeng'?[26,8]:S.visiting=='yanjing'?[26,7]:[25,10];
+   const pos=S.visiting=='kaifeng'?[26,8]:S.visiting=='yanjing'?[26,11]:[25,8];
    const x=(pos[0]+.5)*T,y=(pos[1]+.5)*T;
    const open=()=>{if(this.scene.isActive('court')||ui.modalOpen)return;this.hpath=[];this.scene.launch('court')};
    this.courtDoor=this.add.text(x,y,'ENTER COURT',{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:'#ffe8ab',backgroundColor:'#30201bbb',padding:{x:5,y:3}}).setOrigin(.5).setDepth(9e5-3).setInteractive({useHandCursor:true});
@@ -141,8 +142,8 @@ export default class TownScene extends Phaser.Scene{
  // ---------- buildings ----------
  texFor(b){const s=CAPX.season(seasonOf(S.m)),f=Math.floor(this.time.now/300)%3;
   if(b.k=='pagoda')return b.site?(b.stage?'b_pagoda'+b.stage:'b_site3'):'b_pagoda3';if(b.site)return'b_site'+Math.min(5,b.w);if(b.k=='house'){const cap=CAPX.houseTex(b);if(cap)return cap;const m=(b.x*7+b.y*3)%2?'m':'';const e=S.visiting&&WARS.ec(S.visiting),st=e?styleOf(WARS.owner(e)):'';if(st&&b.w>=3)return'b_'+st+'H'+Math.min(3,Math.max(1,b.l));return(b.w>=3?'b_H':'b_h')+Math.max(1,b.l)+m}
-  if(b.k=='paddy'){const st=s==3?'frozen':S.m>=8&&S.m<=9?'ripe':S.m>=2&&S.m<=7?'grow':'fallow';return'b_pd_'+st+s}
-  if(b.k=='tea')return'b_tea'+s;if(['kiln','teawk','brew','saltw'].includes(b.k))return'b_'+b.k+(b.working?f:0);return'b_'+b.k}
+  if(['paddy','wheat','soy','greens','lotus','pepper','tea','mulberry'].includes(b.k))return cropTexture(b,S.m);
+  if(['kiln','teawk','brew','saltw'].includes(b.k))return'b_'+b.k+(b.working?f:0);return'b_'+b.k}
  finalTex(b){if(b.k=='pagoda')return'b_pagoda'+((b.stage||0)+1);if(BIG[b.k])return'big_'+bk(b)+'_roof';if(b.k=='house')return b.w>=3?'b_H1':'b_h1';const s=b.site;delete b.site;const t=this.texFor(b);b.site=s;return t}
  killVis(id){const v=this.vis[id];if(!v)return;for(const k in v)if(v[k]&&v[k].destroy)v[k].destroy();delete this.vis[id]}
  // walls and gates, rebuilt when the town's tier or footprint changes
@@ -204,6 +205,16 @@ export default class TownScene extends Phaser.Scene{
    else if(s.wait>0)s.wait-=dt;else{if(!s.tx){if(out){s.tx=10+Math.random()*(W-20);s.ty=H+Math.random()*14}else{s.tx=14+Math.random()*(W-28);s.ty=36+Math.random()*(H-44)}}const ex=s.tx-s.x,ey=s.ty-s.y,d=Math.hypot(ex,ey),sp=(kid?(out?26:20):13)*dt;if(d<=sp){s.x=s.tx;s.y=s.ty;s.tx=0;s.wait=out&&kid?.4+Math.random()*1.5:1+Math.random()*4}else{s.x+=ex/d*sp;s.y+=ey/d*sp;moving=true;dx=ex;dy=ey}}
    const fr=face(p.key,dx,dy,moving,time);s.img.setTexture(fr.k).setFlipX(fr.flip).setScale(FAM.scaleOf(p)).setPosition(Math.round(m.x*T+s.x),Math.round(m.y*T+s.y)).setDepth(m.y*T+s.y+(out?2:0)).setAlpha(out?(showOut?1:0):inA)}
   for(const id in this.famS)if(!seen[id]){this.famS[id].img.destroy();delete this.famS[id]}}
+ // The worker, tool load and motion at each frontage reflect actual production or stock.
+ workfront(b,v,time){const D=B[b.k];if(b.site||b.upg||S.visiting||!D||!['make','service'].includes(D.kind)){if(v.worker)v.worker.setVisible(false);if(v.workGood)v.workGood.setVisible(false);return}
+  const stock=b.st&&Object.keys(b.st).find(g=>b.st[g]>0),active=D.kind=='make'?!!b.working:!!stock||['stable','inn','silkshop','chinashop','teashop','wineshop','pharmacy','moneychg','nightmkt','archive','spyhall'].includes(b.k);
+  if(!active){if(v.worker)v.worker.setVisible(false);if(v.workGood)v.workGood.setVisible(false);return}
+  const k=['archive','spyhall'].includes(b.k)?'q3_officialwife':['stable','bowyer','spearsmith','armourer'].includes(b.k)?'q3_jinworker':['silkshop','chinashop','teashop','wineshop','pharmacy','moneychg','inn','nightmkt'].includes(b.k)?'q3_merchantwife':'q3_apprentice';
+  const x=(b.x+b.w/2)*T+(b.id%2?14:-14),y=(b.y+b.h)*T+7,ph=time/500+b.id;
+  const fr=face(k,Math.cos(ph),0,Math.sin(ph)>-.25,time+b.id*60);
+  if(!v.worker)v.worker=this.add.image(x,y,fr.k).setOrigin(.5,1);v.worker.setTexture(fr.k).setFlipX(fr.flip).setPosition(x+Math.sin(ph)*5,y).setDepth(y).setVisible(true);
+  const g=D.kind=='make'?(b.out>0?D.out:Object.keys(D.in||{})[0]):stock;if(g&&this.textures.exists('i_'+g)){if(!v.workGood)v.workGood=this.add.image(x,y-25,'i_'+g).setScale(.55);v.workGood.setTexture('i_'+g).setPosition(x+Math.sin(ph)*5,y-25+Math.cos(ph*2)*2).setDepth(y+1).setVisible(true)}else if(v.workGood)v.workGood.setVisible(false)
+ }
  piles(b,v){const st=B[b.k].kind=='store'?b.st:b.site?b.site.have:(b.k=='market'||b.k=='wharf'||b.k=='port')?b.st:null;const sig=JSON.stringify([st,b.out,b.inv]);if(sig==v.sig)return;v.sig=sig;v.pile.removeAll(true);
   const icon=(g,x,y)=>v.pile.add(this.add.image(x,y,'i_'+g).setOrigin(0));
   // v1.06: a stockpile sprite per good that grows with the amount (falls back to the icon for goods with no pile art)
@@ -260,8 +271,9 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
  // the singing girls of the courtesan house stroll between the guests and sing
  hallLife(id,v,time){const b=S.town.bl[id];if(!b)return;const L=INFOLK[b.k];if(!L||!['garrison','wuguan','qinglou'].includes(b.k))return;const W=b.w*T,H=b.h*T;
   L.forEach(([k,fx,fy],i)=>{const im=v['in'+i];if(!im)return;const bx=b.x*T+Math.min(cutaways?Math.round(fx*W/128):fx,W-10),by=b.y*T+Math.min(cutaways?Math.round(fy*H/128):fy,H-4);let x=bx,y=by,fr;
-   if(b.k=='garrison'){const ph=(time/520+i*.37)%1,lunge=ph<.3;const kk=k.replace('_nw','');fr=lunge?{k:'c_'+kk+'_nw_sidei',flip:false}:face(k,1,0,ph>.55&&ph<.8,time);x=bx+(lunge?4:0)}
-   else if(b.k=='wuguan'&&k!='master'){const dir=i%2?-1:1;const ph=Math.sin(time/380+Math.floor(i/2)*1.3);x=bx+dir*Math.round(ph*5);fr=face(k,dir,0,Math.abs(ph)<.7,time+i*90)}
+   if(b.k=='garrison'){const ph=(time/1100+i*.27)%1,lunge=ph>.2&&ph<.66,kk=k.replace('_nw','');fr=lunge?{k:'c_'+kk+'_a'+Math.min(3,Math.floor((ph-.2)/.115)),flip:i%2==1}:face(kk,i%2?-1:1,0,ph>.72&&ph<.9,time);x=bx+(lunge?(i%2?-1:1)*Math.round(7*Math.sin((ph-.2)/.46*Math.PI)):0)}
+   else if(b.k=='wuguan'&&k!='master'){const dir=i%2?-1:1,ph=(time/1500+Math.floor(i/2)*.31)%1,strike=(Math.floor(time/1500)+i)%2==0;x=bx+dir*Math.round((ph>.2&&ph<.7?8*Math.sin((ph-.2)/.5*Math.PI):0));
+    fr=ph>.2&&ph<.7?{k:'c_'+k+'_'+(strike?'a'+Math.min(3,Math.floor((ph-.2)/.125)):'k'),flip:dir<0}:face(k,dir,0,ph<.2||ph>.7,time+i*90)}
    else if(b.k=='qinglou'&&k.startsWith('singer')&&i!=1){const a=time/2600+i*1.9,rx=Math.min(30,W/4),ry=Math.min(16,H/6);x=b.x*T+W/2+Math.cos(a)*rx+(i-1)*6;y=b.y*T+H*.55+Math.sin(a)*ry;fr=face(k,-Math.sin(a),Math.cos(a),true,time+i*70)}
    else{fr=face(k,1,1,false,time);if(b.k=='qinglou'&&k.startsWith('singer')){const n=v['nt'+i]||(v['nt'+i]=this.add.text(0,0,'♪',{fontFamily:'serif',fontSize:'10px',color:'#f4d27a',stroke:'#5a2a1a',strokeThickness:2}).setOrigin(.5,1).setResolution(3));const t=(time/1400+i*.3)%1;n.setPosition(bx+6+t*8,by-46-t*14).setAlpha(v.inner.alpha*(1-t)).setDepth(by+50)}}
    if(b.k=='qinglou'&&k.startsWith('singer')&&i!=1){const n=v['nt'+i]||(v['nt'+i]=this.add.text(0,0,'♫',{fontFamily:'serif',fontSize:'9px',color:'#ffd8e0',stroke:'#5a2a1a',strokeThickness:2}).setOrigin(.5,1).setResolution(3));const t=(time/1700+i*.45)%1;n.setPosition(x+4+t*6,y-48-t*12).setAlpha(v.inner.alpha*(1-t)*.9).setDepth(y+50)}
@@ -362,7 +374,8 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   
   this.heroUpdate(dt);
   this.pileT=(this.pileT||0)-dt;const doP=this.pileT<=0;if(doP)this.pileT=.4;
-  for(const b of blds()){const v=this.vis[b.id];if(!v)continue;if(v.img&&b.k!='yard'){const t=this.texFor(b);if(v.img.texture.key!=t)v.img.setTexture(t)}if(cutaways&&b.k==='warehouse'&&!b.site)warehouseTick(this,b,v,dt);else if(doP)this.piles(b,v)
+  for(const b of blds()){const v=this.vis[b.id];if(!v)continue;if(v.img&&b.k!='yard'){const t=this.texFor(b);if(v.img.texture.key!=t)v.img.setTexture(t);if(['paddy','wheat','soy','greens','lotus','pepper','tea','mulberry'].includes(b.k)){const sway=cropStage(b,S.m)>=2&&b.work<=0;v.img.setScale(1,sway?1+Math.sin(time/580+b.id)*.012:1)}}
+   this.workfront(b,v,time);if(cutaways&&b.k==='warehouse'&&!b.site)warehouseTick(this,b,v,dt);else if(doP)this.piles(b,v)
    // a building rises from the ground as the builders work
    const j=b.site||b.upg;if(j){const key=b.site?this.finalTex(b):b.k=='manor'?'big_'+bk({...b,l:b.upg.to})+'_roof':(b.w>=3?'b_H':'b_h')+b.upg.to+((b.x*7+b.y*3)%2?'m':'');if(!v.rise||v.rise.texture.key!=key){if(v.rise)v.rise.destroy();const big=BIG[b.k];v.rise=this.add.image(big?b.x*T-4:b.x*T+b.w*T/2,(b.y+b.h)*T+(big?2:4),key).setOrigin(big?0:.5,1).setDepth((b.y+b.h)*T+.1)}
     const h=v.rise.height,pr=Math.max(.02,j.prog);v.rise.setCrop(0,h*(1-pr),v.rise.width,h*pr);v.rise.setAlpha(b.upg?1:.95);if(b.upg&&v.img)v.img.setAlpha(1-pr)}
