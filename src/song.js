@@ -146,13 +146,13 @@ const YP={b:'#3f4852',d:'#22282e',l:'#5f6b77',h:'#7d8995'},YR='#b23a30',YRS='#86
 function yamenRoof(w,h){const W=w*32,H=h*32,HT=H+28,CW=W+8,dx=Math.floor(w/2)*32+20;
  return mk(CW,HT,d=>{const{r,p,ci}=d;shadow(d,CW/2,HT-1,W/2+2,2);const pb=HT-12;
   // side wings
-  const wy=HT-58,wfy=HT-42,half=Math.max(30,Math.round(W*.32));
+  const wy=HT-54,wfy=HT-38,half=Math.max(30,Math.round(W*.34));
   for(const[x,ww]of[[4,dx-half-6],[dx+half+2,CW-4-(dx+half+2)]]){if(ww<14)continue;
    wall(d,x,wfy,ww,pb-wfy,{frame:false,c:YR,s:YRS});r(x,wfy,ww,3,C.redD);col(d,x+1,wfy+3,pb-wfy-3);col(d,x+ww-3,wfy+3,pb-wfy-3);
    const wx=x+Math.round(ww/2)-7;r(wx-1,wfy+9,16,14,C.woodD);zwin(d,wx,wfy+10,14,12);for(let i=wx+1;i<wx+13;i+=4)r(i,wfy+15,2,1,C.woodL);
    roof(d,x-3,wy,ww+6,wfy-wy+5,{type:'gable',P:YP,lift:3})}
   // main hall
-  const cx0=dx-half,cw=half*2,fy=HT-70;
+  const cx0=dx-half,cw=half*2,fy=HT-64;
   wall(d,cx0,fy,cw,pb-fy,{frame:false,c:YR,s:YRS});dougong(d,cx0,fy,cw);
   for(const x of[cx0+2,dx-22,dx+20,cx0+cw-4])col(d,x,fy+4,pb-fy-4);
   for(const x of[cx0+7,dx+25])if(x+14<cx0+cw-4){r(x-1,fy+23,16,15,C.woodD);zwin(d,x,fy+24,14,13);r(x,fy+30,14,1,C.woodL)}
@@ -163,9 +163,8 @@ function yamenRoof(w,h){const W=w*32,H=h*32,HT=H+28,CW=W+8,dx=Math.floor(w/2)*32
   r(dx-13,fy+7,26,9,'#1d1d1d');r(dx-12,fy+8,24,7,'#2a2420');for(let x=dx-9;x<dx+9;x+=5){r(x,fy+9,3,2,C.gold);p(x+1,fy+12,C.gold);r(x,fy+13,3,1,C.gold)}
   // two big red lanterns under the eaves
   for(const lx of[dx-31,dx+26]){r(lx+3,fy+4,1,4,C.woodD);r(lx+1,fy+8,5,1,C.gold);r(lx,fy+9,7,9,'#d8352a');r(lx-1,fy+10,9,7,'#d8352a');r(lx+1,fy+10,2,6,'#f08a5a');p(lx+2,fy+11,'#ffd08a');r(lx+6,fy+10,2,7,'#a82a20');r(lx+1,fy+18,5,1,C.gold);r(lx+3,fy+19,1,3,'#c8402a')}
-  // double eaves over the main hall
-  const top=Math.max(2,fy-62),uh=Math.round((fy-top)*.5),sy=top+uh-2;roof(d,cx0+8,top,cw-16,uh,{type:'xieshan',P:YP,lift:4});r(cx0+2,sy,cw-4,8,YR);dougong(d,cx0+2,sy,cw-4);for(let x=cx0+8;x<cx0+cw-6;x+=14)col(d,x,sy+3,5);
-  roof(d,cx0-10,sy+6,cw+20,fy-sy+2,{type:'gable',P:YP,lift:6,ridge:false,chiwen:false});
+  // one broad hip-and-gable roof over the main hall, low and wide as in the picture
+  roof(d,cx0-12,fy-40,cw+24,44,{type:'xieshan',P:YP,lift:6});
   // dressed-stone platform and steps
   r(2,pb,CW-4,12,C.stone);r(2,pb,CW-4,1,C.stoneL);r(2,HT-2,CW-4,2,C.stoneD);for(let y=pb+4;y<HT-2;y+=4){r(2,y,CW-4,1,C.stoneD);for(let x=4+((y>>2)%2)*6;x<CW-4;x+=12)r(x,y-3,1,3,C.stoneD)}
   for(let i=0;i<4;i++){const sw=30+i*4;r(dx-sw/2,pb+i*3,sw,3,i%2?C.stone:C.stoneL);r(dx-sw/2,pb+i*3,sw,1,'#ddd8cc');r(dx-sw/2,pb+i*3+2,sw,1,C.stoneD)}
