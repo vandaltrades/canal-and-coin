@@ -68,7 +68,7 @@ export function cargoTex(g,icon){const k=cargoKind(g);return mk(16,14,({r,p,el,X
  else if(k=='clay'){r(2,6,12,7,'#a8603a');r(3,5,10,1,'#c87a4a');r(2,11,12,2,'#7a4428');p(5,8,'#c87a4a');p(10,9,'#7a4428')}
  else if(k=='basket'){r(2,6,12,7,'#b08848');for(let x=3;x<14;x+=2)r(x,6,1,7,'#8a6838');r(2,6,12,1,'#d0a860');r(2,12,12,1,'#7a5828');const f=BASKET[g];r(3,3,10,3,f);p(5,3,shade(f,1.2));p(9,4,shade(f,.8));p(11,3,shade(f,1.2))}
  else if(k=='bolt'){const c=g=='silk'?'#c8463a':'#9a6a40';r(1,6,14,7,c);r(1,6,14,1,shade(c,1.25));r(1,12,14,1,shade(c,.7));el(2,9,1,3,shade(c,.8));el(14,9,1,3,shade(c,.8));r(5,6,1,7,'#e0a63a');r(10,6,1,7,'#e0a63a')}
- else{r(1,3,14,10,'#8a5a32');r(1,3,14,1,'#b07848');r(1,12,14,1,'#5a3a20');r(1,3,1,10,'#6b4430');r(14,3,1,10,'#5a3a20');if(icon)X.drawImage(icon,2,1,12,12,3,4,10,9);else{r(3,5,10,1,'#6b4430');r(3,9,10,1,'#6b4430')}}},1)}
+ else{r(1,3,14,10,'#8a5a32');r(1,3,14,1,'#b07848');r(1,12,14,1,'#5a3a20');r(1,3,1,10,'#6b4430');r(14,3,1,10,'#5a3a20');if(icon)X.drawImage(icon,0,0,icon.width,icon.height,3,4,10,9);else{r(3,5,10,1,'#6b4430');r(3,9,10,1,'#6b4430')}}},1)}
 // two hands holding the load from the front (walking south), one canvas per skin tone
 export function handsTex(skin){return mk(18,5,({r,p})=>{const s=SKIN[skin],sd=SKD[skin];r(1,1,3,3,s);r(14,1,3,3,s);p(3,3,sd);p(16,3,sd)},1)}
 
@@ -82,6 +82,6 @@ export function ensurePorterFrame(scene,robe,f,platform){const key='pk'+robe+'_'
  if(PF.n>=2){const old=PF.last[lk];if(old&&scene.textures.exists(old+'b'))return old}PF.n++;PF.last[lk]=key;
  const o=PORTER_LOOK[robe%PORTER_LOOK.length];const[act]=f.key.match(/^[a-z]+/);const S=act=='carry'?sample('carry',0,f.d,0):sample(act,f.t,0,platform);
  scene.textures.addCanvas(key+'b',porterBody(scene,S)||mk(CW,CH,()=>{}));scene.textures.addCanvas(key+'a',mk(CW,CH,d=>drawSide(d,o,S),1));return key}
-export function ensureCargo(scene,g,ITEM){const key='cg_'+g;if(!scene.textures.exists(key))scene.textures.addCanvas(key,cargoTex(g,ITEM&&ITEM[g]));return key}
+export function ensureCargo(scene,g,ITEM){const key='cg_'+g;if(!scene.textures.exists(key))scene.textures.addCanvas(key,cargoTex(g,scene.textures.exists('i_'+g)?scene.textures.get('i_'+g).getSourceImage():ITEM&&ITEM[g]));return key}
 export function ensureHands(scene,skin){const key='ph_hands'+skin;if(!scene.textures.exists(key))scene.textures.addCanvas(key,handsTex(skin));return key}
 export const LOOK_SKIN=robe=>(PORTER_LOOK[robe%PORTER_LOOK.length].skin||0);

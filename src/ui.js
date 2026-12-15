@@ -40,7 +40,7 @@ import * as DN from './den.js';
 import * as HH from './household.js';
 import * as DT from './dicetable.js';
 import {B,GOODS,GN,TOOLS,PATHS,TOWNS,LAIRS,EXPORTS,CAP,MONTH_S,qty} from './data.js';
-import {BLD,SP,BIG,ITEM,gName} from './art.js';
+import {BLD,SP,BIG,gName,itemImg} from './art.js';
 import {landName} from './land.js';
 import {reserve,horseCargo,horseStrength,DAY_S} from './trade.js';
 import {WALLS,wallTier} from './town.js';
@@ -308,7 +308,7 @@ function townP(tw){const idx=TOWNS.indexOf(tw);let h=`<h2>${esc(tw.n)}</h2>${tw.
 
  if(tw.cap){const can=S.rank>=3&&S.towns.length>=3;h+='<h3>The Dragon Throne</h3><p>'+(can?'The throne is within reach.':'Reach the fourth rank of your path and hold three towns.')+'</p>'+Object.keys(THRONE).map(m=>{const pr=Math.ceil(THRONE[m][0]*(S.path==MODE[m].p?.6:1));return`<div style="margin:4px 0"><button class="btn ${can?'red':''}" data-act="throne" data-m="${m}" ${can&&have(m)>=pr?'':'disabled'}>${THRONE[m][1]}: ${fmt(pr)} ${MODE[m].u}</button></div>`}).join('')}
  return h}
-const GIC={};function gIcon(g){if(GIC[g])return GIC[g];const c=ITEM[g];return GIC[g]=c?c.toDataURL():''}
+const GIC={};function gIcon(g){if(GIC[g])return GIC[g];const live=window.game&&game.textures.exists('i_'+g),c=itemImg(g);const u=c?c.toDataURL():'';if(live)GIC[g]=u;return u}
 function storesP(){const t=totals();let h='<h2>Stores and treasury</h2><table><tr><th>Good</th><th>In store</th><th>Price</th><th>Export</th></tr>'+GOODS.filter(g=>g!='cart').map(g=>`<tr><td><span class="gi"><img src="${gIcon(g)}" alt="">${GN[g]}</span></td><td>${t[g]}</td><td>${S.price[g].toFixed(0)}</td><td>${EXPORTS.includes(g)?`<input type="checkbox" data-exp="${g}" ${S.exp[g]?'checked':''} aria-label="Export ${GN[g]}">`:''}</td></tr>`).join('')+'</table>';
  h+=row('Carrying',cargoSum())+(CT.cargoOf()&&!S.visiting?`<p>${CT.cargoOf()} loads still on your carts. <button class="mini" data-act="unloadc">Unload into stores</button></p>`:'')+row('Keep in reserve',`<select id="keep">${[0,5,10,20,40].map(v=>`<option ${v==S.keep?'selected':''}>${v}</option>`).join('')}</select>`)+'<p class="hint">Porters carry ticked goods above the reserve to your wharf or trade office. A boat buys them each month.</p>';
  h+=`<h3>Tax rate: <span id="taxv">${Math.round(S.tax*100)}</span>%</h3><input type="range" id="tax" min="0" max="30" value="${Math.round(S.tax*100)}">`;
