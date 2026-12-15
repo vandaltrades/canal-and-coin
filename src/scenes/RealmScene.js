@@ -11,6 +11,9 @@ import {realmStart,realmStep,realmFlush,realmReady,realmNearDone,realmTiles,real
 import {face,heroKey} from '../chars.js';
 import * as CV from '../convoy.js';
 import * as SV from '../supplyview.js';
+import * as TMS from '../teams.js';
+import {cartKey} from '../canalart.js';
+import {open as econOpen} from '../econ.js';
 import * as TF from '../traffic.js';
 import * as FT from '../fortress.js';
 import * as OP from '../outposts.js';
@@ -38,6 +41,7 @@ export default class RealmScene extends Phaser.Scene{
    if(p.isDown&&this.ds){const dx=p.x-this.ds.x,dy=p.y-this.ds.y;if(Math.abs(dx)+Math.abs(dy)>6){this.ds.m=1;this.cameras.main.stopFollow();this.cameras.main.setScroll(this.ds.sx-dx/this.cameras.main.zoom,this.ds.sy-dy/this.cameras.main.zoom)}}});
   this.input.on('pointerup',p=>{const ds=this.ds;this.ds=null;if(!ds||ds.m||ui.modalOpen)return;const w=this.cameras.main.getWorldPoint(p.x,p.y);let x=Math.floor(w.x/T),y=Math.floor(w.y/T);const c=rat(x,y);if(!c)return;
    if(p.button==2){AS.clear();return}
+   {const tm=this.teamAt(w.x,w.y);if(tm&&!AS.sel().length){econOpen('teams');return}}
    {const a=this.armyAt(w.x,w.y);if(a){const add=p.event&&(p.event.shiftKey||p.event.ctrlKey||p.event.metaKey);if(!add&&AS.sel().length==1&&AS.isSel(a.id)){armyModal(a.id);return}AS.pick(a.id,add);return}}
    // v1.22: with banners selected, a click on the map is their order; a click on the hero hands control back
    if(AS.sel().length){if(x==S.hero.rx&&(y==S.hero.ry||y==S.hero.ry-1)){AS.clear();return}AS.march(x,y);this.dest.setPosition(x*T,y*T).setVisible(true);return}
@@ -95,10 +99,25 @@ export default class RealmScene extends Phaser.Scene{
     s.place(a,px,py,dx,dy,mv,time,`${a.n.replace(' Banner','')} \u00d7${ARM.size(a)}${a.order.k=='siege'&&!mv?' (siege)':''}`);if(ci%2==1)s.txt.y-=16}
    for(const[id,s]of this.armSpr)if(!live.has(id)){s.destroy();this.armSpr.delete(id)}}
  }
+ // v1.27: hired trade teams walk the map: the factor, a loaded cart and horse, and the escort behind
+ drawTeams(time,moving){const T=32;this.tmSpr=this.tmSpr||new Map();const live=new Set();
+  for(const t of TMS.teams()){const at=TMS.where(t,0);if(!at)continue;live.add(t.id);let s=this.tmSpr.get(t.id);const men=TMS.ESC[t.esc].men;
+   if(!s||s.men!=men){if(s)this.killTeam(s);s={men,m:this.add.image(0,0,'c_horsemerch_down0').setOrigin(.5,1),h:this.add.image(0,0,'l_horse0').setOrigin(.5,1),c:this.add.image(0,0,'l_cart').setOrigin(.5,1),e:[],
+     f:this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'9px',color:'#fff',backgroundColor:'rgba(32,82,52,.9)',padding:{x:2,y:1}}).setOrigin(.5,1).setResolution(3),
+     flag:t.esc=='biaoju'?this.add.text(0,0,'鏢',{fontFamily:'Noto Serif SC',fontSize:'9px',color:'#7a1a10',backgroundColor:'#f0c040',padding:{x:1,y:0}}).setOrigin(0,1).setResolution(3):null};
+    for(let i=0;i<men;i++)s.e.push(this.add.image(0,0,'c_escort_down0').setOrigin(.5,1));this.tmSpr.set(t.id,s)}
+   const go=t.st=='go'&&moving,wt=t.st!='go'?(t.id%3-1)*10:0;const put=(img,back,kind,ox=0)=>{const p=TMS.where(t,back)||at;const px=p[0]*T+16+ox+wt,py=p[1]*T+28;const dx=p[2]||1,dy=p[3]||0;
+     if(kind){const fr=face(kind,dx,dy,go,time+back*300);img.setTexture(fr.k).setFlipX(fr.flip)}else img.setFlipX(dx<0);img.setPosition(px,py).setDepth(py+1+(t.st!='go'?70:0));return[px,py,dx]};
+   const[lx,ly]=put(s.m,0,'horsemerch');const[hx,hy,hd]=put(s.h,.35,null);if(go)s.h.setTexture('l_horse'+(Math.floor(time/250)%2));put(s.c,.6,null,0);{const ck=cartKey(t.cargo);const k=ck&&this.textures.exists(ck)?ck:'l_cart';if(s.c.texture.key!=k)s.c.setTexture(k)}
+   s.e.forEach((img,i)=>put(img,.85+i*.3,'escort',(i%2?5:-5)));if(s.flag){const p=s.e.length?s.e[0]:s.c;s.flag.setPosition(p.x+3,p.y-30).setDepth(p.depth+1)}
+   s.f.setText(t.st=='off'?t.n+' (stood down)':t.st=='wait'?t.n+': waiting':(t.lbl||t.n)).setPosition(lx,ly-40).setDepth(9e5);s.x=lx;s.y=ly}
+  for(const[id,s]of this.tmSpr)if(!live.has(id)){this.killTeam(s);this.tmSpr.delete(id)}}
+ killTeam(s){for(const o of[s.m,s.h,s.c,s.f,s.flag,...s.e])if(o)o.destroy()}
+ teamAt(wx,wy){if(!this.tmSpr)return null;for(const[id,s]of this.tmSpr)if(s.x!=null&&Math.abs(wx-s.x)<18&&wy<s.y+4&&wy>s.y-48)return TMS.teams().find(t=>t.id==id)||null;return null}
  armyAt(wx,wy){if(!this.armSpr)return null;for(const[id,q]of this.armSpr)if(q.hit(wx,wy))return(S.armies||[]).find(a=>a.id==id)||null;return null}
  findArmy(id,quiet){const q=this.armSpr&&this.armSpr.get(id);const a=(S.armies||[]).find(a=>a.id==id);if(!a)return;const cm=this.cameras.main;cm.stopFollow();cm.pan(q?q.box.x+q.box.w/2:a.x*T+16,q?q.box.y+q.box.h/2:a.y*T,500,'Sine.easeInOut');if(!quiet)ui.toast(`The ${a.n}: click the flag for orders.`)}
  markLair(){if(this.dead||!this.ring)return;const g=hero.goal;let L=g&&g.want=='lair'?LAIRS.find(l=>l.x==g.x&&l.y==g.y):null;if(!L&&S.path=='wu')L=LD.nearLair();if(L&&S.lairs[L.id])L=null;this.ring.setVisible(!!L);if(L)this.ring.setPosition(L.x*T+16,L.y*T+16-8)}
- update(time,delta){if(this.dead)return;if(!ui.speed&&!ui.modalOpen){this.drawArmies(time);return}const dt=Math.min(.1,delta/1000);{const cm=this.cameras.main,v=cm.worldView,near={x:(v.x+v.width/2)/32,y:(v.y+v.height/2)/32,r:Math.hypot(v.width,v.height)/64+5};realmStep(6,near);if(realmDirty()&&(time-(this._fl||0)>150||realmNearDone(near))){this._fl=time;realmFlush(3)}}this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
+ update(time,delta){if(this.dead)return;if(!ui.speed&&!ui.modalOpen){this.drawArmies(time);this.drawTeams(time,false);return}const dt=Math.min(.1,delta/1000);{const cm=this.cameras.main,v=cm.worldView,near={x:(v.x+v.width/2)/32,y:(v.y+v.height/2)/32,r:Math.hypot(v.width,v.height)/64+5};realmStep(6,near);if(realmDirty()&&(time-(this._fl||0)>150||realmNearDone(near))){this._fl=time;realmFlush(3)}}this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
   const k=this.keys;if(!hero.path.length&&!ui.modalOpen){const mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(mx||my){const nx=S.hero.rx+(mx||0),ny=S.hero.ry+(mx?0:my);if(passable(nx,ny)||(rat(nx,ny)&&rat(nx,ny).lair)){hero.path=[[nx,ny]];hero.k=0;hero.nudge=1;if(hero.goal)hero.held=1;this.cameras.main.startFollow(this.heroC,true,.12,.12)}}}
   {const L=(S.leads||[]).filter(l=>l.kind!='market').concat(TR.maps().map(id=>TR.RUINS.find(r=>r.id==id)).filter(r=>r&&r.x!=null)),k=L.map(l=>l.id).join(',');if(k!==this.leadKey){this.leadKey=k;(this.leadSpr||[]).forEach(s=>s.destroy());this.leadSpr=L.map(l=>this.add.image(l.x*T+16,(l.y+1)*T-2,'q_lead0').setOrigin(.5,1).setDepth((l.y+1)*T+5))}
    const f=Math.floor(time/500)%2;for(const s of this.leadSpr)s.setTexture('q_lead'+f)}
@@ -106,7 +125,7 @@ export default class RealmScene extends Phaser.Scene{
     const[x,y,dx,dy]=CV.where(c),px=x*T+16,py=y*T+28;if(c.water){s.m.setVisible(false);s.h.setTexture(c.boat=='junk'?'sp_junk':'sp_boat').setScale(c.boat=='junk'?1:1.6).setFlipX(dx<0).setPosition(px,py+Math.sin(time/300+c.id)*1.5).setDepth(py);s.f.setText(c.lbl||(c.st=='out'?'to '+TOWNS.find(t=>t.id==c.to).n:'home')).setPosition(px,py-(c.boat=='junk'?38:26)).setDepth(9e5);continue}const fr=face('horsemerch',dx||1,dy,true,time);s.m.setTexture(fr.k).setFlipX(fr.flip).setPosition(px+(dx<0?6:-6),py).setDepth(py+1);s.h.setTexture('l_horse'+(Math.floor(time/250)%2)).setFlipX(dx<0).setPosition(px+(dx<0?-8:8),py).setDepth(py);s.f.setText(c.lbl||(c.st=='out'?'to '+TOWNS.find(t=>t.id==c.to).n:'home')).setPosition(px,py-40).setDepth(9e5)}
    for(const[id,s]of this.cvSpr)if(!live.has(id)){s.m.destroy();s.h.destroy();s.f.destroy();this.cvSpr.delete(id)}}
   SV.draw(this,time,true);
-  this.drawArmies(time);
+  this.drawArmies(time);this.drawTeams(time,true);
   {// traffic between towns
    const[hx2,hy2]=heroPos();if(ui.speed&&!ui.modalOpen)TF.update(dt*Math.min(2,ui.speed),hx2,hy2);this.tfSpr=this.tfSpr||new Map();const seen=new Set();
    for(const m of TF.movers){seen.add(m.id);let g=this.tfSpr.get(m.id);const K=TF.KIND[m.k];
