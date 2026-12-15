@@ -236,7 +236,7 @@ export function pre(id,o){const c=cultOf(id);if(!c)return;const T=S.town,{cx,cy}
  const solid=(k,x,y,w,h,q={})=>{for(let j=y-h+1;j<=y;j++)for(let i=x;i<x+w;i++){const t=at(i,j);if(!t)continue;if(!(q.pass&&q.pass(i,j))){t.capb=1}}T.capd.push({k,x,y,w,h,ox:q.ox||0,oy:q.oy||0,fx:q.fx||0})};
  const deco=(k,x,y,q={})=>T.capd.push({k,x,y,w:1,h:1,nb:1,ox:q.ox||0,oy:q.oy||0,fx:q.fx||0});
  const folk=(k,x,y,ox=0,oy=0,fx=0)=>deco(k,x,y,{ox,oy,fx});
- if(c=='kaifeng'){T.wallT=3;const gy=6;T.heart=[23,12];
+ if(c=='kaifeng'){T.wallT=3;const gy=6;T.heart=[25,10];
   road(R[0],7,R[2],17);road(25,0,27,6);road(25,18,27,H-2);
   deco('kf_palace',26,3,{ox:-16});solid('kf_gate',21,gy,10,3,{pass:(i)=>i>=25&&i<=27});solid('kf_wing',17,gy,4,3);solid('kf_wing',31,gy,4,3,{fx:1});
   for(const[x,fx]of[[24,0],[28,1]]){deco('@fl14',x,7,{fx});deco('kf_banner',x+(fx?1:-1),7)}
