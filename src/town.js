@@ -63,10 +63,13 @@ export function newTown(forced){const seed=(Math.random()*1e9)|0,land=forced||la
 // goes to the storage yard, and any food still left over goes onto the merchant's market stalls.
 function spillStart(ym){const cap=b=>B[b.k].cap,sum=b=>Object.values(b.st).reduce((a,v)=>a+v,0);const yd=blds().find(b=>b.k=='yard');const mk=blds().find(b=>b.k=='market');
  const order=Object.keys(ym.st).sort((a,b)=>FOOD.includes(a)-FOOD.includes(b));
- for(const g of order){let over=sum(ym)-cap(ym);if(over<=0)break;if(yd){const k=Math.min(over,ym.st[g],cap(yd)-sum(yd));if(k>0){ym.st[g]-=k;yd.st[g]=(yd.st[g]||0)+k;over-=k}}
+ // v1.21 (Alvin: porters did not pick up from finished workshops): stores open a quarter empty, so the first logs,
+ // clay and rice have somewhere to go; the yamen and yard each keep 25% free
+ const room=b=>Math.floor(cap(b)*.75);
+ for(const g of order){let over=sum(ym)-room(ym);if(over<=0)break;if(yd){const k=Math.min(over,ym.st[g],room(yd)-sum(yd));if(k>0){ym.st[g]-=k;yd.st[g]=(yd.st[g]||0)+k;over-=k}}
   if(over>0&&mk&&FOOD.includes(g)){const k=Math.min(over,ym.st[g]);ym.st[g]-=k;mk.st[g]=(mk.st[g]||0)+k}}
  // v1.18: whatever still does not fit is sold off at half price before the game starts, so storage never opens in the red
- {let over=sum(ym)-cap(ym);while(over>0){const g=Object.keys(ym.st).filter(k=>ym.st[k]>0).sort((a,b)=>ym.st[b]-ym.st[a])[0];if(!g)break;const k=Math.min(over,ym.st[g]);ym.st[g]-=k;over-=k;S.coin+=Math.round(k*(BASE[g]||2)*.5)}}
+ {let over=sum(ym)-room(ym);while(over>0){const g=Object.keys(ym.st).filter(k=>ym.st[k]>0).sort((a,b)=>ym.st[b]-ym.st[a])[0];if(!g)break;const k=Math.min(over,ym.st[g]);ym.st[g]-=k;over-=k;S.coin+=Math.round(k*(BASE[g]||2)*.5)}}
  for(const g in ym.st)if(!ym.st[g])delete ym.st[g]}
 // seconds of visible work before a field, pen, pit or mine load is ready to carry
 export const HARVEST_S=7;
@@ -314,6 +317,7 @@ function builderUpdate(w,dt){const spd=2.2*dt;
 // ---------- the moment-to-moment economy ----------
 let syncT=0,assignT=0;
 let stT=0;
+let fullT=3;
 export function update(dt){if(!S.town)return;if((stT-=dt)<=0){stT=2;staffNow()}const staff0=S.staff??1;syncBuilders();for(const w of builders)builderUpdate(w,dt);
  for(const b of blds()){const D=B[b.k];
   if(b.site){const s=b.site;if(s.prog>=1&&b.k=='pagoda'&&LM.stageDone(b)){continue}if(s.prog>=1){delete b.site;b.prog=0;b.prio=0;// Alvin: a finished priority site drops its star
@@ -323,6 +327,9 @@ log('Finished building: '+D.n+'.');bus.emit('finished',b)}continue}
   if(D.kind=='farm'){const sf=D.seas?SEAS[D.seas][S.m]:1;if(b.mul==null)b.mul=mulOf(b);const og=outOf(b);if(b.out<4)b.prog+=dt*D.rate/PROD_S*(b.prio?S.staffP??1:staff0)*sf*b.mul;if(b.work>0){b.work-=dt;if(b.work<=0){b.work=0;b.out++;if(FOOD.includes(og))foodIn(1);S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}else if(b.prog>=1){b.prog-=1;b.work=HARVEST_S;bus.emit('harvest',{b,g:og,dur:HARVEST_S})}}
   else if(D.kind=='gather')gatherUpdate(b,dt,b.prio?S.staffP??1:staff0);
   else if(D.kind=='make'){const ok=Object.keys(D.in).every(g=>(b.inv[g]||0)>=D.in[g]);b.working=ok&&b.out<4;if(b.working){b.prog+=dt*D.rate/PROD_S*(b.prio?S.staffP??1:staff0)*(b.master?1+(b.master.sk-3)*.1:1);if(b.prog>=1){b.prog=0;for(const g in D.in)b.inv[g]-=D.in[g];b.out+=D.n_out||1;if(FOOD.includes(D.out))foodIn(D.n_out||1);S.made[D.out]=1;bus.emit('crafted',b)}}}}
+ // v1.21: say so when finished workshops and fields hold goods that no store has room for (porters cannot take them)
+ if(!S.visiting&&(fullT-=dt)<=0){fullT=5;const waiting=blds().filter(b=>done(b)&&outOf(b)&&B[b.k].kind!='store'&&b.out>0&&door(b));const roomy=stores().some(s=>door(s)&&used(s)<B[s.k].cap);
+  S.storeFull=waiting.length&&!roomy?waiting.length:0;if(S.storeFull&&(Date.now()-(S.fullWarn||0))>90000){S.fullWarn=Date.now();bus.emit('toast',`Your stores are full (${stores().reduce((a,s)=>a+used(s),0)}/${storeCap()}), so porters leave new goods at ${waiting.length} workshop${waiting.length>1?'s':''}. Build a storage yard or warehouse, or sell some stock.`)}}
  syncT-=dt;if(syncT<=0){syncT=1;syncPorters()}
  assignT-=dt;const doAssign=assignT<=0;if(doAssign)assignT=.3;
  for(const p of porters){if(p.load>0){p.load-=dt;continue}if(p.job||p.path.length)movePorter(p,dt);else if(doAssign){if(!assign(p)){p.wait-=.3;if(p.wait<=0){p.wait=2+Math.random()*3;const d=homeDoor();if(d&&Math.random()<.5){const r=roadPath([Math.round(p.x),Math.round(p.y)],d);if(r)p.path=r.slice(0,8)}}}}}}

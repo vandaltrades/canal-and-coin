@@ -128,12 +128,12 @@ function top(){if(!S.town)return;let P=pop(),here=null,use=0,cap=0;const sum=t=>
  const rk=PATHS[S.path].ranks[S.rank][0].replace(/\s*\(.*\)$/,''),sf=Math.round((S.staff??1)*100);
  const ch=(img,v,ti,cl='')=>`<span class="gc ${cl}" title="${esc(ti)}">${img?`<img src="${CHIP[img]}" alt="">`:''}<b>${v}</b></span>`;
  const grp=(k,lab,go,ti,body)=>`<span class="grp g-${k}" data-go="${go}" title="${esc(ti)}"><em>${lab}</em><span class="gv">${body}</span></span>`;
- $('#chips').innerHTML=
+ setH($('#chips'),
   grp('tre','Treasury','ledger','Treasury: cash in hand and last month\'s net income. Click for the Ledger.',ch('cash',fmt(S.coin),'Cash in hand','cash')+(NET!=null?`<small class="${NET<0?'bad':'ok'}">${NET>=0?'+':''}${fmt(NET)}/mo</small>`:''))+
   grp('pop','Population','people','Population of Qingshui: people, mood and food. Click for your residents.',ch('people',fmt(P),'People in Qingshui')+ch('mood',Math.round(S.happy),'Mood of the people',S.happy>60?'ok':S.happy>40?'':'bad')+foodChip())+
   grp('eco','Economy','stores','Economy: storage used and how many workshop jobs are filled. Click for your stores.',`<span class="gc ${use>cap?'bad':''}" title="Storage used / capacity"><i class="ico">倉</i><b>${fmt(use)}</b><small>/${fmt(cap)}</small></span><span class="gc ${sf<100?'bad':''}" title="Workshop jobs filled"><i class="ico">工</i><b>${sf}%</b></span>`)+
   grp('aut','Authority','hero',`Authority: ${PATHS[S.path].ranks[S.rank][0]}. Influence at court, your party's strength and the Jin threat. Click for your hero.`,`<span class="gc rk">${esc(rk)}</span>`+ch('influence',fmt(S.inf),'Influence at court')+ch('strength',strength(),'Your party\'s fighting strength')+`<span class="gc jinc ${S.jin>=70?'bad':''}" title="Jin threat ${Math.round(S.jin)}%: at 100% they invade${S.y<1123?' (the frontier holds until 1123)':''}"><img src="${CHIP.Jin}" alt=""><span class="jbar"><i style="width:${Math.min(100,S.jin)}%"></i></span></span>`)+
-  (here?`<span class="chip away" title="The town you are visiting">In ${esc(here.n)}: <b>${fmt(here.p)}</b></span>`:'');
+  (here?`<span class="chip away" title="The town you are visiting">In ${esc(here.n)}: <b>${fmt(here.p)}</b></span>`:''));
  $('#rank').textContent=PATHS[S.path].ranks[S.rank][0];$('#date').textContent='';
 hud();
  $('#planBtn').style.display=ui.mode=='town'&&!S.visiting?'':'none';$('#planBtn').classList.toggle('on',ui.plan);$('#modeBtn').textContent=ui.mode=='town'?(S.visiting?'Leave the city':'Travel the realm'):(nearHome()?'Enter Qingshui':'Back to Qingshui');$('#modeBtn').classList.toggle('home',ui.mode=='realm');
@@ -160,7 +160,9 @@ function tools(){const tr=$('#tools');tr.style.display=ui.plan&&ui.mode=='town'?
 
 // ---------- side panel ----------
 function pane(){const p=$('#pane');if(!S.town)return;if(p.contains(document.activeElement)&&document.activeElement.tagName=='SELECT')return;
- p.innerHTML=ui.tab=='here'?here():ui.tab=='stores'?storesP():ui.tab=='realm'?realmP():ui.tab=='hero'?heroP():ui.tab=='people'?peopleP():ui.tab=='story'?storyP():ledger()}
+ setH(p,ui.tab=='here'?here():ui.tab=='stores'?storesP():ui.tab=='realm'?realmP():ui.tab=='hero'?heroP():ui.tab=='people'?peopleP():ui.tab=='story'?storyP():ledger())}
+// v1.21 lag fix: only touch the DOM when the panel's markup really changed
+function setH(el,h){if(el._h!==h){el._h=h;el.innerHTML=h}}
 function storyP(){const sub=ui.sub||'chron';let o=`<div class="subtabs"><button class="mini ${sub=='chron'?'on':''}" data-act="sub" data-s="chron">Chronicle</button><button class="mini ${sub=='court'?'on':''}" data-act="sub" data-s="court">Factions</button><button class="mini ${sub=='und'?'on':''}" data-act="sub" data-s="und">Undertakings${UN.U().act.length?' ('+UN.U().act.length+')':UN.U().offers.length?' (new)':''}</button></div>`;
  if(sub=='court')return o+CO.html(esc,row,bar);if(sub=='und')return o+UN.html(esc);
  const L=ST.list();if(!L.length)return o+'<p class="hint">Nothing has happened yet. Great events, envoys and the court\'s doings will be written here instead of interrupting you.</p>';

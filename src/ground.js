@@ -1,6 +1,7 @@
 // ground.js: paints terrain pixel by pixel so edges are organic, not a grid.
 // Each tile has a class; boundaries are warped by smooth noise, then edged, tufted and shaded.
-import {seasonOf} from './art.js';
+// v1.21: no import from art.js, so this module also runs inside the ground-painting worker
+const seasonOf=m=>m>=2&&m<=4?0:m>=5&&m<=7?1:m>=8&&m<=10?2:3;
 
 // ---- smooth value noise ----
 const P=new Float32Array(512*512);{let s=1234567;for(let i=0;i<P.length;i++){s=(s*1664525+1013904223)>>>0;P[i]=s/4294967296}}
