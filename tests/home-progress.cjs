@@ -8,7 +8,7 @@ await p.evaluate(pa=>document.querySelector(`[data-path="${pa}"]`).click(),path)
 await p.evaluate(()=>{bus.emit('leaveTown')});await p.waitForTimeout(800);
 await p.evaluate(()=>{bus.emit('enterCity','mingzhou')});await p.waitForTimeout(1500);
 const r=await p.evaluate(()=>{const here=dbg.pop(),home=dbg.homePop();S.ach={};S.goals={};S.coin=9000;S.traded=0;S.rank=0;S.happy=80;
- S.exam={passed:1};MT();return{visiting:S.visiting,here,home,ach:Object.keys(S.ach),marry:RV.MARRY.find(m=>m[0]=='Household')[2](),rank:S.rank,card:(document.querySelector('#opp')||{}).innerText||''}});
+ S.exam={passed:1};MT();return{visiting:S.visiting,here,home,ach:Object.keys(S.ach),marry:RV.MARRY.find(m=>m[0]=='Household')[2](),rank:S.rank,card:(document.querySelector((ui.objOpen=1,ui.refresh(),'')+'#opp')||{}).innerText||''}});
 console.log(path,JSON.stringify(r));
 ok(r.visiting=='mingzhou'&&r.here>r.home,`${path}: in Mingzhou (${r.here} people) while home has ${r.home}`);
 ok(!r.ach.some(a=>/pop|build10|tile3/.test(a)),`${path}: no housing or population deeds from the visited city (${r.ach.join(',')})`);

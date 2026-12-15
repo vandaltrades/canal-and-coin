@@ -27,7 +27,31 @@ const LION=flip=>(d)=>{const{r,p,el}=d;const X=x=>flip?15-x:x,R=(x,y,w,h,c)=>r(f
  el(8,6,6,5,st);el(8,5,6,4,sl);// maned head
  for(const[x,y]of[[3,3],[5,1],[8,1],[11,1],[13,3],[2,6],[14,6],[3,9],[13,9]])P(x,y,sd);
  R(5,5,6,5,'#bcb8ac');P(6,6,dk);P(10,6,dk);P(6,5,sl);P(10,5,sl);R(7,7,2,1,sd);R(6,9,4,1,dk);P(7,10,'#8a3a2a');P(8,10,'#8a3a2a')};
-export function facadeTextures(add){for(const k in PR)add('fv_'+k,mk(14,16,PR[k],1));add('pr_lamp',mk(25,40,LAMP,1));add('fv_lionL',mk(16,23,LION(0),1));add('fv_lionR',mk(16,23,LION(1),1))}
+// v1.33 (Qingshui art brief): kitchen gardens fenced in bamboo, a stepping-stone gate, and a street stall with a
+// cream canopy. Ground dressing only: drawn on open tiles beside the cottages, cleared by anything built there.
+const BAM='#d2ad5e',BAMD='#8f6a2c',BAML='#efd08a',SOIL='#6b4a2e',SOILD='#4e3420',SOILL='#8a6440';
+function bamFence(r,p,y,x0=0,x1=32){r(x0,y+1,x1-x0,1,BAMD);r(x0,y,x1-x0,1,BAM);r(x0,y+4,x1-x0,1,BAM);r(x0,y+5,x1-x0,1,BAMD);for(let x=x0+1;x<x1;x+=5){r(x,y-3,2,10,BAM);p(x,y-3,BAML);r(x+1,y-2,1,9,BAMD);p(x,y+1,BAMD)}}
+const GARDEN=v=>({r,p,el,ci})=>{el(16,28,16,3,'rgba(0,0,0,.18)');
+ r(1,8,30,18,SOIL);r(1,8,30,1,SOILD);for(let y=11;y<25;y+=5){r(2,y,28,1,SOILL);r(2,y+2,28,1,SOILD)}
+ for(let y=0;y<3;y++)for(let x=0;x<4;x++){const cx=5+x*7+(y%2?2:0),cy=12+y*5;
+  if(v==0){ci(cx,cy,3,'#3f8a3a');ci(cx,cy-1,2,'#6cbf52');p(cx-1,cy-2,'#a8e07a');p(cx+2,cy+1,'#2c6a2c')}// cabbages
+  else{r(cx-1,cy-1,3,3,'#f2efe2');p(cx,cy+1,'#d8d0c0');r(cx-2,cy-4,1,3,'#4f9a3c');r(cx,cy-5,1,4,'#6cbf52');r(cx+2,cy-4,1,3,'#4f9a3c');p(cx,cy-6,'#a8e07a')}}// radishes
+ bamFence(r,p,4,0,32);bamFence(r,p,26,0,32)};
+const GATE=({r,p,el})=>{for(const[x,y]of[[16,10],[15,18],[17,26]]){el(x,y,5,2,'#8f8a7f');el(x,y-1,4,1,'#b9b3a5');p(x-2,y-1,'#d0cabc')}
+ bamFence(r,p,4,0,6);bamFence(r,p,4,26,32);bamFence(r,p,26,0,6);bamFence(r,p,26,26,32)};
+const STALL=({r,p,el})=>{const INK='#3a2418',CR='#efe0b6',CRD='#c8b07e',WD='#7a4a2a',WDL='#a5703f';el(24,41,22,3,'rgba(0,0,0,.28)');
+ for(const x of[4,42]){r(x,8,3,33,WD);r(x,8,1,33,WDL)}// posts
+ // cream cloth canopy with a scalloped hem
+ for(let k=0;k<7;k++)r(1-Math.min(k,2)+0,2+k,46+Math.min(k,2)*0,1,k<2?'#f7ecc8':k<5?CR:CRD);r(0,9,48,1,CRD);for(let x=0;x<48;x+=6){r(x,10,5,2,CR);r(x+1,12,3,1,CRD)}r(0,2,48,1,'#fff6da');for(let x=6;x<44;x+=8)r(x,3,1,6,CRD);
+ // counter: plank top, slatted front
+ r(2,28,44,13,WD);r(2,28,44,2,WDL);r(2,30,44,1,INK);for(let x=5;x<46;x+=6)r(x,31,1,10,'#5a3420');r(2,40,44,1,'#4a2a18');
+ // wares: a basket of greens, a stack of steamed buns, a basket of oranges
+ r(5,23,11,6,'#b08848');for(let x=6;x<16;x+=2)r(x,24,1,5,'#8a6838');r(5,23,11,1,'#d0a860');el(10,22,5,2,'#4f9a3c');p(8,21,'#8fd06a');p(12,21,'#8fd06a');
+ for(const[x,y,w]of[[20,24,12],[22,20,8],[24,17,4]]){r(x,y,w,4,'#f4ecd8');r(x,y,w,1,'#ffffff');r(x,y+3,w,1,'#d8ccb0')}
+ r(34,23,10,6,'#b08848');for(let x=35;x<44;x+=2)r(x,24,1,5,'#8a6838');for(const[x,y]of[[36,21],[39,21],[42,22],[37,19]]){r(x,y,3,3,'#e8902a');p(x,y,'#ffc060')}
+ // a red paper lantern on the near post
+ r(45,11,1,3,INK);r(43,14,5,6,'#d8352a');r(44,14,3,6,'#f06a3a');p(45,16,'#ffd08a');r(44,20,3,1,'#e0a63a')};
+export function facadeTextures(add){add('dc_garden0',mk(32,32,GARDEN(0),1));add('dc_garden1',mk(32,32,GARDEN(1),1));add('dc_gate',mk(32,32,GATE,0));add('dc_stall',mk(48,44,STALL,1));for(const k in PR)add('fv_'+k,mk(14,16,PR[k],1));add('pr_lamp',mk(25,40,LAMP,1));add('fv_lionL',mk(16,23,LION(0),1));add('fv_lionR',mk(16,23,LION(1),1))}
 // three variations per building family: [left corner, right corner]; variation 0 keeps the plain drawn facade
 const SETS={house:[['greens','jar'],['jar','wood'],['corn','greens']],shop:[[],['barrel','crates'],['pot','basket']],hall:[[],['pot','pot'],['barrel','jar']],work:[[],['crates','barrel'],['wood','jar']]};
 const fam=(b,B)=>b.k=='house'?'house':B[b.k].kind=='make'?'work':B[b.k].kind=='store'?'work':'shop';
@@ -35,5 +59,5 @@ export const variantOf=id=>((Math.imul(id+7,2654435761)>>>0)%3);
 export function facadeProps(scene,b,B,BIG,T){if(b.site||['road','bridge','canal','mpath','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry','yard','well','pagoda'].includes(b.k)||b.w<2)return[];
  const set=(BIG[b.k]?SETS.hall:SETS[fam(b,B)])[variantOf(b.id)],by=(b.y+b.h)*T,out=[];
  // v1.22: stone lions guard both sides of a hall's gate
- if(BIG[b.k]&&['yamen','temple','exchange','escort','academy','barracks','palace','ancestral'].includes(b.k)){const dx=b.x*T+Math.floor(b.w/2)*T+16;out.push(scene.add.image(dx-30,by+3,'fv_lionL').setOrigin(.5,1).setDepth(by+3),scene.add.image(dx+30,by+3,'fv_lionR').setOrigin(.5,1).setDepth(by+3))}
+ if(BIG[b.k]&&['yamen','temple','exchange','escort','academy','barracks','palace','ancestral'].includes(b.k)){const dx=b.x*T+Math.floor(b.w/2)*T+16;out.push(scene.add.image(dx-41,by+3,'fv_lionL').setOrigin(.5,1).setDepth(by+3),scene.add.image(dx+41,by+3,'fv_lionR').setOrigin(.5,1).setDepth(by+3))}
  set.forEach((k,i)=>{const x=i?(b.x+b.w)*T-9:b.x*T+9;out.push(scene.add.image(x,by+1,'fv_'+k).setOrigin(.5,1).setDepth(by+.15))});return out}
