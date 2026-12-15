@@ -17,7 +17,7 @@ import {B,GOODS,GN,TOWNS} from '../data.js';
 import * as LM from '../landmark.js';
 import {SP,BLD,BIG,ITEM,WALK,seasonOf,T,INFOLK,bigAt} from '../art.js';
 import {W,H,at,isW,bld,blds,done,porters,gatherers,place,why,ZONES,door,builders,jobOf,cover,stuck,shortOf} from '../town.js';
-import {ensureTex,lookOf,pruneTex} from '../villagers.js';
+import {ensureTex,lookOf,pruneTex,sweepTex} from '../villagers.js';
 import {Wild} from '../wildlife.js';
 import * as GU from '../guests.js';
 import {ui,armyModal} from '../ui.js';
@@ -70,7 +70,7 @@ export default class TownScene extends Phaser.Scene{
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
   this.input.on('pointerdown',p=>this.down(p));this.input.on('pointermove',p=>this.move(p));this.input.on('pointerup',p=>this.up(p));
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
-  this.events.once('shutdown',()=>{if(this.raid){this.raid.end();this.raid.destroy();this.raid=null}});this.events.once('shutdown',()=>{if(this.caravan)this.caravan.destroy()});this.wild=new Wild(this);this.events.once('shutdown',()=>{if(this.wild){this.wild.destroy();this.wild=null}});this.offs=[bus.on('harvest',e=>{if(this.harvest)this.harvest.play(e.b,e.g,e.at,e.dur)}),bus.on('treeFell',e=>{const im=this.props[e.y*W+e.x];if(!im||S.visiting)return;const f=this.add.image(im.x,im.y,im.texture.key).setOrigin(.5,1).setDepth(im.depth+1);const dir=Math.random()<.5?-1:1;this.tweens.add({targets:f,angle:dir*88,duration:900,ease:'Quad.easeIn',onComplete:()=>{if(this.cameras.main.worldView.contains(f.x,f.y))AU.SFX.thud();this.tweens.add({targets:f,alpha:0,delay:500,duration:700,onComplete:()=>f.destroy()})}})}),bus.on('caravan',()=>{if(!this.caravan&&!S.visiting)this.caravan=new Caravan(this)}),bus.on('raidTown',en=>{if(!this.raid&&!S.visiting)this.raid=new Raid(this,en)}),bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e);TC.regions=[]}else this.dirty=1}),bus.on('pickup',e=>this.tally(e,1)),bus.on('drop',e=>this.tally(e,0)),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>this.syncAll())];this.events.once('shutdown',()=>{this.offs.forEach(f=>f());this.bSpr=null;this.life&&this.life.destroy();this.pSpr=[];this.gSpr={};this.props={};this.lairs={};this.vis={}});
+  this.events.once('shutdown',()=>{if(this.raid){this.raid.end();this.raid.destroy();this.raid=null}});this.events.once('shutdown',()=>{if(this.caravan)this.caravan.destroy()});this.wild=new Wild(this);this.events.once('shutdown',()=>{if(this.wild){this.wild.destroy();this.wild=null}});this.offs=[bus.on('harvest',e=>{if(this.harvest)this.harvest.play(e.b,e.g,e.at,e.dur)}),bus.on('treeFell',e=>{const im=this.props[e.y*W+e.x];if(!im||S.visiting)return;const f=this.add.image(im.x,im.y,im.texture.key).setOrigin(.5,1).setDepth(im.depth+1);const dir=Math.random()<.5?-1:1;this.tweens.add({targets:f,angle:dir*88,duration:900,ease:'Quad.easeIn',onComplete:()=>{if(this.cameras.main.worldView.contains(f.x,f.y))AU.SFX.thud();this.tweens.add({targets:f,alpha:0,delay:500,duration:700,onComplete:()=>f.destroy()})}})}),bus.on('caravan',()=>{if(!this.caravan&&!S.visiting)this.caravan=new Caravan(this)}),bus.on('raidTown',en=>{if(!this.raid&&!S.visiting)this.raid=new Raid(this,en)}),bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e);TC.regions=[]}else this.dirty=1}),bus.on('pickup',e=>this.tally(e,1)),bus.on('drop',e=>this.tally(e,0)),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>{this.syncAll();try{sweepTex(this,[S.people,S.home&&S.home.people])}catch(e){console.warn(e)}})];this.events.once('shutdown',()=>{this.offs.forEach(f=>f());this.bSpr=null;this.life&&this.life.destroy();this.pSpr=[];this.gSpr={};this.props={};this.lairs={};this.vis={}});
   this.courtDoor=null;const court=courtFor(S.visiting);if(court){
    const pos=S.town.court||(S.visiting=='kaifeng'?[26,8]:S.visiting=='yanjing'?[26,7]:[25,10]);
    const x=(pos[0]+.5)*T,y=(pos[1]+.5)*T;
@@ -97,6 +97,12 @@ export default class TownScene extends Phaser.Scene{
  // v0.96 perf: a whole-town repaint (new season, entering a city) froze the game for over 2 seconds.
  // Paint what you can see at once, then the rest in 6x6 chunks over the next frames, nearest first.
  paintAll(now){const cx=Math.floor((S.hero.x??W/2)),cy=Math.floor((S.hero.y??H/2)),q=[];
+  // v1.43 (Alvin: "look at the lag comprehensively"): entering a town painted the first view on this thread, a
+  // 0.8-1.6 s freeze on every entry. Now the worker paints it too: the ground gets flat colours at once, the view is
+  // veiled for the moment the worker needs for the chunks you can see, and the game keeps running meanwhile.
+  if(now&&groundWorker()){this.flatFill();this.paintAll(false);const z=this.cameras.main.zoom||1,vw=Math.ceil(this.scale.width/z/T/2)+2,vh=Math.ceil(this.scale.height/z/T/2)+2;
+   this.firstView={N:this.paintQ.filter(([,x,y])=>x+6>cx-vw&&x<cx+vw&&y+6>cy-vh&&y<cy+vh).length,d:0};this.cameras.main.fadeOut(1,0,0,0);
+   this.time.delayedCall(1500,()=>this.unveil());return}
   if(!now){this.paintQ=[];for(let y=0;y<H;y+=6)for(let x=0;x<W;x+=6)this.paintQ.push([Math.hypot(x+3-cx,(y+3-cy)*1.3),x,y]);this.paintQ.sort((a,b)=>a[0]-b[0]);return}
   this.noRef=1;this.paintRegion(cx-16,cy-11,cx+16,cy+11);this.noRef=0;
   for(let y=0;y<H;y+=6)for(let x=0;x<W;x+=6){if(x+6>cx-16&&x<cx+16&&y+6>cy-11&&y<cy+11){q.push([Math.max(x,cx-16)==x&&Math.min(x+6,cx+16)==x+6&&Math.max(y,cy-11)==y&&Math.min(y+6,cy+11)==y+6?-1:0,x,y]);continue}q.push([Math.hypot(x+3-cx,y+3-cy),x,y])}
@@ -116,6 +122,9 @@ export default class TownScene extends Phaser.Scene{
   const v=this.cameras.main.worldView;let seen=0;
   while(this.paintQ.length&&performance.now()-t0<6){const[,x,y]=this.paintQ.shift();this.paintRegion(x,y,x+6,y+6);if((x+6)*T>v.x-T&&x*T<v.right+T&&(y+6)*T>v.y-T&&y*T<v.bottom+T)seen=1}this.noRef=0;
   this.pqSeen=this.pqSeen||seen;if(!this.paintQ.length||(this.pqSeen&&time-(this.pqT||0)>400)||time-(this.pqT||0)>2000){this.pqT=time;this.pqSeen=0;this.ground.refresh()}if(!this.paintQ.length)this.paintQ=null}
+ flatFill(){const g=this.gctx,sn=CAPX.snow(),C=['#2a8f88','#22717a','#7aa24c','#a08660','#d8c48a','#86a052','#8c8676','#9c9c6c','#8a7a4a','#9a958a','#2a8f88','#7a7468','#a8a090'];
+  if(!this.hd)this.heights();this.cmemo=new Int8Array(W*H).fill(-1);const col=k=>sn&&k!=0&&k!=1&&k!=10&&k!=12?'#e4e8ec':C[k]||C[2];for(let y=0;y<H;y++){let x0=0,c0=col(this.classOf(0,y));for(let x=1;x<=W;x++){const c=x<W?col(this.classOf(x,y)):null;if(c!==c0){g.fillStyle=c0;g.fillRect(x0*T,y*T,(x-x0)*T,T);x0=x;c0=c}}}this.cmemo=null;this.ground.refresh()}
+ unveil(){if(!this.firstView||this.dead)return;this.firstView=null;this.ground.refresh();this.cameras.main.fadeIn(220)}
  workerChunk(e){const m=e.data,q=this.wq;if(this.dead||!q||m.gen!==q.gen)return;
   if(m.err){// the worker could not paint: fall back to painting on this thread
    GW=0;this.paintQ=(this.paintQ||[]).concat(q.jobs);this.wq=null;return}
@@ -124,9 +133,10 @@ export default class TownScene extends Phaser.Scene{
   for(let y=m.y0;y<m.y1;y++)for(let x=m.x0;x<m.x1;x++){const c=at(x,y);if(c.road&&isW(c))bridgeSlice(g,x,y,at,isW,s)}
   // anything repainted on this thread since the snapshot (a new road, a building) wins over the older chunk
   for(const d of q.dirty)if(d[2]>m.x0&&d[0]<m.x1&&d[3]>m.y0&&d[1]<m.y1){this.noRef=1;this.paintRegion(Math.max(d[0],m.x0),Math.max(d[1],m.y0),Math.min(d[2],m.x1),Math.min(d[3],m.y1));this.noRef=0}
-  q.n--;const v=this.cameras.main.worldView,now=performance.now();if((m.x1*T>v.x&&m.x0*T<v.right&&m.y1*T>v.y&&m.y0*T<v.bottom))this.pqSeen=1;
-  if(q.n<=0||(this.pqSeen&&now-(this.pqT||0)>300)||now-(this.pqT||0)>1500){this.pqT=now;this.pqSeen=0;this.ground.refresh()}
-  if(q.n<=0){this.wq=null;if(this.paintQ&&!this.paintQ.length)this.paintQ=null}}
+  q.n--;if(this.firstView&&m.job<this.firstView.N&&++this.firstView.d>=this.firstView.N){this.unveil();return this.afterChunk(q)}const v=this.cameras.main.worldView,now=performance.now();if((m.x1*T>v.x&&m.x0*T<v.right&&m.y1*T>v.y&&m.y0*T<v.bottom))this.pqSeen=1;
+  if(q.n<=0||(this.pqSeen&&now-(this.pqT||0)>300)||now-(this.pqT||0)>1500){this.pqT=now;this.pqSeen=0;if(!this.firstView)this.ground.refresh()}
+  this.afterChunk(q)}
+ afterChunk(q){if(q.n<=0){this.wq=null;if(this.paintQ&&!this.paintQ.length)this.paintQ=null}}
  redrawAll(){this.season=CAPX.season(seasonOf(S.m));const key=this.season;if(TC.ref!==S.town.t||TC.key!==key){this.hd=null;this.paintAll(TC.ref!==S.town.t);TC.ref=S.town.t;TC.key=key}else if(TC.regions.length){for(const e of TC.regions)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3)}TC.regions=[];this.syncTrees()}
  syncTrees(){const s=CAPX.season(seasonOf(S.m));const nearW=(x,y)=>[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>{const n=at(x+a,y+b);return n&&(n.t=='R'||n.t=='C')});const nearRoad=(x,y)=>[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>{const n=at(x+a,y+b);return n&&n.road});const hsh=(x,y,k)=>{let h=(x*374761393+y*668265263+k*982451653)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296};
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,c=at(x,y);let key=null,ox=16,oy=T;const r=hsh(x,y,1);
