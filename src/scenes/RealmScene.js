@@ -4,6 +4,7 @@ import {waterLayer} from '../waterlayer.js';
 import Phaser from 'phaser';
 import {S,bus} from '../state.js';
 import {RW,RH,TOWNS,LAIRS} from '../data.js';
+import * as GA from '../garrisons.js';
 import {P} from '../geo.js';
 import {SP,seasonOf,T} from '../art.js';
 import {armed as RM_armed,RT,rat,passable,realmPath,travelTo,pathDays,hero,heroPos,bands,cleared,blockedWhy} from '../realm.js';
@@ -11,6 +12,7 @@ import {ui,armyModal} from '../ui.js';
 import {realmStart,realmStep,realmFlush,realmReady,realmNearDone,realmTiles,realmDirty} from '../painter.js';
 import {face,heroKey} from '../chars.js';
 import * as CV from '../convoy.js';
+import * as SV from '../supplyview.js';
 import * as TMS from '../teams.js';
 import {cartKey} from '../canalart.js';
 import {open as econOpen} from '../econ.js';
@@ -38,7 +40,7 @@ export default class RealmScene extends Phaser.Scene{
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
   this.input.on('pointerdown',p=>{this.ds={x:p.x,y:p.y,sx:this.cameras.main.scrollX,sy:this.cameras.main.scrollY,m:0}});
   this.input.on('pointermove',p=>{const w=this.cameras.main.getWorldPoint(p.x,p.y);{const a=this.armyAt(w.x,w.y);for(const[id,q]of (this.armSpr||new Map()))q.hover=a&&a.id==id;this.game.canvas.style.cursor=a?'pointer':'';if(a&&!p.isDown){this.label.setText(a.n+': click for orders').setPosition(w.x+12,w.y-24).setVisible(true);return}}const x=Math.floor(w.x/T),y=Math.floor(w.y/T),c=rat(x,y);
-   let name='';if(c){const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==x&&l.y==y);if(ld)name=ld.title;else if(c.ruin){const r=TR.ruinAt(x,y);name=r.n+(TR.explored(r.id)?' (emptied)':TR.maps().includes(r.id)?' (you have the map)':' (no map)')}else if(c.town)name=TOWNS.find(t=>t.id==c.town).n;else if(c.ecity){const e=WAR.ec(c.ecity),st=WAR.state(e.id);name=e.n+(st.held?' (your holding)':' ('+WAR.ONAME[WAR.owner(e)]+')')}else if(c.rpl){const pl=RL.get(c.rpl);name=pl?RL.label(pl):''}else if(c.lair&&!S.lairs[c.lair])name=LAIRS.find(l=>l.id==c.lair).n;else name=blockedWhy(x,y);if(Math.abs(x-S.hero.rx)<=1&&Math.abs(y-S.hero.ry)<=1&&RM_armed()){const P=S.party,t=S.troops||{};name=[['Yamen',P.yamen],['Army',P.army],['Troops',(t.archer||0)+(t.spear||0)+(t.xbow||0)+(t.cav||0)],['Retainers',P.priv],['Mercenaries',P.merc],['Escorts',P.biaoju]].filter(a=>a[1]>0).map(a=>a[0]+' '+a[1]).join(', ')}}if(AS.sel().length&&c)name=AS.intent(x,y);this.label.setVisible(!!name).setText(name).setPosition(x*T,y*T-16);
+   let name='';if(c){const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==x&&l.y==y);if(ld)name=ld.title;else if(c.ruin){const r=TR.ruinAt(x,y);name=r.n+(TR.explored(r.id)?' (emptied)':TR.maps().includes(r.id)?' (you have the map)':' (no map)')}else if(c.town)name=TOWNS.find(t=>t.id==c.town).n+GA.hoverTag(c.town);else if(c.ecity){const e=WAR.ec(c.ecity),st=WAR.state(e.id);name=e.n+(st.held?' (your holding)':' ('+WAR.ONAME[WAR.owner(e)]+')')}else if(c.rpl){const pl=RL.get(c.rpl);name=pl?RL.label(pl):''}else if(c.lair&&!S.lairs[c.lair])name=LAIRS.find(l=>l.id==c.lair).n;else name=blockedWhy(x,y);if(Math.abs(x-S.hero.rx)<=1&&Math.abs(y-S.hero.ry)<=1&&RM_armed()){const P=S.party,t=S.troops||{};name=[['Yamen',P.yamen],['Army',P.army],['Troops',(t.archer||0)+(t.spear||0)+(t.xbow||0)+(t.cav||0)],['Retainers',P.priv],['Mercenaries',P.merc],['Escorts',P.biaoju]].filter(a=>a[1]>0).map(a=>a[0]+' '+a[1]).join(', ')}}if(AS.sel().length&&c)name=AS.intent(x,y);this.label.setVisible(!!name).setText(name).setPosition(x*T,y*T-16);
    if(p.isDown&&this.ds){const dx=p.x-this.ds.x,dy=p.y-this.ds.y;if(Math.abs(dx)+Math.abs(dy)>6){this.ds.m=1;this.cameras.main.stopFollow();this.cameras.main.setScroll(this.ds.sx-dx/this.cameras.main.zoom,this.ds.sy-dy/this.cameras.main.zoom)}}});
   this.input.on('pointerup',p=>{const ds=this.ds;this.ds=null;if(!ds||ds.m||ui.modalOpen)return;const w=this.cameras.main.getWorldPoint(p.x,p.y);let x=Math.floor(w.x/T),y=Math.floor(w.y/T);const c=rat(x,y);if(!c)return;
    if(p.button==2){AS.clear();return}
@@ -65,6 +67,7 @@ export default class RealmScene extends Phaser.Scene{
    if(key){const pr=key.startsWith('pr_');const im=this.add.image(x*T+(pr?16+(hr%9)-4:0),(y+1)*T,key).setOrigin(pr?.5:0,1).setDepth((y+1)*T);if(pr&&key.includes('tree')||key.includes('pine'))im.setScale(.8);if(c.t=='m'&&!cleared(c.reg))im.setTint(0x9a8a8a);this.over[i]=im}}
   for(const tw of TOWNS){const im=this.add.image(tw.x*T,(tw.y+2)*T,'sp_'+tw.spr).setOrigin(0,1).setDepth((tw.y+2)*T);this.over['t'+tw.id]=im;const idx=TOWNS.indexOf(tw);if(S.towns.includes(idx)||tw.home)this.over['f'+tw.id]=this.add.image(tw.x*T+50,tw.y*T-6,'sp_flag').setOrigin(0,1).setDepth((tw.y+2)*T+1);
    this.over['n'+tw.id]=this.add.text(tw.x*T+32,(tw.y+2)*T+2,tw.n,{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:tw.jin?'#f4c0b0':'#fff',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,0).setDepth(9e5).setResolution(3)}
+  GA.draw(this,T,this.over);
   for(const r of TR.ruinTiles()){this.over['r'+r.id]=this.add.image(r.x*T+16,(r.y+1)*T,'sp_ruin').setOrigin(.5,1).setDepth((r.y+1)*T).setAlpha(TR.explored(r.id)?.55:1)}
   {const fp=FT.place();if(fp&&!FT.fort().gone){this.over.fort=this.add.image(fp[0]*T+16,(fp[1]+1)*T,'sp_fort').setOrigin(.5,1).setDepth((fp[1]+1)*T);const off=bus.on('fortGone',()=>{this.over.fort&&this.over.fort.destroy()});this.events.once('shutdown',off)}}
   OP.place();OP.draw(this,T,this.over);RL.tag();
@@ -130,9 +133,10 @@ export default class RealmScene extends Phaser.Scene{
   const k=this.keys;if(!hero.path.length&&!ui.modalOpen){const mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(mx||my){const nx=S.hero.rx+(mx||0),ny=S.hero.ry+(mx?0:my);if(passable(nx,ny)||(rat(nx,ny)&&rat(nx,ny).lair)){hero.path=[[nx,ny]];hero.k=0;hero.nudge=1;if(hero.goal)hero.held=1;this.cameras.main.startFollow(this.heroC,true,.12,.12)}}}
   {const L=(S.leads||[]).filter(l=>l.kind!='market').concat(TR.maps().map(id=>TR.RUINS.find(r=>r.id==id)).filter(r=>r&&r.x!=null)),k=L.map(l=>l.id).join(',');if(k!==this.leadKey){this.leadKey=k;(this.leadSpr||[]).forEach(s=>s.destroy());this.leadSpr=L.map(l=>this.add.image(l.x*T+16,(l.y+1)*T-2,'q_lead0').setOrigin(.5,1).setDepth((l.y+1)*T+5))}
    const f=Math.floor(time/500)%2;for(const s of this.leadSpr)s.setTexture('q_lead'+f)}
-  {this.cvSpr=this.cvSpr||new Map();const live=new Set();for(const c of (S.convoys||[])){live.add(c.id);let s=this.cvSpr.get(c.id);if(!s){s={m:this.add.image(0,0,'c_horsemerch_down0').setOrigin(.5,1),h:this.add.image(0,0,'l_horse0').setOrigin(.5,1),f:this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'9px',color:'#fff',backgroundColor:'rgba(122,40,24,.85)',padding:{x:2,y:1}}).setOrigin(.5,1).setResolution(3)};this.cvSpr.set(c.id,s)}
+  {this.cvSpr=this.cvSpr||new Map();const live=new Set();for(const c of (S.convoys||[])){if(c.sup&&!c.water)continue;live.add(c.id);let s=this.cvSpr.get(c.id);if(!s){s={m:this.add.image(0,0,'c_horsemerch_down0').setOrigin(.5,1),h:this.add.image(0,0,'l_horse0').setOrigin(.5,1),f:this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'9px',color:'#fff',backgroundColor:'rgba(122,40,24,.85)',padding:{x:2,y:1}}).setOrigin(.5,1).setResolution(3)};this.cvSpr.set(c.id,s)}
     const[x,y,dx,dy]=CV.where(c),px=x*T+16,py=y*T+28;if(c.water){s.m.setVisible(false);s.h.setTexture(c.boat=='junk'?'sp_junk':'sp_boat').setScale(c.boat=='junk'?1:1.6).setFlipX(dx<0).setPosition(px,py+Math.sin(time/300+c.id)*1.5).setDepth(py);s.f.setText(c.lbl||(c.st=='out'?'to '+TOWNS.find(t=>t.id==c.to).n:'home')).setPosition(px,py-(c.boat=='junk'?38:26)).setDepth(9e5);continue}const fr=face('horsemerch',dx||1,dy,true,time);s.m.setTexture(fr.k).setFlipX(fr.flip).setPosition(px+(dx<0?6:-6),py).setDepth(py+1);s.h.setTexture('l_horse'+(Math.floor(time/250)%2)).setFlipX(dx<0).setPosition(px+(dx<0?-8:8),py).setDepth(py);s.f.setText(c.lbl||(c.st=='out'?'to '+TOWNS.find(t=>t.id==c.to).n:'home')).setPosition(px,py-40).setDepth(9e5)}
    for(const[id,s]of this.cvSpr)if(!live.has(id)){s.m.destroy();s.h.destroy();s.f.destroy();this.cvSpr.delete(id)}}
+  SV.draw(this,time,true);
   this.drawArmies(time);this.drawHosts(time);this.drawTeams(time,true);
   {// traffic between towns
    const[hx2,hy2]=heroPos();if(ui.speed&&!ui.modalOpen)TF.update(dt*Math.min(2,ui.speed),hx2,hy2);this.tfSpr=this.tfSpr||new Map();const seen=new Set();

@@ -1,9 +1,16 @@
 // state.js: the one saved game object, plus save and load
 export const S={};
 export const KEY='canalcoin-v2';
-export function reset(obj){for(const k of Object.keys(S))delete S[k];Object.assign(S,obj)}
+export function reset(obj){for(const k of Object.keys(S))delete S[k];Object.assign(S,obj);if(S.xt)for(const id in S.xt){const x=S.xt[id];if(x&&x.town&&x.town.tp){x.town.t=unpackT(x.town.tp);delete x.town.tp}}}
 // visited cities are regenerated from their profiles, so their maps are not written to the save (keeps it small)
-export const ser=()=>JSON.stringify(S,(k,v)=>k==='xt'?{}:v);
+// v1.26: but the towns you own are kept, with whatever you built there
+export const OWNED_IDS={fn:()=>[]};
+// a town's tiles are packed column by column, run-length encoded (about a tenth of the size), so many owned towns fit
+export function packT(t){const keys=new Set();for(const c of t)for(const k in c)keys.add(k);const cols={};
+ for(const k of keys){const r=[];let pv,n=0;for(const c of t){const v=k in c?c[k]:null;if(n&&v===pv)n++;else{if(n)r.push(pv,n);pv=v;n=1}}if(n)r.push(pv,n);cols[k]=r}return{n:t.length,cols}}
+export function unpackT(p){const t=Array.from({length:p.n},()=>({}));for(const k in p.cols){const r=p.cols[k];let i=0;for(let j=0;j<r.length;j+=2){const v=r[j],n=r[j+1];if(v!==null)for(let m=0;m<n;m++)t[i+m][k]=v;i+=n}}return t}
+export const ser=()=>{const keep=new Set(OWNED_IDS.fn());return JSON.stringify(S,(k,v)=>{if(k!=='xt'||!v||typeof v!='object')return v;const o={};
+ for(const id in v)if(keep.has(id)&&v[id]&&v[id].town){const x=v[id],tw={...x.town};if(Array.isArray(tw.t)){tw.tp=packT(tw.t);delete tw.t}o[id]={...x,town:tw}}return o})};
 // v1.07 (Alvin's playtest): every save is stamped; the autosave keeps a rolling backup (at most every two minutes),
 // slots keep the save they replaced, and a whole game can be downloaded as a file and loaded back.
 let lastBak=0;
