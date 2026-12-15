@@ -30,6 +30,7 @@ import * as GEOM from './geo.js';
 import * as ARMM from './armies.js';
 import * as GAM from './garrisons.js';window.GA=GAM;
 import * as ASEL from './armysel.js';window.AS=ASEL;import * as VETM from './veterans.js';window.VET=VETM;
+import * as JHM from './jinhost.js';window.JH=JHM;bus.on('month',()=>JHM.monthly());
 import * as ENCM from './encounters.js';
 import * as GAMEM from './game.js';import {monthTick,jinTick,invasion} from './game.js';window.INV=invasion;window.MT=monthTick;window.GAME=GAMEM;
 import * as TH from './teahouse.js';
@@ -71,7 +72,7 @@ class Clock extends Phaser.Scene{constructor(){super('clock')}
   if(!days&&CV.convoys().some(c=>c.sup))days=1*Math.min(.1,delta/1000)*Math.min(2,ui.speed);if(!days)return;dt=days*MONTH_S/30;tickDay(days*DAY_S);// v1.16: the hour hand turns with the days on the road (it used to stop at the hour you left)
   bandsUpdate(days*.35);// v1.26: road encounters only find the hero on the move, not while he stands and watches the porters or banners
   const ek=walked?ENCM.tick(days):null;if(ek){hero.path=[];ui.modal(ENCM.html(ek))}if(!hero.path.length&&hero.goal)RM.afterStop()}
-  jinTick(dt,ui.mode=='town'&&!S.visiting);CV.tick(dt*30/MONTH_S);TM.tick(dt*30/MONTH_S);OWN.tick(dt*30/MONTH_S);SUP.tick(dt);ARMM.tick(dt*30/MONTH_S);if(!S.visiting)econ(dt);S.mt=(S.mt||0)+dt;if(S.mt>=MONTH_S){S.mt=0;monthTick()}}}
+  jinTick(dt,ui.mode=='town'&&!S.visiting);CV.tick(dt*30/MONTH_S);TM.tick(dt*30/MONTH_S);OWN.tick(dt*30/MONTH_S);SUP.tick(dt);ARMM.tick(dt*30/MONTH_S);JHM.tick(dt*30/MONTH_S);if(!S.visiting)econ(dt);S.mt=(S.mt||0)+dt;if(S.mt>=MONTH_S){S.mt=0;monthTick()}}}
 {const v=document.getElementById('ver');if(v)v.textContent=__VERSION__;
  // v0.96: live frame rate beside the version (Alvin's lag reports), and a note when the browser draws without the graphics card
  setInterval(()=>{const g=window.game;if(!v||!g||!g.loop)return;const f=Math.round(g.loop.actualFps),cv=g.renderer&&g.renderer.type===Phaser.CANVAS;const sv=S.savedAt?Math.round((Date.now()-S.savedAt)/60000):null;v.textContent=__VERSION__+' · '+f+' fps'+(cv?' · no GPU':'')+(S.town&&sv!=null?' · saved '+(sv<1?'just now':sv+' min ago'):'');v.title=cv?'Your browser is drawing the game without the graphics card (WebGL is off). Turn on hardware acceleration in the browser settings for a much smoother game.':'Frames per second'},1000)}window.S=S;window.bus=bus;window.dbg=town;window.__PA=PORTERART;window.ui=ui;window.game=new Phaser.Game({type:Phaser.AUTO,parent:'view',pixelArt:true,roundPixels:true,backgroundColor:'#2f75a8',scale:{mode:Phaser.Scale.RESIZE,width:'100%',height:'100%'},scene:[Boot,Clock,TownScene,RealmScene],disableContextMenu:true});
