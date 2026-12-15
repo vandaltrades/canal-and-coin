@@ -17,6 +17,9 @@ import * as TR from '../ruins.js';
 import * as WAR from '../war.js';
 import * as RL from '../realmlife.js';
 import * as LD from '../leads.js';
+import {Squad} from '../bannerview.js';
+import * as AS from '../armysel.js';
+import * as ARM from '../armies.js';
 
 export default class RealmScene extends Phaser.Scene{
  constructor(){super('realm')}
@@ -29,11 +32,14 @@ export default class RealmScene extends Phaser.Scene{
   this.redraw();this.cameras.main.startFollow(this.heroC,true,.12,.12);
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
   this.input.on('pointerdown',p=>{this.ds={x:p.x,y:p.y,sx:this.cameras.main.scrollX,sy:this.cameras.main.scrollY,m:0}});
-  this.input.on('pointermove',p=>{const w=this.cameras.main.getWorldPoint(p.x,p.y),x=Math.floor(w.x/T),y=Math.floor(w.y/T),c=rat(x,y);
-   let name='';if(c){const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==x&&l.y==y);if(ld)name=ld.title;else if(c.ruin){const r=TR.ruinAt(x,y);name=r.n+(TR.explored(r.id)?' (emptied)':TR.maps().includes(r.id)?' (you have the map)':' (no map)')}else if(c.town)name=TOWNS.find(t=>t.id==c.town).n;else if(c.ecity){const e=WAR.ec(c.ecity),st=WAR.state(e.id);name=e.n+(st.held?' (your holding)':' ('+WAR.ONAME[WAR.owner(e)]+')')}else if(c.rpl){const pl=RL.get(c.rpl);name=pl?RL.label(pl):''}else if(c.lair&&!S.lairs[c.lair])name=LAIRS.find(l=>l.id==c.lair).n;else name=blockedWhy(x,y);if(Math.abs(x-S.hero.rx)<=1&&Math.abs(y-S.hero.ry)<=1&&RM_armed()){const P=S.party,t=S.troops||{};name=[['Yamen',P.yamen],['Army',P.army],['Troops',(t.archer||0)+(t.spear||0)+(t.xbow||0)+(t.cav||0)],['Retainers',P.priv],['Mercenaries',P.merc],['Escorts',P.biaoju]].filter(a=>a[1]>0).map(a=>a[0]+' '+a[1]).join(', ')}}this.label.setVisible(!!name).setText(name).setPosition(x*T,y*T-16);
+  this.input.on('pointermove',p=>{const w=this.cameras.main.getWorldPoint(p.x,p.y);{const a=this.armyAt(w.x,w.y);for(const[id,q]of (this.armSpr||new Map()))q.hover=a&&a.id==id;this.game.canvas.style.cursor=a?'pointer':'';if(a&&!p.isDown){this.label.setText(a.n+': click for orders').setPosition(w.x+12,w.y-24).setVisible(true);return}}const x=Math.floor(w.x/T),y=Math.floor(w.y/T),c=rat(x,y);
+   let name='';if(c){const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==x&&l.y==y);if(ld)name=ld.title;else if(c.ruin){const r=TR.ruinAt(x,y);name=r.n+(TR.explored(r.id)?' (emptied)':TR.maps().includes(r.id)?' (you have the map)':' (no map)')}else if(c.town)name=TOWNS.find(t=>t.id==c.town).n;else if(c.ecity){const e=WAR.ec(c.ecity),st=WAR.state(e.id);name=e.n+(st.held?' (your holding)':' ('+WAR.ONAME[WAR.owner(e)]+')')}else if(c.rpl){const pl=RL.get(c.rpl);name=pl?RL.label(pl):''}else if(c.lair&&!S.lairs[c.lair])name=LAIRS.find(l=>l.id==c.lair).n;else name=blockedWhy(x,y);if(Math.abs(x-S.hero.rx)<=1&&Math.abs(y-S.hero.ry)<=1&&RM_armed()){const P=S.party,t=S.troops||{};name=[['Yamen',P.yamen],['Army',P.army],['Troops',(t.archer||0)+(t.spear||0)+(t.xbow||0)+(t.cav||0)],['Retainers',P.priv],['Mercenaries',P.merc],['Escorts',P.biaoju]].filter(a=>a[1]>0).map(a=>a[0]+' '+a[1]).join(', ')}}if(AS.sel().length&&c)name=AS.intent(x,y);this.label.setVisible(!!name).setText(name).setPosition(x*T,y*T-16);
    if(p.isDown&&this.ds){const dx=p.x-this.ds.x,dy=p.y-this.ds.y;if(Math.abs(dx)+Math.abs(dy)>6){this.ds.m=1;this.cameras.main.stopFollow();this.cameras.main.setScroll(this.ds.sx-dx/this.cameras.main.zoom,this.ds.sy-dy/this.cameras.main.zoom)}}});
   this.input.on('pointerup',p=>{const ds=this.ds;this.ds=null;if(!ds||ds.m||ui.modalOpen)return;const w=this.cameras.main.getWorldPoint(p.x,p.y);let x=Math.floor(w.x/T),y=Math.floor(w.y/T);const c=rat(x,y);if(!c)return;
-   {const a=(S.armies||[]).find(a=>Math.abs(a.x-x)<=0&&(a.y==y||a.y==y+1));if(a){armyModal(a.id);return}}
+   if(p.button==2){AS.clear();return}
+   {const a=this.armyAt(w.x,w.y);if(a){const add=p.event&&(p.event.shiftKey||p.event.ctrlKey||p.event.metaKey);if(!add&&AS.sel().length==1&&AS.isSel(a.id)){armyModal(a.id);return}AS.pick(a.id,add);return}}
+   // v1.22: with banners selected, a click on the map is their order; a click on the hero hands control back
+   if(AS.sel().length){if(x==S.hero.rx&&(y==S.hero.ry||y==S.hero.ry-1)){AS.clear();return}AS.march(x,y);this.dest.setPosition(x*T,y*T).setVisible(true);return}
    // v1.07: when more than one place shares the tile, ask which one you mean instead of guessing
    const opts=[];if(c.town){const tw=TOWNS.find(t=>t.id==c.town);opts.push({k:'town',n:tw.n,x:tw.x,y:tw.y+1})}if(c.ecity){const e=WAR.ec(c.ecity);opts.push({k:'ecity',n:e.n||'the city',x:e.x,y:e.y+1})}
    if(c.lair){const L=LAIRS.find(l=>l.id==c.lair);opts.push({k:'lair',n:L?L.n:'the lair',x,y})}if(c.fort)opts.push({k:'fort',n:'the outlaw fortress',x,y});if(c.ruin)opts.push({k:'ruin',n:(TR.RUINS.find(r=>r.id==c.ruin)||{}).n||'the ruin',x,y});
@@ -43,7 +49,7 @@ export default class RealmScene extends Phaser.Scene{
     document.querySelectorAll('#modal [data-rgo]').forEach(b=>b.onclick=()=>{ui.close();go(opts[+b.dataset.rgo])});return}
    go(opts[0]||null)});
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
-  const offs=[bus.on('month',()=>{if(this.season!=seasonOf(S.m))this.redraw()}),bus.on('lairCleared',()=>this.redraw()),bus.on('realmChanged',()=>this.redraw()),bus.on('leads',()=>{for(const r of TR.RUINS)if(this.over['r'+r.id])this.over['r'+r.id].setAlpha(TR.explored(r.id)?.55:1)})];this.events.once('shutdown',()=>offs.forEach(f=>f&&f()));
+  const offs=[bus.on('month',()=>{if(this.season!=seasonOf(S.m))this.redraw()}),bus.on('lairCleared',()=>this.redraw()),bus.on('realmChanged',()=>this.redraw()),bus.on('findArmy',id=>this.findArmy(id)),bus.on('leads',()=>{for(const r of TR.RUINS)if(this.over['r'+r.id])this.over['r'+r.id].setAlpha(TR.explored(r.id)?.55:1)})];this.events.once('shutdown',()=>offs.forEach(f=>f&&f()));if(ui.findArmy){const id=ui.findArmy;ui.findArmy=null;this.time.delayedCall(300,()=>{this.drawArmies(this.time.now);this.findArmy(id)})}
   bus.emit('scene','realm')}
  isWater(c){return c&&(c.t=='R'||c.t=='C'||c.t=='L')}
  redraw(){this.season=seasonOf(S.m);const s=this.season;realmStart(this.textures);
@@ -78,20 +84,27 @@ export default class RealmScene extends Phaser.Scene{
   for(const L of LAIRS){if(S.lairs[L.id])continue;this.over['l'+L.id]=this.add.image(L.x*T,(L.y+1)*T,L.k=='bandit'?'sp_lair_b':'sp_lair_t').setOrigin(0,1).setDepth((L.y+1)*T);
    // v1.17 (Alvin: no tiger-den marker on the realm map): every lair is named on the map, in red, like the towns
    this.over['ln'+L.id]=this.add.text(L.x*T+16,(L.y+1)*T+2,L.n.split(/ (of|at|in) the | of | at | in /)[0],{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:'#ffb4a0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,0).setDepth(9e5).setResolution(3)}}
+ drawArmies(time){
+  {// bannered armies (v0.95; v1.22 squads): a few soldiers in ranks under the army's own flag, clickable.
+   // An army in camp stands beside its tile, so it is never hidden under the hero or a town picture.
+   this.armSpr=this.armSpr||new Map();const live=new Set();let camp=0;for(const a of (S.armies||[])){live.add(a.id);let s=this.armSpr.get(a.id);if(!s){s=new Squad(this,a);this.armSpr.set(a.id,s)}
+    const mv=a.path.length>0,nx=mv?a.path[0][0]:a.x,ny=mv?a.path[0][1]:a.y,dx=nx-a.x,dy=ny-a.y;let px=a.x*T+16,py=a.y*T+28;
+    let ci=-1;if(!mv){ci=camp;px-=72+camp*80;py+=8;camp++}
+    s.sel=AS.isSel(a.id);
+    s.place(a,px,py,dx,dy,mv,time,`${a.n.replace(' Banner','')} \u00d7${ARM.size(a)}${a.order.k=='siege'&&!mv?' (siege)':''}`);if(ci%2==1)s.txt.y-=16}
+   for(const[id,s]of this.armSpr)if(!live.has(id)){s.destroy();this.armSpr.delete(id)}}
+ }
+ armyAt(wx,wy){if(!this.armSpr)return null;for(const[id,q]of this.armSpr)if(q.hit(wx,wy))return(S.armies||[]).find(a=>a.id==id)||null;return null}
+ findArmy(id,quiet){const q=this.armSpr&&this.armSpr.get(id);const a=(S.armies||[]).find(a=>a.id==id);if(!a)return;const cm=this.cameras.main;cm.stopFollow();cm.pan(q?q.box.x+q.box.w/2:a.x*T+16,q?q.box.y+q.box.h/2:a.y*T,500,'Sine.easeInOut');if(!quiet)ui.toast(`The ${a.n}: click the flag for orders.`)}
  markLair(){if(this.dead||!this.ring)return;const g=hero.goal;let L=g&&g.want=='lair'?LAIRS.find(l=>l.x==g.x&&l.y==g.y):null;if(!L&&S.path=='wu')L=LD.nearLair();if(L&&S.lairs[L.id])L=null;this.ring.setVisible(!!L);if(L)this.ring.setPosition(L.x*T+16,L.y*T+16-8)}
- update(time,delta){if(this.dead)return;if(!ui.speed&&!ui.modalOpen)return;const dt=Math.min(.1,delta/1000);{const cm=this.cameras.main,v=cm.worldView,near={x:(v.x+v.width/2)/32,y:(v.y+v.height/2)/32,r:Math.hypot(v.width,v.height)/64+5};realmStep(6,near);if(realmDirty()&&(time-(this._fl||0)>150||realmNearDone(near))){this._fl=time;realmFlush(3)}}this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
+ update(time,delta){if(this.dead)return;if(!ui.speed&&!ui.modalOpen){this.drawArmies(time);return}const dt=Math.min(.1,delta/1000);{const cm=this.cameras.main,v=cm.worldView,near={x:(v.x+v.width/2)/32,y:(v.y+v.height/2)/32,r:Math.hypot(v.width,v.height)/64+5};realmStep(6,near);if(realmDirty()&&(time-(this._fl||0)>150||realmNearDone(near))){this._fl=time;realmFlush(3)}}this.waterL.tilePositionX=time*.006;this.waterL.tilePositionY=Math.sin(time/1800)*6;
   const k=this.keys;if(!hero.path.length&&!ui.modalOpen){const mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(mx||my){const nx=S.hero.rx+(mx||0),ny=S.hero.ry+(mx?0:my);if(passable(nx,ny)||(rat(nx,ny)&&rat(nx,ny).lair)){hero.path=[[nx,ny]];hero.k=0;hero.nudge=1;if(hero.goal)hero.held=1;this.cameras.main.startFollow(this.heroC,true,.12,.12)}}}
   {const L=(S.leads||[]).filter(l=>l.kind!='market').concat(TR.maps().map(id=>TR.RUINS.find(r=>r.id==id)).filter(r=>r&&r.x!=null)),k=L.map(l=>l.id).join(',');if(k!==this.leadKey){this.leadKey=k;(this.leadSpr||[]).forEach(s=>s.destroy());this.leadSpr=L.map(l=>this.add.image(l.x*T+16,(l.y+1)*T-2,'q_lead0').setOrigin(.5,1).setDepth((l.y+1)*T+5))}
    const f=Math.floor(time/500)%2;for(const s of this.leadSpr)s.setTexture('q_lead'+f)}
   {this.cvSpr=this.cvSpr||new Map();const live=new Set();for(const c of (S.convoys||[])){live.add(c.id);let s=this.cvSpr.get(c.id);if(!s){s={m:this.add.image(0,0,'c_horsemerch_down0').setOrigin(.5,1),h:this.add.image(0,0,'l_horse0').setOrigin(.5,1),f:this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'9px',color:'#fff',backgroundColor:'rgba(122,40,24,.85)',padding:{x:2,y:1}}).setOrigin(.5,1).setResolution(3)};this.cvSpr.set(c.id,s)}
     const[x,y,dx,dy]=CV.where(c),px=x*T+16,py=y*T+28;if(c.water){s.m.setVisible(false);s.h.setTexture(c.boat=='junk'?'sp_junk':'sp_boat').setScale(c.boat=='junk'?1:1.6).setFlipX(dx<0).setPosition(px,py+Math.sin(time/300+c.id)*1.5).setDepth(py);s.f.setText(c.lbl||(c.st=='out'?'to '+TOWNS.find(t=>t.id==c.to).n:'home')).setPosition(px,py-(c.boat=='junk'?38:26)).setDepth(9e5);continue}const fr=face('horsemerch',dx||1,dy,true,time);s.m.setTexture(fr.k).setFlipX(fr.flip).setPosition(px+(dx<0?6:-6),py).setDepth(py+1);s.h.setTexture('l_horse'+(Math.floor(time/250)%2)).setFlipX(dx<0).setPosition(px+(dx<0?-8:8),py).setDepth(py);s.f.setText(c.lbl||(c.st=='out'?'to '+TOWNS.find(t=>t.id==c.to).n:'home')).setPosition(px,py-40).setDepth(9e5)}
    for(const[id,s]of this.cvSpr)if(!live.has(id)){s.m.destroy();s.h.destroy();s.f.destroy();this.cvSpr.delete(id)}}
-  {// bannered armies (v0.95): a soldier under a banner, a count, and the army's name
-   this.armSpr=this.armSpr||new Map();const live=new Set();for(const a of (S.armies||[])){live.add(a.id);let s=this.armSpr.get(a.id);if(!s){s={m:this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1),m2:this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1),f:this.add.image(0,0,'fx_banner').setOrigin(0,1).setScale(1.6),t:this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'10px',fontStyle:'bold',color:'#fff',backgroundColor:'rgba(122,40,24,.9)',padding:{x:3,y:1}}).setOrigin(.5,1).setResolution(3)};this.armSpr.set(a.id,s)}
-    const mv=a.path.length>0,nx=mv?a.path[0][0]:a.x,ny=mv?a.path[0][1]:a.y,dx=nx-a.x,dy=ny-a.y,fr=face('soldier',dx||1,dy,mv,time),px=a.x*T+16,py=a.y*T+28;
-    s.m.setTexture(fr.k).setFlipX(fr.flip).setPosition(px-5,py).setDepth(py);s.m2.setTexture(fr.k).setFlipX(fr.flip).setPosition(px+7,py-3).setDepth(py-1);s.f.setPosition(px+10,py-34).setDepth(py+1);
-    const n=Object.values(a.men).reduce((x,y)=>x+y,0);s.t.setText(`${a.n.replace(' Banner','')} \u00d7${n}${a.order.k=='siege'&&!mv?' (siege)':''}`).setPosition(px,py-52).setDepth(9e5)}
-   for(const[id,s]of this.armSpr)if(!live.has(id)){s.m.destroy();s.m2.destroy();s.f.destroy();s.t.destroy();this.armSpr.delete(id)}}
+  this.drawArmies(time);
   {// traffic between towns
    const[hx2,hy2]=heroPos();if(ui.speed&&!ui.modalOpen)TF.update(dt*Math.min(2,ui.speed),hx2,hy2);this.tfSpr=this.tfSpr||new Map();const seen=new Set();
    for(const m of TF.movers){seen.add(m.id);let g=this.tfSpr.get(m.id);const K=TF.KIND[m.k];
