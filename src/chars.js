@@ -172,6 +172,31 @@ PEOPLE.singer=chibi({robe:'#e8c0c8',beizi:'#a8354a',len:'long',style:'coil',hair
 PEOPLE.singer2=chibi({robe:'#c8d8e8',beizi:'#3b5590',len:'long',style:'coil',hair:'#1a1010',skin:0,pin:'#c8ccd0',blush:1});PEOPLE.singer3=chibi({robe:'#f0e4c0',beizi:'#5a8a6a',len:'long',style:'coil',hair:'#1a1010',skin:1,pin:'#e0a63a',blush:1});
 PEOPLE.vendor=chibi({robe:'#c9b48a',len:'short',hat:'bamboo',pole:1,belt:1});
 PEOPLE.child=chibi({robe:'#c2412d',len:'short',style:'twin',legs:'#3a2a20'});
+// New street and household cast, each with idle, four walk frames in three
+// directions and the shared reaction poses. The portrait sheet is in q3/.
+PEOPLE.q3_girl=chibi({robe:'#a84943',len:'short',style:'twin',pin:'#e4b881',legs:'#503128',nofight:1});
+PEOPLE.q3_boy=chibi({robe:'#506a85',len:'short',style:'top',legs:'#3e3a38',nofight:1});
+PEOPLE.q3_apprentice=chibi({robe:'#8b7d67',len:'short',hat:'soft',fan:1,belt:1,legs:'#4d3a2b',nofight:1});
+PEOPLE.q3_toddler=chibi({robe:'#c7aa83',len:'short',style:'top',legs:'#5a4636',nofight:1});
+PEOPLE.q3_wife=chibi({robe:'#c7b29c',beizi:'#627b91',len:'long',style:'coil',pin:'#bcb3a4',nofight:1});
+PEOPLE.q3_merchantwife=chibi({robe:'#e1c4a0',beizi:'#aa5e65',len:'long',style:'coil',pin:'#e3be66',nofight:1});
+PEOPLE.q3_officialwife=chibi({robe:'#dbc8b2',beizi:'#806e9a',len:'long',style:'coil',pin:'#c8ad6b',nofight:1});
+PEOPLE.q3_elderwife=chibi({robe:'#a88c74',beizi:'#705c52',len:'long',style:'coil',hair:'#77706a',elder:1,nofight:1});
+PEOPLE.q3_courtesan=chibi({robe:'#e2d4c2',beizi:'#6687ac',len:'long',style:'coil',pin:'#e8bfa4',nofight:1});
+PEOPLE.q3_musician=chibi({robe:'#e5b8b3',beizi:'#a26479',len:'long',style:'coil',pin:'#e2bb63',fan:1,nofight:1});
+PEOPLE.q3_dancer=chibi({robe:'#d7ddc1',beizi:'#6e9d83',len:'long',style:'coil',pin:'#e8d19a',nofight:1});
+PEOPLE.q3_madam=chibi({robe:'#9c4e4d',beizi:'#792f38',len:'long',style:'coil',pin:'#e0ad4a',nofight:1});
+PEOPLE.q3_refugee=chibi({robe:'#8e8275',len:'short',hat:'band',basket:1,skin:1,legs:'#584639',nofight:1});
+PEOPLE.q3_wounded=chibi({robe:'#77636a',len:'knee',hat:'band',skin:1,legs:'#39323a',nofight:1});
+PEOPLE.q3_khitan=chibi({robe:'#46658a',len:'knee',hat:'fur',fur:'#e1cda6',skin:1,belt:1,legs:'#3f342e',nofight:1});
+PEOPLE.q3_jinworker=chibi({robe:'#745b44',len:'knee',style:'jurchen',hat:'fur',fur:'#c7b18b',skin:1,belt:1,legs:'#3e332c',nofight:1});
+PEOPLE.q3_banditred=chibi({robe:'#6b3431',len:'short',hat:'band',weapon:'saber',skin:1,belt:1,legs:'#332727'});
+PEOPLE.q3_banditgrey=chibi({robe:'#565750',len:'short',hat:'band',weapon:'spear',skin:2,belt:1,legs:'#272827'});
+PEOPLE.q3_songcavalry=chibi({robe:'#aa3732',len:'knee',hat:'helm',weapon:'spear',armor:'iron',skin:1,belt:1,legs:'#352c2a'});
+PEOPLE.q3_liaocavalry=chibi({robe:'#3d5c85',len:'knee',hat:'fur',weapon:'saber',armor:'leather',skin:1,belt:1,legs:'#343131'});
+PEOPLE.q3_jincavalry=chibi({robe:'#393b46',len:'knee',style:'jurchen',hat:'jinhelm',weapon:'spear',armor:'iron',skin:1,belt:1,legs:'#27282a'});
+PEOPLE.liaofoot=chibi({robe:'#526b8a',len:'knee',hat:'fur',fur:'#d2bb92',weapon:'spear',armor:'leather',skin:1,belt:1,legs:'#353331'});
+PEOPLE.liaorider=chibi({robe:'#3c5c83',len:'knee',hat:'fur',fur:'#e0d1b1',weapon:'saber',armor:'leather',skin:1,belt:1,legs:'#303037'});
 // Court-floor figures are small animated sprites. The full grade costume sheets
 // in q2/ remain the detailed references and are not replaced by these figures.
 PEOPLE.court_song_ruler=chibi({robe:'#dfad32',trim:'#8a3620',round:1,len:'long',style:'top',pin:'#f7df7a',belt:1,beltc:'#a36e20',legs:'#4a2020',skin:0});

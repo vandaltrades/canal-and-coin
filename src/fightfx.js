@@ -4,8 +4,8 @@ import {S} from './state.js';
 // weapon is drawn on top: a spearman lowers his spear, draws it back and drives it out at the foe, then pulls it in;
 // a swordsman raises the sabre and cuts down and across. The one struck flashes, is knocked back and staggers,
 // and the fallen drop with a puff of dust. Units keep their logical x,y; offset() gives the visual shift and tilt.
-const SPEAR=new Set(['soldier','jinfoot','xiafoot']);
-const SABRE=new Set(['escort','bandit','jinrider','xiarider']);
+const SPEAR=new Set(['soldier','jinfoot','xiafoot','liaofoot','q3_banditgrey','q3_songcavalry','q3_jincavalry']);
+const SABRE=new Set(['escort','bandit','jinrider','xiarider','liaorider','q3_banditred','q3_liaocavalry']);
 const SPEAR_MS=440,CUT_MS=400;
 // fighters drawn with real attack frames (chars.js POSES): wind-up, strike, follow-through, recover, flinch, block
 const kindOf=k=>k=='hero'?heroKey(S):k;
