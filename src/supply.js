@@ -8,6 +8,7 @@ import {TOWNS,GN,B,qty} from './data.js';
 import {realmPath,pathDays} from './realm.js';
 import * as T from './town.js';
 import {convoys} from './convoy.js';
+import * as OWN from './owned.js';
 
 // one good per town, none repeated (checked by tests/village-supply.cjs)
 export const SPEC={
@@ -25,8 +26,8 @@ for(const tw of TOWNS){const g=SPEC[tw.id];if(g){tw.spec=g;if(tw.pro&&!tw.pro.in
 
 const home=()=>TOWNS.find(t=>t.home);
 const tierOf=tw=>tw.tier=='hamlet'?0:tw.tier=='village'?1:2;
-export const rate=tw=>[3,4,6][tierOf(tw)];
-export const cap=tw=>[20,30,50][tierOf(tw)];
+export const rate=tw=>[3,4,6][tierOf(tw)]+OWN.bonus(tw.id).rate;
+export const cap=tw=>[20,30,50][tierOf(tw)]+OWN.bonus(tw.id).cap;
 export const ownedTowns=()=>(S.towns||[]).map(i=>TOWNS[i]).filter(tw=>tw&&tw.spec);
 export function st(tw){S.vsup=S.vsup||{};let s=S.vsup[tw.id];if(!s){s=S.vsup[tw.id]={st:Math.round(cap(tw)/2),note:''}}if(!s.got)s.got={};return s}
 const MATS=new Set();for(const k in B){const m=B[k].mat;if(m)for(const g in m)MATS.add(g)}
@@ -120,6 +121,7 @@ export function ownHTML(tw,own,esc){const g=tw.spec;if(!g)return'';const why=WHY
  return`<p><b>Speciality:</b> ${esc(why)}. Its storehouse holds ${s.st} / ${cap(tw)} ${GN[g].toLowerCase()} (+${rate(tw)}${s.boost?' and +'+s.boost+' from shared goods':''} a month). ${cv?esc('Porters are on the road with '+(cv.lbl||'goods')+'.'):esc(s.note||'It sends porters whenever Qingshui runs short.')}</p>`+
   `<p><b>Sharing:</b> Qingshui first. Surplus over ${FULL(tw)} goes to ${N.length?esc(N[0].tw.n)+' ('+N[0].d+' days away)':'your nearest other town, once you own one'}. `+
   (gt?`Shared goods here: ${esc(gt)}. It uses up to 2 of each a month and makes more ${GN[g].toLowerCase()} for it; Qingshui can call them back if it runs short.`:'No goods shared here from your other towns yet.')+'</p>'+
+  (()=>{const L=OWN.list(tw.id);return`<p><b>Your buildings here:</b> ${L.length?esc(L.join(', ')):'none yet. Walk in and build: the headman buys the materials, and stores and workshops you add raise its storehouse and output.'}</p>`})()+
   `<p><button class="mini" data-act="supload" data-t="${tw.id}" ${s.st?'':'disabled'}>Load its storehouse onto your carts</button></p>`}
 export function realmHTML(esc,row){const L=ownedTowns();if(!L.length)return'<h3>Your towns\' specialities</h3><p class="hint">Every town and village you can buy makes one good no other makes. Once yours, porters carry it to Qingshui whenever Qingshui runs short, and the surplus to your nearest other town.</p>';
  return'<h3>Your towns\' specialities</h3><p class="hint">Qingshui is served first. Surplus is carried on foot to your nearest other town, where it lifts that town\'s own output.</p>'+L.map(tw=>{const s=st(tw),cv=convoys().find(c=>c.sup&&c.from==tw.id),gt=gotTxt(s);return row(esc(tw.n)+' <small>'+GN[tw.spec]+'</small>',s.st+'/'+cap(tw)+' · '+(cv?esc('porters on the road: '+(cv.lbl||'')):esc(s.note||'waiting'))+(gt?' · holds '+esc(gt):''))}).join('')}

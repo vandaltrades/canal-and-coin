@@ -34,7 +34,12 @@ export const CITIES={
  chengdu:{plan:'grid',gap:6,north:0,tea:1,teahouses:3,land:{a:'fertile',b:'river',inland:1},size:3,spec:['silk','worm','exchange','teahouse','academy','saltw','brew']}};
 const BOX={1:[17,9,35,20],2:[14,6,38,22],3:[13,4,39,24]};
 
-export function genCity(id){const P=CITIES[id];const keep={town:S.town,people:S.people,coin:S.coin,crew:S.crew,got:S.got,made:S.made,zones:S.zones};
+// v1.26 (Alvin: "once I own the villages, they stop being randomly generated when entered"): every town is laid out
+// from its own seed, so it looks the same on every visit; towns you own are also kept in the save (state.js ser)
+function seeded(id){let h=2166136261;for(const c of 'city|'+id)h=Math.imul(h^c.charCodeAt(0),16777619);let a=h>>>0;
+ return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+export function genCity(id){const R=Math.random;Math.random=seeded(id);try{return genCity0(id)}finally{Math.random=R}}
+function genCity0(id){const P=CITIES[id];const keep={town:S.town,people:S.people,coin:S.coin,crew:S.crew,got:S.got,made:S.made,zones:S.zones};
  try{S.zones={1:1,2:1};S.people={};S._gen=1;newTown(P.land);delete S._gen;S.coin=1e6;S.town.city0=id;build(P);
   S.town.salt=7777+Object.keys(CITIES).indexOf(id)*1013;S.town.city=id;S.people={};residents(blds().filter(b=>b.k=='house'));
   return{town:S.town,people:S.people,v:CITY_V}}
