@@ -16,16 +16,16 @@ function flagTex(scene,col){const k='abn_'+col.replace('#','');if(scene.textures
  c.refresh();return k}
 
 export class Squad{
- constructor(scene,a,depthTop=9e5){this.sc=scene;this.id=a.id;const n=Math.max(3,Math.min(8,Math.ceil(size(a)/8)));
-  this.men=[];for(let i=0;i<n;i++)this.men.push(scene.add.image(0,0,'c_soldier_down0').setOrigin(.5,1));
-  this.flag=scene.add.image(0,0,flagTex(scene,colOf(a))).setOrigin(0,1);
+ constructor(scene,a,depthTop=9e5,opt={}){this.sc=scene;this.id=a.id;this.kinds=opt.kinds||['soldier'];const n=opt.n||Math.max(3,Math.min(8,Math.ceil(size(a)/8)));
+  this.men=[];for(let i=0;i<n;i++)this.men.push(scene.add.image(0,0,'c_'+this.kinds[i%this.kinds.length]+'_down0').setOrigin(.5,1));
+  this.flag=scene.add.image(0,0,flagTex(scene,opt.col||colOf(a))).setOrigin(0,1);
   this.ring=scene.add.ellipse(0,0,10,10,0xffd040,.18).setStrokeStyle(1,0xffd040,.8).setVisible(false);
-  this.txt=scene.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'10px',fontStyle:'bold',color:'#fff4d8',backgroundColor:'rgba(122,40,24,.92)',padding:{x:3,y:1}}).setOrigin(.5,1).setResolution(3);
+  this.txt=scene.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'10px',fontStyle:'bold',color:'#fff4d8',backgroundColor:opt.bg||'rgba(122,40,24,.92)',padding:{x:3,y:1}}).setOrigin(.5,1).setResolution(3);
   this.top=depthTop;this.box={x:0,y:0,w:0,h:0};this.hover=0}
  // px,py: the feet of the front rank (world pixels); dx,dy: marching direction; mv: walking or standing
  place(a,px,py,dx,dy,mv,time,label){const n=this.men.length,cols=Math.min(4,n),rows=Math.ceil(n/cols);let minx=1e9,maxx=-1e9;
   for(let i=0;i<n;i++){const c=i%cols,rw=Math.floor(i/cols),x=Math.round(px+(c-(cols-1)/2)*11+(rw%2?5:0)),y=Math.round(py-rw*7);
-   const fr=face('soldier',dx||1,dy||(mv?0:1),mv,time+i*90);this.men[i].setTexture(fr.k).setFlipX(fr.flip).setPosition(x,y).setDepth(y);minx=Math.min(minx,x);maxx=Math.max(maxx,x)}
+   const fr=face(this.kinds[i%this.kinds.length],dx||1,dy||(mv?0:1),mv,time+i*90);this.men[i].setTexture(fr.k).setFlipX(fr.flip).setPosition(x,y).setDepth(y);minx=Math.min(minx,x);maxx=Math.max(maxx,x)}
   const fx=maxx+6,fy=py-rows*7+4;this.flag.setPosition(fx,fy+Math.round(Math.sin(time/400)*1)).setDepth(py+1);
   this.txt.setText((label||`${a.n.replace(' Banner','')} ×${size(a)}`)+(stars(a.xp)?' '+stars(a.xp):'')).setPosition(Math.round(px),Math.round(fy-44)).setDepth(this.top);
   this.box={x:minx-10,y:fy-58,w:maxx-minx+30,h:py-fy+62};

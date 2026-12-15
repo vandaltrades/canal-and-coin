@@ -10,6 +10,7 @@ import * as ST from './story.js';
 import {count} from './town.js';
 import * as MA from './martial.js';
 import * as VET from './veterans.js';
+import * as JH from './jinhost.js';
 
 const P=()=>S.party;
 export const list=()=>S.armies||(S.armies=[]);
@@ -58,10 +59,10 @@ const cost=(c,x,y)=>!c||c.t=='S'||c.t=='L'||c.realm=='dali'||c.realm=='tubo'?1e9
 const near=(a,x,y)=>Math.abs(a.x-x)<=1&&Math.abs(a.y-y)<=1;
 // targets: enemy cities, your holdings and Song towns
 export function targets(a){const L=[];for(const e of WAR.ECITIES){const st=WAR.state(e.id);L.push({k:st.held?'city':'siege',id:e.id,n:e.n,x:e.x,y:e.y,who:st.held?'your holding':WAR.ONAME[WAR.owner(e)],str:st.held?0:WAR.siegeEnemy(e).str})}
- for(const t of TOWNS)if(!t.jin&&(t.tier!='hamlet'))L.push({k:t.home?'home':'town',id:t.id,n:t.n,x:t.x,y:t.y,who:t.home?'home':'Song'});
+ for(const t of TOWNS)if(t.tier!='hamlet')L.push(t.jin?{k:'retake',id:t.id,n:t.n,x:t.x,y:t.y,who:'taken by the Jin',str:JH.garrison(t.id)}:{k:t.home?'home':'town',id:t.id,n:t.n,x:t.x,y:t.y,who:t.home?'home':'Song'});
  return L.map(t=>({...t,d:Math.round(Math.hypot(t.x-a.x,t.y-a.y))})).sort((p,q)=>p.d-q.d)}
 export function order(id,k,tid){const a=list().find(x=>x.id==id);if(!a)return'';if(a.order.k=='siege'&&a.days>0&&a.order.id!=tid)a.days=0;
- const t=targets(a).find(x=>x.id==tid);if(!t)return'';const goal=t.k=='siege'||t.k=='city'?[t.x,t.y]:(TOWNS.find(x=>x.id==tid).gate||[t.x,t.y+2]);
+ const t=targets(a).find(x=>x.id==tid);if(!t)return'';const goal=t.k=='siege'||t.k=='city'?[t.x,t.y]:(TOWNS.find(x=>x.id==tid).gate||[t.x,t.y+2]);if(t.k=='retake'&&a.order.k=='retake'&&a.order.id!=tid)a.days=0;
  const path=cheapest([a.x,a.y],goal,cost);if(!path)return`No way for an army to reach ${t.n}.`;
  if(t.k=='siege'){const e=WAR.ec(tid),o=WAR.owner(e);if(!WAR.atWar(o))WAR.declare(e);}
  a.path=path.slice(1);a.order={k:t.k,id:tid,n:t.n};a.days=0;const days=Math.round(path.reduce((s,[x,y])=>s+dayCost(x,y),0));
@@ -72,6 +73,7 @@ export function tick(days){if(!S.armies||!S.armies.length)return;for(const a of 
  while(a.path.length){const[nx,ny]=a.path[0];const c=dayCost(nx,ny);if(a.acc<c)break;a.acc-=c;a.x=nx;a.y=ny;a.path.shift()}
  if(a.path.length)continue;a.acc=Math.min(a.acc,2);
  if(a.order.k=='siege'){a.days+=days;if(a.days>=10)assault(a)}
+ else if(a.order.k=='retake'){a.days+=days;if(a.days>=10)JH.retake(a,a.order.id)}
  else if(a.order.k=='go'){a.order={k:'idle'};log(`The ${a.n} halts and makes camp.`)}
  else if(a.order.k!='idle'){ST.post(`${a.n} arrives`,`<h2>The ${a.n} reaches ${a.order.n}</h2><p>Commander ${a.cmd} reports ${size(a)} men in camp and awaits your orders.</p><button class="btn" data-close>Good</button>`);a.order={k:'idle'}}}}
 // the walls are stormed after ten days of siege
@@ -97,14 +99,14 @@ function share(a,grp){const others=grp.filter(b=>b!==a&&b._pool);const sum=grp.r
 bus.on('monthHome',()=>{let n=0;for(const a of list())n+=size(a);if(!n)return;const pay=Math.round(n*(S.path=='fu'?1.2:1));S.coin-=pay;if(S.rep_last)S.rep_last.up=(S.rep_last.up||0)+pay});
 // the panel for one army
 export function html(id,esc,row){const a=list().find(x=>x.id==id);if(!a)return'';const t=targets(a);const here=t.find(x=>x.d<=1);
- let h=`<h2>${esc(a.n)}</h2><p class="hint">Commander ${esc(a.cmd)}. ${LEADN[S.path]||''}.</p>`+row('Men',size(a))+Object.entries(a.men).filter(([,v])=>v>0).map(([k,v])=>row('&nbsp; '+(KN[k]||k),v)).join('')+row('Rank',`${VET.rankName(a.xp)} ${VET.stars(a.xp)}${VET.mult(a.xp)>1?' (+'+Math.round((VET.mult(a.xp)-1)*100)+'% strength)':''}${VET.nextAt(a.xp)!=null?' <small>next after '+Math.max(1,Math.ceil(VET.nextAt(a.xp)-(a.xp||0)))+' more honours: a won siege gives 2</small>':''}`)+row('Strength',str(a))+row('Orders',a.path.length?'Marching to '+esc(a.order.n)+` (${a.path.length} leagues to go)`:a.order.k=='siege'?`Besieging ${esc(a.order.n)}: day ${Math.floor(a.days)} of 10`:'In camp'+(here?' at '+esc(here.n):''));
+ let h=`<h2>${esc(a.n)}</h2><p class="hint">Commander ${esc(a.cmd)}. ${LEADN[S.path]||''}.</p>`+row('Men',size(a))+Object.entries(a.men).filter(([,v])=>v>0).map(([k,v])=>row('&nbsp; '+(KN[k]||k),v)).join('')+row('Rank',`${VET.rankName(a.xp)} ${VET.stars(a.xp)}${VET.mult(a.xp)>1?' (+'+Math.round((VET.mult(a.xp)-1)*100)+'% strength)':''}${VET.nextAt(a.xp)!=null?' <small>next after '+Math.max(1,Math.ceil(VET.nextAt(a.xp)-(a.xp||0)))+' more honours: a won siege gives 2</small>':''}`)+row('Strength',str(a))+row('Orders',a.path.length?'Marching to '+esc(a.order.n)+` (${a.path.length} leagues to go)`:a.order.k=='siege'||a.order.k=='retake'?`${a.order.k=='retake'?'Retaking':'Besieging'} ${esc(a.order.n)}: day ${Math.floor(a.days)} of 10`:'In camp'+(here?' at '+esc(here.n):''));
  {const fr=friends(a.id),n=size(a);if(fr.length){h+=`<h3>Send men to another banner</h3>`+fr.map(b=>`<div class="plan"><div><b>${esc(b.n)}</b> <small>${size(b)} men, alongside</small></div>${[10,Math.floor(n/2),n].filter((v,i,A)=>v>0&&A.indexOf(v)==i).map(v=>`<button class="mini" data-wx="atr:${a.id}:${b.id}_${v}">${v==n?'All '+v+' (merge)':v}</button>`).join(' ')}</div>`).join('')}
   else if(list().length>1)h+=`<p class="hint">March two banners to the same spot to move men between them.</p>`;
   if(Object.keys(a.men).some(k=>k[0]=='l'&&a.men[k]>0))h+=`<p><button class="btn" data-ga="home:${a.id}">Send the borrowed men home now</button></p>`;
   if(atHome(a)){const sp=spare();h+=`<h3>The garrison</h3><p>${[10,50].map(v=>`<button class="mini" data-wx="arein:${a.id}:${v}" ${sp>=v?'':'disabled'}>Draw ${v} men</button>`).join(' ')} <button class="mini" data-wx="arein:${a.id}:${sp}" ${sp?'':'disabled'}>Draw all ${sp}</button> &nbsp; ${[10,Math.floor(n/2)].filter(v=>v>0&&v<n).map(v=>`<button class="mini" data-wx="arel:${a.id}:${v}">Send ${v} back</button>`).join(' ')}</p>`}}
  if(besiegers(a.order.id).length>1&&a.order.k=='siege')h+=`<p class="ok">${besiegers(a.order.id).map(b=>esc(b.n)).join(', ')} besiege ${esc(a.order.n)} together and will storm it as one host (strength ${besiegers(a.order.id).reduce((t,b)=>t+str(b),0)}).</p>`;
  h+=`<h3>If a city falls</h3><p><button class="mini ${a.pol=='hold'?'on':''}" data-wx="apol:${a.id}:hold">Hold it</button> <button class="mini ${a.pol=='sack'?'on':''}" data-wx="apol:${a.id}:sack">Sack it</button></p>`;
- h+=`<h3>March on</h3>`+t.filter(x=>x.d>1).slice(0,9).map(x=>`<div class="plan"><div><b>${esc(x.n)}</b> <small>${esc(x.who)}, ${x.d} leagues${x.k=='siege'?`, defenders about ${x.str}${x.str>str(a)?' (stronger than you)':''}`:''}</small></div><button class="btn ${x.k=='siege'?'red':''}" data-wx="ago:${a.id}:${x.id}">${x.k=='siege'?'Besiege':'March'}</button></div>`).join('');
+ h+=`<h3>March on</h3>`+t.filter(x=>x.d>1).slice(0,9).map(x=>`<div class="plan"><div><b>${esc(x.n)}</b> <small>${esc(x.who)}, ${x.d} leagues${x.k=='siege'||x.k=='retake'?`, defenders about ${x.str}${x.str>str(a)?' (stronger than you)':''}`:''}</small></div><button class="btn ${x.k=='siege'||x.k=='retake'?'red':''}" data-wx="ago:${a.id}:${x.id}">${x.k=='siege'?'Besiege':x.k=='retake'?'Retake':'March'}</button></div>`).join('');
  if(here&&here.k=='home')h+=`<p><button class="btn" data-wx="adis:${a.id}">Stand down: back to the garrison</button></p>`;return h}
 // the garrison panel's banner section
 export function garrisonHTML(esc,row){let h=`<h3>Armies under a banner</h3><p>Men who follow you fight beside you. Men under a banner march on their own under a commander: to besiege and take cities of the Xia, Liao and Jin while you are elsewhere. ${S.path=='fu'?'A merchant\'s hired men are weaker man for man (x0.7), so bring big numbers.':S.path=='wu'?'Your regulars fight best under your officers (x1.25).':''} One banner per garrison; each man costs 1 cash a month in the field.</p>`;
@@ -124,7 +126,7 @@ export function listHTML(esc){if(!list().length)return'';return`<h3>Banner armie
 // v1.22 (Alvin): armies are steered like the hero. March to any tile; an enemy city there means a siege, your own
 // town a march to its gate.
 export function moveTo(id,x,y){const a=list().find(b=>b.id==id);if(!a)return'';const c=rat(x,y);
- if(c&&c.ecity)return order(id,'go',c.ecity);if(c&&c.town){const t=TOWNS.find(t=>t.id==c.town);if(t&&!t.jin&&t.tier!='hamlet')return order(id,'go',t.id)}
+ if(c&&c.ecity)return order(id,'go',c.ecity);if(c&&c.town){const t=TOWNS.find(t=>t.id==c.town);if(t&&t.tier!='hamlet')return order(id,'go',t.id)}
  if(a.order.k=='siege'&&a.days>0)a.days=0;const path=cheapest([a.x,a.y],[x,y],cost);if(!path)return`The ${a.n} cannot reach that spot (sea, peaks or a river without a bridge).`;
  a.path=path.slice(1);a.order={k:'go',id:null,n:'the field'};a.days=0;return''}
 // men change banners only when the two armies stand within a league of each other
