@@ -65,7 +65,7 @@ addEventListener('keydown',e=>{if((e.key=='c'||e.key=='C')&&ui.mode=='realm'&&!u
 class Clock extends Phaser.Scene{constructor(){super('clock')}
  update(t,delta){if(!S.town||ui.modalOpen||!ui.speed)return;let dt=Math.min(.1,delta/1000)*ui.speed;
   // on the realm map time is turn-based: it stands still until you move, then runs by the days the road takes
-  if(ui.mode=='realm'){let days=walk(Math.min(.1,delta/1000));// v1.21: banners on the march (or at a siege) keep the days turning while the hero stands still
+  if(ui.mode=='realm'){let days=walk(Math.min(.1,delta/1000));// v1.22: banners on the march (or at a siege) keep the days turning while the hero stands still
   if(!days&&(S.armies||[]).some(a=>a.path.length||a.order.k=='siege'))days=2.5*Math.min(.1,delta/1000)*Math.min(2,ui.speed);if(!days)return;dt=days*MONTH_S/30;tickDay(days*DAY_S);// v1.16: the hour hand turns with the days on the road (it used to stop at the hour you left)
   bandsUpdate(days*.35);const ek=ENCM.tick(days);if(ek){hero.path=[];ui.modal(ENCM.html(ek))}if(!hero.path.length&&hero.goal)RM.afterStop()}
   jinTick(dt,ui.mode=='town'&&!S.visiting);CV.tick(dt*30/MONTH_S);SUP.tick(dt);ARMM.tick(dt*30/MONTH_S);if(!S.visiting)econ(dt);S.mt=(S.mt||0)+dt;if(S.mt>=MONTH_S){S.mt=0;monthTick()}}}

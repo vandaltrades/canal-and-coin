@@ -1,4 +1,4 @@
-// bannerview.js (v1.21, Alvin: "the banner soldiers are to be clickable entities, I don't see them").
+// bannerview.js (v1.22, Alvin: "the banner soldiers are to be clickable entities, I don't see them").
 // One banner army drawn as a squad: a few soldiers in ranks, a tall flag in the army's own colour and a name
 // plate with the head count. Used on the realm map and, while the army is in camp at home, inside Qingshui.
 // The squad is clickable: hit() tells the scene whether a world point lands on it.

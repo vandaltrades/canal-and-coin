@@ -330,7 +330,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
    else{const dir=-side;s.w.setTexture('c_'+(s.gk||'woodcutter')+'_sidei').setFlipX(dir<0);this.choreAnim(s,dir,time,a)}}
   this.famUpdate(dt,time);this.life.update(dt,time);this.cartUpdate(time);this.supUpdate(time);this.squadUpdate(time);this.campUpdate(time)}
  // Alvin: the men who follow you show as one squad with its head count; in a fight they split into bodies
- // v1.21 (Alvin): banner armies camped at home drill in front of the garrison, each under its own flag; click for orders
+ // v1.22 (Alvin): banner armies camped at home drill in front of the garrison, each under its own flag; click for orders
  campSpot(i){const L=blds().filter(b=>done(b));const b=L.find(b=>b.k=='garrison')||L.find(b=>b.k=='yamen')||L.find(b=>b.k=='hall');
   const cx=b?(b.x+b.w/2)*T:this.hp.x,cy=b?(b.y+b.h)*T+50:this.hp.y+40;return[cx+(i%2?1:-1)*Math.ceil(i/2)*64,cy+Math.floor(i/3)*22]}
  campUpdate(time){const L=S.visiting||this.raid?[]:(S.armies||[]).filter(a=>ARMS.atHome(a));this.camps=this.camps||new Map();const live=new Set();

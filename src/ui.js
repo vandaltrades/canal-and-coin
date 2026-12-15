@@ -357,7 +357,7 @@ export function initUI(start){
  $('#planBtn').onclick=()=>{ui.plan=!ui.plan;if(!ui.plan)ui.tool=null;tools();ui.refresh()};
  $('#modeBtn').onclick=()=>{if(ui.mode=='town')bus.emit('leaveTown');else goHomeTown()};
  $('#zin').onclick=()=>ui.setZoom(ui.zoom*1.25);$('#zout').onclick=()=>ui.setZoom(ui.zoom*.8);
- // v1.21: any [data-army] button opens that banner army's orders; [data-army-find] shows it on the realm map
+ // v1.22: any [data-army] button opens that banner army's orders; [data-army-find] shows it on the realm map
  document.addEventListener('click',e=>{const b=e.target.closest('[data-army],[data-army-find]');if(!b)return;const id=b.dataset.army||b.dataset.armyFind;if(b.dataset.army){armyModal(id);return}bus.emit('findArmy',id)});
  $('#tools').addEventListener('click',e=>{const g=e.target.closest('.tg');if(g){ui.group=g.dataset.g;tools();return}const b=e.target.closest('.tool');if(b)ui.setTool(b.dataset.k==ui.tool?null:b.dataset.k)});
  addEventListener('keydown',e=>{if(e.key=='Escape'){if(ui.tool)ui.setTool(null);else if(ui.modalOpen&&$('#modal [data-close]'))ui.close()}if(e.key==' '&&!ui.modalOpen&&e.target.tagName!='INPUT'){e.preventDefault();ui.speed=ui.speed?0:1;ui.refresh()}if(e.key=='b'||e.key=='B'){if(ui.mode=='town'){ui.plan=!ui.plan;if(!ui.plan)ui.tool=null;tools();ui.refresh()}}});

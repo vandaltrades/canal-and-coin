@@ -1,4 +1,4 @@
-// armysel.js (v1.21, Alvin: "I want them to be selectable like my main character, transfer troops between them,
+// armysel.js (v1.22, Alvin: "I want them to be selectable like my main character, transfer troops between them,
 // and attack together"). On the realm map a click on a banner selects it, shift-click adds more, and the next
 // click on the map marches every selected banner there: an enemy city means they besiege it together and storm
 // it as one host. A bar along the bottom lists every banner; Esc, right-click or a click on the hero lets go.

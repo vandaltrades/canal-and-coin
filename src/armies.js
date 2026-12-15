@@ -53,7 +53,7 @@ export function tick(days){if(!S.armies||!S.armies.length)return;for(const a of 
  else if(a.order.k=='go'){a.order={k:'idle'};log(`The ${a.n} halts and makes camp.`)}
  else if(a.order.k!='idle'){ST.post(`${a.n} arrives`,`<h2>The ${a.n} reaches ${a.order.n}</h2><p>Commander ${a.cmd} reports ${size(a)} men in camp and awaits your orders.</p><button class="btn" data-close>Good</button>`);a.order={k:'idle'}}}}
 // the walls are stormed after ten days of siege
-// v1.21 (Alvin): every banner camped before the same city storms it together; strengths add up, losses are shared
+// v1.22 (Alvin): every banner camped before the same city storms it together; strengths add up, losses are shared
 export const besiegers=id=>list().filter(b=>b.order.k=='siege'&&b.order.id==id&&!b.path.length);
 function assault(a){const e=WAR.ec(a.order.id),en=WAR.siegeEnemy(e),grp=besiegers(a.order.id);if(!grp.includes(a))grp.push(a);for(const b of grp)b._b=size(b);const you=grp.reduce((t,b)=>t+str(b),0),r=you/Math.max(1,en.str),p=r*r/(1+r*r),win=Math.random()<p;
  const lossF=win?Math.max(.05,.35-.2*r):Math.min(.7,.3+.15/r);let lost=0;for(const b of grp){for(const k in b.men){const l=Math.round(b.men[k]*lossF);b.men[k]-=l;lost+=l}b.order={k:'idle'};b.days=0}
@@ -89,7 +89,7 @@ export function garrisonHTML(esc,row){let h=`<h3>Armies under a banner</h3><p>Me
  const sp=spare();h+=row('Men who can march',sp);
  if(list().length<cap())h+=`<p>${[20,50,100].map(n=>`<button class="btn red" data-act="war" data-w="banner" data-n="${n}" ${sp>=n?'':'disabled'}>Raise ${n} under a banner</button>`).join(' ')} <button class="btn red" data-act="war" data-w="banner" data-n="${sp}" ${sp>=20?'':'disabled'}>All ${sp}</button></p>`;
  else h+=`<p class="hint">Build another garrison to raise another banner.</p>`;return h}
-// v1.21: each banner flies its own colour, so armies can be told apart on the map and in town
+// v1.22: each banner flies its own colour, so armies can be told apart on the map and in town
 const COL={'Black':'#2a2a2e','Red':'#b8342a','Iron':'#5a6a78','White':'#e8e2d0','Thunder':'#6a4aa0','Green':'#2f7a4a','Golden':'#d8a830','Mountain':'#7a5a3a'};
 export const colOf=a=>COL[a.n.split(' ')[0]]||'#b8342a';
 // in camp at home: standing still within two leagues of Qingshui's gate. Such an army also shows inside the town.
@@ -98,7 +98,7 @@ export function atHome(a){const home=TOWNS.find(t=>t.home);return !a.path.length
 export function listHTML(esc){if(!list().length)return'';return`<h3>Banner armies</h3>`+list().map(a=>{const st=a.path.length?'marching to '+esc(a.order.n):a.order.k=='siege'?'besieging '+esc(a.order.n):atHome(a)?'in camp at Qingshui':'in camp';
  return`<div class="plan"><div><b><span style="display:inline-block;width:9px;height:9px;border:1px solid #d8a830;background:${colOf(a)};margin-right:4px"></span>${esc(a.n)}</b> <small>${size(a)} men, ${st}</small></div><button class="btn" data-army="${a.id}">Orders</button> <button class="mini" data-army-find="${a.id}">Find</button></div>`}).join('')}
 
-// v1.21 (Alvin): armies are steered like the hero. March to any tile; an enemy city there means a siege, your own
+// v1.22 (Alvin): armies are steered like the hero. March to any tile; an enemy city there means a siege, your own
 // town a march to its gate.
 export function moveTo(id,x,y){const a=list().find(b=>b.id==id);if(!a)return'';const c=rat(x,y);
  if(c&&c.ecity)return order(id,'go',c.ecity);if(c&&c.town){const t=TOWNS.find(t=>t.id==c.town);if(t&&!t.jin&&t.tier!='hamlet')return order(id,'go',t.id)}

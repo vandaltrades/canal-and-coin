@@ -1,4 +1,4 @@
-// v1.21 (Alvin): banner armies are selected like the hero, steered by clicking the map, swap men, and storm a city together
+// v1.22 (Alvin): banner armies are selected like the hero, steered by clicking the map, swap men, and storm a city together
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1440,height:900}});const errs=[];p.on('pageerror',e=>{errs.push(e.message);console.log('ERR',e.message)});
 let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};

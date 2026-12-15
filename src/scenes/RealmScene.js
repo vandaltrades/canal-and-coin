@@ -38,7 +38,7 @@ export default class RealmScene extends Phaser.Scene{
   this.input.on('pointerup',p=>{const ds=this.ds;this.ds=null;if(!ds||ds.m||ui.modalOpen)return;const w=this.cameras.main.getWorldPoint(p.x,p.y);let x=Math.floor(w.x/T),y=Math.floor(w.y/T);const c=rat(x,y);if(!c)return;
    if(p.button==2){AS.clear();return}
    {const a=this.armyAt(w.x,w.y);if(a){const add=p.event&&(p.event.shiftKey||p.event.ctrlKey||p.event.metaKey);if(!add&&AS.sel().length==1&&AS.isSel(a.id)){armyModal(a.id);return}AS.pick(a.id,add);return}}
-   // v1.21: with banners selected, a click on the map is their order; a click on the hero hands control back
+   // v1.22: with banners selected, a click on the map is their order; a click on the hero hands control back
    if(AS.sel().length){if(x==S.hero.rx&&(y==S.hero.ry||y==S.hero.ry-1)){AS.clear();return}AS.march(x,y);this.dest.setPosition(x*T,y*T).setVisible(true);return}
    // v1.07: when more than one place shares the tile, ask which one you mean instead of guessing
    const opts=[];if(c.town){const tw=TOWNS.find(t=>t.id==c.town);opts.push({k:'town',n:tw.n,x:tw.x,y:tw.y+1})}if(c.ecity){const e=WAR.ec(c.ecity);opts.push({k:'ecity',n:e.n||'the city',x:e.x,y:e.y+1})}
@@ -85,7 +85,7 @@ export default class RealmScene extends Phaser.Scene{
    // v1.17 (Alvin: no tiger-den marker on the realm map): every lair is named on the map, in red, like the towns
    this.over['ln'+L.id]=this.add.text(L.x*T+16,(L.y+1)*T+2,L.n.split(/ (of|at|in) the | of | at | in /)[0],{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:'#ffb4a0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,0).setDepth(9e5).setResolution(3)}}
  drawArmies(time){
-  {// bannered armies (v0.95; v1.21 squads): a few soldiers in ranks under the army's own flag, clickable.
+  {// bannered armies (v0.95; v1.22 squads): a few soldiers in ranks under the army's own flag, clickable.
    // An army in camp stands beside its tile, so it is never hidden under the hero or a town picture.
    this.armSpr=this.armSpr||new Map();const live=new Set();let camp=0;for(const a of (S.armies||[])){live.add(a.id);let s=this.armSpr.get(a.id);if(!s){s=new Squad(this,a);this.armSpr.set(a.id,s)}
     const mv=a.path.length>0,nx=mv?a.path[0][0]:a.x,ny=mv?a.path[0][1]:a.y,dx=nx-a.x,dy=ny-a.y;let px=a.x*T+16,py=a.y*T+28;
