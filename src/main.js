@@ -1,5 +1,4 @@
 import * as LAG from './lagwatch.js';window.LAG=LAG;
-import {preloadDistricts} from './district.js';
 import {reskin,preloadQ2} from './q2/atlas.js';
 import {preloadQ3,registerQ3,skin as q3Skin} from './q3/atlas.js';
 import {registerCrops} from './q3/crops.js';
@@ -61,7 +60,7 @@ import liaoCourt from './capart/liao-court.webp';
 import jinCourt from './capart/jin-court.webp';
 
 class Boot extends Phaser.Scene{constructor(){super('boot')}
- preload(){preloadDistricts(this);preloadQ2(this);preloadQ3(this);for(const [k,url] of Object.entries({kaifeng:kaifengCourt,liao:liaoCourt,jin:jinCourt}))this.load.image('court_'+k,url)}
+ preload(){preloadQ2(this);preloadQ3(this);for(const [k,url] of Object.entries({kaifeng:kaifengCourt,liao:liaoCourt,jin:jinCourt}))this.load.image('court_'+k,url)}
  create(){registerQ3(this);registerCrops(this);const add=(k,c)=>{if(!this.textures.exists(k))this.textures.addCanvas(k,reskin(this,k,c))};
   sparkle().forEach((c,i)=>add('q_spark'+i,c));leadTex(add);TR.ruinTex(add);OPM.tex(add);raidTextures(add);wildTextures(add);CT.cartTex(add);FTM.tex(add);for(const k in SP)add('sp_'+k,SP[k]);for(const k in BLD)add('b_'+k,BLD[k]);for(const g of GOODS){const c=q3Skin(this,'i_'+g);if(c)ITEM[g]=c}for(const k in ITEM)add('i_'+k,ITEM[k]);signTextures(add);for(const k in WALK)add('w_'+k,WALK[k]);for(const k in BIG){add('big_'+k+'_in',BIG[k].inner);add('big_'+k+'_roof',BIG[k].roof)}
   for(const n in PEOPLE)for(const f in PEOPLE[n])add('c_'+n+'_'+f,PEOPLE[n][f]);for(const k in PROPS)add('pr_'+k,PROPS[k]);for(const k in LIFE)add('l_'+k,LIFE[k]);add('water',waterTex(false));canalTextures(add);resourceTextures(add);facadeTextures(add);registerQingshui(this);
@@ -114,7 +113,7 @@ bus.on('booted',()=>{initUI(start);if(sessionStorage.getItem('cc-autoload')){ses
 bus.on('leaveTown',()=>{if(ui.mode!='town')return;S.hero.mode='realm';if(S.visiting){const tw=TW.find(t=>t.id==S.visiting)||WARM.ec(S.visiting);goHome();[S.hero.rx,S.hero.ry]=tw.gate||RM.gateOf(tw)}else{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}save();grace();go('realm')});
 // visiting a great city: swap its map and people in, keep your own town safe in S.home
 function goHome(){if(!S.visiting)return;S.xt[S.visiting]={town:S.town,people:S.people,v:CITY_V};S.town=S.home.town;S.people=S.home.people;delete S.home;delete S.visiting}
-bus.on('enterCity',id=>{S.xt=S.xt||{};if(!S.xt[id]||(S.xt[id].v||1)<CITY_V&&S.visiting!=id&&!OWN.isOwned(id))S.xt[id]=genCity(id);if(!S.visiting){S.home={town:S.town,people:S.people};S.town=S.xt[id].town;S.people=S.xt[id].people;S.visiting=id}S.hero.mode='town';S.hero.x=26;S.hero.y=33;const hp=S.town.heart;if(hp){S.hero.x=hp[0];S.hero.y=hp[1];ui.setZoom(2)}ui.ctx=null;save();go('town')});// v1.35: a capital opens close up on its heart
+bus.on('enterCity',id=>{S.xt=S.xt||{};if(!S.xt[id]||(S.xt[id].v||1)<CITY_V&&S.visiting!=id&&!OWN.isOwned(id))S.xt[id]=genCity(id);if(!S.visiting){S.home={town:S.town,people:S.people};S.town=S.xt[id].town;S.people=S.xt[id].people;S.visiting=id}S.hero.mode='town';S.hero.x=26;S.hero.y=33;const hp=S.town.heart&&({kaifeng:[26,14],yanjing:[26,13],dongjing:[25,12]}[id]||S.town.heart);if(hp){S.hero.x=hp[0];S.hero.y=hp[1];ui.setZoom(1.6)}ui.ctx=null;save();go('town')});// v1.35: a capital opens close up on its heart
 bus.on('enterTown',()=>{goHome();S.tradeLoad={};S.hero.mode='town';S.hero.x=26;S.hero.y=30;save();go('town')});
 bus.on('sendHome',()=>{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate});
 setInterval(()=>{if(S.town)checkAch()},3000);
