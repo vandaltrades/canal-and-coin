@@ -7,7 +7,7 @@ import {figure as wenFig} from '../grade.js';
 const career={
  wen:['SongCivil',civ,[0,2,4,6,8]],
  fu:['Merchants',merch,[0,2,4,6,8]],
- wu:['SongArmy',army,[0,1,6,7,8]]
+ wu:['SongArmy',army,[1,2,6,7,8]]
 };
 export function portrait(state){
  if(!career[state.path])return '';

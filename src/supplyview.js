@@ -20,7 +20,7 @@ export function draw(sc,time,moving){sc.supSpr=sc.supSpr||new Map();const live=n
    if(s.cart){s.ox=sc.add.image(0,0,'c_porter0_down0').setOrigin(.5,1)}
    sc.supSpr.set(c.id,s)}
   // the road the file walks: the guard in front, porters half a tile apart behind him
-  const place=(img,k,key,off)=>{const[x,y,dx,dy]=back(c,k),px=Math.round(x*T+16),py=Math.round(y*T+28);const fr=face(key,dx||1,dy,moving,time+off);img.setTexture(fr.k).setFlipX(fr.flip).setPosition(px,py).setDepth(py+1);return[px,py,dx,dy,fr]};
+  const place=(img,k,key,off)=>{const[x,y,dx,dy]=back(c,k),px=Math.round(x*T+16),py=Math.round(y*T+28);const fr=face(key,dx,dy,moving,time+off);img.setTexture(fr.k).setFlipX(fr.flip).setPosition(px,py).setDepth(py+1);return[px,py,dx,dy,fr]};
   place(s.guard,0,'soldier',0);
   s.ppl.forEach((p,i)=>{const[px,py,dx,dy,fr]=place(p.w,.55*(i+1),'porterh'+p.robe,(i+1)*90);const bob=/[13]$/.test(fr.k)&&moving?-1:0;
    const up=dy<0&&Math.abs(dy)>=Math.abs(dx)*1.1,side=Math.abs(dx)>Math.abs(dy)*1.1;

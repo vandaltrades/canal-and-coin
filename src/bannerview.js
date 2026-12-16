@@ -31,7 +31,7 @@ export class Squad{
    const x=Math.round(this.fixedKinds?px+((i%cols)-(cols-1)/2)*11+(Math.floor(i/cols)%2?5:0):role=='cavalry'?px+(j%2?-31:31):role=='ranged'?px+(j-(nr-1)/2)*12:px+((j%4)-1.5)*11+(Math.floor(j/4)%2?5:0));
    const y=Math.round(this.fixedKinds?py-Math.floor(i/cols)*7:role=='ranged'?py-18:role=='cavalry'?py-4:py-Math.floor(j/4)*10);
    const kind=this.fixedKinds?this.kinds[i%this.kinds.length]:role=='cavalry'?'q3_songcavalry':role=='ranged'?'soldier':(m.disc||0)>total*.4?'disciple':'soldier';
-   const fr=face(kind,dx||1,dy||(mv?0:1),mv,time+i*90),mount=this.mounts[i];this.men[i].setTexture(fr.k).setFlipX(fr.flip).setPosition(x,y-(role=='cavalry'?10:0)).setDepth(y+1);
+   const fr=face(kind,dx,dy||(mv?0:1),mv,time+i*90),mount=this.mounts[i];this.men[i].setTexture(fr.k).setFlipX(fr.flip).setPosition(x,y-(role=='cavalry'?10:0)).setDepth(y+1);
    mount.setVisible(role=='cavalry').setPosition(x,y+2).setFlipX(dx<0).setDepth(y);minx=Math.min(minx,x);maxx=Math.max(maxx,x)}
   const fx=maxx+6,fy=py-rows*7+4;this.flag.setPosition(fx,fy+Math.round(Math.sin(time/400)*1)).setDepth(py+1);
   this.txt.setText((label||`${a.n.replace(' Banner','')} ×${size(a)}`)+(stars(a.xp)?' '+stars(a.xp):'')).setPosition(Math.round(px),Math.round(fy-44)).setDepth(this.top);

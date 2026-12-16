@@ -21,7 +21,7 @@ import './weather.js';
 const fixPrices=()=>{S.price=S.price||{};for(const g in BASE0)if(!isFinite(S.price[g]))S.price[g]=BASE0[g];if(!isFinite(S.coin))S.coin=0;if(S.price.horse<80)S.price.horse=BASE0.horse};// horses got scarcer (Alvin)
 import {SP,BLD,ITEM,WALK,BIG} from './art.js';
 import {PEOPLE,PROPS,LIFE} from './chars.js';
-import './folk.js';
+// The SongArmy atlas supplies guard uniforms through cast.js.
 import './song.js';
 import {genCity,CITY_V} from './city.js';
 import {raidTextures} from './raid.js';

@@ -1,3 +1,4 @@
+import {portrait,offices} from '../regalia.js';
 import Phaser from 'phaser';
 import {S,bus} from '../state.js';
 import {ui} from '../ui.js';
@@ -30,19 +31,39 @@ export default class CourtScene extends Phaser.Scene{
   this.fire=[350,570,1734,1954].map(x=>this.add.circle(x,735,82,0xffbc62,.04).setBlendMode('ADD').setDepth(3001));
   this.actors=[];
   const actor=(kind,x,y,scale=3)=>{
-   const im=this.add.image(x,y,'c_'+kind+'_downi').setOrigin(.5,1).setScale(scale).setDepth(y);
+   const attendee=x!==1152,official=kind.startsWith('court_song_');
+   const key=official?'regalia_'+kind:'c_'+kind+(attendee?'_sidei':'_upi');
+   if(official&&!this.textures.exists(key))this.textures.addCanvas(key,portrait(kind));
+   const im=this.add.image(x,y,key).setOrigin(.5,1).setScale(official?scale*.24:scale).setDepth(y).setFlipX(x>1152);
    this.actors.push({kind,im});return im
   };
   this.throne={kaifeng:618,yanjing:510,dongjing:555}[city];
   if(!decline){
-   const ruler=actor(c.ruler,1152,this.throne,4.7);
+   const draw=(id,kind,x,y,height)=>{
+    const key='regalia_'+id;
+    if(!this.textures.exists(key))this.textures.addCanvas(key,portrait(id));
+    const im=this.add.image(x,y,key).setOrigin(.5,1).setDisplaySize(height*.8,height).setDepth(y).setFlipX(x>1152);
+    this.actors.push({kind,im});return im
+   };
+   const ruler=draw(c.key,c.ruler,1152,this.throne-13,101);
+   if(city==='kaifeng'){
+    const hint=this.add.text(1152,320,'',label).setOrigin(.5).setDepth(3150).setVisible(false);
+    offices.forEach(([id,title,duty],i)=>{
+     const minister=draw(id,'minister_'+id,[975,1329,845][i],this.throne+44,114);
+     const name='Chief Minister of '+title;
+     minister.setInteractive({useHandCursor:true})
+      .on('pointerover',()=>hint.setText(name).setVisible(true))
+      .on('pointerout',()=>hint.setVisible(false))
+      .on('pointerdown',()=>{hint.setVisible(false);ui.modal('<h2>'+name+'</h2><p>'+duty+'</p><button class="btn red" data-close>Close</button>')})
+    })
+   }
    if(city==='kaifeng'&&S.court?.boon){
     this.prompt=this.add.text(1152,1160,'Approach the emperor',label).setOrigin(.5).setDepth(3100);
     for(const obj of [ruler,this.prompt])obj.setInteractive({useHandCursor:true}).on('pointerdown',()=>{this.auto=true;this.prompt.setVisible(false)})
    }
   }
   for(const side of [-1,1]){
-   actor(c.guard,1152+side*255,this.throne+66);
+   actor(c.guard,1152+side*(city==='kaifeng'?448:255),this.throne+66);
    for(let row=0;row<(decline?2:5);row++){
     const y=(city==='kaifeng'?808:city==='yanjing'?700:718)+row*120;
     for(let col=0;col<5;col++){
