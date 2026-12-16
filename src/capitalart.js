@@ -288,7 +288,29 @@ export function sync(sc){const T=S.town,TS=32,sack=S.ecity&&S.ecity[S.visiting]&
  const img=(k,x,y,dep)=>{const[t,f]=texOf(k);if(f?!sc.textures.exists(t)||!sc.textures.get(t).has(f):!sc.textures.exists(t))return null;const im=sc.add.image(x,y,t,f||undefined).setOrigin(.5,1).setDepth(dep);if(t=='capat')im.setScale(.5);sc.capImgs.push(im);return im};
  const tex=(im,k,ph=0)=>{if(k.startsWith('c_'))im.setTexture(k+'_side'+ph);else{const[t,f]=texOf(k);im.setTexture(t,f||undefined)}};
  // The ceremonial square is a single ground-level layer, below buildings and actors.
- if(S.visiting==='kaifeng')img('kf_precinct',26.5*TS,17*TS,.25);
+ if(S.visiting==='kaifeng'){
+  // Crop the shared precinct texture to contiguous dry, unoccupied runs.
+  // Existing saves may contain canals or buildings inside the reference rectangle.
+  const source=sc.textures.exists('b_kf_precinct')&&sc.textures.get('b_kf_precinct').getSourceImage();
+  if(source){
+   const left=26.5*TS-source.width/2,top=17*TS-source.height;
+   for(let y=Math.floor(top/TS);y<17;y++){
+    let start=null;
+    for(let x=Math.floor(left/TS);x<=Math.ceil((left+source.width)/TS);x++){
+     const t=at(x,y),dry=x<Math.ceil((left+source.width)/TS)&&t&&t.t!=='C'&&t.t!=='R'&&t.t!=='S'&&t.bi<0;
+     if(dry&&start===null)start=x;
+     if(!dry&&start!==null){
+      const x0=Math.max(left,start*TS),x1=Math.min(left+source.width,x*TS),y0=Math.max(top,y*TS),y1=Math.min(17*TS,(y+1)*TS);
+      if(x1>x0&&y1>y0){
+       const im=img('kf_precinct',left,top,.25);
+       if(im)im.setOrigin(0,0).setCrop(x0-left,y0-top,x1-x0,y1-y0);
+      }
+      start=null;
+     }
+    }
+   }
+  }
+ }
  for(const it of T.capd){const bx=(it.x+it.w/2)*TS+(it.ox||0),by=(it.y+1)*TS+(it.oy||0);const im=img(it.k,bx,by,it.lo?(it.y-it.h+1)*TS-8:by-(it.nb?2:0));if(im&&it.fx)im.setFlipX(true);if(im&&S.visiting==='kaifeng'){const scales={'%kaifeng_palace_gate':1.65,'%kaifeng_palace_wing':1.16,'@bd1':.62,'@bd10':.62};if(scales[it.k])im.setScale(scales[it.k]);if(it.k==='kf_palace')im.setDepth(1);}if(im&&decline){if(PEOPLE.test(it.k))im.setAlpha(.22);else if(it.k[0]!='@')im.setTint(0xb9afa3)}}
  if(decline){for(const[x,y]of [[20,12],[31,15],[23,18],[34,10]]){const im=img('@fl5',(x+.5)*TS,(y+1)*TS,(y+1)*TS);if(im)im.setTint(0x77716a)}}
  // townsfolk walking to and fro: two walk frames, or one figure that bobs as it steps
