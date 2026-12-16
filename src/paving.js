@@ -30,7 +30,7 @@ function pathTile(g,id,x,y,c){
 // Draw directly into the terrain chunk after grass and before bridges.
 // The seed is local to each tile so chunk ordering never changes a road.
 export function streetTile(g,id,x,y,c,at){
- if(!c.capw||c.bi>=0||c.t==='R'||c.t==='C'||c.t==='S')return;
+ if((!c.capw&&!c.wardRoad)||c.bi>=0||c.t==='R'||c.t==='C'||c.t==='S')return;
  if(!c.road)return pathTile(g,id,x,y,c);
  const song=id==='kaifeng',jin=id==='dongjing';
  if(!song&&!jin&&id!=='yanjing')return;

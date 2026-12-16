@@ -1,3 +1,7 @@
+import kaifengWard from './capart/kaifeng-ward.webp';
+import yanjingWard from './capart/yanjing-ward.webp';
+import dongjingWard from './capart/dongjing-ward.webp';
+import realmWard from './capart/realm-ward.webp';
 import song from './capart/kaifeng-shops.webp';
 import liao from './capart/yanjing-shops.webp';
 import jin from './capart/dongjing-shops.webp';
@@ -5,8 +9,12 @@ import details from './capart/capital-details.webp';
 
 // Each frame is an isolated, transparent architectural sprite. The bounds
 // include the eaves but stop at the sill. No ground is stored in the atlas.
-const sheets={kaifeng:song,yanjing:liao,dongjing:jin,details};
+const sheets={kaifengWard,yanjingWard,dongjingWard,realmWard,kaifeng:song,yanjing:liao,dongjing:jin,details};
 const frames={
+ kaifengWard:[[28,142,406,399],[444,80,810,399],[814,94,1235,399],[27,463,391,782],[433,462,811,786],[839,480,1221,779],[26,863,401,1180],[432,859,805,1185],[838,862,1224,1181]],
+ yanjingWard:[[10,87,408,394],[439,38,806,390],[815,43,1246,392],[28,478,397,779],[420,438,821,783],[830,491,1234,779],[19,880,403,1208],[434,871,815,1210],[825,874,1227,1208]],
+ dongjingWard:[[23,78,398,374],[426,81,804,374],[819,36,1246,396],[5,439,421,792],[424,433,810,794],[841,467,1233,780],[22,852,409,1210],[438,865,810,1210],[830,863,1245,1209]],
+ realmWard:[[20,64,390,354],[410,70,809,359],[828,58,1236,382],[15,477,397,793],[403,479,807,803],[811,436,1254,799],[18,836,406,1217],[410,852,816,1217],[830,900,1220,1179]],
  kaifeng:[[1,36,474,413],[487,20,774,414],[806,46,1253,414],
  [20,483,414,789],[425,451,834,804],[852,482,1237,789],
  [8,857,410,1206],[425,876,821,1207],[837,889,1246,1204]],

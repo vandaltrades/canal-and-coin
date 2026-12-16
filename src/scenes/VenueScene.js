@@ -1,3 +1,4 @@
+import domestic from '../capart/homes-ward.webp';
 import Phaser from 'phaser';
 import {S,bus} from '../state.js';
 import {ui} from '../ui.js';
@@ -12,11 +13,11 @@ const crews={kaifeng:['q3_merchantwife','vendor','vendor','court_song_scribe'],y
 const style={fontFamily:'Nunito',fontSize:'20px',fontStyle:'bold',color:'#ffe9b8',backgroundColor:'#291913df',padding:{x:14,y:7}};
 export default class VenueScene extends Phaser.Scene{
  constructor(){super('venue')}
- preload(){const key='rooms-'+S.visiting;if(!this.textures.exists(key))this.load.image(key,art[S.visiting])}
+ preload(){if(!this.textures.exists('rooms-domestic'))this.load.image('rooms-domestic',domestic);const key='rooms-'+S.visiting;if(!this.textures.exists(key))this.load.image(key,art[S.visiting])}
  create(d){
   this.leaving=false;this.target=null;this.elapsed=0;
   this.scene.sleep('town');ui.mode='venue';bus.emit('scene','venue');
-  const key='rooms-'+S.visiting,tex=this.textures.get(key),img=tex.getSourceImage(),w=img.width>>1,h=img.height>>1;
+  const key=d.domestic?'rooms-domestic':'rooms-'+S.visiting,tex=this.textures.get(key),img=tex.getSourceImage(),w=img.width>>1,h=img.height>>1;
   if(!tex.has('room'+d.room))tex.add('room'+d.room,0,d.room%2*w+3,(d.room>>1)*h+3,w-6,h-6);
   this.add.image(480,320,key,'room'+d.room).setDisplaySize(960,640);
   this.cameras.main.setBackgroundColor('#231711');
@@ -35,7 +36,7 @@ export default class VenueScene extends Phaser.Scene{
   const actor=(k,x,y)=>this.add.image(x,y,'c_'+k+'_downi').setOrigin(.5,1).setScale(2.35).setDepth(y);
   this.hero=actor(heroKey(S),480,563);
   // Keep the rear workbench, front delivery lane and entrance separate.
-  this.forge=S.visiting==='dongjing'&&d.room===0;
+  this.forge=!d.domestic&&S.visiting==='dongjing'&&d.room===0;
   this.racks=[0,1].map(side=>{
    const x=side?735:222,y=488;
    const bench=this.add.graphics().setDepth(y-2);
@@ -47,7 +48,7 @@ export default class VenueScene extends Phaser.Scene{
   this.craft=this.add.image(0,0,'i_'+good).setDisplaySize(36,36);
   this.sparks=this.add.graphics().setDepth(424);
   this.qty=qty;
-  this.team=[crews[S.visiting][d.room],S.visiting==='dongjing'?'q3_jinworker':S.visiting==='yanjing'?'q3_khitan':'q3_apprentice'].map((k,i)=>{
+  this.team=[d.domestic?['q3_wife','q3_khitan','q3_jinworker','vendor'][d.room]:crews[S.visiting][d.room],S.visiting==='dongjing'?'q3_jinworker':S.visiting==='yanjing'?'q3_khitan':'q3_apprentice'].map((k,i)=>{
    const man=actor(k,0,0),load=this.add.image(0,0,'i_'+good).setDisplaySize(40,40);
    man.setInteractive({useHandCursor:true}).on('pointerdown',()=>ui.toast(d.name+' · '+GN[good]+(qty()==null?'':' · '+qty()+' in stock')));
    return {k,man,load,i}

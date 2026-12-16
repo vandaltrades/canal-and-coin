@@ -31,10 +31,10 @@ export default class CourtScene extends Phaser.Scene{
   this.fire=[350,570,1734,1954].map(x=>this.add.circle(x,735,82,0xffbc62,.04).setBlendMode('ADD').setDepth(3001));
   this.actors=[];
   const actor=(kind,x,y,scale=3)=>{
-   const attendee=x!==1152,official=kind.startsWith('court_song_');
-   const key=official?'regalia_'+kind:'c_'+kind+(attendee?'_sidei':'_upi');
+   const official=kind.startsWith('court_song_');
+   const key=official?'regalia_'+kind:'c_'+kind+'_upi';
    if(official&&!this.textures.exists(key))this.textures.addCanvas(key,portrait(kind));
-   const im=this.add.image(x,y,key).setOrigin(.5,1).setScale(official?scale*.24:scale).setDepth(y).setFlipX(x>1152);
+   const im=this.add.image(x,y,key).setOrigin(.5,1).setScale(official?scale*.24:scale).setDepth(y);
    this.actors.push({kind,im});return im
   };
   this.throne={kaifeng:618,yanjing:510,dongjing:555}[city];
@@ -42,7 +42,7 @@ export default class CourtScene extends Phaser.Scene{
    const draw=(id,kind,x,y,height)=>{
     const key='regalia_'+id;
     if(!this.textures.exists(key))this.textures.addCanvas(key,portrait(id));
-    const im=this.add.image(x,y,key).setOrigin(.5,1).setDisplaySize(height*.8,height).setDepth(y).setFlipX(x>1152);
+    const im=this.add.image(x,y,key).setOrigin(.5,1).setDisplaySize(height*.8,height).setDepth(y);
     this.actors.push({kind,im});return im
    };
    const ruler=draw(c.key,c.ruler,1152,this.throne-13,101);

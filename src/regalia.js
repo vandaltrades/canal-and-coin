@@ -26,23 +26,20 @@ export function portrait(kind){
  const [cloth,light,dark]=({court_song_green:['#4e8058','#8bae72','#2d4333'],court_song_purple:['#71446c','#a37997','#4b284a'],court_song_scarlet:['#b43e34','#e37653','#73231e'],kaifeng:['#efac28','#ffdc66','#b35816'],liao:['#354d93','#6e91cf','#212953'],jin:['#902d23','#c05239','#521a1b'],civil:['#733c76','#b273a1','#452543'],military:['#50346b','#906399','#301e40'],finance:['#824163','#be7489','#552542']})[kind];
  oval(16,38,13,1.8,'#36181455');
  if(!seated){
-  // Standing profile, drawn looking right. Mirror only the eastern rank.
-  const hair=civil?'#aba196':kind==='finance'?'#594640':black;
-  box(10,36,6,3,black,1);box(18,36,6,3,black,1);
-  path('M11 16H20Q23 19 23 28L24 36Q16 38 7 36L9 23Z',cloth,1);
-  path('M11 24L9 36H14Z',dark);box(18,27,1,8,light);box(9,25,14,2,dark,1,.5);
-  box(10,6,14,12,'#edab74',4,1);box(13,8,11,9,'#ffd1a2',3);
-  oval(12,12,4.5,5,hair,.6);oval(15,14,1.7,2,'#efb481');
-  oval(21,13,1,1.6,ink);box(19,10,4,1,hair,.4);
-  path(civil?'M17 15Q21 18 25 16Q26 21 21 25L18 20Z':'M18 16Q22 18 25 16L23 21L20 20Z',hair,.5);
-  box(9,2,13,8,black,2,1);box(7,6,17,4,'#383038',1,.8);
-  box(1,7,12,1.7,black,.7);box(10,3,9,1,'#645861',.4);
-  if(civil)path('M22 27L25 17L28 18L25 28Z','#fff2c9',.7);
-  if(war){box(19,22,10,5,'#9a3826',1,.8);box(23,22,2,5,gold)}
-  if(kind==='finance'){box(19,21,10,7,'#2b585e',.7,.7);box(20,22,1,5,'#fff2da');box(24,22,4,1,'#fff2da')}
-  oval(23,26,2.5,1.7,'#f3bd83',.6);
-  path('M11 19Q14 17 17 21L22 23L21 29L12 28Q8 25 11 19Z',cloth,1);
-  box(19,23,2,6,dark);box(20,23,1,6,gold);box(11,21,1,5,light);
+  // Rear ceremonial robes, both ranks facing the throne.
+  box(9,34,5,5,black,1);box(18,34,5,5,black,1);
+  path('M9 16H23L26 36Q16 38 6 36Z',cloth,1);
+  for(const x of [5,21]){
+   box(x,17,6,11,cloth,2,1);box(x+1,20,1,6,light);box(x,26,6,2,dark)
+  }
+  path('M11 27L9 35H13ZM20 27L19 35H23Z',dark);
+  oval(16,12,8,7,black,.8);wings();
+  box(10,11,12,1,'#4b4043');box(15,11,2,7,'#443848');
+  band(24,dark);
+  if(civil||war||kind==='finance'){
+   box(7,33,18,1,gold);box(14,17,4,16,war?'#be3931':civil?'#f7e7b2':'#368980',1,.5);
+   oval(16,24,2,2,gold,.5);box(10,6,12,1,gold)
+  }
   return canvas
  }
  for(const x of [9,18])box(x,34,5,5,black,1.7,.8);

@@ -85,6 +85,25 @@ export function paint(ctx,W,H,T,classOf,season,x0=0,y0=0,x1=W,y1=H,wildAt,height
     else{col=lerp([168,164,152],[196,192,180],tn);if(gx%9==0)col=[110,106,98];if(below?wd==6:wd==1)col=[96,94,88];if(below&&wd==7)col=lerp(col,[255,255,250],.25);if(s==3)col=lerp(col,[240,244,248],.5)}}
    else if(!land(up)||!land(lf)||!land(rt)||!land(dn)){col=lerp(col,hex(s==3?'#a8b0b0':'#6e5a3a'),.65)}else if(!TOWN&&(!land(at(x,y-2))||!land(at(x-2,y))||!land(at(x+2,y))||!land(at(x,y+2))))col=lerp(col,hex('#8a7448'),.35);
    if(wildAt){const wx=gx+(vn(gx,gy,15,21)-.5)*34,wy=gy+(vn(gx,gy,15,22)-.5)*34;if(wildAt(Math.max(0,Math.min(W-1,Math.floor(wx/T))),Math.max(0,Math.min(H-1,Math.floor(wy/T)))))col=lerp(col,[30,30,45],.42)}}
+  if(!TOWN){
+   // A shared relief palette for both worker and direct realm painting.
+   const fleck=(mid-.5)*19+(h-.5)*8;
+   if(c===K.sea||c===K.water||c===K.canal){
+    if(!a||c===K.sea&&a===90){
+     const wave=(gy+Math.floor(lo*16))%11===0&&mid>.51;
+     col=wave?[159,222,205]:c===K.sea?[19,94+lo*28,139+mid*20]:[21,143+mid*32,154+lo*14];a=wave?116:96
+    }
+   }else if(c===K.dirt){
+    const rut=mid<.37?-10:0;
+    col=lerp(col,[227+fleck+rut,184+fleck+rut,119+fleck],.78)
+   }else if(c===K.grass||c===K.north||c===K.hill||c===K.farm){
+    const slope=lo*45+fleck;
+    const dye=c===K.north?[158+slope,142+slope,76+fleck]:c===K.farm?[159+slope,156+slope,57+fleck]:[95+slope,144+slope,65+fleck];
+    col=lerp(col,dye,s===3?.12:s===2?.31:.55)
+   }else if(c===K.rock||c===K.mtn){
+    col=lerp(col,[69+lo*81,87+lo*87,105+lo*86],.38)
+   }
+  }
   d[i]=col[0];d[i+1]=col[1];d[i+2]=col[2];d[i+3]=a}
  ctx.putImageData(img,px0,py0)}
 

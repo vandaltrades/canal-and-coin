@@ -1,3 +1,4 @@
+import {populate} from './wards.js';
 import {facade,ornament,dress} from './architecture.js';
 import {S} from './state.js';
 import {at} from './town.js';
@@ -71,7 +72,28 @@ export function bindStreet(sc,images,decline){
   if(decline)im.setTint(0xafa091);
   sc.capImgs.push(im)
  }
- sc.venues.sort((a,b)=>b.sprite.depth-a.sprite.depth);
+ populate(sc,decline);
+ // A bank, palisade or saved plot may obstruct a front step. Use the nearest
+ // reachable side of the entrance, respecting the same rules as the hero.
+ const queue=[[Math.floor(sc.hp.x/32),Math.floor((sc.hp.y-4)/32)]],seen=new Set([queue[0].join()]);
+ for(let i=0;i<queue.length;i++){
+  const [x,y]=queue[i];
+  for(const [a,b] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]){
+   if(seen.has(a+','+b)||!sc.walkable(a,b,x,y))continue;
+   seen.add(a+','+b);queue.push([a,b])
+  }
+ }
+ for(const d of sc.venues){
+  const x=Math.floor(d.px/32),y=Math.floor(d.py/32);
+  if(seen.has(x+','+y))continue;
+  let best=26;
+  for(const [a,b] of queue){
+   const dist=(x-a)**2+(y-b)**2;
+   if(dist<best&&at(a,b).bi<0){best=dist;d.px=a*32+16;d.py=b*32+28}
+  }
+ }
+ // Keep nearer roofs first for pointer hit tests.
+ sc.venues.sort((a,b)=>b.sprite.depth-a.sprite.depth); // foreground first
  sc.capTw.push(sc.time.addEvent({delay:80,loop:true,callback:()=>{
   const now=sc.time.now;
   for(const d of sc.venues){

@@ -1,3 +1,4 @@
+import {sentry,muster} from './muster.js';
 import {ornament} from './architecture.js';
 import {lanes} from './streets.js';
 import {prepareStreet,bindStreet} from './district.js';
@@ -293,10 +294,13 @@ export function sync(sc){
  const img=(k,x,y,dep)=>{const[t,f]=k==='%kaifeng_guard'?['c_soldier_downi',null]:texOf(k);if(f?!sc.textures.exists(t)||!sc.textures.get(t).has(f):!sc.textures.exists(t))return null;const im=sc.add.image(x,y,t,f||undefined).setOrigin(.5,1).setDepth(dep);if(t=='capat')im.setScale(.5);sc.capImgs.push(im);return im};
  const tex=(im,k,ph=0)=>{if(k.startsWith('c_'))im.setTexture(k+'_side'+ph);else{const[t,f]=texOf(k);im.setTexture(t,f||undefined)}};
  const images=new Map();
+ muster(sc);
  for(const it of T.capd){
+  if(sentry(it)||it.k==='%kaifeng_official'&&[24,28].includes(it.x))continue;
   const [bx,by]=[(it.x+it.w/2)*TS+(it.ox||0),(it.y+1)*TS+(it.oy||0)];const im=img(it.k==='lo_court'?'%liao_yurt':it.k,bx,by,it.lo?(it.y-it.h+1)*TS-8:by-(it.nb?2:0));if(!im)continue;
   images.set(it,im);
-  if(it.k==='lo_rider')im.setScale(1.28).setX(bx-32);
+  if(it.k==='@fl9'&&it.y<=13)im.setX(848+(it.x<26?-1:1)*144);
+  if(it.k==='lo_rider')im.setScale(1.08).setPosition(711,451).setDepth(451);
   if(it.k==='kf_palace'){
    // The saved inner palace wall terminates at the tower bases.
    im.setPosition(26.5*TS,7.5*TS).setDisplaySize(15*TS,174);
