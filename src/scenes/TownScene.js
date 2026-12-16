@@ -76,12 +76,12 @@ export default class TownScene extends Phaser.Scene{
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
   this.events.once('shutdown',()=>{if(this.raid){this.raid.end();this.raid.destroy();this.raid=null}});this.events.once('shutdown',()=>{if(this.caravan)this.caravan.destroy()});this.wild=new Wild(this);this.events.once('shutdown',()=>{if(this.wild){this.wild.destroy();this.wild=null}});this.offs=[bus.on('harvest',e=>{if(this.harvest)this.harvest.play(e.b,e.g,e.at,e.dur)}),bus.on('treeFell',e=>{const im=this.props[e.y*W+e.x];if(!im||S.visiting)return;const f=this.add.image(im.x,im.y,im.texture.key).setOrigin(.5,1).setDepth(im.depth+1);const dir=Math.random()<.5?-1:1;this.tweens.add({targets:f,angle:dir*88,duration:900,ease:'Quad.easeIn',onComplete:()=>{if(this.cameras.main.worldView.contains(f.x,f.y))AU.SFX.thud();this.tweens.add({targets:f,alpha:0,delay:500,duration:700,onComplete:()=>f.destroy()})}})}),bus.on('caravan',()=>{if(!this.caravan&&!S.visiting)this.caravan=new Caravan(this)}),bus.on('raidTown',en=>{if(!this.raid&&!S.visiting)this.raid=new Raid(this,en)}),bus.on('ground',e=>{if(e&&e.trees)this.treesDirty=1;else if(e&&e.x!=null){(this.dirtyR=this.dirtyR||[]).push(e);TC.regions=[]}else this.dirty=1}),bus.on('pickup',e=>this.tally(e,1)),bus.on('drop',e=>this.tally(e,0)),bus.on('built',()=>this.syncAll()),bus.on('removed',b=>this.killVis(b.id)),bus.on('finished',()=>this.syncAll()),bus.on('month',()=>{this.syncAll();try{sweepTex(this,[S.people,S.home&&S.home.people])}catch(e){console.warn(e)}})];this.events.once('shutdown',()=>{this.offs.forEach(f=>f());this.bSpr=null;this.life&&this.life.destroy();this.pSpr=[];this.gSpr={};this.props={};this.lairs={};this.vis={}});
   this.courtDoor=null;const court=courtFor(S.visiting);if(court){
-   const pos=S.town.court||(S.visiting=='kaifeng'?[26,8]:S.visiting=='yanjing'?[26,7]:[25,10]);
+   const pos=S.visiting==='yanjing'?[26,11]:S.town.court||(S.visiting=='kaifeng'?[26,8]:S.visiting=='yanjing'?[26,7]:[25,10]);
    const x=(pos[0]+.5)*T,y=(pos[1]+.5)*T;
    const open=()=>{if(this.scene.isActive('court')||ui.modalOpen)return;this.hpath=[];this.scene.launch('court',{origin:'town',audience:false})};
    this.courtDoor=this.add.text(x,y,'ENTER COURT',{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:'#ffe8ab',backgroundColor:'#30201bbb',padding:{x:5,y:3}}).setOrigin(.5).setDepth(9e5-3).setInteractive({useHandCursor:true});
    this.courtDoor.on('pointerdown',open);
-   const key=e=>{if(e.key.toLowerCase()!='e'||e.target.tagName=='INPUT'||e.target.tagName=='TEXTAREA')return;if(ui.modalOpen||!this.scene.isActive('town'))return;if(Math.hypot(this.hp.x-x,this.hp.y-y)<32)return open();const near=VEN.nearby(this);if(near)return VEN.enter(this,near);const dx=this.hp.x-x,dy=this.hp.y-y;if(dx*dx+dy*dy<(T*4)**2)open()};
+   const key=e=>{if(e.key.toLowerCase()!='e'||e.target.tagName=='INPUT'||e.target.tagName=='TEXTAREA')return;if(ui.modalOpen||!this.scene.isActive('town'))return;const near=VEN.nearby(this);if(near)return VEN.enter(this,near);if(this.venues?.length)return;const dx=this.hp.x-x,dy=this.hp.y-y;if(dx*dx+dy*dy<(T*4)**2)open()};
    this.input.keyboard.on('keydown',key);this.events.once('shutdown',()=>this.input.keyboard.off('keydown',key))
   }
   bus.emit('scene','town')}
@@ -150,6 +150,7 @@ export default class TownScene extends Phaser.Scene{
    else if(c.bi<0&&c.ore&&r<.6){key='pr_ore_'+c.ore;ox=6+Math.floor(hsh(x,y,2)*20);oy=T-4}
    else if(c.bi<0&&c.deco&&!c.road){const v=Math.floor(hsh(x,y,4)*3);key=c.deco=='willow'?'pr_willow'+s+v:c.deco=='blossom'?'pr_blossom'+s+v:c.deco=='lamp'?'pr_lamp':'dc_'+c.deco;ox=c.deco=='stall'?24:16;oy=c.deco=='lamp'?T-3:T}
    else if(c.bi<0&&!c.road&&!isW(c)&&c.t!='S'){if(c.mead&&c.t=='G'&&r<.3){key='pr_flower'+Math.floor(hsh(x,y,4)*3);ox=6+Math.floor(hsh(x,y,2)*20);oy=8+Math.floor(hsh(x,y,3)*22)}else if(c.t=='G'&&r<.2&&nearW(x,y)){if(r<.11){key='pr_willow'+s+Math.floor(hsh(x,y,4)*3);ox=10+Math.floor(hsh(x,y,2)*12);oy=T-2}}else if(c.t=='G'&&r<.065&&r>=.045&&(S.visiting||c.bi<0&&nearRoad(x,y))){key='pr_blossom'+s+Math.floor(hsh(x,y,4)*3);ox=10+Math.floor(hsh(x,y,2)*12);oy=T-2}else if(c.t=='G'&&r>=.065&&r<.085&&nearRoad(x,y)){key='pr_lamp';ox=16;oy=T-3}else if((c.t=='G')&&r<.045)key='pr_bush'+s+Math.floor(hsh(x,y,4)*3);else if((c.t=='H'||c.t=='K')&&r<(c.t=='K'?.12:.05))key='pr_rock'+(r<.03?0:1);else if(c.t=='B'&&r<.05)key='pr_rock1'}
+   if(c.capw&&S.town.capd)key=null;
    key=CAPX.treeKey(key,r);let im=this.props[i];if(!key){if(im){im.destroy();delete this.props[i]}continue}
    if(!im){im=this.props[i]=this.add.image(x*T+ox,y*T+oy,key).setOrigin(.5,1).setDepth(y*T+oy)}else if(im.texture.key!=key)im.setTexture(key);im.clearTint()}
   for(const z of ZONES){if(S.zones[z.id]){if(this.lairs[z.id]){this.lairs[z.id].destroy();delete this.lairs[z.id]}continue}if(!this.lairs[z.id])this.lairs[z.id]=this.add.image(z.lx*T,(z.ly+1)*T,z.k=='tiger'?'sp_lair_t':'sp_lair_b').setOrigin(0,1).setDepth((z.ly+1)*T)}}
@@ -257,7 +258,7 @@ export default class TownScene extends Phaser.Scene{
   if(st&&b.k=='market'){Object.entries(st).filter(([,n])=>n>0).sort((a,c)=>c[1]-a[1]).slice(0,2).forEach(([g,n],j)=>heap(g,Math.min(n,7),j?bx+b.w*T-8:bx+8,by+4));return}
   if(st){const sp=Math.min(16,(b.w*T-4)/4);Object.entries(st).filter(([,n])=>n>0).sort((a,c)=>c[1]-a[1]).slice(0,b.w>1?4:2).forEach(([g,n],j)=>heap(g,n,bx+8+j*sp,by-1))}}
  // ---------- walking ----------
- walkable(x,y,fx,fy){const c=at(x,y);if(!c)return false;if(c.capb)return false;if(c.deco&&c.bi<0&&!c.road&&c.deco!='gate'&&c.deco!='lamp')return false;// the wilds can be entered to hunt; only hills and rock need a cut path
+ walkable(x,y,fx,fy){const c=at(x,y);if(!c)return false;if(c.capb)return false;if(!c.capw&&c.deco&&c.bi<0&&!c.road&&c.deco!='gate'&&c.deco!='lamp')return false;// the wilds can be entered to hunt; only hills and rock need a cut path
 if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.bi);if(!B[b.k].enter||b.site)return false;const f=at(fx,fy);const dx=b.x+Math.floor(b.w/2),dy=b.y+b.h-1;if(!f||f.bi!=b.id)return x==dx&&y==dy&&fy==y+1}
   const f=at(fx,fy);if(f&&f.bi>=0&&c.bi!=f.bi&&B[bld(f.bi).k].enter){const b=bld(f.bi);if(!(fx==b.x+Math.floor(b.w/2)&&fy==b.y+b.h-1&&y==fy+1))return false}
   if(c.road)return true;return!(isW(c)||c.t=='S')}

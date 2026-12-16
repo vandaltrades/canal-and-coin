@@ -1,35 +1,50 @@
-// Blocking and sight lines in 640 by 360 painting coordinates.
-// Positions are assigned by role, independent of the order of other saved props.
-const cast={
- kaifeng:{
- guard:[[230,147],[410,147],[280,148],[360,148],[246,291],[396,291]],
- official:[[270,193],[366,193],[269,235],[376,235],[420,258],[218,254]],
- merchant:[[179,232],[470,230],[141,254],[538,257],[195,190],[445,194]],
- porter:[[191,259],[459,265],[263,326]],
- silk:[[156,245]],porcelain:[[109,254],[202,212]],tea:[[514,251],[445,219]],coins:[[571,252]],
- girl:[[173,269]],boy:[[223,232]],apprentice:[[455,235]],wife:[[397,271]],merchantwife:[[592,262]],courtesan:[[493,247]],musician:[[433,245]]},
- yanjing:{
- guard:[[362,108],[425,108],[486,179],[573,181]],archer:[[402,140],[438,215],[353,261],[460,185],[420,278]],
- monk:[[199,213],[221,215],[175,313],[128,335],[293,181]],rug_seller:[[505,265],[548,276],[445,310]],
- rugs:[[492,262],[575,308]],wool:[[458,294]],saddles:[[450,254]],tea_jars:[[523,309]],
- lo_rider:[[386,192]],khitan:[[481,215]],girl:[[411,248]],refugee:[[285,309]],boy:[[341,305]]},
- dongjing:{
- warrior:[[201,120],[381,120],[249,136],[269,354],[377,354],[411,162],[223,238]],
- smith:[[97,145],[156,159]],fur_trader:[[465,181],[508,189],[434,205]],sled_porter:[[189,176],[281,200]],
- iron:[[117,143]],firewood:[[135,153],[92,254]],furs:[[448,178],[494,188],[419,196]],grain:[[362,209],[42,161]],
- jinworker:[[168,146]],wounded:[[214,171]],refugee:[[364,238]],jincavalry:[[358,162]]}
+
+// Endpoints in tile coordinates, ordered like the saved pedestrian routes.
+export const lanes={
+ kaifeng:[[17,12,20,12],[32,12,35,12],[17,16,19,16],[32,16,35,16],[25,16,25,21],[21,13,23,13],[29,13,31,13]],
+ yanjing:[[22,6,29,6],[16,13,19,13],[24,17,24,12]],
+ dongjing:[[23,10,23,16],[16,10,19,10]]
 };
-export function blockStreet(id,point){
- const counts={};
- return k=>{
-  const role=k.replace(/^%\w+?_|^c_q3_/,'');
-  const row=cast[id][role],i=counts[role]||0;
-  counts[role]=i+1;
-  return row?.[i]?point(...row[i]):null
- }
-}
-export const walks={
- kaifeng:[[190,217,249],[384,224,450],[75,263,201],[443,260,556],[316,273,316,347],[183,248,236],[402,242,456]],
- yanjing:[[342,191,450],[114,321,199],[326,303,359,226]],
- dongjing:[[310,144,326,246],[169,152,328]]
+// [sprite, left tile, bottom tile, width, depth, name, room, stock,
+//  optional door column, optional approach row]. Footprints use the town grid.
+export const streets={
+ kaifeng:[
+ ['%kaifeng_palace_wing',19,7,5,3,'Western watchtower',3,'paper'],
+ ['%kaifeng_palace_gate',24,7,5,3,'Imperial Court',-1,''],
+ ['%kaifeng_palace_wing',29,7,5,3,'Eastern watchtower',3,'books'],
+ ['@bd1',16,11,5,2,'Willow Tea House',1,'tea'],
+ ['%kaifeng_silk_shop',16,15,5,2,'Brocade Hall',0,'silk'],
+ ['%kaifeng_silk_shop',32,11,5,2,'East Balcony Inn',1,'wine'],
+ ['@bd10',32,15,5,2,'Steamer Kitchen',1,'buns'],
+ ['@bd10',21,11,2,1,'Porcelain House',2,'porcelain',22],
+ ['@bd1',22,15,2,1,'West Awning',0,'cocoon',23],
+ ['@bd1',30,11,2,1,'Stationer',3,'paper',30],
+ ['@bd10',29,15,2,1,'Tea Merchant',1,'tea',30]],
+ yanjing:[
+ ['%liao_brick_gate',24,4,5,2,'Northern Gate',3,'rice'],
+ ['Lh2',16,5,2,1,'Western guard post',3,'rice',17,6],
+ ['Lh2',33,5,2,1,'Eastern guard post',3,'logs',34,6],
+ ['%liao_tile_hall',18,8,5,2,'Temple Library',0,'books'],
+ ['Lh2',15,8,2,1,'Upper monastery',0,'paper'],
+ ['%liao_pagoda',16,12,3,2,'Pagoda',0,'tea'],
+ ['%liao_tile_hall',15,17,5,2,'West cloister',0,'herbs'],
+ ['Lh2',21,15,2,1,'Incense Hall',0,'arom'],
+ ['lo_court',23,10,6,3,'Liao Court',-1,'',26],
+ ['%liao_yurt',32,9,4,2,'Northern tent',1,'silk'],
+ ['Lh1',29,8,2,1,'West tent',1,'wine'],
+ ['Lh1',36,9,2,1,'East tent',1,'stock'],
+ ['Lh2',30,13,2,1,'Saddle maker',2,'hide',30],
+ ['%liao_yurt',33,13,4,2,'Carpet market',2,'silk'],
+ ['lo_loom',35,18,2,1,'Weaver',2,'mulb'],
+ ['%liao_yurt',33,16,4,2,'South tent',1,'tea']],
+ dongjing:[
+ ['%jin_great_hall',23,7,5,2,'Great Court',-1,''],
+ ['%jin_smithy',15,8,5,2,'Forge',0,'iron'],
+ ['Jh2',20,7,2,1,'Wood store',1,'logs'],
+ ['JH3',29,8,3,2,'Fur merchant',1,'hide',31],
+ ['Jh2',36,11,2,1,'River trader',1,'tea'],
+ ['Jh2',31,14,2,1,'Drying shed',1,'game'],
+ ['%jin_pit_house',14,13,4,2,'West dwelling',2,'rice'],
+ ['%jin_pit_house',18,16,4,2,'South dwelling',2,'wine'],
+ ['%jin_palisade_gate',24,19,4,1,'Palisade guardhouse',3,'logs',25,18]]
 };
