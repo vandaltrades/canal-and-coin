@@ -1,3 +1,4 @@
+import {streetTile} from '../paving.js';
 import {warehouseEvent,warehouseTick} from '../q2/shelves.js';
 import {reskin} from '../q2/atlas.js';
 import * as FX from '../fightfx.js';
@@ -96,7 +97,7 @@ export default class TownScene extends Phaser.Scene{
   const a=v(x,y),b=v(x+1,y),c=v(x,y+1),d=v(x+1,y+1);return a+(b-a)*tx+(c-a)*ty+(a-b-c+d)*tx*ty+(vn(px,py,22,31)-.5)*1.1+(vn(px,py,7,33)-.5)*.3}
  paintRegion(x0,y0,x1,y1){if(!this.hd)this.heights();x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(W,x1);y1=Math.min(H,y1);if(this.wq&&!this.noRef)this.wq.dirty.push([x0,y0,x1,y1]);const s=CAPX.season(seasonOf(S.m)),cf=(x,y)=>this.classOf(x,y),g=this.gctx;
   this.cmemo=new Int8Array(W*H).fill(-1);setTownStyle(CAPX.snow()?2:1);paint(g,W,H,T,cf,s,x0,y0,x1,y1,()=>0,(px,py)=>this.heightAt(px,py));sprinkle(g,W,H,T,cf,s,x0,y0,x1,y1);setTownStyle(0);this.cmemo=null;
-  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const c=at(x,y);if(c.road&&isW(c))bridgeSlice(g,x,y,at,isW,s)}
+  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const c=at(x,y);streetTile(g,S.visiting,x,y,c,at);if(c.road&&isW(c))bridgeSlice(g,x,y,at,isW,s)}
   if(!this.noRef)this.ground.refresh()}
  // v0.96 perf: a whole-town repaint (new season, entering a city) froze the game for over 2 seconds.
  // Paint what you can see at once, then the rest in 6x6 chunks over the next frames, nearest first.
@@ -127,14 +128,16 @@ export default class TownScene extends Phaser.Scene{
   while(this.paintQ.length&&performance.now()-t0<6){const[,x,y]=this.paintQ.shift();this.paintRegion(x,y,x+6,y+6);if((x+6)*T>v.x-T&&x*T<v.right+T&&(y+6)*T>v.y-T&&y*T<v.bottom+T)seen=1}this.noRef=0;
   this.pqSeen=this.pqSeen||seen;if(!this.paintQ.length||(this.pqSeen&&time-(this.pqT||0)>400)||time-(this.pqT||0)>2000){this.pqT=time;this.pqSeen=0;this.ground.refresh()}if(!this.paintQ.length)this.paintQ=null}
  flatFill(){const g=this.gctx,sn=CAPX.snow(),C=['#2a8f88','#22717a','#7aa24c','#a08660','#d8c48a','#86a052','#8c8676','#9c9c6c','#8a7a4a','#9a958a','#2a8f88','#7a7468','#a8a090'];
-  if(!this.hd)this.heights();this.cmemo=new Int8Array(W*H).fill(-1);const col=k=>sn&&k!=0&&k!=1&&k!=10&&k!=12?'#e4e8ec':C[k]||C[2];for(let y=0;y<H;y++){let x0=0,c0=col(this.classOf(0,y));for(let x=1;x<=W;x++){const c=x<W?col(this.classOf(x,y)):null;if(c!==c0){g.fillStyle=c0;g.fillRect(x0*T,y*T,(x-x0)*T,T);x0=x;c0=c}}}this.cmemo=null;this.ground.refresh()}
+  if(!this.hd)this.heights();this.cmemo=new Int8Array(W*H).fill(-1);const col=k=>sn&&k!=0&&k!=1&&k!=10&&k!=12?'#e4e8ec':C[k]||C[2];for(let y=0;y<H;y++){let x0=0,c0=col(this.classOf(0,y));for(let x=1;x<=W;x++){const c=x<W?col(this.classOf(x,y)):null;if(c!==c0){g.fillStyle=c0;g.fillRect(x0*T,y*T,(x-x0)*T,T);x0=x;c0=c}}}
+  if(S.town.capd)for(let y=0;y<H;y++)for(let x=0;x<W;x++)streetTile(g,S.visiting,x,y,at(x,y),at);
+  this.cmemo=null;this.ground.refresh()}
  unveil(){if(!this.firstView||this.dead)return;this.firstView=null;this.ground.refresh();this.cameras.main.fadeIn(220)}
  workerChunk(e){const m=e.data,q=this.wq;if(this.dead||!q||m.gen!==q.gen)return;
   if(m.err){// the worker could not paint: fall back to painting on this thread
    GW=0;this.paintQ=(this.paintQ||[]).concat(q.jobs);this.wq=null;return}
   const g=this.gctx,s=q.s;g.putImageData(new ImageData(new Uint8ClampedArray(m.buf),m.w,m.h),m.x0*T,m.y0*T);
   const cf=(x,y)=>this.classOf(x,y);setTownStyle(CAPX.snow()?2:1);sprinkle(g,W,H,T,cf,s,m.x0,m.y0,m.x1,m.y1);setTownStyle(0);
-  for(let y=m.y0;y<m.y1;y++)for(let x=m.x0;x<m.x1;x++){const c=at(x,y);if(c.road&&isW(c))bridgeSlice(g,x,y,at,isW,s)}
+  for(let y=m.y0;y<m.y1;y++)for(let x=m.x0;x<m.x1;x++){const c=at(x,y);streetTile(g,S.visiting,x,y,c,at);if(c.road&&isW(c))bridgeSlice(g,x,y,at,isW,s)}
   // anything repainted on this thread since the snapshot (a new road, a building) wins over the older chunk
   for(const d of q.dirty)if(d[2]>m.x0&&d[0]<m.x1&&d[3]>m.y0&&d[1]<m.y1){this.noRef=1;this.paintRegion(Math.max(d[0],m.x0),Math.max(d[1],m.y0),Math.min(d[2],m.x1),Math.min(d[3],m.y1));this.noRef=0}
   q.n--;if(this.firstView&&m.job<this.firstView.N&&++this.firstView.d>=this.firstView.N){this.unveil();return this.afterChunk(q)}const v=this.cameras.main.worldView,now=performance.now();if((m.x1*T>v.x&&m.x0*T<v.right&&m.y1*T>v.y&&m.y0*T<v.bottom))this.pqSeen=1;
