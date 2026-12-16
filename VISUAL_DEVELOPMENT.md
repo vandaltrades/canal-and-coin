@@ -1,0 +1,18 @@
+# Canal & Coin visual redevelopment
+
+Branch: chatgpt/visual-foundation. Do not merge to main without approval.
+
+## Acceptance gates (all open)
+- Kaifeng: monumental layered palace, continuous commercial streets, canal and coherent human scale.
+- Yanjing: pagoda and temple compound, coherent yurt/horse market, autumn vegetation.
+- Liaoyang: timber halls, organic winter paths, river crossings and fortified entrance.
+- Realm: continuous terrain, winding routes and coherent settlement scale.
+- All: compare playable screenshots against the four user concepts at comparable zoom; verify movement, collisions, building entry, inventory, saves, and performance. No static screenshot substitution.
+
+## 2026-12-16
+- e37e749: contact shadows in town renderer.
+- c518a53: atlas aspect ratio and nearest-neighbor extraction.
+- f1f7f3b: initial Kaifeng scale hierarchy.
+- d11ed00: layered palace backdrop, bracketed halls, masonry terrace, background depth. Render-only change, applies to existing capital maps. Source readback verified; no browser/build or gameplay verification performed. Procedural art remains below target fidelity; inspect clipping, depth relative to ground, and proportions before acceptance.
+
+Next: inspect rendering depth conventions, establish a browser screenshot/test path, improve palace and commercial composition with consistent artwork. Avoid changing saved footprints merely for decoration.
