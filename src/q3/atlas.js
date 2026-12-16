@@ -26,7 +26,13 @@ export function skin(scene,key,old){let group,name;if(key.startsWith('b_')){name
  const [x,y,w,h]=frames[group][name],c=document.createElement('canvas');c.width=group=='animals'?44:key.startsWith('big_')?old.width:w;c.height=group=='animals'?34:key.startsWith('big_')?old.height:h;
  // Preserve pixel edges and architectural proportions inside legacy interaction bounds.
  const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;
- if(key.startsWith('big_')){const scale=Math.min(c.width/w,c.height/h),dw=Math.max(1,Math.round(w*scale)),dh=Math.max(1,Math.round(h*scale));ctx.drawImage(scene.textures.get('q3-'+group).getSourceImage(),x,y,w,h,Math.floor((c.width-dw)/2),c.height-dh,dw,dh)}
+ if(key.startsWith('big_')){const scale=Math.min(c.width/w,c.height/h),dw=Math.max(1,Math.round(w*scale)),dh=Math.max(1,Math.round(h*scale));const img=scene.textures.get('q3-'+group).getSourceImage(),left=Math.floor((c.width-dw)/2);
+  // A cutaway is anchored four pixels outside the plot. Even widths use the eastern middle tile.
+  const door=Math.floor((c.width-8)/64)*32+20;
+  const split=Math.floor(w/2);
+  ctx.drawImage(img,x,y,split,h,left,c.height-dh,door-left,dh);
+  ctx.drawImage(img,x+split,y,w-split,h,door,c.height-dh,left+dw-door,dh)
+ }
  else ctx.drawImage(scene.textures.get('q3-'+group).getSourceImage(),x,y,w,h,0,0,c.width,c.height);
  return c
 }

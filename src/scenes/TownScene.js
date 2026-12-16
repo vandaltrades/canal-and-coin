@@ -1,3 +1,4 @@
+import {layWards} from '../wards.js';
 import {streetTile} from '../paving.js';
 import {warehouseEvent,warehouseTick} from '../q2/shelves.js';
 import {reskin} from '../q2/atlas.js';
@@ -69,7 +70,7 @@ export default class TownScene extends Phaser.Scene{
   this.ring=this.add.circle(0,0,10,0,0).setStrokeStyle(1,0xfff0b4,.8).setDepth(9e5).setVisible(false);
   this.heroC=this.add.container(0,0).setDepth(10);this.heroS=this.add.image(0,0,'c_'+heroKey(S)+'_down0').setOrigin(.5,1);this.heroC.add(this.heroS);this.follow=[];for(let i=0;i<4;i++){const f=this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1).setVisible(false);this.follow.push(f)}
   this.dSpr=null;this.qSpr=null;this.wxK=null;this.wxE=null;this.mists=[];this.trail=[];this.hp={x:S.hero.x*T+16,y:S.hero.y*T+28};this.hpath=[];
-  SC=this;this.redrawAll();this.syncAll();this.life=new Life(this);this.harvest=new Harvest(this);
+  SC=this;layWards();this.redrawAll();this.syncAll();this.life=new Life(this);this.harvest=new Harvest(this);
   this.venues=null;this.onArrive=null;this.capKey=null;this.capImgs=[];this.capTw=[];
   this.cameras.main.startFollow(this.heroC,true,.15,.15);
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
@@ -156,7 +157,7 @@ export default class TownScene extends Phaser.Scene{
    if(c.capw&&S.town.capd)key=null;
    key=CAPX.treeKey(key,r);let im=this.props[i];if(!key){if(im){im.destroy();delete this.props[i]}continue}
    if(!im){im=this.props[i]=this.add.image(x*T+ox,y*T+oy,key).setOrigin(.5,1).setDepth(y*T+oy)}else if(im.texture.key!=key)im.setTexture(key);im.clearTint()}
-  for(const z of ZONES){if(S.zones[z.id]){if(this.lairs[z.id]){this.lairs[z.id].destroy();delete this.lairs[z.id]}continue}if(!this.lairs[z.id])this.lairs[z.id]=this.add.image(z.lx*T,(z.ly+1)*T,z.k=='tiger'?'sp_lair_t':'sp_lair_b').setOrigin(0,1).setDepth((z.ly+1)*T)}}
+  for(const z of ZONES){if(z.k==='tiger'||S.zones[z.id]){if(this.lairs[z.id]){this.lairs[z.id].destroy();delete this.lairs[z.id]}continue}if(!this.lairs[z.id])this.lairs[z.id]=this.add.image(z.lx*T,(z.ly+1)*T,'sp_lair_b').setOrigin(0,1).setDepth((z.ly+1)*T)}}
  // ---------- buildings ----------
  texFor(b){const s=CAPX.season(seasonOf(S.m)),f=Math.floor(this.time.now/300)%3;
   if(b.k=='pagoda')return b.site?(b.stage?'b_pagoda'+b.stage:'b_site3'):'b_pagoda3';if(b.site)return'b_site'+Math.min(5,b.w);if(b.k=='house'){const cap=CAPX.houseTex(b);if(cap)return cap;const m=(b.x*7+b.y*3)%2?'m':'';const e=S.visiting&&WARS.ec(S.visiting),st=e?styleOf(WARS.owner(e)):'';if(st&&b.w>=3)return'b_'+st+'H'+Math.min(3,Math.max(1,b.l));return(b.w>=3?'b_H':'b_h')+Math.max(1,b.l)+m}
@@ -209,7 +210,7 @@ export default class TownScene extends Phaser.Scene{
   if(!b.site&&SIGNS[b.k]&&!v.sign){const by=(b.y+b.h)*T,big=BIG[b.k];v.sign=this.add.image((b.x+b.w)*T-12,by+6,'sg_'+b.k).setOrigin(.5,1).setDepth(by+6);
    (b.w>1?FRONT[b.k]||[]:[]).slice(0,1).forEach((k,i)=>{const px=b.x*T+18;v['fp'+i]=this.add.image(px,by+8,'pp_'+k).setOrigin(.5,1).setDepth(by+8)})}
   if(v.roof&&b.k=='manor'&&!b.upg){const t='big_'+bk(b);if(v.roof.texture.key!=t+'_roof'){v.roof.setTexture(t+'_roof');v.inner.setTexture(t+'_in')}}
-  if(v.img&&b.k!='yard'){const t=this.texFor(b);if(v.img.texture.key!=t)v.img.setTexture(t)}}
+  if(v.img&&b.k!='yard'){const t=this.texFor(b);if(v.img.texture.key!=t)v.img.setTexture(t);if(t.startsWith('q3-crop-'))v.img.setY((b.y+b.h)*T).setDisplaySize(b.w*T-1,b.h*T-1)}}
   if(this.season!=CAPX.season(seasonOf(S.m)))this.redrawAll();this.syncTrees()}
  // where goods sit on a building, so a porter's load can be seen leaving or arriving there
  spot(b){const v=this.vis[b.id],bx=b.x*T,by=(b.y+b.h)*T;if(b.k=='warehouse'&&v&&v.bay)return[bx+18,by-8];if(b.k=='yard')return[bx+28,b.y*T+30];if(b.site||b.upg)return[bx+b.w*T/2,by-12];if(B[b.k].out&&!BIG[b.k])return[bx+24,by-12];return[bx+b.w*T/2,by-6]}
@@ -412,7 +413,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   
   this.heroUpdate(dt);frameSquare(this);
   this.pileT=(this.pileT||0)-dt;const doP=this.pileT<=0;if(doP)this.pileT=.4;
-  for(const b of blds()){const v=this.vis[b.id];if(!v)continue;if(v.img&&b.k!='yard'){const t=this.texFor(b);if(v.img.texture.key!=t)v.img.setTexture(t);if(['paddy','wheat','soy','greens','lotus','pepper','tea','mulberry'].includes(b.k)){const sway=cropStage(b,S.m)>=2&&b.work<=0;v.img.setScale(1,sway?1+Math.sin(time/580+b.id)*.012:1)}}
+  for(const b of blds()){const v=this.vis[b.id];if(!v)continue;if(v.img&&b.k!='yard'){const t=this.texFor(b);if(v.img.texture.key!=t)v.img.setTexture(t);if(['paddy','wheat','soy','greens','lotus','pepper','tea','mulberry'].includes(b.k)){const sway=cropStage(b,S.m)>=2&&b.work<=0;v.img.setPosition((b.x+b.w/2)*T,(b.y+b.h)*T).setDisplaySize(b.w*T-1,(b.h*T-1)*(sway?.994+.006*Math.sin(time/580+b.id):1))}}
    this.workfront(b,v,time);if(b.k==='warehouse'&&!b.site)warehouseTick(this,b,v,dt);else if(doP)this.piles(b,v)
    // a building rises from the ground as the builders work
    const j=b.site||b.upg;if(j){const key=b.site?this.finalTex(b):b.k=='manor'?'big_'+bk({...b,l:b.upg.to})+'_roof':(b.w>=3?'b_H':'b_h')+b.upg.to+((b.x*7+b.y*3)%2?'m':'');if(!v.rise||v.rise.texture.key!=key){if(v.rise)v.rise.destroy();const big=BIG[b.k];v.rise=this.add.image(big?b.x*T-4:b.x*T+b.w*T/2,(b.y+b.h)*T+(big?2:4),key).setOrigin(big?0:.5,1).setDepth((b.y+b.h)*T+.1)}

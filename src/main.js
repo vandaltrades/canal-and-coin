@@ -1,3 +1,5 @@
+import sideAnimals from './capart/animals-ward.webp';
+import axialAnimals from './capart/angles-ward.webp';
 import {preloadArchitecture} from './architecture.js';
 import * as LAG from './lagwatch.js';window.LAG=LAG;
 import {reskin,preloadQ2} from './q2/atlas.js';
@@ -61,9 +63,9 @@ import liaoCourt from './capart/liao-court.webp';
 import jinCourt from './capart/jin-court.webp';
 
 class Boot extends Phaser.Scene{constructor(){super('boot')}
- preload(){preloadArchitecture(this);preloadQ2(this);preloadQ3(this);for(const [k,url] of Object.entries({kaifeng:kaifengCourt,liao:liaoCourt,jin:jinCourt}))this.load.image('court_'+k,url)}
+ preload(){this.load.image("wild-side",sideAnimals);this.load.image("wild-axial",axialAnimals);preloadArchitecture(this);preloadQ2(this);preloadQ3(this);for(const [k,url] of Object.entries({kaifeng:kaifengCourt,liao:liaoCourt,jin:jinCourt}))this.load.image('court_'+k,url)}
  create(){registerQ3(this);registerCrops(this);const add=(k,c)=>{if(!this.textures.exists(k))this.textures.addCanvas(k,reskin(this,k,c))};
-  sparkle().forEach((c,i)=>add('q_spark'+i,c));leadTex(add);TR.ruinTex(add);OPM.tex(add);raidTextures(add);wildTextures(add);CT.cartTex(add);FTM.tex(add);for(const k in SP)add('sp_'+k,SP[k]);for(const k in BLD)add('b_'+k,BLD[k]);for(const g of GOODS){const c=q3Skin(this,'i_'+g);if(c)ITEM[g]=c}for(const k in ITEM)add('i_'+k,ITEM[k]);signTextures(add);for(const k in WALK)add('w_'+k,WALK[k]);for(const k in BIG){add('big_'+k+'_in',BIG[k].inner);add('big_'+k+'_roof',BIG[k].roof)}
+  sparkle().forEach((c,i)=>add('q_spark'+i,c));leadTex(add);TR.ruinTex(add);OPM.tex(add);raidTextures(add);wildTextures(add,this);CT.cartTex(add);FTM.tex(add);for(const k in SP)add('sp_'+k,SP[k]);for(const k in BLD)add('b_'+k,BLD[k]);for(const g of GOODS){const c=q3Skin(this,'i_'+g);if(c)ITEM[g]=c}for(const k in ITEM)add('i_'+k,ITEM[k]);signTextures(add);for(const k in WALK)add('w_'+k,WALK[k]);for(const k in BIG){add('big_'+k+'_in',BIG[k].inner);add('big_'+k+'_roof',BIG[k].roof)}
   for(const n in PEOPLE)for(const f in PEOPLE[n])add('c_'+n+'_'+f,PEOPLE[n][f]);for(const k in PROPS)add('pr_'+k,PROPS[k]);for(const k in LIFE)add('l_'+k,LIFE[k]);add('water',waterTex(false));canalTextures(add);resourceTextures(add);facadeTextures(add);registerQingshui(this);
   genRealm();this.scene.launch('clock');bus.emit('booted')}}
 // v1.16: the route bar says where you are headed, and why you have stopped (a fight, a pause, a closed border)

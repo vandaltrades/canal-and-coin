@@ -21,7 +21,22 @@ export const KINDS={
  boar:{n:'wild boar',hp:80,dmg:9,spd:62,aggro:70,cd:1,loot:{game:3,hide:1},fame:1,w:32},
  bandit:{n:'bandit',hp:70,dmg:9,spd:52,aggro:120,cd:.9,loot:{},fame:1,w:24,person:1}};
 
-export function wildTextures(add){for(const k of['tiger','bear','wolf','boar'])for(let f=0;f<6;f++)add('bz_'+k+f,BA.draw(k,f));
+export function wildTextures(add,scene){
+ for(const [row,k] of ['tiger','bear','wolf','boar'].entries()){
+  for(const [sheet,order] of [['side',[1,0,2,0,3,0]],['axial',[0,1,2,3]]]){
+   const tex=scene?.textures.get('wild-'+sheet).getSourceImage();
+   order.forEach((col,f)=>{
+    const key='bz_'+k+(sheet==='side'?f:6+f);
+    if(!tex){add(key,BA.draw(k,f));return}
+    const c=document.createElement('canvas'),w=tex.width/4,h=tex.height/4;
+    const size=[54,50,43,38][row];
+    c.width=size;c.height=Math.round(size*.75);
+    const g=c.getContext('2d');g.imageSmoothingQuality='high';
+    g.drawImage(tex,col*w,row*h,w,h,0,0,c.width,c.height);add(key,c)
+   })
+  }
+ }
+
  const c=document.createElement('canvas');c.width=26;c.height=4;const x=c.getContext('2d');x.fillStyle='#1d140e';x.fillRect(0,0,26,4);add('bz_barbg',c);
  const g=document.createElement('canvas');g.width=24;g.height=2;const y=g.getContext('2d');y.fillStyle='#d4503a';y.fillRect(0,0,24,2);add('bz_bar',g)}
 
@@ -81,7 +96,7 @@ export class Wild{
     if(b.wx&&Math.hypot(b.wx-b.x,b.wy-b.y)>4)this.move(b,b.wx,b.wy,K.spd*.35,dt)}}
   this.helpers(dt,time,fighting,L);this.heroFight(dt,time,L);this.draw(time,L)}
  move(b,tx,ty,spd,dt){const dx=tx-b.x,dy=ty-b.y,d=Math.hypot(dx,dy);if(d<1)return;const s=Math.min(d,spd*dt),nx=b.x+dx/d*s,ny=b.y+dy/d*s;
-  const c=at(Math.floor(nx/T),Math.floor((ny-8)/T));if(walkable(c)||b.k=='bandit'&&c&&c.road){b.x=nx;b.y=ny}else{b.wx=null;b.t=0}b.dir=dx<0?-1:1;b.mv=1}
+  const c=at(Math.floor(nx/T),Math.floor((ny-8)/T));if(walkable(c)||b.k=='bandit'&&c&&c.road){b.x=nx;b.y=ny}else{b.wx=null;b.t=0}b.dir=dx<0?-1:1;b.axial=Math.abs(dy)>Math.abs(dx)?dy<0?8:6:0;b.mv=1}
  strike(b,tgt,time){const K=KINDS[b.k],sc=this.sc;SFX&&SFX.hit&&SFX.hit();
   if(tgt.k=='hero'){this.heroHP-=K.dmg*(S.path=='wu'?.55:.75);FX.recoil(sc,Object.assign(sc.heroFX||(sc.heroFX={}),{x:sc.hp.x,y:sc.hp.y}),b);sc.heroS.setTint(0xff7a6a);sc.time.delayedCall(90,()=>sc.heroS&&sc.heroS.clearTint&&sc.heroS.clearTint());
    if(this.heroHP<=0){const ym=blds().find(x=>x.k=='yamen');if(ym){sc.hp.x=(ym.x+ym.w/2)*T;sc.hp.y=(ym.y+ym.h)*T+30;sc.hpath=[]}bus.emit('heroDown');log(`A ${K.n} mauled you. Your men carried you back to the yamen.`);bus.emit('toast',`The ${K.n} drove you off. Rest and try again with more men.`);this.heroHP=35;for(const x of beasts())if(x.hp>0)x.hp=Math.min(KINDS[x.k].hp,x.hp+KINDS[x.k].hp*.3)}}
@@ -127,7 +142,7 @@ export class Wild{
   for(const b of L){let s=this.spr.get(b.id);if(b.hp<=0){if(s&&!s.dead){s.dead=1;const dr=b.dir<0?-1:1;sc.tweens.add({targets:s.img,y:s.img.y-5,x:s.img.x-dr*6,duration:150,ease:'Quad.easeOut',onComplete:()=>sc.tweens.add({targets:s.img,y:b.y+2,angle:b.k=='bandit'?dr*90:0,scaleY:b.k=='bandit'?1:.62,duration:260,ease:'Quad.easeIn',onComplete:()=>{if(b.k!='bandit')s.img.setTint(0x9a8a80);FX.dust(sc,s.img.x,b.y+2,7);sc.tweens.add({targets:s.img,alpha:0,delay:900,duration:700,onComplete:()=>s.img.destroy()})}})});s.bg.destroy();s.bar.destroy()}continue}
    seen.add(b.id);if(!s){const key=b.k=='bandit'?'c_bandit_down0':'bz_'+b.k+'5';s={img:sc.add.image(b.x,b.y,key).setOrigin(.5,1),bg:sc.add.image(0,0,'bz_barbg').setOrigin(0,.5),bar:sc.add.image(0,0,'bz_bar').setOrigin(0,.5)};this.spr.set(b.id,s)}
    if(b.k=='bandit'){const fr=FX.frame(b,'bandit',time)||face('bandit',b.dir||1,0,b.mv,time+b.id*70);s.img.setTexture(fr.k).setFlipX(fr.flip)}
-   else{const f=b.lunge>time?4:b.mv?Math.floor(time/(b.st=='hunt'?95:160))%4:5;s.img.setTexture('bz_'+b.k+f).setFlipX((b.dir||1)<0)}
+   else{const f=b.lunge>time?4:b.mv?Math.floor(time/(b.st=='hunt'?95:160))%4:5;s.img.setTexture('bz_'+b.k+(b.axial?b.axial+(f<4?f%2:0):f)).setFlipX(!b.axial&&b.dir<0)}
    {const[bx,by,ba]=FX.offset(b,time);s.img.setPosition(Math.round(b.x+bx),Math.round(b.y+by)).setAngle(b.k=='bandit'?ba:ba*.3).setDepth(b.y)}if(b.flash>time)s.img.setTint(0xff9a8a);else s.img.clearTint();
    const K=KINDS[b.k],hurt=b.hp<K.hp;s.bg.setVisible(hurt).setPosition(Math.round(b.x-13),Math.round(b.y-(K.person?52:34))).setDepth(9e5);s.bar.setVisible(hurt).setPosition(Math.round(b.x-12),Math.round(b.y-(K.person?52:34))).setDepth(9e5+1).setScale(Math.max(0,b.hp/K.hp),1);b.mv=0}
   for(const[id,s]of this.spr)if(!seen.has(id)&&!s.dead){s.img.destroy();s.bg.destroy();s.bar.destroy();this.spr.delete(id)}}
