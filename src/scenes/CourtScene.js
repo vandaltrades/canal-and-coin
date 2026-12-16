@@ -44,7 +44,7 @@ export default class CourtScene extends Phaser.Scene{
   for(const side of [-1,1]){
    actor(c.guard,1152+side*255,this.throne+66);
    for(let row=0;row<(decline?2:5);row++){
-    const y=808+row*120;
+    const y=(city==='kaifeng'?808:city==='yanjing'?700:718)+row*120;
     for(let col=0;col<5;col++){
      if(decline&&col<3)continue;
      const official=c.officials[Math.min(2,Math.floor(row*.6),c.officials.length-1)];
@@ -52,10 +52,11 @@ export default class CourtScene extends Phaser.Scene{
     }
    }
   }
-  this.hero=actor(heroKey(S),1152,1340,3.3);
+  this.entryY=city==='kaifeng'?1340:1190;
+  this.hero=actor(heroKey(S),1152,this.entryY,3.3);
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,E,ESC',false);
   
-  this.input.keyboard.on('keydown-E',()=>{if(this.hero.y>1260)this.leave();else if(this.hero.y<this.throne+250)this.receive()});
+  this.input.keyboard.on('keydown-E',()=>{if(this.hero.y>this.entryY-80)this.leave();else if(this.hero.y<this.throne+250)this.receive()});
   this.exit=this.add.text(1152,1476,'Exit court   [E / Esc]',label).setOrigin(.5).setDepth(3100).setInteractive({useHandCursor:true});
   this.exit.on('pointerdown',()=>this.leave());
   this.add.text(1152,55,c.name+(decline?' · court dispersed':''),label).setOrigin(.5).setDepth(3100);
@@ -76,7 +77,7 @@ export default class CourtScene extends Phaser.Scene{
   if(dx||dy)this.auto=false;
   if(this.auto)dy=-1;
   const step=310*dt/(Math.hypot(dx,dy)||1);
-  h.x=Phaser.Math.Clamp(h.x+dx*step,1015,1289);h.y=Phaser.Math.Clamp(h.y+dy*step,this.throne+135,1410);
+  h.x=Phaser.Math.Clamp(h.x+dx*step,1015,1289);h.y=Phaser.Math.Clamp(h.y+dy*step,this.throne+135,this.entryY+20);
   const f=face(heroKey(S),dx,dy||(!dx?-1:0),!!(dx||dy),time);
   h.setTexture(f.k).setFlipX(f.flip).setDepth(h.y);
   if(h.y<=this.throne+140&&(this.auto||this.prompt?.visible))this.receive();
