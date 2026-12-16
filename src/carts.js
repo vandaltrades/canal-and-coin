@@ -30,15 +30,38 @@ export class Train{
  constructor(sc){this.sc=sc;this.trail=[];this.mem=[]}
  sync(n){const sc=this.sc;const ck=cartKey(S.cargo);if(ck!=this.ck){this.ck=ck;this._key=sc.textures.exists(ck)?ck:'l_cart';for(const m of this.mem)m.c.setTexture(this._key)}while(this.mem.length<n){const h=sc.add.image(0,0,'l_horse0').setOrigin(.5,1),c=sc.add.image(0,0,this._key||'l_cart').setOrigin(.5,1);for(const o of[h,c])o.setInteractive({useHandCursor:true}).on('pointerdown',()=>bus.emit('cartClick'));this.mem.push({h,c})}
   while(this.mem.length>n){const m=this.mem.pop();m.h.destroy();m.c.destroy()}}
- update(px,py,time,moving){const t=this.trail;const last=t[t.length-1];if(!last||Math.hypot(last[0]-px,last[1]-py)>2)t.push([px,py]);if(t.length>400)t.shift();
-  this.mem.forEach((m,i)=>{const back=18+i*20;const k=Math.max(0,t.length-1-back);const[x,y]=t[k]||[px,py];const[x2,y2]=t[Math.max(0,k-3)]||[x,y];const dir=(x-x2)<0?-1:1;
-   m.h.setScale(S.visiting?1.37:1).setPosition(x+dir*(S.visiting?31:12),y).setFlipX(dir<0).setDepth(y+1);m.c.setPosition(x-dir*6,y+2).setFlipX(dir<0).setDepth(y);if(moving)m.h.setTexture('l_horse'+(Math.floor(time/250)%2))})}
+ pose(m,x,y,dx,dy,time,moving){
+  if(dx||dy){m.axis=Math.abs(dy)>Math.abs(dx);m.dir=Math.sign(m.axis?dy:dx)}
+  const dir=m.dir||1,scale=1;
+  const step=moving?Math.floor(time/160)%2:0;
+  if(m.axis){
+   const view=dir<0?'up':'down',hy=y+dir*19,cy=y-dir*9;
+   m.h.setTexture('draft-'+view).setScale(scale).setFlipX(false).setPosition(x,hy-step*2).setDepth(hy);
+   m.c.setTexture('wagon-'+view).setFlipX(false).setPosition(x,cy).setDepth(cy)
+  }else{
+   m.h.setTexture('draft-side').setScale(scale).setPosition(x+dir*23,y-step).setFlipX(dir<0).setDepth(y+1);
+   m.c.setTexture(this._key||'l_cart').setPosition(x-dir*12,y+2).setFlipX(dir<0).setDepth(y)
+  }
+ }
+ update(px,py,time,moving){
+  const t=this.trail,last=t[t.length-1];
+  if(!last||Math.hypot(last[0]-px,last[1]-py)>2)t.push([px,py]);
+  if(t.length>Math.max(400,40*this.mem.length))t.shift();
+  let k=t.length-1,dist=0;
+  this.mem.forEach((m,i)=>{
+   const gap=(S.visiting?89:76)*i+(S.visiting?72:64);
+   while(k>0&&dist<gap){dist+=Math.hypot(t[k][0]-t[k-1][0],t[k][1]-t[k-1][1]);k--}
+   const [x,y]=t[k],a=t[Math.max(0,k-2)],b=t[Math.min(t.length-1,k+1)];
+   const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy),extra=Math.max(0,gap-dist);
+   this.pose(m,x-extra*(len?dx/len:1),y-extra*(len?dy/len:0),dx,dy,time,moving)
+  })
+ }
  // at home: the carts break away and drive to the nearest store, where the goods are unloaded load by load
  unload(onDone){const sc=this.sc,T=32;const st=blds().filter(b=>B[b.k].kind=='store'&&door(b));if(!st.length||!this.mem.length){onDone&&onDone(false);return}
   const m0=this.mem[0];const sx=Math.floor(m0.c.x/T),sy=Math.floor((m0.c.y-4)/T);st.sort((a,b)=>Math.hypot(a.x-sx,a.y-sy)-Math.hypot(b.x-sx,b.y-sy));const dst=st[0],d=door(dst);
   const path=roadPath([sx,sy],d)||[[d[0],d[1]]];const mem=this.mem;this.mem=[];this.trail=[];
   mem.forEach((m,i)=>{const pts=path.map(([x,y])=>({x:x*T+16,y:y*T+26}));const tw=[];pts.forEach((q,j)=>tw.push({x:q.x,y:q.y+i*4,duration:220}));
-   const ob={x:m.c.x,y:m.c.y};const draw=()=>{const dir=m.lx!=null&&ob.x<m.lx?-1:1;m.lx=ob.x;m.c.setPosition(ob.x-dir*6,ob.y).setFlipX(dir<0).setDepth(ob.y);m.h.setPosition(ob.x+dir*(S.visiting?31:12),ob.y).setFlipX(dir<0).setDepth(ob.y+1).setTexture('l_horse'+(Math.floor(sc.time.now/250)%2))};
+   const ob={x:m.c.x,y:m.c.y};const draw=()=>{this.pose(m,ob.x,ob.y,ob.x-(m.lx??ob.x),ob.y-(m.ly??ob.y),sc.time.now,true);m.lx=ob.x;m.ly=ob.y};
    const step=j=>{if(j>=pts.length){if(i==0)onDone&&onDone(dst);sc.tweens.add({targets:[m.c,m.h],alpha:0,delay:2600,duration:600,onComplete:()=>{m.c.destroy();m.h.destroy()}});return}
     sc.tweens.add({targets:ob,x:pts[j].x,y:pts[j].y+i*4,duration:230,delay:j==0?i*500:0,onUpdate:draw,onComplete:()=>step(j+1)})};step(0)})}
  destroy(){this.sync(0)}}

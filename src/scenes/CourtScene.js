@@ -1,3 +1,4 @@
+import {indoor} from '../indoor.js';
 import {portrait,offices} from '../regalia.js';
 import Phaser from 'phaser';
 import {S,bus} from '../state.js';
@@ -34,7 +35,7 @@ export default class CourtScene extends Phaser.Scene{
    const official=kind.startsWith('court_song_');
    const key=official?'regalia_'+kind:'c_'+kind+'_upi';
    if(official&&!this.textures.exists(key))this.textures.addCanvas(key,portrait(kind));
-   const im=this.add.image(x,y,key).setOrigin(.5,1).setScale(official?scale*.24:scale).setDepth(y);
+   const im=this.add.image(x,y,official?key:indoor(this,key)).setOrigin(.5,1).setScale(official?scale*.24:scale/3).setDepth(y);
    this.actors.push({kind,im});return im
   };
   this.throne={kaifeng:618,yanjing:510,dongjing:555}[city];
@@ -100,7 +101,7 @@ export default class CourtScene extends Phaser.Scene{
   const step=310*dt/(Math.hypot(dx,dy)||1);
   h.x=Phaser.Math.Clamp(h.x+dx*step,1015,1289);h.y=Phaser.Math.Clamp(h.y+dy*step,this.throne+135,this.entryY+20);
   const f=face(heroKey(S),dx,dy||(!dx?-1:0),!!(dx||dy),time);
-  h.setTexture(f.k).setFlipX(f.flip).setDepth(h.y);
+  h.setTexture(indoor(this,f.k)).setFlipX(f.flip).setDepth(h.y);
   if(h.y<=this.throne+140&&(this.auto||this.prompt?.visible))this.receive();
   this.shade.setAlpha(Math.min(.34,nightF()*.28+(['rain','snow'].includes(WX.now())?.07:0)+(this.decline?.08:0)));
   this.fire.forEach((g,i)=>g.setAlpha(nightF()*(.13+.035*Math.sin(time/150+i*2))));

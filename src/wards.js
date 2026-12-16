@@ -59,7 +59,8 @@ export function populate(sc,decline){
   const {x,y,w,n,door,name,g}=b,px=door*32+16,py=y*32+28,base=y*32,cx=(x+w/2)*32;
   const im=add(sc.add.image(cx,base,'architecture-'+id+'Ward').setOrigin(.5,1).setDepth(base).setName(name));
   dress(im,id+'Ward',n,w*32-3,n>=6?52:n===0||n===3?66:82);
-  if(decline)im.setTint(0x978782);
+  if(sc.textures.exists('cc_contact_shadow'))add(sc.add.image(cx+5,base-3,'cc_contact_shadow').setDepth(.55).setDisplaySize(w*42,n>=6?22:34));
+  im.setTint(decline?0x978782:0xfff5e6);
   const r=im.getBounds(),d={name,room:n>=5?3:['kaifeng','yanjing','dongjing'].indexOf(id),domestic:true,px,py,g,l:r.left,r:r.right,t:r.top,b:r.bottom};
   Object.defineProperty(d,'sprite',{value:im});sc.venues.push(d);
   const prop=(f,a,h,dx)=>{const o=add(sc.add.image(cx+dx,base+3,'architecture-details').setDepth(base+3).setOrigin(.5,1));dress(o,'details',f,a,h)};
