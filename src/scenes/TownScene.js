@@ -208,7 +208,7 @@ export default class TownScene extends Phaser.Scene{
  // house and the mothers of babies sit out with them, so the family is seen from the street too.
  famUpdate(dt,time){this.famS=this.famS||{};const m=S.visiting?null:blds().find(b=>b.k=='manor'&&!b.site);const v=m&&this.vis[m.id];const mem=v&&v.inner?FAM.members():[];const seen={};
   const inA=v&&v.inner?v.inner.alpha:0,out=inA<.5;const babyMum={};for(const p of mem)if(p.by!=null&&FAM.stageOf(p)=='baby')babyMum[p.mother]=1;
-  for(const p of mem){seen[p.id]=1;let s=this.famS[p.id];if(!s){ensureTex(this,p.key,p.look);s=this.famS[p.id]={img:this.add.image(0,0,'c_'+p.key+'_downi').setOrigin(.5,1),x:20+Math.random()*80,y:40+Math.random()*40,tx:0,ty:0,wait:Math.random()*2}}
+  for(const p of mem){seen[p.id]=1;let s=this.famS[p.id];ensureTex(this,p.key,p.look);if(!s){s=this.famS[p.id]={img:this.add.image(0,0,'c_'+p.key+'_downi').setOrigin(.5,1),x:20+Math.random()*80,y:40+Math.random()*40,tx:0,ty:0,wait:Math.random()*2}}
    const W=m.w*T,H=m.h*T,kid=p.by!=null,st=kid?FAM.stageOf(p):'',baby=st=='baby';let moving=false,dx=0,dy=1;
    const showOut=out&&(kid&&st!='adult'||babyMum[p.id]||p.rank=='wife');
    if(s.out!==out){s.out=out;s.tx=0;s.wait=Math.random();if(out){s.x=12+Math.random()*(W-24);s.y=H+2+Math.random()*10}else{s.x=20+Math.random()*(W-40);s.y=40+Math.random()*(H-48)}}

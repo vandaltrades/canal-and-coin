@@ -3,6 +3,7 @@
 // alongside proper given names. Clothes use the period's affordable dyes: indigo, ochre, madder, tea-brown, grey, undyed.
 import {ECITIES} from './ecities.js';
 import {chibi} from './chars.js';
+import * as CAST from './cast.js';
 import {S} from './state.js';
 
 const R=seed=>{let s=(seed*2654435761)>>>0||1;return()=>{s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return s/4294967296}};
@@ -54,11 +55,13 @@ export function genPerson(seed,city){const F=FOLK[city];const g=R(seed+11);const
  // foreign cities (v0.95): Tangut men crop the crown and wear felt hats, Khitan and Jurchen men shave and braid, coats close on the left
  if(F&&F.mstyle){if(!female&&g()<.8){look.style=F.mstyle;if(F.mhat&&g()<.6)look.hat=F.mhat}look.lapel='left';if(g()<.5)look.fur=F.fur}
  const job=elder?pick(g,['widow','monk','herbalist','scribe','idler','farmer']):F&&g()<.65?pick(g,F.jobs):pick(g,JOBS);
- return{seed,name:sur+' '+given,female,age,job,temper:pick(g,TEMPER),look}}
+ const P={seed,name:sur+' '+given,female,age,job,temper:pick(g,TEMPER),look};
+ // v1.45: Song townsfolk are drawn from the supplied cast by trade, sex and age; foreign dress keeps the drawn figure
+ look.cast=CAST.castFor(P,!!(F&&F.mstyle)||look.hat=='turban');return P}
 
 // textures are built lazily the first time a person is seen
 const made=new Set();
-export function ensureTex(scene,key,look){if(made.has(key)&&scene.textures.exists('c_'+key+'_downi'))return;const F=chibi(Object.assign({nofight:1},look));for(const f in F){const k='c_'+key+'_'+f;if(!scene.textures.exists(k))scene.textures.addCanvas(k,F[f])}made.add(key)}
+export function ensureTex(scene,key,look){if(made.has(key)&&scene.textures.exists('c_'+key+'_downi'))return;const F=look.cast&&CAST.ready()?CAST.frames(look.cast):chibi(Object.assign({nofight:1},look));for(const f in F){const k='c_'+key+'_'+f;if(!scene.textures.exists(k))scene.textures.addCanvas(k,F[f])}made.add(key)}
 // drop the sprite frames of people from towns you have left, so visiting many cities does not pile up textures
 export function pruneTex(scene,people){const keep=new Set();for(const P of people)for(const id in P||{})keep.add('v'+(P[id].id??id));
  for(const key of [...made]){if(key[0]!='v'||keep.has(key))continue;for(const f of['down','up','side'])for(const s of['0','1','2','3','i']){const k='c_'+key+'_'+f+s;if(scene.textures.exists(k))scene.textures.remove(k)}made.delete(key)}}
@@ -70,7 +73,7 @@ export function sweepTex(scene,people){const keep=new Set();for(const P of peopl
  for(const sc of scene.scene.manager.getScenes(false))if(sc.children)walk(sc.children.list);
  let n=0;for(const key of [...made]){if(keep.has(key))continue;const ks=[];let busy=0;for(const f of['down','up','side'])for(const s of['0','1','2','3','i']){const k='c_'+key+'_'+f+s;if(used.has(k))busy=1;ks.push(k)}
   if(busy)continue;for(const k of ks)if(scene.textures.exists(k))scene.textures.remove(k);made.delete(key);n++}return n}
-export function portrait(look){const F=chibi(look);return F.downi.toDataURL()}
+export function portrait(look){return look.cast&&CAST.portraitURL(look.cast)||chibi(look).downi.toDataURL()}
 
 // the people of your town: one record per visible resident, kept in the save
 export function residents(houses){S.people=S.people||{};const out=[];for(const h of houses){if(!h.p)continue;const n=Math.min(4,Math.ceil(h.p/7));for(let i=0;i<n;i++){const id=(S.town.salt?S.town.salt*1000:0)+h.id*10+i;if(!S.people[id]){const city=S.town.city;const p=genPerson(id*7919+(S.seed||1)+(S.town.salt||0),city);S.people[id]={id,city,home:h.id,name:p.name,job:p.job,temper:p.temper,mood:55+Math.floor(Math.random()*20),met:0,gift:0,seed:p.seed}}out.push(S.people[id])}}return out}

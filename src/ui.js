@@ -1,3 +1,4 @@
+import * as GRADE from './grade.js';
 import {warehouseEvent} from './q2/shelves.js';
 import {portrait as careerPortrait} from './q2/wardrobe.js';
 import * as TH from './teahouse.js';
@@ -90,7 +91,7 @@ export const ui={zoom:2,tool:null,plan:false,modalOpen:false,ctx:null,tab:'here'
  guide(g){this.modal(GD.html(g,bIcon,esc));const c=$('#modal .card');if(c){c.classList.add('wide');c.scrollTop=g?c.querySelector('.gsel')?.offsetTop-10||0:0}},
  modal(html){$('#modal .card').classList.remove('wide');$('#modal .card').innerHTML=html;$('#modal').style.display='flex';this.modalOpen=true},
  close(){this.storyId=null;$('#modal').style.display='none';$('#modal').classList.remove('full');this.modalOpen=false;this.refresh();if(this.queue&&this.queue.length)setTimeout(()=>{if(!this.modalOpen&&this.queue.length)this.modal(this.queue.shift())},60)},
- talk(p,onEnd){const g=genPerson(p.seed),look=g.look,home=p.home?bld(p.home):null;p.met=(p.met||0)+1;const ctx={famine:S.famine&&!!S.foodWhy,jin:S.jin,tiger:S.zones&&S.zones[1],bandit:S.zones&&S.zones[2]};
+ talk(p,onEnd){const g=genPerson(p.seed,p.city),look=g.look,home=p.home?bld(p.home):null;p.met=(p.met||0)+1;const ctx={famine:S.famine&&!!S.foodWhy,jin:S.jin,tiger:S.zones&&S.zones[1],bandit:S.zones&&S.zones[2]};
   let pend=null;const qbtn=()=>{const q=questOf(p);if(pend)return`<button class="btn red" data-talk="qyes">Accept the errand</button><button class="btn" data-talk="qno">Not now</button>`;
    if(q)return(ready(q)?`<button class="btn red" data-talk="qin">Hand over: ${esc(q.ask)}</button>`:`<button class="btn" data-talk="qwhat">About your errand</button>`)+`<button class="btn" data-talk="qdrop">Give up the errand</button>`;
    return offerFor(p)?`<button class="btn red" data-talk="ask">Any troubles I can help with?</button>`:''};
@@ -212,14 +213,14 @@ let oppLast='';function opp(){const el=$('#opp');if(!el||!S.town)return;let h=''
 function duelOpen(){if(!MA.startDuel()){ui.toast('No challenge is waiting.');return}ui.modal(MA.html(esc));let busy=0,done=0;
  const loop=now=>{const cv=$('#duelcv');const D=MA.duel();if(!cv||!D||!ui.modalOpen)return;MA.draw(cv,now);
   if(D.done&&!done){done=1;D.result=MA.finish();ui.modal(MA.html(esc));ui.refresh()}else if(!D.busy&&!D.done&&!D.wait){D.wait=now+500}if(D.wait&&now>D.wait&&!D.busy&&!D.done){D.wait=0;MA.exchange(MA.autoMove());const lg=$('.duellog');if(lg)lg.innerHTML=MA.logHTML(esc)}busy=D.busy;requestAnimationFrame(loop)};requestAnimationFrame(loop)}
-const PORT={};const por=p=>PORT[p.seed]||(PORT[p.seed]=portrait(genPerson(p.seed).look));
+const PORT={};const por=p=>PORT[p.seed]||(PORT[p.seed]=portrait(genPerson(p.seed,p.city).look));
 function rivalP(){const r=RV.rival();let o=`<h3>Rival house: the ${r.n} clan of ${esc(TOWNS.find(t=>t.id==r.town).n)}</h3>`+row('Head of house',r.head)+row('Standing',RV.stance(r),r.hate>45&&!r.allied?'bad':'ok');
  if(r.ruined)return o+'<p class="hint">Their wharves and shops are yours now.</p>';
  o+=row('Their wealth',fmt(Math.max(0,r.wealth)))+row('Hostility',r.allied?'-':r.hate);
  if(!r.allied){o+=Object.entries(RV.MOVES).map(([k,m])=>`<div class="row"><span>${esc(m.n)}<br><small>${esc(m.d)}</small></span><span><button class="mini" data-act="rival" data-m="${k}" ${m.ok()?'':'disabled'}>Do it</button></span></div>`).join('');
   o+='<p class="hint">For a marriage alliance you need:</p>'+RV.MARRY.map(([n,d,f])=>`<div class="goal ${f()?'done':''}">${f()?'&#10003;':'&#9675;'} ${esc(d)}</div>`).join('')}
  if(r.log.length)o+='<p class="hint">'+r.log.map(esc).join('<br>')+'</p>';return o}
-function heroP(){const h=hstat(),f=fame(),pa=PATHS[S.path];let o=careerPortrait(S)+`<h2>${esc(pa.ranks[S.rank][0])}</h2><p class="tk-meta">${esc(title())}. Renown ${f}.</p>`+HE.html(esc)+CR.invHTML(esc);
+function heroP(){const h=hstat(),f=fame(),pa=PATHS[S.path];let o=careerPortrait(S)+`<h2>${esc(pa.ranks[S.rank][0])}</h2><p class="tk-meta">${esc(title())}. Renown ${f}.</p>`+GRADE.html(esc,pa.ranks[S.rank][0])+HE.html(esc)+CR.invHTML(esc);
  o+='<h3>Virtues</h3>'+Object.entries(STATS).map(([k,st])=>{const x=h[k]||0,L=lvl(x),nx=10*(L+1)*(L+1),pv=10*L*L;return`<div class="virt"><b>${st.cn}</b> ${st.n} <span class="lvl">Lv ${L}</span>${bar(Math.round((x-pv)/(nx-pv)*100),'#c2412d')}<small>${st.d}</small></div>`}).join('');
  const q=active();o+='<h3>Errands and tasks</h3>'+(q.length?q.map(x=>`<div class="goal ${ready(x)?'done':''}">${ready(x)?'&#10003;':'&#9675;'} ${esc(x.ask)} <small>for ${esc(x.gname)}${ready(x)&&x.kind!='supply'&&x.kind!='bandit'&&x.kind!='parcel'?', go back to them':''}</small></div>`).join(''):'<p class="hint">Villagers with a red ! above their heads need help. Notice boards in other towns post tasks too.</p>');
  o+=FAM.summary(esc)+HH.houseHTML(esc,bar);o+=rivalP();if((S.relics||[]).length)o+='<h3>Relics</h3>'+S.relics.map(k=>`<p><b>${esc(TR.RELICS[k].n)}</b><br><small>${esc(TR.RELICS[k].d)}</small></p>`).join('');
