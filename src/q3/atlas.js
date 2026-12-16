@@ -24,6 +24,9 @@ export function skin(scene,key,old){let group,name;if(key.startsWith('b_')){name
  else if(/^l_horse[01]$/.test(key)){name='bayhorse';group='animals'}
  if(!group||!scene.textures.exists('q3-'+group))return null;
  const [x,y,w,h]=frames[group][name],c=document.createElement('canvas');c.width=group=='animals'?44:key.startsWith('big_')?old.width:w;c.height=group=='animals'?34:key.startsWith('big_')?old.height:h;
- c.getContext('2d').drawImage(scene.textures.get('q3-'+group).getSourceImage(),x,y,w,h,0,0,c.width,c.height);
+ // Preserve pixel edges and architectural proportions inside legacy interaction bounds.
+ const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;
+ if(key.startsWith('big_')){const scale=Math.min(c.width/w,c.height/h),dw=Math.max(1,Math.round(w*scale)),dh=Math.max(1,Math.round(h*scale));ctx.drawImage(scene.textures.get('q3-'+group).getSourceImage(),x,y,w,h,Math.floor((c.width-dw)/2),c.height-dh,dw,dh)}
+ else ctx.drawImage(scene.textures.get('q3-'+group).getSourceImage(),x,y,w,h,0,0,c.width,c.height);
  return c
 }

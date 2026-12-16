@@ -43,6 +43,7 @@ import * as QRL from '../quarrels.js';
 import {ensureTex as ensT,lookOf as lookO} from '../villagers.js';
 import {styleOf} from '../foreign.js';
 import * as CAPX from '../capitalart.js';
+import {frameSquare} from '../district.js';
 import {courtFor} from './CourtScene.js';
 import {Squad} from '../bannerview.js';
 import * as ARMS from '../armies.js';
@@ -67,6 +68,7 @@ export default class TownScene extends Phaser.Scene{
   this.heroC=this.add.container(0,0).setDepth(10);this.heroS=this.add.image(0,0,'c_'+heroKey(S)+'_down0').setOrigin(.5,1);this.heroC.add(this.heroS);this.follow=[];for(let i=0;i<4;i++){const f=this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1).setVisible(false);this.follow.push(f)}
   this.dSpr=null;this.qSpr=null;this.wxK=null;this.wxE=null;this.mists=[];this.trail=[];this.hp={x:S.hero.x*T+16,y:S.hero.y*T+28};this.hpath=[];
   SC=this;this.redrawAll();this.syncAll();this.life=new Life(this);this.harvest=new Harvest(this);
+  this.capKey=null;this.capImgs=[];this.capTw=[];
   this.cameras.main.startFollow(this.heroC,true,.15,.15);
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
   this.input.on('pointerdown',p=>this.down(p));this.input.on('pointermove',p=>this.move(p));this.input.on('pointerup',p=>this.up(p));
@@ -187,6 +189,17 @@ export default class TownScene extends Phaser.Scene{
    if(big){v.inner=this.add.image(b.x*T,b.y*T,'big_'+bk(b)+'_in').setOrigin(0).setDepth(1);(INFOLK[b.k]||[]).forEach(([k,fx,fy],i)=>{const fr=face(k,i%2?-1:1,1,false,0);v['in'+i]=this.add.image(b.x*T+fx,b.y*T+fy,fr.k).setOrigin(.5,1).setFlipX(fr.flip).setDepth(b.y*T+fy).setAlpha(0)});v.roof=this.add.image(b.x*T-4,bottom+2,'big_'+bk(b)+'_roof').setOrigin(0,1).setDepth(bottom+.5)}
    else if(b.k=='yard'){v.img=this.add.image(b.x*T,bottom,'b_yard').setOrigin(0,1).setDepth(b.y*T+20)}
    else v.img=this.add.image(b.x*T+b.w*T/2,bottom+(BLD[this.texFor(b).slice(2)]&&BLD[this.texFor(b).slice(2)].height>56?4:0),this.texFor(b)).setOrigin(.5,1).setDepth(bottom);
+   // Shared architectural contact shadow; no simulation footprint changes.
+   if(!b.site && !['yard','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry'].includes(b.k)){
+    if(!this.textures.exists('cc_contact_shadow')){
+     const c=document.createElement('canvas');c.width=64;c.height=24;
+     const ctx=c.getContext('2d');ctx.scale(1,24/64);
+     const g=ctx.createRadialGradient(32,32,5,32,32,32);
+     g.addColorStop(0,'rgba(43,32,22,0.36)');g.addColorStop(.55,'rgba(43,32,22,0.20)');g.addColorStop(1,'rgba(43,32,22,0)');
+     ctx.fillStyle=g;ctx.fillRect(0,0,64,64);this.textures.addCanvas('cc_contact_shadow',c);
+    }
+    v.contact=this.add.image(b.x*T+b.w*T/2,bottom-2,'cc_contact_shadow').setDisplaySize(b.w*T+12,Math.min(26,b.h*T*.6)).setDepth(.5);
+   }
    facadeProps(this,b,B,BIG,T).forEach((im,i)=>v['fv'+i]=im);v.pile=this.add.container(0,0).setDepth(bottom+.2);v.sig='';if(b.k=='warehouse'&&big)v.bay=this.add.container(0,0).setDepth(bottom+1)}
   if(!b.site&&SIGNS[b.k]&&!v.sign){const by=(b.y+b.h)*T,big=BIG[b.k];v.sign=this.add.image((b.x+b.w)*T-12,by+6,'sg_'+b.k).setOrigin(.5,1).setDepth(by+6);
    (b.w>1?FRONT[b.k]||[]:[]).slice(0,1).forEach((k,i)=>{const px=b.x*T+18;v['fp'+i]=this.add.image(px,by+8,'pp_'+k).setOrigin(.5,1).setDepth(by+8)})}
@@ -382,7 +395,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   if(time>4000&&delta<20&&(this._rp=(this._rp|0)+1)%3==0&&!realmReady()){realmStart(this.textures);realmStep(3,{x:S.hero.rx??64,y:S.hero.ry??51,r:26})}
   this.paintStep(time);if(this.dirtyR){for(const e of this.dirtyR)this.paintRegion(e.x-2,e.y-2,e.x+3,e.y+3);this.dirtyR=null;this.syncTrees()}if(this.treesDirty){this.treesDirty=0;this.syncTrees()}
   
-  this.heroUpdate(dt);
+  this.heroUpdate(dt);frameSquare(this);
   this.pileT=(this.pileT||0)-dt;const doP=this.pileT<=0;if(doP)this.pileT=.4;
   for(const b of blds()){const v=this.vis[b.id];if(!v)continue;if(v.img&&b.k!='yard'){const t=this.texFor(b);if(v.img.texture.key!=t)v.img.setTexture(t);if(['paddy','wheat','soy','greens','lotus','pepper','tea','mulberry'].includes(b.k)){const sway=cropStage(b,S.m)>=2&&b.work<=0;v.img.setScale(1,sway?1+Math.sin(time/580+b.id)*.012:1)}}
    this.workfront(b,v,time);if(b.k==='warehouse'&&!b.site)warehouseTick(this,b,v,dt);else if(doP)this.piles(b,v)

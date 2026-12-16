@@ -14,6 +14,7 @@ const info=()=>p.evaluate(()=>{const sc=game.scene.getScene('town');const T=S.to
  const solidOk=(T.capd||[]).filter(i=>!i.nb).every(i=>{let n=0;for(let j=i.y-i.h+1;j<=i.y;j++)for(let x=i.x;x<i.x+i.w;x++)if(!sc.walkable(x,j,x,j+1))n++;return n>0});
  const imgs=sc.capImgs||[],nat=imgs.filter(im=>/^cap(new|anim)$/.test(im.texture.key));
  // can the hero walk from the heart to a tile? (4-way flood over walkable tiles)
+ if(!imgs.some(im=>im.texture.key.startsWith('district-'+S.visiting)&&im.visible&&im.displayWidth>650))missing.push('district');
  return{ks,art,solidOk,keys,missing,imgs:imgs.length,native:nat.length&&nat.every(im=>im.scaleX==1&&im.originX==.5&&im.originY==1),season:CAPX.season(0),snow:CAPX.snow(),wall:T.wallT,cult:CAPX.cult(),kinds:[...new Set(Object.values(T.bl).map(b=>b.k))],court:T.court,door:sc.courtDoor?[Math.floor(sc.courtDoor.x/32),Math.floor(sc.courtDoor.y/32)]:null}});
 const reach=(tx,ty)=>p.evaluate(([tx,ty])=>{const sc=game.scene.getScene('town'),[hx,hy]=S.town.heart,W=72,H=54,seen=new Uint8Array(W*H),q=[[hx,hy]];seen[hy*W+hx]=1;
  while(q.length){const[x,y]=q.shift();if(x==tx&&y==ty)return true;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H||seen[ny*W+nx])continue;if(!sc.walkable(nx,ny,x,y))continue;seen[ny*W+nx]=1;q.push([nx,ny])}}return false},[tx,ty]);
@@ -21,7 +22,7 @@ ok(await p.evaluate(()=>{const a=CAPX.artKeys();return a.sprites.length==36&&a.a
 await enter('kaifeng');let k=await info();
 ok(k.cult=='kaifeng'&&['%kaifeng_palace_gate','%kaifeng_stone_bridge'].every(x=>k.ks.includes(x))&&k.ks.filter(x=>x=='%kaifeng_palace_wing').length==2&&k.ks.filter(x=>x=='%kaifeng_silk_shop').length>=2,'Kaifeng: palace gate between two wings, silk shops, the canal bridge ('+k.art.length+' pieces of new art)');
 ok(k.art.filter(x=>/_(official|guard|merchant|porter)$/.test(x)).length>=18&&k.art.filter(x=>/_(silk|porcelain|tea|coins)$/.test(x)).length>=4,'Kaifeng square is crowded with officials, guards, merchants and porters, goods laid out');
-ok(k.missing.length==0&&k.native,'every piece is drawn, the new art at native pixels from the bottom centre ('+k.imgs+' images)');
+ok(k.missing.length==0&&k.native,'district and required art are present, the new art at native pixels from the bottom centre ('+k.imgs+' images)');
 ok(k.solidOk,'Kaifeng buildings are solid');
 ok(await p.evaluate(()=>ui.zoom==2&&S.hero.x==S.town.heart[0]&&S.hero.y==S.town.heart[1]),'entering a capital opens close up on its heart');
 ok(k.court&&k.door&&k.door[0]==k.court[0]&&k.door[1]==k.court[1]&&await reach(k.court[0],k.court[1]),'the court door stands before the palace gate and can be walked to');
@@ -46,7 +47,7 @@ ok(k.snow&&k.season==2&&k.wall===0,'Jin city lies under patchy snow (its own pal
 ok(k.keys.every(x=>/b_JH|b_Jh/.test(x)),'Jin houses are log cabins and pit houses: '+k.keys.join(','));
 // a plain reload inside the Jin capital comes back to the same composed heart
 const before=await p.evaluate(()=>S.town.capd.length);await p.waitForTimeout(300);await p.reload();await p.waitForTimeout(1500);await p.evaluate(()=>{const c=document.querySelector('[data-continue]');if(c)c.click()});await p.waitForTimeout(4500);
-ok(await p.evaluate(n=>S.visiting=='dongjing'&&S.town.capd.length==n&&(game.scene.getScene('town').capImgs||[]).length>=n,before),'after a reload the Jin heart is saved and drawn again');
+ok(await p.evaluate(n=>S.visiting=='dongjing'&&S.town.capd.length==n&&(game.scene.getScene('town').capImgs||[]).some(im=>im.texture.key==='district-dongjing'&&im.visible&&im.displayWidth>700),before),'after a reload the Jin heart is saved and drawn again');
 await enter('linan');k=await info();ok(k.cult==''&&k.season==0&&!k.snow&&!k.ks.length,'Lin\'an (not a capital here) keeps the Song look');
 ok(errs.length==0,'no page errors');
 console.log(bad?bad+' FAILED':'ALL OK');await b.close();process.exit(bad?1:0)})();
