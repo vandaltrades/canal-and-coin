@@ -1,3 +1,4 @@
+import {ride} from './roadart.js';
 // bannerview.js (v1.22, Alvin: "the banner soldiers are to be clickable entities, I don't see them").
 // One banner army drawn as a squad: a few soldiers in ranks, a tall flag in the army's own colour and a name
 // plate with the head count. Used on the realm map and, while the army is in camp at home, inside Qingshui.
@@ -18,7 +19,6 @@ function flagTex(scene,col){const k='abn_'+col.replace('#','');if(scene.textures
 export class Squad{
  constructor(scene,a,depthTop=9e5,opt={}){this.sc=scene;this.id=a.id;this.kinds=opt.kinds||['soldier'];this.fixedKinds=!!opt.kinds;const n=opt.n||Math.max(3,Math.min(8,Math.ceil(size(a)/8)));
   this.men=[];for(let i=0;i<n;i++)this.men.push(scene.add.image(0,0,'c_'+this.kinds[i%this.kinds.length]+'_down0').setOrigin(.5,1));
-  this.mounts=this.men.map(()=>scene.add.image(0,0,'q3-animals','bayhorse').setOrigin(.5,1).setDisplaySize(39,29).setVisible(false));
   this.flag=scene.add.image(0,0,flagTex(scene,opt.col||colOf(a))).setOrigin(0,1);
   this.ring=scene.add.ellipse(0,0,10,10,0xffd040,.18).setStrokeStyle(1,0xffd040,.8).setVisible(false);
   this.txt=scene.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'10px',fontStyle:'bold',color:'#fff4d8',backgroundColor:opt.bg||'rgba(122,40,24,.92)',padding:{x:3,y:1}}).setOrigin(.5,1).setResolution(3);
@@ -31,12 +31,14 @@ export class Squad{
    const x=Math.round(this.fixedKinds?px+((i%cols)-(cols-1)/2)*11+(Math.floor(i/cols)%2?5:0):role=='cavalry'?px+(j%2?-31:31):role=='ranged'?px+(j-(nr-1)/2)*12:px+((j%4)-1.5)*11+(Math.floor(j/4)%2?5:0));
    const y=Math.round(this.fixedKinds?py-Math.floor(i/cols)*7:role=='ranged'?py-18:role=='cavalry'?py-4:py-Math.floor(j/4)*10);
    const kind=this.fixedKinds?this.kinds[i%this.kinds.length]:role=='cavalry'?'q3_songcavalry':role=='ranged'?'soldier':(m.disc||0)>total*.4?'disciple':'soldier';
-   const fr=face(kind,dx,dy||(mv?0:1),mv,time+i*90),mount=this.mounts[i];this.men[i].setTexture(fr.k).setFlipX(fr.flip).setPosition(x,y-(role=='cavalry'?10:0)).setDepth(y+1);
-   mount.setVisible(role=='cavalry').setPosition(x,y+2).setFlipX(dx<0).setDepth(y);minx=Math.min(minx,x);maxx=Math.max(maxx,x)}
+   const man=this.men[i];
+   if(role==='cavalry'||/rider|cavalry/.test(kind))ride(man,kind,x,y,dx,dy,mv,time+i*90);
+   else{const fr=face(kind,dx,dy||(mv?0:1),mv,time+i*90);man.setTexture(fr.k).setFlipX(fr.flip).setPosition(x,y).setDepth(y+1)}
+   minx=Math.min(minx,x);maxx=Math.max(maxx,x)}
   const fx=maxx+6,fy=py-rows*7+4;this.flag.setPosition(fx,fy+Math.round(Math.sin(time/400)*1)).setDepth(py+1);
   this.txt.setText((label||`${a.n.replace(' Banner','')} ×${size(a)}`)+(stars(a.xp)?' '+stars(a.xp):'')).setPosition(Math.round(px),Math.round(fy-44)).setDepth(this.top);
   this.box={x:minx-10,y:fy-58,w:maxx-minx+30,h:py-fy+62};
   this.ring.setPosition(Math.round(px+3),Math.round(py+1)).setSize(maxx-minx+26,12).setDisplaySize(maxx-minx+26,12).setDepth(py-2).setVisible(!!(this.hover||this.sel));this.ring.setStrokeStyle(this.sel?2:1,this.sel?0x7cff9a:0xffd040,.9).setFillStyle(this.sel?0x7cff9a:0xffd040,this.sel?.22:.18)}
  hit(wx,wy){const b=this.box;return wx>=b.x&&wx<=b.x+b.w&&wy>=b.y&&wy<=b.y+b.h}
- setVisible(v){for(const o of[...this.men,this.flag,this.txt])o.setVisible(v);for(const h of this.mounts)h.setVisible(v&&h.visible);if(!v)this.ring.setVisible(false);this.vis=v}
- destroy(){for(const o of[...this.men,...this.mounts,this.flag,this.txt,this.ring])o.destroy()}}
+ setVisible(v){for(const o of[...this.men,this.flag,this.txt])o.setVisible(v);if(!v)this.ring.setVisible(false);this.vis=v}
+ destroy(){for(const o of[...this.men,this.flag,this.txt,this.ring])o.destroy()}}

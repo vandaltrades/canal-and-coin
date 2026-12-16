@@ -1,3 +1,4 @@
+import {ride} from '../roadart.js';
 import {dress as atlasPiece} from '../architecture.js';
 import {CITIES} from '../city.js';
 function settlement(sc,t,T){
@@ -5,7 +6,8 @@ function settlement(sc,t,T){
  const size=t.home?(homes>=40?3:homes>=18?2:homes>=8?1:homes>=3?.5:.2):CITIES[t.id]?.size??1;
  const tier=['kaifeng','yanjing','dongjing'].includes(t.id)?5:size>=3?4:size>=2?3:size>=1?2:size>=.5?1:0;
  const w=[46,56,66,78,88,102][tier];
- return atlasPiece(sc.add.image(t.x*T+32,(t.y+2)*T,'architecture-realmWard').setOrigin(.5,1).setDepth((t.y+2)*T),'realmWard',tier,w)
+ if(sc.textures.exists('cc_contact_shadow'))sc.over['base-'+t.id]=sc.add.image(t.x*T+35,(t.y+2)*T-3,'cc_contact_shadow').setDisplaySize(w*1.36,w*.36).setDepth((t.y+2)*T-1);
+ return atlasPiece(sc.add.image(t.x*T+32,(t.y+2)*T,'architecture-realmWard').setTint(0xfff4df).setOrigin(.5,1).setDepth((t.y+2)*T),'realmWard',tier,w)
 }
 import * as CT from '../carts.js';
 import {waterLayer} from '../waterlayer.js';
@@ -103,7 +105,7 @@ export default class RealmScene extends Phaser.Scene{
    this.over['n'+tw.id]=this.add.image(tw.x*T+32,(tw.y+2)*T+2,nameTex(this,tw.n,tw.jin?'#f4c0b0':'#fff')).setOrigin(.5,0).setDepth(9e5).setScale(1/3)}
   GA.draw(this,T,this.over);
   for(const r of TR.ruinTiles()){this.over['r'+r.id]=this.add.image(r.x*T+16,(r.y+1)*T,'sp_ruin').setOrigin(.5,1).setDepth((r.y+1)*T).setAlpha(TR.explored(r.id)?.55:1)}
-  {const fp=FT.place();if(fp&&!FT.fort().gone){this.over.fort=this.add.image(fp[0]*T+16,(fp[1]+1)*T,'sp_fort').setOrigin(.5,1).setDepth((fp[1]+1)*T);const off=bus.on('fortGone',()=>{this.over.fort&&this.over.fort.destroy()});this.events.once('shutdown',off)}}
+  {const fp=FT.place();if(fp&&!FT.fort().gone){this.over.fort=this.add.image(fp[0]*T+16,(fp[1]+1)*T,'outlaw-keep').setOrigin(.5,1).setDepth((fp[1]+1)*T);const off=bus.on('fortGone',()=>{this.over.fort&&this.over.fort.destroy()});this.events.once('shutdown',off)}}
   OP.place();OP.draw(this,T,this.over);RL.tag();
   // villages, nomad camps and landmarks (v0.99)
   for(const pl of RL.places()){const k='p'+pl.id;if(this.over[k])continue;this.over[k]=pl.k==='hamlet'?atlasPiece(this.add.image(pl.x*T+16,(pl.y+1)*T+2,'architecture-realmWard').setOrigin(.5,1).setDepth((pl.y+1)*T),'realmWard',0,39):this.add.image(pl.x*T+16,(pl.y+1)*T+2,'sp_'+RL.sprite(pl)).setOrigin(.5,1).setDepth((pl.y+1)*T);
@@ -125,7 +127,7 @@ export default class RealmScene extends Phaser.Scene{
      this.over['bd'+id]=this.add.image(i*TS,j*TS,k).setOrigin(0).setDepth(9e5-10)}}
    const LBL=[['WESTERN XIA',105.2,40.2,'#e8c880'],['LIAO',113.5,42.6,'#b8c8e0'],['JIN',121.6,42.9,'#f0b0a0'],['QINGTANG TRIBES',99.5,34.0,'#d0b8e0'],['DALI',103.8,24.6,'#b8e0b8'],['GREAT SONG',113.5,31.6,'#fff0c0']];
    for(const[t,lo,la,c]of LBL){const[px,py]=P(lo,la);this.over['lb'+t]=this.add.text(px*T,py*T,t,{fontFamily:'serif',fontSize:'44px',fontStyle:'bold',color:c,stroke:'#2b1b14',strokeThickness:6}).setOrigin(.5).setAlpha(.55).setDepth(9e5-9).setResolution(2)}}
-  for(const L of LAIRS){if(S.lairs[L.id]||L.k!=='bandit')continue;this.over['l'+L.id]=this.add.image(L.x*T,(L.y+1)*T,'sp_lair_b').setOrigin(0,1).setDepth((L.y+1)*T);
+  for(const L of LAIRS){if(S.lairs[L.id]||L.k!=='bandit')continue;this.over['l'+L.id]=this.add.image(L.x*T+16,(L.y+1)*T,'outlaw-camp').setOrigin(.5,1).setDepth((L.y+1)*T);
    // v1.17 (Alvin: no tiger-den marker on the realm map): every lair is named on the map, in red, like the towns
    this.over['ln'+L.id]=this.add.text(L.x*T+16,(L.y+1)*T+2,L.n.split(/ (of|at|in) the | of | at | in /)[0],{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:'#ffb4a0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,0).setDepth(9e5).setResolution(3)}}
  drawArmies(time){
@@ -182,8 +184,14 @@ export default class RealmScene extends Phaser.Scene{
     if(!g){g={ppl:K.who.map(k=>this.add.image(0,0,'c_'+k+'_down0').setOrigin(.5,1)),hs:K.who.map((k,i)=>K.horse.includes(i)?this.add.image(0,0,'l_horse0').setOrigin(.5,1).setTint(m.k=='foreign'?(m.xia?0xe8d8b8:0x8a909c):0xffffff):null),cart:K.cart?this.add.image(0,0,'l_cart').setOrigin(.5,1):null,
       f:m.label?this.add.text(0,0,m.label,{fontFamily:'Nunito',fontSize:'9px',color:'#fff',backgroundColor:K.col+'d0',padding:{x:2,y:1}}).setOrigin(.5,1).setResolution(3):null};
      if(m.k=='foreign')g.ppl.forEach(p=>p.setData('k',m.xia?'xiarider':'jinrider'));this.tfSpr.set(m.id,g)}
-    const[x,y,dx,dy]=TF.where(m);const L=Math.hypot(dx,dy)||1;g.ppl.forEach((p,i)=>{const k=p.getData('k')||K.who[i];const px=(x-dx/L*i*.45)*T+16,py=(y-dy/L*i*.45)*T+28;const fr=face(k,dx,dy,!m.robbed,time+i*80+m.id*37);
-     const mounted=!!g.hs[i];p.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(px),Math.round(py)-(mounted?9:0)).setDepth(py+1).setAlpha(m.robbed?.5:1);if(mounted)g.hs[i].setPosition(Math.round(px),Math.round(py)+4).setFlipX(dx<0).setDepth(py).setTexture('l_horse'+(m.robbed?0:Math.floor(time/220)%2))});
+    const[x,y,dx,dy]=TF.where(m);const L=Math.hypot(dx,dy)||1;g.ppl.forEach((p,i)=>{const k=p.getData('k')||K.who[i];const px=(x-dx/L*i*(m.k==='envoy'?1.25:.45))*T+16,py=(y-dy/L*i*(m.k==='envoy'?1.25:.45))*T+28;const fr=face(k,dx,dy,!m.robbed,time+i*80+m.id*37);
+     const mounted=!!g.hs[i];
+     if(mounted&&m.k!=='merchant'){
+      g.hs[i].setVisible(false);
+      ride(p,k,Math.round(px),Math.round(py),dx,dy,!m.robbed,time+i*80).setAlpha(m.robbed?.5:1);
+      return
+     }
+     p.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(px),Math.round(py)-(mounted?9:0)).setDepth(py+1).setAlpha(m.robbed?.5:1);if(mounted)g.hs[i].setPosition(Math.round(px),Math.round(py)+4).setFlipX(dx<0).setDepth(py).setTexture('l_horse'+(m.robbed?0:Math.floor(time/220)%2))});
     if(g.cart){const px=(x-dx/L*.9)*T+16,py=(y-dy/L*.9)*T+30;g.cart.setPosition(px,py).setFlipX(dx<0).setDepth(py)}
     if(g.f){g.f.setPosition(x*T+16,y*T-16).setDepth(9e5-1).setText(m.robbed?'Robbed!':m.label)}}
    for(const[id,g]of this.tfSpr)if(!seen.has(id)){g.ppl.forEach(p=>p.destroy());g.hs.forEach(h=>h&&h.destroy());g.cart&&g.cart.destroy();g.f&&g.f.destroy();this.tfSpr.delete(id)}}
@@ -191,9 +199,9 @@ export default class RealmScene extends Phaser.Scene{
   const[hx,hy]=heroPos();const px=hx*T+16,py=hy*T+28;this.heroC.setPosition(Math.round(px),Math.round(py)).setDepth(py+70);if(!this.train){this.train=new CT.Train(this);this.events.once('shutdown',()=>{this.train=null})}this.train.sync(CT.shown());this.train.update(px,py,time,hero.path.length>0);{const m=S.jinMarch;if(m&&!this.jinC){this.jinC=[0,1,2,3,4,5].map(i=>this.add.image(0,0,i<4?'c_jinrider_down0':'c_jinfoot_down0').setOrigin(.5,1));this.jinH=[0,1,2,3].map(()=>this.add.image(0,0,'l_horse0').setOrigin(.5,1).setTint(0x8a909c));this.jinF=this.add.text(0,0,'Jin army',{fontFamily:'monospace',fontSize:'11px',color:'#fff',backgroundColor:'#2a1a1acc',padding:{x:3,y:1}}).setOrigin(.5,1)}
  if(!m&&this.jinC){this.jinC.forEach(c=>c.destroy());this.jinH.forEach(c=>c.destroy());this.jinF.destroy();this.jinC=null}
  if(m&&this.jinC){const hm=TOWNS.find(t=>t.home);const g=hm.gate||[hm.x,hm.y+1];const f=Math.max(0,Math.min(1,1-m.t/m.T));const sx=g[0]+2,sy=g[1]-16;const x=(sx+(g[0]-sx)*f)*T+16,y=(sy+(g[1]-sy)*f)*T+28;
-  this.jinC.forEach((c,i)=>{const fr=face(i<4?'jinrider':'jinfoot',1,0,true,time+i*90);const px=x+(i%2?8:-8),py=y-Math.floor(i/2)*16;c.setTexture(fr.k).setFlipX(fr.flip).setPosition(px,py-(i<4?9:0)).setDepth(py+61);if(i<4)this.jinH[i].setPosition(px,py+4).setDepth(py+60).setTexture('l_horse'+(Math.floor(time/220)%2))});this.jinF.setPosition(x,y-56).setDepth(y+80)}}{const nx=hero.path[0];const fr=face(heroKey(S),nx?nx[0]-S.hero.rx:0,nx?nx[1]-S.hero.ry:1,hero.path.length>0,time);this.heroS.setTexture(fr.k).setFlipX(fr.flip)}
+  this.jinC.forEach((c,i)=>{const px=x+(i%2?13:-13),py=y-Math.floor(i/2)*21;if(i<4){this.jinH[i].setVisible(false);ride(c,'jin',px,py,-2,16,true,time+i*90).setDepth(py+61)}else c.setTexture(face('jinfoot',-2,16,true,time+i*90).k).setPosition(px,py).setDepth(py+61)});this.jinF.setPosition(x,y-56).setDepth(y+80)}}{const nx=hero.path[0];const fr=face(heroKey(S),nx?nx[0]-S.hero.rx:0,nx?nx[1]-S.hero.ry:1,hero.path.length>0,time);this.heroS.setTexture(fr.k).setFlipX(fr.flip)}
   const nmen=RM_armed();const nf=nmen?Math.min(3,1+Math.floor(nmen/20)):0;if(!this.sqTxt)this.sqTxt=this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'10px',fontStyle:'bold',color:'#fff4d8',backgroundColor:'rgba(122,40,24,.9)',padding:{x:3,y:1}}).setOrigin(.5,1).setResolution(3).setDepth(9e5);this.sqTxt.setVisible(nmen>0).setText('\u00d7'+nmen).setPosition(Math.round(px-18*(hero.dir||1)),Math.round(py-44));this.follow.forEach((f,i)=>{f.setVisible(i<nf);f.setPosition(Math.round(px-(i+1)*9*(hero.dir||1)),Math.round(py-2+(i%2)*4)).setDepth(py);{const fr=face('soldier',hero.path.length?hero.path[0][0]-S.hero.rx:hero.dir||1,hero.path.length?hero.path[0][1]-S.hero.ry:0,hero.path.length>0,time+i*70);f.setTexture(fr.k).setFlipX(fr.flip)}});
   for(const[b,s]of this.bandSpr)if(!bands.includes(b)){if(s.mount)s.mount.destroy();if(s.pk)s.pk.forEach(q=>q.destroy());s.destroy();this.bandSpr.delete(b)}
-  for(const b of bands){let s=this.bandSpr.get(b);if(!s){const BZ=['wolf','tiger','boar','bear'].includes(b.k);s=this.add.image(0,0,b.k=='xia'||b.k=='xiap'?'c_xiarider_downi':b.k=='jinp'?'c_jinrider_downi':BZ?'bz_'+b.k+'0':'sp_'+b.k).setOrigin(.5,1);if(BZ){s.setScale(.6);s.pk=[];for(let i=1;i<(b.pack||1);i++)s.pk.push(this.add.image(0,0,'bz_'+b.k+'0').setOrigin(.5,1).setScale(.5))}this.bandSpr.set(b,s);if(['jin','xia','jinp','xiap'].includes(b.k)){s.mount=this.add.image(0,0,'l_horse0').setOrigin(.5,1).setScale(1.1).setTint(b.k[0]=='x'?0xe8d8b8:0x8a909c)}}const ppl={jin:'jinrider',xia:'xiarider',jinp:'jinrider',xiap:'xiarider',bandit:'bandit'}[b.k];if(ppl){const fr=face(ppl,b.tx-b.x,b.ty-b.y,true,time);s.setTexture(fr.k).setFlipX(fr.flip)}const x=(b.x+(b.tx-b.x)*b.t)*T+16,y=(b.y+(b.ty-b.y)*b.t)*T+28;s.setPosition(Math.round(x),Math.round(y)-(s.mount?9:0)).setDepth(y+1);if(s.mount)s.mount.setPosition(Math.round(x),Math.round(y)+4).setFlipX((b.tx-b.x)<0).setDepth(y).setTexture('l_horse'+(Math.floor(time/220)%2));if(!ppl)s.setFlipX((b.dir||1)<0);if(s.pk){const mv=b.tx!=b.x||b.ty!=b.y;const fr=mv?Math.floor(time/140)%4:5;const axial=Math.abs(b.ty-b.y)>Math.abs(b.tx-b.x)?b.ty<b.y?8:6:0;
+  for(const b of bands){let s=this.bandSpr.get(b);if(!s){const BZ=['wolf','tiger','boar','bear'].includes(b.k);s=this.add.image(0,0,b.k=='xia'||b.k=='xiap'?'c_xiarider_downi':b.k=='jinp'?'c_jinrider_downi':BZ?'bz_'+b.k+'0':'sp_'+b.k).setOrigin(.5,1);if(BZ){s.setScale(.6);s.pk=[];for(let i=1;i<(b.pack||1);i++)s.pk.push(this.add.image(0,0,'bz_'+b.k+'0').setOrigin(.5,1).setScale(.5))}this.bandSpr.set(b,s);if(['jin','xia','jinp','xiap'].includes(b.k)){s.mount=this.add.image(0,0,'l_horse0').setOrigin(.5,1).setScale(1.1).setTint(b.k[0]=='x'?0xe8d8b8:0x8a909c)}}const ppl={jin:'jinrider',xia:'xiarider',jinp:'jinrider',xiap:'xiarider',bandit:'bandit'}[b.k];if(ppl){const fr=face(ppl,b.tx-b.x,b.ty-b.y,true,time);s.setTexture(fr.k).setFlipX(fr.flip)}const x=(b.x+(b.tx-b.x)*b.t)*T+16,y=(b.y+(b.ty-b.y)*b.t)*T+28;s.setPosition(Math.round(x),Math.round(y)-(s.mount?9:0)).setDepth(y+1);if(s.mount){s.mount.setVisible(false);ride(s,ppl,Math.round(x),Math.round(y),b.tx-b.x,b.ty-b.y,b.tx!==b.x||b.ty!==b.y,time)}if(!ppl)s.setFlipX((b.dir||1)<0);if(s.pk){const mv=b.tx!=b.x||b.ty!=b.y;const fr=mv?Math.floor(time/140)%4:5;const axial=Math.abs(b.ty-b.y)>Math.abs(b.tx-b.x)?b.ty<b.y?8:6:0;
   s.setTexture('bz_'+b.k+(axial?axial+fr%2:fr));s.pk.forEach((q,i)=>{const ox=-(b.dir||1)*(14+i*12),oy=(i%2?7:-5);q.setTexture('bz_'+b.k+(axial?axial+(fr+i)%2:mv?(Math.floor(time/140)+i+1)%4:5)).setFlipX((b.dir||1)<0).setPosition(Math.round(x+ox),Math.round(y+oy)).setDepth(y+oy)})}}}
 }

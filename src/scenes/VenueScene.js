@@ -1,3 +1,5 @@
+import handlers from '../capart/handlers.webp';
+import {indoor} from '../indoor.js';
 import domestic from '../capart/homes-ward.webp';
 import Phaser from 'phaser';
 import {S,bus} from '../state.js';
@@ -13,7 +15,12 @@ const crews={kaifeng:['q3_merchantwife','vendor','vendor','court_song_scribe'],y
 const style={fontFamily:'Nunito',fontSize:'20px',fontStyle:'bold',color:'#ffe9b8',backgroundColor:'#291913df',padding:{x:14,y:7}};
 export default class VenueScene extends Phaser.Scene{
  constructor(){super('venue')}
- preload(){if(!this.textures.exists('rooms-domestic'))this.load.image('rooms-domestic',domestic);const key='rooms-'+S.visiting;if(!this.textures.exists(key))this.load.image(key,art[S.visiting])}
+ init(d){this.domestic=!!d.domestic}
+ preload(){
+  if(!this.textures.exists('handlers'))this.load.image('handlers',handlers);
+  const key=this.domestic?'rooms-domestic':'rooms-'+S.visiting;
+  if(!this.textures.exists(key))this.load.image(key,this.domestic?domestic:art[S.visiting])
+ }
  create(d){
   this.leaving=false;this.target=null;this.elapsed=0;
   this.scene.sleep('town');ui.mode='venue';bus.emit('scene','venue');
@@ -33,27 +40,38 @@ export default class VenueScene extends Phaser.Scene{
   exit.on('pointerdown',()=>this.leave());
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
   this.input.on('pointerdown',p=>{const q=this.cameras.main.getWorldPoint(p.x,p.y);this.target={x:q.x,y:q.y}});
-  const actor=(k,x,y)=>this.add.image(x,y,'c_'+k+'_downi').setOrigin(.5,1).setScale(2.35).setDepth(y);
+  const actor=(k,x,y)=>this.add.image(x,y,indoor(this,'c_'+k+'_downi')).setOrigin(.5,1).setScale(.79).setDepth(y);
   this.hero=actor(heroKey(S),480,563);
-  // Keep the rear workbench, front delivery lane and entrance separate.
-  this.forge=!d.domestic&&S.visiting==='dongjing'&&d.room===0;
-  this.racks=[0,1].map(side=>{
-   const x=side?735:222,y=488;
-   const bench=this.add.graphics().setDepth(y-2);
-   bench.fillStyle(0x281408,.3).fillEllipse(x,y+16,104,19);
-   for(const dx of [-34,26])bench.fillStyle(0x482615).fillRect(x+dx,y,8,17);
-   bench.fillStyle(0x472310).fillRect(x-45,y-10,90,15).fillStyle(0xb97a3c).fillRect(x-43,y-9,86,7).fillStyle(0xf8c784).fillRect(x-43,y-4,86,2);
-   return Array.from({length:4},(_,i)=>this.add.image(x-16+i%2*32,y-6-(i>>1)*20,'i_'+good).setOrigin(.5,1).setDisplaySize(37,37).setDepth(y+1))
-  });
-  this.craft=this.add.image(0,0,'i_'+good).setDisplaySize(36,36);
-  this.sparks=this.add.graphics().setDepth(424);
+  const sheet=this.textures.get('handlers');sheet.setFilter(0);
+  const row=['kaifeng','yanjing','dongjing'].indexOf(S.visiting);
+  const [sy,sh]=[[0,397],[400,385],[799,422]][row];
+  for(const [i,sx,sw] of [[0,55,325],[1,488,305],[2,917,300]]){
+   const key=row+'-'+i;
+   if(!sheet.has(key))sheet.add(key,0,sx,sy,sw,sh)
+  }
+  const stock='i_'+good;
   this.qty=qty;
-  this.team=[d.domestic?['q3_wife','q3_khitan','q3_jinworker','vendor'][d.room]:crews[S.visiting][d.room],S.visiting==='dongjing'?'q3_jinworker':S.visiting==='yanjing'?'q3_khitan':'q3_apprentice'].map((k,i)=>{
-   const man=actor(k,0,0),load=this.add.image(0,0,'i_'+good).setDisplaySize(40,40);
-   man.setInteractive({useHandCursor:true}).on('pointerdown',()=>ui.toast(d.name+' · '+GN[good]+(qty()==null?'':' · '+qty()+' in stock')));
-   return {k,man,load,i}
+  this.team=[0,1].map(i=>{
+   const y=i?508:409,a=i?270:360,b=i?700:605;
+   const pads=[a,b].map((x,j)=>{
+    const table=this.add.graphics().setDepth(y-4);
+    for(const r of [0,1,2,3])table.fillStyle(0x261613,.095).fillEllipse(x+5,y+3,94-r*9,20-r*4);
+    table.fillStyle(0x673419).fillRect(x-29,y-6,58,4);
+    for(const dx of [-31,25])table.fillStyle(0x492518).fillRect(x+dx,y-14,7,17);
+    table.fillStyle(0x512819).fillRect(x-38,y-18,76,9).fillStyle(0xc58c4a).fillRect(x-38,y-19,76,4);
+    table.fillStyle(0x8e4a23).fillRect(x-37,y-14,74,3);
+    for(const dx of [-32,28])table.fillStyle(0xdc9d53).fillRect(x+dx,y-14,3,3);
+    for(let k=0;k<4;k++)table.fillStyle(k%2?0x9d572a:0xbe7842).fillRect(x-35,y-26+k*2,70,2);
+    const offset=j?23:-23;
+    return [0,1].map(n=>this.add.image(x+offset,y-18-n*18,stock).setDisplaySize(28,28).setOrigin(.5,1).setDepth(y-3))
+   });
+   const body=this.add.image(a,y,'handlers',row+'-1').setOrigin(.5,1).setDepth(y);
+   body.setInteractive({useHandCursor:true}).on('pointerdown',()=>ui.toast(d.name+' · '+GN[good]+(qty()==null?'':' · '+qty()+' in stock')));
+   const shadow=this.add.ellipse(a,y,53,10,0x30190e,.24).setDepth(y-1);
+   const load=this.add.image(a,y-18,stock).setDisplaySize(31,31).setOrigin(.5,1);
+   const hands=this.add.image(a,y,'handlers',row+'-1').setOrigin(.5,1).setDepth(y+2);
+   return {body,shadow,load,hands,pads,y,a,b,i,row}
   });
-  this.phase=[...d.name].reduce((v,c)=>v+c.charCodeAt(0),0)%3;
  }
  leave(){if(this.leaving)return;this.leaving=true;ui.mode='town';this.scene.stop();this.scene.wake('town');bus.emit('scene','town')}
  update(time,delta){
@@ -65,29 +83,41 @@ export default class VenueScene extends Phaser.Scene{
   const dist=Math.hypot(dx,dy),step=Math.min(210*dt,dist>1.5?dist:Infinity)/(dist||1);
   h.x=Phaser.Math.Clamp(h.x+dx*step,250,710);h.y=Phaser.Math.Clamp(h.y+dy*step,410,609);
   if(h.y>=601&&Math.abs(h.x-480)<86)return this.leave();
-  const f=face(heroKey(S),dx,dy,!!dist,time);h.setTexture(f.k).setFlipX(f.flip).setDepth(h.y);
+  const f=face(heroKey(S),dx,dy,!!dist,time);h.setTexture(indoor(this,f.k)).setFlipX(f.flip).setDepth(h.y);
   this.elapsed+=dt*Math.min(ui.speed,2);
-  const n=this.qty(),count=n==null?4:Math.min(8,n),t=this.elapsed+this.phase;
-  // One load moves between the stations. Keep the displayed total constant.
-  const a=t%8,away=a>=1&&a<4,back=a>=5;
-  const held=count>0&&(away||back)?1:0;
-  const left=Math.max(0,Math.ceil(count/2)-(a>=1?1:0));
-  this.racks.forEach((rack,i)=>rack.forEach((im,j)=>im.setVisible(j<(i?count-held-left:left))));
-  for(const {k,man,load,i} of this.team){
-   if(!i){
-    const wave=Math.sin(t*5),x=this.forge?312:613,y=407,dir=this.forge?-1:1;
-    man.setTexture('c_'+k+'_sidei').setFlipX(dir<0).setPosition(x,y).setAngle(dir*(4+wave*5)).setDepth(y);
-    load.setVisible(false);
-    this.craft.setVisible(count>1).setPosition(x+dir*34,y-38+wave*9).setDepth(y+1);
-    this.sparks.clear();
-    if(this.forge&&wave>.6)for(let j=0;j<6;j++)this.sparks.fillStyle(j%2?0xffde68:0xff8033).fillRect(268+Math.sin(j*5)*24*wave,375-j*7*wave,4,4);
-    continue
-   }
-   const u=away?(a-1)/3:back?1-(a-5)/3:a<1?0:1;
-   const x=289+382*u,y=495,dir=back||a<1?-1:1;
-   const fr=face(k,dir,0,away||back,t*1000);
-   man.setPosition(x,y).setTexture(fr.k).setFlipX(fr.flip).setDepth(y).setAngle(away||back?0:dir*9*Math.sin(a*Math.PI));
-   load.setVisible(!!held).setPosition(x+dir*22,y-29+Math.sin(t*12)*2).setDepth(y+1)
+  const stock=this.qty()??6;
+  for(const w of this.team)this.handleLoad(w,Math.min(5,Math.max(0,Math.ceil((stock-w.i)/2))))
+ }
+ handleLoad({body,hands,shadow,load,pads,y,a,b,i,row},count){
+  // Each worker takes one real display item from the bench. Its world
+  // coordinates stay fixed until contact, including while the worker turns.
+  const duration=i?5.8:4.5,t=this.elapsed+i*2.7,reverse=Math.floor(t/duration)%2;
+  const start=reverse?b:a,end=reverse?a:b,dir=reverse?-1:1;
+  const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+  const u=t%duration;
+  const walk=smooth((u-.92)/(duration-2.15)),walking=count&&walk>0&&walk<1;
+  const lift=count?Math.min(smooth((u-.48)/.44),smooth((duration-.79-u)/.44)):0;
+  const crouch=count&&(u<.7||u>duration-1.02&&u<duration-.44);
+  const foot=walking?Math.floor(Math.abs(walk*(b-a))/19)%2:0;
+  const pose=crouch?0:1+foot;
+  const step=walking?Math.sin(walk*(b-a)*Math.PI/19):0;
+  const target=start+(end-start)*walk;
+  const turn=smooth((u-duration+.44)/.44);
+  const x=count?target-dir*(22-44*turn):a-22;
+  const flip=count>0&&(turn>.5?-dir:dir)<0,scale=i?1:.9;
+  const size=(pose===0?84:98)*scale;
+  const base=y-4-Math.abs(step)*3-(crouch?5:0);
+  const key=row+'-'+pose;
+  if(body.frame.name!==key||!hands.isCropped){
+   body.setFrame(key);hands.setFrame(key);
+   const f=hands.frame;
+   hands.setCrop(f.width*.67,f.height*(pose===0?.80:.485),f.width*.32,f.height*.09)
   }
+  for(const part of [body,hands])part.setDisplaySize(size*part.frame.width/part.frame.height,size).setPosition(x,base).setFlipX(flip);
+  shadow.setX(x);
+  const carried=lift>0;
+  hands.setVisible(carried);
+  load.setVisible(count>0).setPosition(target,y-18-lift*(42*scale+Math.abs(step)*3-18)).setDepth(carried?y+1:y+.1);
+  pads.forEach((pair,j)=>pair.forEach((item,k)=>item.setVisible(j+2*k<count-1)))
  }
 }

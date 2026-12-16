@@ -1,3 +1,4 @@
+import {riderKey} from './roadart.js';
 // battle.js (v1.07, Alvin: "realm encounters should resolve via a popup screen with actual battle instead of text.
 // the 2 sides should fight and be animated"). Every fight that goes through the battle card (road bandits, Jin and
 // Xia riders, beasts, lairs, sieges, campaigns, outposts) now plays out on a small battlefield before the result.
@@ -108,14 +109,22 @@ export function play(en,sn,r,resHTML,onEnd){const cv=document.getElementById('bt
  function draw(now){x.setTransform(1,0,0,1,0,0);const sh=shook>0?(Math.random()-.5)*3:0;x.translate(sh,0);x.drawImage(bg,0,0);
   if(phase=='form'){x.globalAlpha=Math.min(1,t*2);for(const[s,col]of[[0,'#a8352a'],[1,en.k=='jin'?'#2a2a30':en.k=='xia'?'#e4dccb':'#3a3a3a']]){if(BEAST[en.k]&&s==1)continue;const fx=s?W-22:22;x.fillStyle='#5a3a20';x.fillRect(fx,TOP-6,2,40);x.fillStyle=col;x.fillRect(s?fx-14:fx+2,TOP-6,14,18);x.fillStyle='#e0a63a';x.fillRect(s?fx-14:fx+2,TOP+11,14,2)}x.globalAlpha=1}
   const L=[...U].filter(u=>u.st!='gone').sort((a,b)=>(a.st=='dead'?-1:0)-(b.st=='dead'?-1:0)||a.y-b.y);
-  for(const u of L){const im=frameOf(u,now);if(!im)continue;const fl=u.face<0;
+  for(const u of L){
+   const dx=u.x-(u.prevX??u.x),dy=u.y-(u.prevY??u.y);u.prevX=u.x;u.prevY=u.y;
+   const moving=u.st==='walk'||u.st==='flee';
+   if(dx||dy)u.heading=Math.abs(dy)>Math.abs(dx)?dy<0?'up':'down':'side';
+   const dir=moving?u.heading||'side':'side';
+   const mount=u.horse&&!u.hero&&u.st!=='dead'&&img(riderKey(u.k,dir));
+   const im=mount||frameOf(u,now);if(!im)continue;const fl=u.face<0&&(!mount||dir==='side');
    x.save();x.translate(Math.round(u.x),Math.round(u.y));
    const up=u.st=='dead'&&u.beast&&u.t>.12;if(up){x.globalAlpha=.85;x.translate(0,im.height*.3);x.scale(1,-1)}
    else if(u.st=='dead'){x.globalAlpha=.85;x.rotate((u.side?1:-1)*Math.PI/2*Math.min(1,u.t*3));}
    else if(u.st=='win'){x.translate(0,-Math.abs(Math.sin(now/180+u.ph))*4)}
    if(SC!=1)x.scale(SC,SC);if(fl)x.scale(-1,1);
    x.fillStyle='rgba(0,0,0,.22)';if(u.st!='dead'){x.beginPath();x.ellipse(0,0,u.horse?14:8,2.2,0,0,7);x.fill()}
-   let lift=0;if(u.horse&&u.st!='dead'){const h=img('l_horse'+((u.st=='walk'||u.st=='flee')?Math.floor(now/140)%2:0));if(h){x.drawImage(h,-18,-30,36,31);lift=14}}
+   let lift=mount&&moving?Math.round(Math.sin(now/78+u.ph)*1.5):0;if(!mount&&u.horse&&u.st!='dead'){const h=img('l_horse'+((u.st=='walk'||u.st=='flee')?Math.floor(now/140)%2:0));if(h){x.drawImage(h,-18,-30,36,31);lift=14}}
+   if(mount&&u.st==='atk'){const f=Math.sin(Math.min(1,u.t/.5)*Math.PI);x.translate(6*f,0);x.rotate(.09*f)}
+   if(mount&&u.st==='hit')x.translate(-3,0);
    if(u.tint)x.filter='hue-rotate(160deg) saturate(.6)';
    x.drawImage(im,-Math.round(im.width/2),up?0:-im.height-lift);x.filter='none';
    if(u.hero&&u.st!='dead'){x.fillStyle='#ffd560';x.beginPath();x.moveTo(-3,-im.height-lift-6);x.lineTo(3,-im.height-lift-6);x.lineTo(0,-im.height-lift-2);x.fill()}
