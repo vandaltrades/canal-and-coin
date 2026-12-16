@@ -32,13 +32,13 @@ export class Train{
   while(this.mem.length>n){const m=this.mem.pop();m.h.destroy();m.c.destroy()}}
  update(px,py,time,moving){const t=this.trail;const last=t[t.length-1];if(!last||Math.hypot(last[0]-px,last[1]-py)>2)t.push([px,py]);if(t.length>400)t.shift();
   this.mem.forEach((m,i)=>{const back=18+i*20;const k=Math.max(0,t.length-1-back);const[x,y]=t[k]||[px,py];const[x2,y2]=t[Math.max(0,k-3)]||[x,y];const dir=(x-x2)<0?-1:1;
-   m.h.setPosition(x+dir*12,y).setFlipX(dir<0).setDepth(y+1);m.c.setPosition(x-dir*6,y+2).setFlipX(dir<0).setDepth(y);if(moving)m.h.setTexture('l_horse'+(Math.floor(time/250)%2))})}
+   m.h.setScale(S.visiting?1.37:1).setPosition(x+dir*(S.visiting?31:12),y).setFlipX(dir<0).setDepth(y+1);m.c.setPosition(x-dir*6,y+2).setFlipX(dir<0).setDepth(y);if(moving)m.h.setTexture('l_horse'+(Math.floor(time/250)%2))})}
  // at home: the carts break away and drive to the nearest store, where the goods are unloaded load by load
  unload(onDone){const sc=this.sc,T=32;const st=blds().filter(b=>B[b.k].kind=='store'&&door(b));if(!st.length||!this.mem.length){onDone&&onDone(false);return}
   const m0=this.mem[0];const sx=Math.floor(m0.c.x/T),sy=Math.floor((m0.c.y-4)/T);st.sort((a,b)=>Math.hypot(a.x-sx,a.y-sy)-Math.hypot(b.x-sx,b.y-sy));const dst=st[0],d=door(dst);
   const path=roadPath([sx,sy],d)||[[d[0],d[1]]];const mem=this.mem;this.mem=[];this.trail=[];
   mem.forEach((m,i)=>{const pts=path.map(([x,y])=>({x:x*T+16,y:y*T+26}));const tw=[];pts.forEach((q,j)=>tw.push({x:q.x,y:q.y+i*4,duration:220}));
-   const ob={x:m.c.x,y:m.c.y};const draw=()=>{const dir=m.lx!=null&&ob.x<m.lx?-1:1;m.lx=ob.x;m.c.setPosition(ob.x-dir*6,ob.y).setFlipX(dir<0).setDepth(ob.y);m.h.setPosition(ob.x+dir*12,ob.y).setFlipX(dir<0).setDepth(ob.y+1).setTexture('l_horse'+(Math.floor(sc.time.now/250)%2))};
+   const ob={x:m.c.x,y:m.c.y};const draw=()=>{const dir=m.lx!=null&&ob.x<m.lx?-1:1;m.lx=ob.x;m.c.setPosition(ob.x-dir*6,ob.y).setFlipX(dir<0).setDepth(ob.y);m.h.setPosition(ob.x+dir*(S.visiting?31:12),ob.y).setFlipX(dir<0).setDepth(ob.y+1).setTexture('l_horse'+(Math.floor(sc.time.now/250)%2))};
    const step=j=>{if(j>=pts.length){if(i==0)onDone&&onDone(dst);sc.tweens.add({targets:[m.c,m.h],alpha:0,delay:2600,duration:600,onComplete:()=>{m.c.destroy();m.h.destroy()}});return}
     sc.tweens.add({targets:ob,x:pts[j].x,y:pts[j].y+i*4,duration:230,delay:j==0?i*500:0,onUpdate:draw,onComplete:()=>step(j+1)})};step(0)})}
  destroy(){this.sync(0)}}

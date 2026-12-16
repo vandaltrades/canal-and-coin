@@ -43,6 +43,7 @@ import * as QRL from '../quarrels.js';
 import {ensureTex as ensT,lookOf as lookO} from '../villagers.js';
 import {styleOf} from '../foreign.js';
 import * as CAPX from '../capitalart.js';
+import * as VEN from '../venues.js';
 import {frameSquare} from '../district.js';
 import {courtFor} from './CourtScene.js';
 import {Squad} from '../bannerview.js';
@@ -68,7 +69,7 @@ export default class TownScene extends Phaser.Scene{
   this.heroC=this.add.container(0,0).setDepth(10);this.heroS=this.add.image(0,0,'c_'+heroKey(S)+'_down0').setOrigin(.5,1);this.heroC.add(this.heroS);this.follow=[];for(let i=0;i<4;i++){const f=this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1).setVisible(false);this.follow.push(f)}
   this.dSpr=null;this.qSpr=null;this.wxK=null;this.wxE=null;this.mists=[];this.trail=[];this.hp={x:S.hero.x*T+16,y:S.hero.y*T+28};this.hpath=[];
   SC=this;this.redrawAll();this.syncAll();this.life=new Life(this);this.harvest=new Harvest(this);
-  this.capKey=null;this.capImgs=[];this.capTw=[];
+  this.venues=null;this.onArrive=null;this.capKey=null;this.capImgs=[];this.capTw=[];
   this.cameras.main.startFollow(this.heroC,true,.15,.15);
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
   this.input.on('pointerdown',p=>this.down(p));this.input.on('pointermove',p=>this.move(p));this.input.on('pointerup',p=>this.up(p));
@@ -80,7 +81,7 @@ export default class TownScene extends Phaser.Scene{
    const open=()=>{if(this.scene.isActive('court')||ui.modalOpen)return;this.hpath=[];this.scene.launch('court')};
    this.courtDoor=this.add.text(x,y,'ENTER COURT',{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:'#ffe8ab',backgroundColor:'#30201bbb',padding:{x:5,y:3}}).setOrigin(.5).setDepth(9e5-3).setInteractive({useHandCursor:true});
    this.courtDoor.on('pointerdown',open);
-   const key=e=>{if(e.key.toLowerCase()!='e'||e.target.tagName=='INPUT'||e.target.tagName=='TEXTAREA')return;const dx=this.hp.x-x,dy=this.hp.y-y;if(dx*dx+dy*dy<(T*4)**2)open()};
+   const key=e=>{if(e.key.toLowerCase()!='e'||e.target.tagName=='INPUT'||e.target.tagName=='TEXTAREA')return;if(ui.modalOpen||!this.scene.isActive('town'))return;if(Math.hypot(this.hp.x-x,this.hp.y-y)<32)return open();const near=VEN.nearby(this);if(near)return VEN.enter(this,near);const dx=this.hp.x-x,dy=this.hp.y-y;if(dx*dx+dy*dy<(T*4)**2)open()};
    this.input.keyboard.on('keydown',key);this.events.once('shutdown',()=>this.input.keyboard.off('keydown',key))
   }
   bus.emit('scene','town')}
@@ -266,7 +267,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
  heroUpdate(dt){const k=this.keys;let mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(ui.modalOpen)mx=my=0;let moving=false;
   // eased velocity: speed up and slow down over a few frames, diagonals at the same speed as straight lines
   const V=this.vel||(this.vel=[0,0]),MAX=118;let tx_=0,ty_=0;
-  if(mx||my){this.hpath=[];const n=Math.hypot(mx,my);tx_=mx/n*MAX;ty_=my/n*MAX;this.cameras.main.startFollow(this.heroC,true,.12,.12)}
+  if(mx||my){this.onArrive=null;this.hpath=[];const n=Math.hypot(mx,my);tx_=mx/n*MAX;ty_=my/n*MAX;this.cameras.main.startFollow(this.heroC,true,.12,.12)}
   else if(this.hpath.length){let[wx,wy]=this.hpath[0];let gx=wx*T+16,gy=wy*T+28;let dx=gx-this.hp.x,dy=gy-this.hp.y,d=Math.hypot(dx,dy);
    if(d<7&&this.hpath.length>1){this.hpath.shift();[wx,wy]=this.hpath[0];gx=wx*T+16;gy=wy*T+28;dx=gx-this.hp.x;dy=gy-this.hp.y;d=Math.hypot(dx,dy)}
    if(d<2&&this.hpath.length==1){this.hp.x=gx;this.hp.y=gy;this.hpath=[];V[0]=V[1]=0;if(this.onArrive){this.onArrive();this.onArrive=null}}
@@ -305,7 +306,11 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
  tile(p){const w=this.cameras.main.getWorldPoint(p.x,p.y);return{x:Math.floor(w.x/T),y:Math.floor(w.y/T)}}
  down(p){if(ui.modalOpen)return;this.dragStart={x:p.x,y:p.y,sx:this.cameras.main.scrollX,sy:this.cameras.main.scrollY,moved:0};const t=this.tile(p);
   if(ui.tool&&p.button==0){this.painting=t.x+','+t.y;const e=place(ui.tool,t.x,t.y);if(e)ui.toast(e);ui.refresh()}}
- move(p){const t=this.tile(p);this.hover=t;if(!ui.tool&&this.camps){const w=this.cameras.main.getWorldPoint(p.x,p.y),a=this.campAt(w.x,w.y);for(const[id,q]of this.camps)q.hover=a&&a.id==id;this.game.canvas.style.cursor=a?'pointer':'';if(a)ui.tip(a.n+': click for orders',p);else if(this._campTip)ui.tip('');this._campTip=!!a;}if(ui.tool){const e=why(ui.tool,t.x,t.y);this.hl.setPosition(t.x*T,t.y*T).setFillStyle(e?0xc2412d:0x5fd06a,.38).setVisible(true);const sz=B[ui.tool].sz||[1,1];this.hl.setSize(sz[0]*T,sz[1]*T);this.hlG.setPosition(t.x*T,t.y*T).setSize(sz[0]*T+1,sz[1]*T+1).setTint(e?0xffb0a0:0xc8ffc0).setVisible(true);ui.tip(e||B[ui.tool].n,p);const r=B[ui.tool].r;this.ring.setVisible(!!r);if(r)this.ring.setPosition(t.x*T+16,t.y*T+16).setRadius(r*T)}else{this.hlG.setVisible(false);this.hl.setVisible(false);this.ring.setVisible(false)}
+ move(p){const t=this.tile(p);
+  if(this.venues&&!ui.tool&&!p.isDown){const w=this.cameras.main.getWorldPoint(p.x,p.y),d=VEN.hit(this,w.x,w.y);
+   if(d){ui.tip(d.name+' · Enter',p);this.doorTip=true;this.game.canvas.style.cursor='pointer';return}
+   if(this.doorTip){ui.tip('');this.doorTip=false}
+  }this.hover=t;if(!ui.tool&&this.camps){const w=this.cameras.main.getWorldPoint(p.x,p.y),a=this.campAt(w.x,w.y);for(const[id,q]of this.camps)q.hover=a&&a.id==id;this.game.canvas.style.cursor=a?'pointer':'';if(a)ui.tip(a.n+': click for orders',p);else if(this._campTip)ui.tip('');this._campTip=!!a;}if(ui.tool){const e=why(ui.tool,t.x,t.y);this.hl.setPosition(t.x*T,t.y*T).setFillStyle(e?0xc2412d:0x5fd06a,.38).setVisible(true);const sz=B[ui.tool].sz||[1,1];this.hl.setSize(sz[0]*T,sz[1]*T);this.hlG.setPosition(t.x*T,t.y*T).setSize(sz[0]*T+1,sz[1]*T+1).setTint(e?0xffb0a0:0xc8ffc0).setVisible(true);ui.tip(e||B[ui.tool].n,p);const r=B[ui.tool].r;this.ring.setVisible(!!r);if(r)this.ring.setPosition(t.x*T+16,t.y*T+16).setRadius(r*T)}else{this.hlG.setVisible(false);this.hl.setVisible(false);this.ring.setVisible(false)}
   // travellers from other towns say where they are from when you point at them (Alvin)
   if(!ui.tool&&this.life){const w=this.cameras.main.getWorldPoint(p.x,p.y),who=this.life.at(w.x,w.y);if(!this.vlab)this.vlab=this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'11px',color:'#fff',backgroundColor:'rgba(43,27,20,.88)',padding:{x:4,y:2}}).setOrigin(.5,1).setDepth(9e5+2).setResolution(3);
    const q=this.sq;if(q&&q.img.visible&&Math.abs(w.x-q.x)<14&&w.y<q.y+4&&w.y>q.y-47){this.vlab.setText(this.squadParts().map(([k,v])=>k+' '+v).join(' · ')).setPosition(Math.round(q.x),Math.round(q.y-64)).setVisible(true)}else
@@ -318,12 +323,18 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
     this.painting=key;for(const[x,y]of line)place(ui.tool,x,y);ui.refresh()}return}
   if(Math.abs(dx)+Math.abs(dy)>6){this.dragStart.moved=1;this.cameras.main.stopFollow();this.cameras.main.setScroll(this.dragStart.sx-dx/this.cameras.main.zoom,this.dragStart.sy-dy/this.cameras.main.zoom)}}
  up(p){const ds=this.dragStart;this.dragStart=null;this.painting=null;if(!ds||ds.moved||ui.modalOpen)return;if(ui.tool){if(p.button==2)ui.setTool(null);return}
-  const w=this.cameras.main.getWorldPoint(p.x,p.y);{const a=this.campAt(w.x,w.y);if(a){armyModal(a.id);return}}const who=this.life&&this.life.at(w.x,w.y);if(who){this.talkTo(who);return}
+  this.onArrive=null;
+  const w=this.cameras.main.getWorldPoint(p.x,p.y);const entrance=VEN.hit(this,w.x,w.y);
+  if(entrance){ui.tip('');return VEN.enter(this,entrance)}
+  {const a=this.campAt(w.x,w.y);if(a){armyModal(a.id);return}}const who=this.life&&this.life.at(w.x,w.y);if(who){this.talkTo(who);return}
   const t=this.tile(p),c=at(t.x,t.y);if(!c)return;
   if(c.wild){const z=ZONES.find(z=>z.id==c.wild);if(z)ui.show({type:'zone',z})}
   if(c.rare){const hx=Math.floor(this.hp.x/T),hy=Math.floor((this.hp.y-4)/T);if(Math.max(Math.abs(hx-t.x),Math.abs(hy-t.y))>1){ui.toast(`${GN[c.rare.g]} glints up there. Cut a mountain path to reach it.`);return}
    if(this.digging)return;this.digDo(t,c,hx,hy);return}
   if(c.bi>=0){const b=bld(c.bi);
+   if(this.venues&&!b.site&&!BIG[b.k]&&!['paddy','wheat','soy','greens','tea','mulberry','lotus','pepper','well','clay'].includes(b.k)&&p.button===0){
+    ui.show({type:'building',id:b.id});return VEN.enter(this,VEN.localRoom(b,B[b.k].n))
+   }
    if(this.inside===b&&!b.site){
     const path=this.pathTo(t.x,t.y);
     if(path)this.hpath=path;
@@ -477,7 +488,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
  // v1.15: supply wagons from your villages roll in from the road gate to the store, then porters carry the loads inside
  supUpdate(time){const L=S.visiting?[]:(S.supW||[]);this.supS=this.supS||new Map();const live=new Set();
   for(const w of L){live.add(w.id);let s=this.supS.get(w.id);if(!s){const ck=cartKey({[w.g]:w.n});s={h:this.add.image(0,0,'l_horse0').setOrigin(.5,1),c:this.add.image(0,0,this.textures.exists(ck)?ck:'l_cart').setOrigin(.5,1),i:this.add.image(0,0,this.textures.exists('i_'+w.g)?'i_'+w.g:'i_logs').setOrigin(.5,1),f:this.add.text(0,0,w.n+' '+GN[w.g].toLowerCase()+' from '+((TOWNS.find(t=>t.id==w.from)||{}).n||''),{fontFamily:'Nunito',fontSize:'9px',color:'#fff',backgroundColor:'rgba(122,40,24,.85)',padding:{x:2,y:1}}).setOrigin(.5,1).setResolution(3)};this.supS.set(w.id,s)}
-   const dir=w.dir||1,x=w.x*T+16,y=w.y*T+26;s.h.setPosition(x+dir*12,y).setFlipX(dir<0).setDepth(y+1).setTexture('l_horse'+(Math.floor(time/250)%2));s.c.setPosition(x-dir*6,y+2).setFlipX(dir<0).setDepth(y);s.i.setPosition(x-dir*6,y-18+Math.sin(time/300)*1.5).setDepth(y+2);s.f.setPosition(x,y-34).setDepth(9e5)}
+   const dir=w.dir||1,x=w.x*T+16,y=w.y*T+26;s.h.setScale(S.visiting?1.37:1).setPosition(x+dir*(S.visiting?31:12),y).setFlipX(dir<0).setDepth(y+1).setTexture('l_horse'+(Math.floor(time/250)%2));s.c.setPosition(x-dir*6,y+2).setFlipX(dir<0).setDepth(y);s.i.setPosition(x-dir*6,y-18+Math.sin(time/300)*1.5).setDepth(y+2);s.f.setPosition(x,y-34).setDepth(9e5)}
   for(const[id,s]of this.supS)if(!live.has(id)){s.h.destroy();s.c.destroy();s.i.destroy();s.f.destroy();this.supS.delete(id)}}
  cartUpdate(time){if(!this.train){this.train=new CT.Train(this);this.cartT=time+1500;this.events.once('shutdown',()=>{this.train=null})}if(this.unloading)return;
   // "Unload now": the carts break away and drive to the nearest store by themselves

@@ -12,55 +12,76 @@ const COURTS={
 };
 export const courtFor=id=>COURTS[id]||null;
 
-// The room is deliberately deep enough for the ruler, guards and four ranks of
-// petitioners. Mechanics can later use the same actor positions as court slots.
+import * as ST from '../story.js';
+import {face} from '../chars.js';
+const label={fontFamily:'Nunito',fontSize:'26px',fontStyle:'bold',color:'#ffedbc',backgroundColor:'#291917df',padding:{x:18,y:9}};
 export default class CourtScene extends Phaser.Scene{
  constructor(){super('court')}
- create(){
-  this.leaving=false;
-  const c=courtFor(S.visiting);if(!c){this.scene.start('town');return}
-  this.court=c;this.scene.sleep('town');ui.mode='court';bus.emit('scene','court');
-  const w=1536,h=1024;this.cameras.main.setBounds(0,0,w,h);this.cameras.main.setZoom(1);
-  this.back=this.add.image(0,0,'court_'+c.key).setOrigin(0).setDepth(0);
-  this.shade=this.add.rectangle(0,0,w,h,0x263e61,0).setOrigin(0).setDepth(2).setBlendMode(Phaser.BlendModes.MULTIPLY);
-  this.fire=[];for(const x of [245,385,1150,1290]){
-   const glow=this.add.circle(x,510,55,0xffbc62,.04).setBlendMode(Phaser.BlendModes.ADD).setDepth(3);
-   this.fire.push(glow)
-  }
-  const sack=S.ecity&&S.ecity[S.visiting]&&S.ecity[S.visiting].sacked;
-  const decline=!!((sack&&S.y*12+S.m-sack<24)||(S.fallen||[]).includes(S.visiting)||(S.visiting=='yanjing'&&S.jk&&S.jk.liao));
-  this.decline=decline;
+ create(data={}){
+  this.leaving=false;this.auto=false;this.prompt=null;
+  this.origin=data.origin||'town';
+  const city=data.audience?'kaifeng':S.visiting,c=courtFor(city);
+  this.scene.sleep(this.origin);ui.mode='court';bus.emit('scene','court');
+  const sack=S.ecity?.[city]?.sacked;
+  const decline=!!((sack&&S.y*12+S.m-sack<24)||(S.fallen||[]).includes(city)||(city==='yanjing'&&S.jk?.liao));
+  this.decline=decline;this.court=c;
+  this.back=this.add.image(1152,768,'court_'+c.key).setDisplaySize(2304,1536);
+  this.shade=this.add.rectangle(1152,768,2304,1536,0x263e61,0).setDepth(3000).setBlendMode(Phaser.BlendModes.MULTIPLY);
+  this.fire=[350,570,1734,1954].map(x=>this.add.circle(x,735,82,0xffbc62,.04).setBlendMode('ADD').setDepth(3001));
   this.actors=[];
-  const actor=(kind,x,y,scale=3.3)=>{const im=this.add.image(x,y,'c_'+kind+'_down0').setOrigin(.5,1).setScale(scale).setDepth(100+y),a={im,kind,x,y};this.actors.push(a);return a};
-  if(!decline)actor(c.ruler,768,322,4.1);
-  for(const [x,y] of [[588,348],[948,348],[506,468],[1030,468]])actor(c.guard,x,y,3.3);
-  const rows=decline?2:4,per=decline?4:6;
-  for(let row=0;row<rows;row++)for(let i=0;i<per;i++){
-   const x=426+i*(684/(per-1)),y=490+row*94+(i%2)*5;
-   actor(c.officials[(row*per+i)%c.officials.length],x,y,3.15)
+  const actor=(kind,x,y,scale=3)=>{
+   const im=this.add.image(x,y,'c_'+kind+'_downi').setOrigin(.5,1).setScale(scale).setDepth(y);
+   this.actors.push({kind,im});return im
+  };
+  this.throne={kaifeng:618,yanjing:510,dongjing:555}[city];
+  if(!decline){
+   const ruler=actor(c.ruler,1152,this.throne,4.7);
+   if(city==='kaifeng'&&S.court?.boon){
+    this.prompt=this.add.text(1152,1160,'Approach the emperor',label).setOrigin(.5).setDepth(3100);
+    for(const obj of [ruler,this.prompt])obj.setInteractive({useHandCursor:true}).on('pointerdown',()=>{this.auto=true;this.prompt.setVisible(false)})
+   }
   }
-  this.hero={x:768,y:895};this.heroS=actor(heroKey(S),this.hero.x,this.hero.y,3.3);
+  for(const side of [-1,1]){
+   actor(c.guard,1152+side*255,this.throne+66);
+   for(let row=0;row<(decline?2:5);row++){
+    const y=808+row*120;
+    for(let col=0;col<5;col++){
+     if(decline&&col<3)continue;
+     const official=c.officials[Math.min(2,Math.floor(row*.6),c.officials.length-1)];
+     actor(col<3?official:c.guard,1152+side*(278+col*133),y,2.85)
+    }
+   }
+  }
+  this.hero=actor(heroKey(S),1152,1340,3.3);
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,E,ESC',false);
-  this.input.keyboard.on('keydown-ESC',()=>this.leave());
-  this.input.keyboard.on('keydown-E',()=>{if(this.hero.y>805)this.leave()});
-  this.exit=this.add.text(768,975,'EXIT COURT  [E / ESC]',{fontFamily:'Nunito',fontSize:'25px',color:'#f7e8c4',backgroundColor:'#251b18dd',padding:{x:18,y:9}}).setOrigin(.5).setDepth(9999).setInteractive({useHandCursor:true});
+  
+  this.input.keyboard.on('keydown-E',()=>{if(this.hero.y>1260)this.leave();else if(this.hero.y<this.throne+250)this.receive()});
+  this.exit=this.add.text(1152,1476,'Exit court   [E / Esc]',label).setOrigin(.5).setDepth(3100).setInteractive({useHandCursor:true});
   this.exit.on('pointerdown',()=>this.leave());
-  this.title=this.add.text(32,22,c.name+(decline?' · court dispersed':''),{fontFamily:'Nunito',fontSize:'27px',fontStyle:'bold',color:'#f8ebc9',stroke:'#2b1c17',strokeThickness:5}).setDepth(9999);
-  this.cameras.main.startFollow(this.heroS.im,true,.1,.1);
-  this.resize();this.scale.on('resize',this.resize,this);this.events.once('shutdown',()=>this.scale.off('resize',this.resize,this));
+  this.add.text(1152,55,c.name+(decline?' · court dispersed':''),label).setOrigin(.5).setDepth(3100);
+  const fit=()=>this.cameras.main.setBackgroundColor('#21160f').setZoom(Math.min(this.scale.width/2304,this.scale.height/1536)).centerOn(1152,768);
+  fit();this.scale.on('resize',fit);this.events.once('shutdown',()=>this.scale.off('resize',fit))
  }
- resize(){const z=Math.min(this.scale.width/1050,this.scale.height/700,1.15);this.cameras.main.setZoom(Math.max(.48,z))}
- leave(){if(this.leaving)return;this.leaving=true;ui.mode='town';this.scene.stop('court');this.scene.wake('town');bus.emit('scene','town')}
+ receive(){
+  this.auto=false;
+  if(!this.prompt||ui.modalOpen||!S.court?.boon)return;
+  const e=ST.get(S.court.boon);if(!e||e.done)return;
+  this.prompt.setVisible(false);ui.storyId=e.id;ST.open(e.id);ui.modal(e.html)
+ }
+ leave(){if(this.leaving||ui.modalOpen)return;this.leaving=true;ui.mode=this.origin;this.scene.stop();this.scene.wake(this.origin);bus.emit('scene',this.origin)}
  update(time,delta){
-  if(this.leaving)return;const dt=Math.min(.1,delta/1000),k=this.keys,s=170*dt;
-  let dx=(k.D.isDown||k.RIGHT.isDown?1:0)-(k.A.isDown||k.LEFT.isDown?1:0),dy=(k.S.isDown||k.DOWN.isDown?1:0)-(k.W.isDown||k.UP.isDown?1:0);
-  if(dx&&dy){dx*=.707;dy*=.707}
-  this.hero.x=Phaser.Math.Clamp(this.hero.x+dx*s,335,1200);this.hero.y=Phaser.Math.Clamp(this.hero.y+dy*s,430,928);
-  this.heroS.im.setPosition(this.hero.x,this.hero.y).setDepth(100+this.hero.y);
-  const f=Math.floor(time/180)%4,dir=dy<0?'up':dx?'side':'down';this.heroS.im.setTexture('c_'+this.heroS.kind+'_'+dir+f).setFlipX(dx<0);
-  for(let i=0;i<this.actors.length-1;i++){const a=this.actors[i];if((i+Math.floor(time/900))%7===0)a.im.setTexture('c_'+a.kind+'_down'+(Math.floor(time/400)%2));else a.im.setTexture('c_'+a.kind+'_down0')}
-  const n=nightF(),storm=WX.now()=='rain'||WX.now()=='snow';this.shade.setAlpha(Math.min(.34,n*.28+(storm?.07:0)+(this.decline?.08:0)));
-  this.fire.forEach((g,i)=>g.setAlpha(n*(.13+.035*Math.sin(time/150+i*2))));
-  tickDay(dt*ui.speed)
+  if(this.leaving||ui.modalOpen)return;
+  const dt=Math.min(.1,delta/1000),k=this.keys,h=this.hero;
+  let dx=Number(k.D.isDown||k.RIGHT.isDown)-Number(k.A.isDown||k.LEFT.isDown),dy=Number(k.S.isDown||k.DOWN.isDown)-Number(k.W.isDown||k.UP.isDown);
+  if(dx||dy)this.auto=false;
+  if(this.auto)dy=-1;
+  const step=310*dt/(Math.hypot(dx,dy)||1);
+  h.x=Phaser.Math.Clamp(h.x+dx*step,1015,1289);h.y=Phaser.Math.Clamp(h.y+dy*step,this.throne+135,1410);
+  const f=face(heroKey(S),dx,dy||(!dx?-1:0),!!(dx||dy),time);
+  h.setTexture(f.k).setFlipX(f.flip).setDepth(h.y);
+  if(h.y<=this.throne+140&&(this.auto||this.prompt?.visible))this.receive();
+  this.shade.setAlpha(Math.min(.34,nightF()*.28+(['rain','snow'].includes(WX.now())?.07:0)+(this.decline?.08:0)));
+  this.fire.forEach((g,i)=>g.setAlpha(nightF()*(.13+.035*Math.sin(time/150+i*2))));
+  
  }
 }
