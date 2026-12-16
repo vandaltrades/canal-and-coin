@@ -54,6 +54,7 @@ import {ui,initUI,chooseHTML} from './ui.js';
 import TownScene from './scenes/TownScene.js';
 import {canalTextures,resourceTextures} from './canalart.js';
 import RealmScene from './scenes/RealmScene.js';
+import VenueScene from './scenes/VenueScene.js';
 import CourtScene from './scenes/CourtScene.js';
 import kaifengCourt from './capart/kaifeng-court.webp';
 import liaoCourt from './capart/liao-court.webp';
@@ -76,7 +77,7 @@ setInterval(routeBar,250);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#route [data-rt]');if(!b)return;if(b.dataset.rt=='go'){if(!ui.speed){ui.speed=1;ui.refresh()}const m=RM.resume();if(m)ui.toast(m)}else{RM.cancelRoute()}routeBar()});
 addEventListener('keydown',e=>{if((e.key=='c'||e.key=='C')&&ui.mode=='realm'&&!ui.modalOpen&&hero.held&&e.target.tagName!='INPUT'){const m=RM.resume();if(m)ui.toast(m)}});
 class Clock extends Phaser.Scene{constructor(){super('clock')}
- update(t,delta){if(!S.town||ui.modalOpen||!ui.speed)return;let dt=Math.min(.1,delta/1000)*ui.speed;
+ update(t,delta){if(!S.town||ui.modalOpen||!ui.speed||ui.mode==='court'||ui.mode==='venue')return;let dt=Math.min(.1,delta/1000)*ui.speed;
   // on the realm map time is turn-based: it stands still until you move, then runs by the days the road takes
   if(ui.mode=='realm'){let days=walk(Math.min(.1,delta/1000));const walked=days;// v1.22: banners on the march (or at a siege) keep the days turning while the hero stands still
   if(!days&&(S.armies||[]).some(a=>a.path.length||a.order.k=='siege'))days=2.5*Math.min(.1,delta/1000)*Math.min(2,ui.speed);// v1.26: porters carrying goods between your towns keep the days turning too, so you see them walk
@@ -86,13 +87,19 @@ class Clock extends Phaser.Scene{constructor(){super('clock')}
   jinTick(dt,ui.mode=='town'&&!S.visiting);CV.tick(dt*30/MONTH_S);TM.tick(dt*30/MONTH_S);OWN.tick(dt*30/MONTH_S);SUP.tick(dt);ARMM.tick(dt*30/MONTH_S);JHM.tick(dt*30/MONTH_S);if(!S.visiting)econ(dt);S.mt=(S.mt||0)+dt;if(S.mt>=MONTH_S){S.mt=0;monthTick()}}}
 {const v=document.getElementById('ver');if(v)v.textContent=__VERSION__;
  // v0.96: live frame rate beside the version (Alvin's lag reports), and a note when the browser draws without the graphics card
- setInterval(()=>{const g=window.game;if(!v||!g||!g.loop)return;const f=Math.round(g.loop.actualFps),cv=g.renderer&&g.renderer.type===Phaser.CANVAS;const sv=S.savedAt?Math.round((Date.now()-S.savedAt)/60000):null;v.textContent=__VERSION__+' · '+f+' fps'+(cv?' · no GPU':'')+(S.town&&sv!=null?' · saved '+(sv<1?'just now':sv+' min ago'):'');v.title=(cv?'Your browser is drawing the game without the graphics card (WebGL is off). Turn on hardware acceleration in the browser settings for a much smoother game.':'Frames per second')+LAG.lagNote()},1000)}window.S=S;window.bus=bus;window.dbg=town;window.__PA=PORTERART;window.ui=ui;window.game=new Phaser.Game({type:Phaser.AUTO,parent:'view',pixelArt:true,roundPixels:true,backgroundColor:'#2f75a8',scale:{mode:Phaser.Scale.RESIZE,width:'100%',height:'100%'},scene:[Boot,Clock,TownScene,RealmScene,CourtScene],disableContextMenu:true});
+ setInterval(()=>{const g=window.game;if(!v||!g||!g.loop)return;const f=Math.round(g.loop.actualFps),cv=g.renderer&&g.renderer.type===Phaser.CANVAS;const sv=S.savedAt?Math.round((Date.now()-S.savedAt)/60000):null;v.textContent=__VERSION__+' · '+f+' fps'+(cv?' · no GPU':'')+(S.town&&sv!=null?' · saved '+(sv<1?'just now':sv+' min ago'):'');v.title=(cv?'Your browser is drawing the game without the graphics card (WebGL is off). Turn on hardware acceleration in the browser settings for a much smoother game.':'Frames per second')+LAG.lagNote()},1000)}window.S=S;window.bus=bus;window.dbg=town;window.__PA=PORTERART;window.ui=ui;window.game=new Phaser.Game({type:Phaser.AUTO,parent:'view',pixelArt:true,roundPixels:true,backgroundColor:'#2f75a8',scale:{mode:Phaser.Scale.RESIZE,width:'100%',height:'100%'},scene:[Boot,Clock,TownScene,RealmScene,CourtScene,VenueScene],disableContextMenu:true});
 // v1.28 (Alvin: "got a black screen while playing"): when the graphics card resets, the browser drops the WebGL context and
 // Phaser cannot rebuild the game's drawn textures, so the picture stays black. Save, say what happened, and reload into the save.
 window.game.events.once('ready',()=>{const cv=window.game.canvas;cv.addEventListener('webglcontextlost',e=>{e.preventDefault();try{localStorage.setItem('cc-glloss',JSON.stringify({n:(JSON.parse(localStorage.getItem('cc-glloss')||'{}').n||0)+1,at:new Date().toISOString(),v:__VERSION__}))}catch(_){}
  try{autoSave()}catch(_){}const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#2b1b14;color:#f4e4c4;font:16px Nunito,sans-serif;z-index:99999;text-align:center;padding:20px';
  d.textContent='The graphics card reset and the picture was lost. Your game is saved; reloading where you were...';document.body.appendChild(d);setTimeout(()=>location.reload(),2500)},false)});
-function go(scene){const g=window.game;for(const k of['town','realm'])if(g.scene.isActive(k)||g.scene.isSleeping(k))g.scene.stop(k);g.scene.start(scene)}
+bus.on('imperialAudience',()=>setTimeout(()=>{
+ const manager=window.game.scene;
+ const origin=['town','realm','venue'].find(k=>manager.isActive(k));
+ if(!origin||!S.court?.boon)return;
+ ui.close();manager.getScene(origin).scene.launch('court',{origin,audience:true})
+},0));
+function go(scene){const g=window.game;for(const k of['court','venue','town','realm'])if(g.scene.isActive(k)||g.scene.isSleeping(k))g.scene.stop(k);g.scene.start(scene)}
 function start(fresh){fixPrices();S.hero.mode=S.hero.mode||'town';if(fresh)VEN.starter();if(growTown(S.town)){S.hero.x=Math.min(S.hero.x||24,70);log('Your prefecture has been granted more land to the east and south.')}if(S.home)growTown(S.home.town);if(!S.prioFix){// v0.97 (Alvin): stars left on finished buildings by older versions are cleared once
  for(const t of[S.town,S.home&&S.home.town])if(t&&t.bl)for(const b of Object.values(t.bl))if(!b.site&&!b.upg)b.prio=0;S.prioFix=1}JK.applyFallen();{const t=S.home?S.home.town:S.town;const n=town.mendRoads(t);if(n)log(`Road crews filled ${n} gap${n>1?'s':''} in your roads.`)}if(S.geo==1120){// v0.95 the realm grew north and west: move everything placed on the old map by the same offset
  const sh=o=>{if(o&&typeof o.x=='number'){o.x+=GEOM.DX;o.y+=GEOM.DY}};if(S.hero.rx!=null){S.hero.rx+=GEOM.DX;S.hero.ry+=GEOM.DY}(S.sites||[]).forEach(sh);(S.leads||[]).forEach(sh);for(const c of S.convoys||[])if(c.path)c.path=c.path.map(([x,y])=>[x+GEOM.DX,y+GEOM.DY]);S.geo=1121}

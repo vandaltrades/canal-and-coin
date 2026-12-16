@@ -1,3 +1,4 @@
+import {mapDoors} from './venues.js';
 import {blockStreet,walks} from './streets.js';
 // Perspective landmarks are split at their sills. Street traffic and the hero
 // sort between the layers, using the original saved tile coordinates.
@@ -57,6 +58,7 @@ export function buildDistrict(sc,decline){
   layer(x,y,a,b,row*32-.5)
  }
  const point=(x,y)=>[left+W*mapX(x)/640,top+H*y/360];
+ mapDoors(sc,point);
  const lights=p.lights.map(([x,y])=>add(sc.add.image(...point(x,y),'fx_glow').setDepth(800001).setBlendMode('ADD').setScale(.55).setAlpha(0)));
  const movers=[];
  function walk(key,x,y,end,speed,scale=1){
@@ -67,7 +69,7 @@ export function buildDistrict(sc,decline){
   if(id==='kaifeng'){
    walk('l_wupeng0',32,328,153,4700,1.45);walk('l_wupengc0',463,330,594,5400,1.45)
   }else if(id==='yanjing'){
-   walk('l_horse0',345,241,388,3200,1.25);walk('l_horse0',393,293,437,4700,1.15)
+   walk('l_horse0',338,232,367,3200,1.58);walk('l_horse0',374,292,399,4700,1.63)
   }else walk('l_dog0',242,216,340,2300)
  }
  const steam=id==='dongjing'?[[106,107]]:id==='kaifeng'?[[554,208],[582,208]]:[[168,278]];

@@ -146,7 +146,7 @@ function top(){if(!S.town)return;let P=pop(),here=null,use=0,cap=0;const sum=t=>
   (here?`<span class="chip away" title="The town you are visiting">In ${esc(here.n)}: <b>${fmt(here.p)}</b></span>`:''));
  $('#rank').textContent=PATHS[S.path].ranks[S.rank][0];$('#date').textContent='';
 hud();
- $('#planBtn').style.display=ui.mode=='town'&&(!S.visiting||OWN.isOwned(S.visiting))?'':'none';{const eb=$('#econBtn');if(eb)eb.style.display=ui.mode=='realm'?'':'none'}$('#planBtn').classList.toggle('on',ui.plan);$('#modeBtn').textContent=ui.mode=='town'?(S.visiting?'Leave the city':'Travel the realm'):(nearHome()?'Enter Qingshui':'Back to Qingshui');$('#modeBtn').classList.toggle('home',ui.mode=='realm');
+ $('#planBtn').style.display=ui.mode=='town'&&(!S.visiting||OWN.isOwned(S.visiting))?'':'none';{const eb=$('#econBtn');if(eb)eb.style.display=ui.mode=='realm'?'':'none'}$('#planBtn').classList.toggle('on',ui.plan);$('#modeBtn').textContent=ui.mode==='court'?'Exit court':ui.mode==='venue'?'Return to street':ui.mode=='town'?(S.visiting?'Leave the city':'Travel the realm'):(nearHome()?'Enter Qingshui':'Back to Qingshui');$('#modeBtn').classList.toggle('home',ui.mode=='realm');
  document.querySelectorAll('#spd button').forEach(b=>b.classList.toggle('on',+b.dataset.s==ui.speed))}
 // v1.20 (outside review): seven tabs grouped into four: Character, Settlement, Realm, Records
 export const TABG={chr:[['hero','Hero'],['people','People']],set:[['here','Here'],['stores','Stores']],rlm:[['realm','Realm']],rec:[['story','Chronicle'],['ledger','Ledger']]};
@@ -370,9 +370,9 @@ export function initUI(start){
  $('#hints').addEventListener('click',e=>{const b=e.target.closest('[data-hint]');if(!b)return;HN.act(b.dataset.hint);HN.render($('#hints'))});
  document.querySelectorAll('#spd button').forEach(b=>b.onclick=()=>{ui.speed=+b.dataset.s;ui.refresh()});
  $('#menuBtn').onclick=()=>ui.gameMenu();if($('#guideBtn'))$('#guideBtn').onclick=()=>ui.guide(null);
- document.addEventListener('keydown',e=>{if(e.key!='Escape'||!S.town||$('#modal').classList.contains('full'))return;if(ui.tool||ui.plan){if(ui.tool)ui.setTool(null);else{ui.plan=false;tools()}ui.refresh();e.stopImmediatePropagation();return}if($('#modal').style.display=='flex'){ui.close();return}if(ui.mode=='realm'&&ui.asel&&ui.asel.length){ui.asel=[];return}ui.gameMenu()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&['court','venue'].includes(ui.mode)){e.stopImmediatePropagation();if(ui.modalOpen)ui.close();else window.game.scene.getScene(ui.mode).leave();return}if(e.key!='Escape'||!S.town||$('#modal').classList.contains('full'))return;if(ui.tool||ui.plan){if(ui.tool)ui.setTool(null);else{ui.plan=false;tools()}ui.refresh();e.stopImmediatePropagation();return}if($('#modal').style.display=='flex'){ui.close();return}if(ui.mode=='realm'&&ui.asel&&ui.asel.length){ui.asel=[];return}ui.gameMenu()});
  $('#planBtn').onclick=()=>{ui.plan=!ui.plan;if(!ui.plan)ui.tool=null;tools();ui.refresh()};
- $('#modeBtn').onclick=()=>{if(ui.mode=='town')bus.emit('leaveTown');else goHomeTown()};
+ $('#modeBtn').onclick=()=>{if(['court','venue'].includes(ui.mode))return window.game.scene.getScene(ui.mode).leave();if(ui.mode=='town')bus.emit('leaveTown');else goHomeTown()};
  $('#zin').onclick=()=>ui.setZoom(ui.zoom*1.25);$('#zout').onclick=()=>ui.setZoom(ui.zoom*.8);
  // v1.22: any [data-army] button opens that banner army's orders; [data-army-find] shows it on the realm map
  // v1.29 garrison cities: win the commander over, borrow or buy his men
