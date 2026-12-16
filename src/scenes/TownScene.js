@@ -187,6 +187,17 @@ export default class TownScene extends Phaser.Scene{
    if(big){v.inner=this.add.image(b.x*T,b.y*T,'big_'+bk(b)+'_in').setOrigin(0).setDepth(1);(INFOLK[b.k]||[]).forEach(([k,fx,fy],i)=>{const fr=face(k,i%2?-1:1,1,false,0);v['in'+i]=this.add.image(b.x*T+fx,b.y*T+fy,fr.k).setOrigin(.5,1).setFlipX(fr.flip).setDepth(b.y*T+fy).setAlpha(0)});v.roof=this.add.image(b.x*T-4,bottom+2,'big_'+bk(b)+'_roof').setOrigin(0,1).setDepth(bottom+.5)}
    else if(b.k=='yard'){v.img=this.add.image(b.x*T,bottom,'b_yard').setOrigin(0,1).setDepth(b.y*T+20)}
    else v.img=this.add.image(b.x*T+b.w*T/2,bottom+(BLD[this.texFor(b).slice(2)]&&BLD[this.texFor(b).slice(2)].height>56?4:0),this.texFor(b)).setOrigin(.5,1).setDepth(bottom);
+   // Shared architectural contact shadow; no simulation footprint changes.
+   if(!b.site && !['yard','paddy','wheat','soy','greens','lotus','pepper','tea','mulberry'].includes(b.k)){
+    if(!this.textures.exists('cc_contact_shadow')){
+     const c=document.createElement('canvas');c.width=64;c.height=24;
+     const ctx=c.getContext('2d');ctx.scale(1,24/64);
+     const g=ctx.createRadialGradient(32,32,5,32,32,32);
+     g.addColorStop(0,'rgba(43,32,22,0.36)');g.addColorStop(.55,'rgba(43,32,22,0.20)');g.addColorStop(1,'rgba(43,32,22,0)');
+     ctx.fillStyle=g;ctx.fillRect(0,0,64,64);this.textures.addCanvas('cc_contact_shadow',c);
+    }
+    v.contact=this.add.image(b.x*T+b.w*T/2,bottom-2,'cc_contact_shadow').setDisplaySize(b.w*T+12,Math.min(26,b.h*T*.6)).setDepth(.5);
+   }
    facadeProps(this,b,B,BIG,T).forEach((im,i)=>v['fv'+i]=im);v.pile=this.add.container(0,0).setDepth(bottom+.2);v.sig='';if(b.k=='warehouse'&&big)v.bay=this.add.container(0,0).setDepth(bottom+1)}
   if(!b.site&&SIGNS[b.k]&&!v.sign){const by=(b.y+b.h)*T,big=BIG[b.k];v.sign=this.add.image((b.x+b.w)*T-12,by+6,'sg_'+b.k).setOrigin(.5,1).setDepth(by+6);
    (b.w>1?FRONT[b.k]||[]:[]).slice(0,1).forEach((k,i)=>{const px=b.x*T+18;v['fp'+i]=this.add.image(px,by+8,'pp_'+k).setOrigin(.5,1).setDepth(by+8)})}
