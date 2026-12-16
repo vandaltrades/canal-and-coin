@@ -32,14 +32,14 @@ export class Train{
   while(this.mem.length>n){const m=this.mem.pop();m.h.destroy();m.c.destroy()}}
  pose(m,x,y,dx,dy,time,moving){
   if(dx||dy){m.axis=Math.abs(dy)>Math.abs(dx);m.dir=Math.sign(m.axis?dy:dx)}
-  const dir=m.dir||1,scale=S.visiting?1.37:1;
+  const dir=m.dir||1,scale=1;
   const step=moving?Math.floor(time/160)%2:0;
   if(m.axis){
    const view=dir<0?'up':'down',hy=y+dir*19,cy=y-dir*9;
    m.h.setTexture('draft-'+view).setScale(scale).setFlipX(false).setPosition(x,hy-step*2).setDepth(hy);
    m.c.setTexture('wagon-'+view).setFlipX(false).setPosition(x,cy).setDepth(cy)
   }else{
-   m.h.setTexture('l_horse'+step).setScale(scale).setPosition(x+dir*(S.visiting?31:22),y-step).setFlipX(dir<0).setDepth(y+1);
+   m.h.setTexture('draft-side').setScale(scale).setPosition(x+dir*23,y-step).setFlipX(dir<0).setDepth(y+1);
    m.c.setTexture(this._key||'l_cart').setPosition(x-dir*12,y+2).setFlipX(dir<0).setDepth(y)
   }
  }

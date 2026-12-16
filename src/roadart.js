@@ -18,14 +18,14 @@ export function registerRoad(sc){
  };
  for(const [name,...rect] of [
   ['outlaw-camp',82,26,462,389,46],['outlaw-keep',657,10,566,400,64],
-  ['draft-down',212,432,205,388,38],['draft-up',831,432,204,388,38],
   ['wagon-down',138,857,328,366,35],['wagon-up',764,857,343,312,30]
  ])piece(name,'road-art',...rect);
  for(const [j,d] of ['down','up','side'].entries()){
-  piece('mounted-envoy-'+d,'road-folk',[100,470,778][j],401,[264,262,421][j],470,49);
+  piece('mounted-envoy-'+d,'road-folk',[50,401,740][j],370,[283,280,320][j],352,50);
+  piece('draft-'+d,'mounted-art',[105,421,694][j],1146,[201,211,310][j],260,32);
   for(const [name,y,h,x,w] of [
-   ['bandit',15,372,[126,493,868],[222,220,182]],
-   ['builder',883,400,[85,466,866],[288,276,206]]
+   ['bandit',16,338,[67,416,726],[282,250,289]],
+   ['builder',738,335,[42,408,735],[297,269,285]]
   ]){
    const key=name+'-'+d;
    piece(key,'road-folk',x[j],y,w[j],h,38);
@@ -50,9 +50,9 @@ export function registerRoad(sc){
   }
  }
  for(const [j,kind] of ['song','liao','jin'].entries()){
-  const [y,h]=[[1,404],[412,401],[815,424]][j];
-  for(const [d,x,w] of [['down',140,194],['up',511,202],['side',828,372]])
-   piece('mounted-'+kind+'-'+d,'mounted-art',x,y,w,h,49)
+  const [y,h]=[[14,368],[390,329],[726,361]][j];
+  for(const [d,x,w] of [['down',98,228],['up',413,228],['side',712,302]])
+   piece('mounted-'+kind+'-'+d,'mounted-art',x,y,w,h,50)
  }
 }
 export function riderKey(kind,dir){

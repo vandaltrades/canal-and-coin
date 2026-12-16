@@ -1,4 +1,3 @@
-import handlers from '../capart/handlers.webp';
 import {indoor} from '../indoor.js';
 import domestic from '../capart/homes-ward.webp';
 import Phaser from 'phaser';
@@ -17,7 +16,6 @@ export default class VenueScene extends Phaser.Scene{
  constructor(){super('venue')}
  init(d){this.domestic=!!d.domestic}
  preload(){
-  if(!this.textures.exists('handlers'))this.load.image('handlers',handlers);
   const key=this.domestic?'rooms-domestic':'rooms-'+S.visiting;
   if(!this.textures.exists(key))this.load.image(key,this.domestic?domestic:art[S.visiting])
  }
@@ -42,10 +40,10 @@ export default class VenueScene extends Phaser.Scene{
   this.input.on('pointerdown',p=>{const q=this.cameras.main.getWorldPoint(p.x,p.y);this.target={x:q.x,y:q.y}});
   const actor=(k,x,y)=>this.add.image(x,y,indoor(this,'c_'+k+'_downi')).setOrigin(.5,1).setScale(.79).setDepth(y);
   this.hero=actor(heroKey(S),480,563);
-  const sheet=this.textures.get('handlers');sheet.setFilter(0);
+  const sheet=this.textures.get('road-folk');sheet.setFilter(0);
   const row=['kaifeng','yanjing','dongjing'].indexOf(S.visiting);
-  const [sy,sh]=[[0,397],[400,385],[799,422]][row];
-  for(const [i,sx,sw] of [[0,55,325],[1,488,305],[2,917,300]]){
+  const sy=1091,sh=344;
+  for(const [i,sx,sw] of [[0,41,288],[1,400,283],[2,760,276]]){
    const key=row+'-'+i;
    if(!sheet.has(key))sheet.add(key,0,sx,sy,sw,sh)
   }
@@ -65,12 +63,13 @@ export default class VenueScene extends Phaser.Scene{
     const offset=j?23:-23;
     return [0,1].map(n=>this.add.image(x+offset,y-18-n*18,stock).setDisplaySize(28,28).setOrigin(.5,1).setDepth(y-3))
    });
-   const body=this.add.image(a,y,'handlers',row+'-1').setOrigin(.5,1).setDepth(y);
+   const body=this.add.image(a,y,'road-folk',row+'-1').setOrigin(.5,1).setDepth(y);
    body.setInteractive({useHandCursor:true}).on('pointerdown',()=>ui.toast(d.name+' · '+GN[good]+(qty()==null?'':' · '+qty()+' in stock')));
    const shadow=this.add.ellipse(a,y,53,10,0x30190e,.24).setDepth(y-1);
    const load=this.add.image(a,y-18,stock).setDisplaySize(31,31).setOrigin(.5,1);
-   const hands=this.add.image(a,y,'handlers',row+'-1').setOrigin(.5,1).setDepth(y+2);
-   return {body,shadow,load,hands,pads,y,a,b,i,row}
+   const hands=this.add.image(a,y,'road-folk',row+'-1').setOrigin(.5,1).setDepth(y+2);
+   const tint=[0xfff7ec,0xe1edff,0xffebd6][row];body.setTint(tint);hands.setTint(tint);
+   return {body,shadow,load,hands,pads,y,a,b,i,row};
   });
  }
  leave(){if(this.leaving)return;this.leaving=true;ui.mode='town';this.scene.stop();this.scene.wake('town');bus.emit('scene','town')}
@@ -103,21 +102,21 @@ export default class VenueScene extends Phaser.Scene{
   const step=walking?Math.sin(walk*(b-a)*Math.PI/19):0;
   const target=start+(end-start)*walk;
   const turn=smooth((u-duration+.44)/.44);
-  const x=count?target-dir*(22-44*turn):a-22;
+  const x=count?target-dir*(24-48*turn):a-22;
   const flip=count>0&&(turn>.5?-dir:dir)<0,scale=i?1:.9;
-  const size=(pose===0?84:98)*scale;
-  const base=y-4-Math.abs(step)*3-(crouch?5:0);
+  const size=98*scale;
+  const base=y-4-Math.abs(step)*3-(crouch?6:0);
   const key=row+'-'+pose;
   if(body.frame.name!==key||!hands.isCropped){
    body.setFrame(key);hands.setFrame(key);
    const f=hands.frame;
-   hands.setCrop(f.width*.67,f.height*(pose===0?.80:.485),f.width*.32,f.height*.09)
+   hands.setCrop(f.width*.67,f.height*(pose===0?.82:.533),f.width*.32,f.height*.09)
   }
   for(const part of [body,hands])part.setDisplaySize(size*part.frame.width/part.frame.height,size).setPosition(x,base).setFlipX(flip);
   shadow.setX(x);
   const carried=lift>0;
   hands.setVisible(carried);
-  load.setVisible(count>0).setPosition(target,y-18-lift*(42*scale+Math.abs(step)*3-18)).setDepth(carried?y+1:y+.1);
+  load.setVisible(count>0).setPosition(target,y-18-lift*(46*scale+Math.abs(step)*3-18)).setDepth(carried?y+1:y+.1);
   pads.forEach((pair,j)=>pair.forEach((item,k)=>item.setVisible(j+2*k<count-1)))
  }
 }
