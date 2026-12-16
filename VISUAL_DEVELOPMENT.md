@@ -16,3 +16,5 @@ Branch: chatgpt/visual-foundation. Do not merge to main without approval.
 - d11ed00: layered palace backdrop, bracketed halls, masonry terrace, background depth. Render-only change, applies to existing capital maps. Source readback verified; no browser/build or gameplay verification performed. Procedural art remains below target fidelity; inspect clipping, depth relative to ground, and proportions before acceptance.
 
 Next: inspect rendering depth conventions, establish a browser screenshot/test path, improve palace and commercial composition with consistent artwork. Avoid changing saved footprints merely for decoration.
+
+- ee8874e: continuous staggered masonry paving and inset Imperial Way, one ground-level texture below actors and architecture, ending before canal row 18. No saved map or collision changes. Source readback verified; browser/build not run. Check that paving does not mask water or bridge tiles on existing saves; visual acceptance remains open.
