@@ -6,6 +6,7 @@ import {relicStr,relicCargo} from './ruins.js';
 import {landName,LANDS} from './land.js';
 import {lv,checkAch} from './quests.js';
 import * as PROMO from './promo.js';
+import * as GRADE from './grade.js';
 import * as YMD from './yamen.js';
 import {caravanMonthly,notesMonthly,horseStrength,horseCargo} from './trade.js';
 // game.js: a new game, the monthly turn of the wider world, battles, ranks and the throne
@@ -116,7 +117,7 @@ export function nextTarget(){const z=ZONES.find(z=>!(S.zones||{})[z.id]);if(z&&z
  if(z)return{t:`Break the ${z.n.toLowerCase()}`,d:'A bandit gang camps in the woods of your own prefecture. Root them out.'};
  if(L)return{t:`Take on ${L.n}`,d:`A stronger enemy (strength ${L.str}). Recruit and train before you go.`};return{t:'Prepare for the Jin',d:'Levy the army, build garrisons and walls, and gather horses.'}}
 
-export function ranks(){const pa=PATHS[S.path];while(S.rank<pa.ranks.length-1&&atHome(pa.ranks[S.rank+1][1])){S.rank++;const rw=200*S.rank;S.coin+=rw;S.rep.court+=5;const t=pa.ranks[S.rank][0];log('Promoted to '+t+'. The court grants '+rw+' cash.');const gr=PROMO.grant(S.path,S.rank);if(S.path=='wen'&&S.bigCase&&(!S.case||!S.case.big))YMD.newCase();const nx=pa.ranks[S.rank+1];
+export function ranks(){const pa=PATHS[S.path];while(S.rank<pa.ranks.length-1&&atHome(pa.ranks[S.rank+1][1])){S.rank++;GRADE.promoted();const rw=200*S.rank;S.coin+=rw;S.rep.court+=5;const t=pa.ranks[S.rank][0];log('Promoted to '+t+'. The court grants '+rw+' cash.');const gr=PROMO.grant(S.path,S.rank);if(S.path=='wen'&&S.bigCase&&(!S.case||!S.case.big))YMD.newCase();const nx=pa.ranks[S.rank+1];
   const h=`<h2>Promoted: ${t}</h2><p>${S.rank==pa.ranks.length-1?'You stand at the top of your path. Few in the realm can match you now.':'The court has taken notice of you.'} It grants ${rw} strings of cash.</p>`+(gr.length?`<h3>What this appointment opens</h3><ul class="invest">${gr.map(x=>`<li>${x}</li>`).join('')}</ul>`:'')+(nx?`<p class="hint"><b>Next ambition:</b> ${nx[0]}: ${nx[2]}. Your career card shows how to get there.</p>`:'')+`<button class="btn red" data-close>Continue</button>`;
   bus.emit('story',h);bus.emit('promoNews',h)}}
 

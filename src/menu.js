@@ -49,11 +49,12 @@ export function titleHTML(save){return`<div class="title"><canvas id="ttl"></can
  <h1>Canal and Coin<span>運河與錢</span></h1><p class="tt-sub">1120, the Xuanhe years. Emperor Huizong rules from Kaifeng. Beyond the Liao frontier the Jurchen Jin are rising. You arrive in Qingshui, a river town by the sea. Choose who you are. Every path can end on the Dragon Throne.</p>
  ${save?`<div class="tt-save"><span>Welcome back, ${save.path=='wen'?'governor':save.path=='wu'?'commander':'merchant'}. It is ${save.y}.</span><button class="btn red" data-continue>Continue</button></div>`:''}
  <details class="tt-load"><summary>Load a saved game</summary>${slotsHTML(false)}</details>
- <div class="pick">${Object.entries(PATHS).map(([k,v])=>`<button class="pc" data-path="${k}"><div class="pc-art"><img data-anim="hero_${k}" alt=""></div><b>${v.n}<em>${CN[k]}</em></b><span>${v.p}</span><ul>${PERKS[k].map(t=>`<li>${t}</li>`).join('')}</ul><small>${v.bonus}</small></button>`).join('')}</div></div></div>`}
+ <div class="pick">${Object.entries(PATHS).map(([k,v])=>`<button class="pc" data-path="${k}"><div class="pc-art"><img data-anim="${{wen:'hero_wen0',wu:'hero_wu0'}[k]||'hero_'+k}" alt=""></div><b>${v.n}<em>${CN[k]}</em></b><span>${v.p}</span><ul>${PERKS[k].map(t=>`<li>${t}</li>`).join('')}</ul><small>${v.bonus}</small></button>`).join('')}</div></div></div>`}
 // cycle the walk frames on the hero cards
 let animT=null;const urls={};
 export function startTitle(){const cv=document.getElementById('ttl');if(cv)paintTitle(cv);clearInterval(animT);let f=0;
- const imgs=[...document.querySelectorAll('img[data-anim]')];const get=(n,k)=>urls[n+k]||(urls[n+k]=PEOPLE[n][k].toDataURL());
+ const imgs=[...document.querySelectorAll('img[data-anim]')];const get=(n,k)=>{if(urls[n+k])return urls[n+k];const T=window.game&&window.game.textures,t='c_'+n+'_'+k;// v1.45: the game's own (supplied-art) frames
+ if(!T||!T.exists(t))return(PEOPLE[n]||{})[k]?PEOPLE[n][k].toDataURL():'';return urls[n+k]=T.get(t).getSourceImage().toDataURL()};
  const tick=()=>{f++;for(const im of imgs){if(!im.isConnected){clearInterval(animT);return}const n=im.dataset.anim,hov=im.closest('.pc').matches(':hover');im.src=get(n,hov?'side'+(f%4):(Math.floor(f/8)%2?'down'+(f%4):'downi'))}};tick();animT=setInterval(tick,140)}
 
 // ---- chip icons ----

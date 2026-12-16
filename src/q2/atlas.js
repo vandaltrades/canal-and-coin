@@ -1,5 +1,6 @@
 import cargo from './cargo.png';
 import {skin as q3Skin} from '../q3/atlas.js';
+import {init as castInit,frameFor as castFrame,stepFrame} from '../cast.js';
 // Textures for standard and saved footprints. The game owns movement and inventory.
 import district from './district.png';
 import rooms from './rooms.png';
@@ -7,11 +8,13 @@ import halls from './halls.png';
 import map from './frames.json';
 import build from './build.png';
 import people from './people.png';
+import SongCivil from './SongCivil.png';
+import SongArmy from './SongArmy.png';
 import flora from './flora.png';
 // v1.40: the supplied art is the only art for what it covers (Alvin: "remove the older graphics once the new ones replace them")
 export const enabled=true;
 export function preloadQ2(scene) {
- for(const [k,url] of Object.entries({cargo,people,build,flora,rooms,halls,district})) scene.load.image('q2-'+k,url);
+ for(const [k,url] of Object.entries({cargo,people,build,flora,rooms,halls,district,SongCivil,SongArmy})) scene.load.image('q2-'+k,url);
 }
 function blit(scene,ctx,group,id,x,y,w,h) {
  const [a,b,r,d]=map[group][id];
@@ -40,6 +43,7 @@ const houses={big_teahouse_roof:1,big_warehouse_roof:2,big_academy_roof:7,b_H1:4
 export function reskin(scene,key,old) {
  const upgraded=q3Skin(scene,key,old);if(upgraded)return upgraded;
  const {width:w,height:h}=old;
+ castInit(scene);const cast=key.startsWith('c_')&&castFrame(key,w,h);if(cast)return cast;
  const match=/^big_(.+?)(?:_\d+x\d+)?_in$/.exec(key);
  const spec=match&&interiors[match[1]];
  if(spec&&scene.textures.exists('q2-'+spec[0])&&w>=64)return roomCanvas(scene,...spec,w,h);
@@ -57,10 +61,15 @@ export function reskin(scene,key,old) {
  key=standard;
  const f=/^c_(hero_fu|porterh?\d+)_(side|up|down)(i|[0-3])$/.exec(key);
  if(f&&scene.textures.exists('q2-people')){
-   const c=make(w,h),step=f[3]==='1'||f[3]==='3',side=f[2]==='side';
+   const step=f[3]==='1'||f[3]==='3',side=f[2]==='side';
    const id=(f[1]==='hero_fu'?0:4)+(side?(step?3:1):f[2]==='up'?2:0);
+   if(!side){// front and back: the feet step in turn, as in Qingshui.html
+    const fig=make(25,37);blit(scene,fig,'people',id,12.5,37,25,37);
+    return stepFrame(fig.canvas,w,h,f[3]==='i'?'i':+f[3]);
+   }
+   const c=make(w,h);
    c.fillStyle='#392a2544';c.beginPath();c.ellipse(w/2,h-4,10,3,0,0,Math.PI*2);c.fill();
-   blit(scene,c,'people',id,w/2+(side?0:f[3]==='1'?1:f[3]==='3'?-1:0),h-4-(step?1:0),side?23:25,37);
+   blit(scene,c,'people',id,w/2,h-4-(step?1:0),23,37);
    return c.canvas;
  }
  const tree=/^pr_(tree|willow|blossom)([0-3])([0-2])$/.exec(key);

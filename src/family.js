@@ -231,7 +231,10 @@ export function evHTML(){const F=fam(),v=F.ev;if(!v)return'';const w=evWho();if(
 export function answer(i){const F=fam(),v=F.ev;if(!v||v.done)return null;const w=evWho();if(!w)return null;const o=INLAW[v.k](w).o[i];if(!o||!o[1]())return null;v.res=o[2]();v.done=1;log(v.res);const ent=ST.get(v.sid);if(ent){ent.done=true;ent.read=true;ent.html=evHTML()}return v.res}
 
 // everyone who lives in the residence and should be seen there
-export function members(){const F=fam();return[...F.wives.map(w=>({...w,key:'fm'+w.id})),...F.kids.filter(c=>!c.dead&&(c.done!='married'||c.boy)&&!['office','branch','palace','command'].includes(c.done)).map(c=>({...c,key:'fm'+c.id}))]}
+// v1.45: wives and children are drawn from the supplied cast (cast.js); a child's figure changes when grown
+const WIFE=['wife','merchantwife','officialwife','lady','noblelady'];
+const castOf=(p,kid)=>{if(!kid)return p.look.cast||WIFE[(p.seed||0)%WIFE.length];const ad=stageOf(p)=='adult';return p.boy?(ad?'apprentice':'boy'):(ad?'wife':'girl')};
+export function members(){const F=fam();return[...F.wives.map(w=>({...w,look:{...w.look,cast:castOf(w)},key:'fm'+w.id})),...F.kids.filter(c=>!c.dead&&(c.done!='married'||c.boy)&&!['office','branch','palace','command'].includes(c.done)).map(c=>{const cast=castOf(c,1);return{...c,look:{...c.look,cast},key:'fm'+c.id+(stageOf(c)=='adult'?'a':'')}})]}
 
 // ---------- panels ----------
 const abBars=(c,bar)=>'<div class="kab">'+Object.keys(ABIL).map(a=>`<div class="row"><span><small>${ABIL[a]} ${Math.floor(c.ab[a])}</small></span><span>${bar(Math.round(c.ab[a]/20*100),AB_COL[a])}</span></div>`).join('')+'</div>';

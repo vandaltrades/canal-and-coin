@@ -1,4 +1,5 @@
 // chars.js: chibi people (24x32), big trees, bushes and rocks. Drawn in code, outlined, softly shadowed.
+import {figure as wenFig} from './grade.js';
 import {mk,rnd} from './art.js';
 
 export const SKIN=['#f2cfa6','#e8b98c','#d6a172'],SKD=['#d8a882','#c99a70','#b88458'];
@@ -10,7 +11,7 @@ export const shade=(c,f)=>{const n=parseInt(c.slice(1),16);const ch=k=>Math.max(
 // working folk in short jackets and trousers, women in knee-length beizi over skirts. Walk cycles have 4 frames + idle.
 // o: {skin,hair,style:'bun'|'twin'|'short'|'top', robe, trim, legs, len:'long'|'knee'|'short', hat:'futou'|'soft'|'helm'|'bamboo'|'jin'|'band'|'fur'|null,
 //     armor, beizi:color, belt, pole, weapon:'spear'|'saber'|'staff', fan, purse, jade, basket}
-// o.q2walk: the walk frames come from the supplied people sheet (src/q2/atlas.js), so they are left blank here
+// o.q2walk: the walk frames come from the supplied people sheets (src/q2/atlas.js, src/cast.js), so they are left blank here
 export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],hr=o.hair||'#2a1a10',hrl=shade(hr,1.7),rb=o.robe,rbd=shade(rb,.7),rbl=shade(rb,1.2),tr=o.trim||shade(rb,.55),lg=o.legs||'#3a2a20',len=o.len||'knee';
  // Slim proportions: about 1.3 tiles tall, head under a third of the height, narrow shoulders, long legs.
  // pose: a fighting frame drawn side-on on a wider sheet (88px, body centred) with the arm and weapon really moving
@@ -131,8 +132,10 @@ const FOLK=[{robe:'#d8ccb0',legs:'#5a4a3a',len:'short',hat:'bamboo',belt:1},{rob
 // v1.19: porters carry loads by hand (no shoulder pole). porterN walks empty-handed, porterhN holds a load to the chest
 // (front and back views); side-on lifting and carrying frames are drawn per pose in porterart.js from PORTER_LOOK.
 export const PORTER_LOOK=FOLK.map((o,i)=>({...o,len:'short',beizi:null,hat:i%2?'bamboo':'band',style:'top',belt:1}));
-FOLK.forEach((o,i)=>{PEOPLE['folk'+i]=chibi(o);PEOPLE['porter'+i]=chibi({...PORTER_LOOK[i],q2walk:1});PEOPLE['porterh'+i]=chibi({...PORTER_LOOK[i],q2walk:1,nofight:1})});
-PEOPLE.hero_wen=chibi({robe:'#4a6a9a',round:1,len:'long',hat:'futou',fan:1,jade:1,beltc:'#2a1a10'});// scholar-official: round-collar robe, winged futou
+FOLK.forEach((o,i)=>{PEOPLE['folk'+i]=chibi({...o,q2walk:1});PEOPLE['porter'+i]=chibi({...PORTER_LOOK[i],q2walk:1});PEOPLE['porterh'+i]=chibi({...PORTER_LOOK[i],q2walk:1,nofight:1})});
+// v1.45: the Governor wears the colour of his personal grade (grade.js). Walking frames come from the supplied
+// SongCivil figure for his grade (cast.js); these chibi looks only draw the fighting poses.
+for(let i=0;i<9;i++)PEOPLE['hero_wen'+i]=chibi({q2walk:1,robe:i<3?'#4f7a52':i<5?'#a8352a':'#5a3a7a',round:1,len:'long',hat:'futou',jade:1,beltc:'#2a1a10'});
 PEOPLE.hero_wu=chibi({robe:'#a8352a',len:'knee',hat:'jin',sheath:1,armor:'leather',skin:1,legs:'#4a2a20',boots:'#2a1a10'});
 // the soldier hero's dress follows his rank: from militia captain in a leather jerkin to grand marshal in gilt armour and a phoenix-winged helm
 export const WU_LOOKS=[
@@ -141,8 +144,8 @@ export const WU_LOOKS=[
  {robe:'#b8342a',len:'long',hat:'doumou',sheath:1,armor:1,skirt:1,mirror:'#d0d4d8',pads:'#c8a040',scarf:'#c2412d',skin:1,legs:'#3a2418',boots:'#1d140e',beard:'goatee'},// garrison commander: long lamellar coat, chest mirror, beast-head shoulders, red scarf
  {robe:'#5a3a7a',len:'long',hat:'doumou',helmc:'black',sheath:1,armor:'black',skirt:1,mirror:'#e0b040',pads:'#e0b040',scarf:'#c2412d',skin:1,legs:'#2a1a20',boots:'#1d140e',beard:'goatee'},// military governor: black-lacquered armour trimmed in gold over a purple robe
  {robe:'#5a3a7a',len:'long',hat:'doumou',helmc:'gold',flapc:'#a07818',sheath:1,armor:'gold',skirt:1,mirror:'#fff0a0',pads:'#e0b040',scarf:'#5a3a7a',skin:1,legs:'#2a1a20',boots:'#1d140e',beard:'long'}];// grand marshal: gilt lamellar, gilt doumou, purple robe and scarf, long beard
-WU_LOOKS.forEach((o,i)=>{PEOPLE['hero_wu'+i]=chibi(o)});
-export const heroKey=S=>S.path=='wu'?'hero_wu'+Math.max(0,Math.min(4,S.rank||0)):'hero_'+S.path;
+WU_LOOKS.forEach((o,i)=>{PEOPLE['hero_wu'+i]=chibi({...o,q2walk:1})});// v1.45: walking frames from the supplied SongArmy figures (cast.js)
+export const heroKey=S=>S.path=='wu'?'hero_wu'+Math.max(0,Math.min(4,S.rank||0)):S.path=='wen'?'hero_wen'+wenFig():'hero_'+S.path;
 // v1.24 (kit sheet merchant): rich brown-red robe with gold trim and belt, black cap, goatee, purse and abacus
 PEOPLE.hero_fu=chibi({q2walk:1,robe:'#8a4430',beizi:'#c8962c',len:'long',hat:'soft',purse:1,abacus:1,belt:1,beltc:'#e0a63a',jade:1,beard:'goatee',beardc:'#2a1a10',brow:'thick',legs:'#3a2a20'});// merchant: soft-tailed cap, purse, abacus
 PEOPLE.soldier=chibi({robe:'#a8352a',len:'knee',hat:'helm',weapon:'spear',armor:1,legs:'#4a2a20'});
@@ -165,30 +168,30 @@ PEOPLE.jinfoot_nw=chibi(Object.assign({robe:'#4a4a44',len:'knee',style:'jurchen'
 // martial hall: disciples in plain jackets with staves, a master in a long robe
 PEOPLE.disciple=chibi({robe:'#e8dcc4',len:'short',hat:'band',weapon:'staff',belt:1,beltc:'#2a1a10',legs:'#3a2a20',skin:1});PEOPLE.disciple2=chibi({robe:'#3a3a44',len:'short',hat:'band',weapon:'staff',belt:1,beltc:'#c2412d',legs:'#2a2020',skin:2});
 PEOPLE.master=chibi({robe:'#6a2a2a',len:'long',hat:'band',belt:1,beltc:'#e0a63a',beard:'full',legs:'#2a1a10'});
-PEOPLE.woodcutter=chibi({robe:'#6b4430',len:'short',hat:'band',skin:1,belt:1,legs:'#3a2a20'});
+PEOPLE.woodcutter=chibi({q2walk:1,robe:'#6b4430',len:'short',hat:'band',skin:1,belt:1,legs:'#3a2a20'});
 PEOPLE.builder0=chibi({robe:'#8a6a4a',len:'short',hat:'band',tool:'hammer',belt:1,legs:'#3a2a20',beard:'mustache'});PEOPLE.builder1=chibi({robe:'#6a7a8a',len:'short',hat:'bamboo',tool:'hammer',belt:1,skin:1,legs:'#3a3a3a'});
-PEOPLE.farmhand=chibi({robe:'#7a8a5a',len:'short',hat:'bamboo',skin:1,belt:1,legs:'#3a2a20'});PEOPLE.butcher=chibi({robe:'#e4dccb',len:'short',hat:'band',skin:1,belt:1,legs:'#4a3020',beard:'mustache'});PEOPLE.hunter=chibi({robe:'#5a6a3a',len:'short',hat:'band',skin:1,belt:1,legs:'#3a2a20'});
-PEOPLE.singer=chibi({robe:'#e8c0c8',beizi:'#a8354a',len:'long',style:'coil',hair:'#1a1010',skin:0,pin:'#e0a63a',blush:1});
+PEOPLE.farmhand=chibi({q2walk:1,robe:'#7a8a5a',len:'short',hat:'bamboo',skin:1,belt:1,legs:'#3a2a20'});PEOPLE.butcher=chibi({q2walk:1,robe:'#e4dccb',len:'short',hat:'band',skin:1,belt:1,legs:'#4a3020',beard:'mustache'});PEOPLE.hunter=chibi({q2walk:1,robe:'#5a6a3a',len:'short',hat:'band',skin:1,belt:1,legs:'#3a2a20'});
+PEOPLE.singer=chibi({q2walk:1,robe:'#e8c0c8',beizi:'#a8354a',len:'long',style:'coil',hair:'#1a1010',skin:0,pin:'#e0a63a',blush:1});
 // singing girls in Song dress: long beizi jackets over skirts, hair in high coils with pins
-PEOPLE.singer2=chibi({robe:'#c8d8e8',beizi:'#3b5590',len:'long',style:'coil',hair:'#1a1010',skin:0,pin:'#c8ccd0',blush:1});PEOPLE.singer3=chibi({robe:'#f0e4c0',beizi:'#5a8a6a',len:'long',style:'coil',hair:'#1a1010',skin:1,pin:'#e0a63a',blush:1});
-PEOPLE.vendor=chibi({robe:'#c9b48a',len:'short',hat:'bamboo',pole:1,belt:1});
-PEOPLE.child=chibi({robe:'#c2412d',len:'short',style:'twin',legs:'#3a2a20'});
+PEOPLE.singer2=chibi({q2walk:1,robe:'#c8d8e8',beizi:'#3b5590',len:'long',style:'coil',hair:'#1a1010',skin:0,pin:'#c8ccd0',blush:1});PEOPLE.singer3=chibi({q2walk:1,robe:'#f0e4c0',beizi:'#5a8a6a',len:'long',style:'coil',hair:'#1a1010',skin:1,pin:'#e0a63a',blush:1});
+PEOPLE.vendor=chibi({q2walk:1,robe:'#c9b48a',len:'short',hat:'bamboo',pole:1,belt:1});
+PEOPLE.child=chibi({q2walk:1,robe:'#c2412d',len:'short',style:'twin',legs:'#3a2a20'});
 // New street and household cast, each with idle, four walk frames in three
 // directions and the shared reaction poses. The portrait sheet is in q3/.
-PEOPLE.q3_girl=chibi({robe:'#a84943',len:'short',style:'twin',pin:'#e4b881',legs:'#503128',nofight:1});
-PEOPLE.q3_boy=chibi({robe:'#506a85',len:'short',style:'top',legs:'#3e3a38',nofight:1});
-PEOPLE.q3_apprentice=chibi({robe:'#8b7d67',len:'short',hat:'soft',fan:1,belt:1,legs:'#4d3a2b',nofight:1});
-PEOPLE.q3_toddler=chibi({robe:'#c7aa83',len:'short',style:'top',legs:'#5a4636',nofight:1});
-PEOPLE.q3_wife=chibi({robe:'#c7b29c',beizi:'#627b91',len:'long',style:'coil',pin:'#bcb3a4',nofight:1});
-PEOPLE.q3_merchantwife=chibi({robe:'#e1c4a0',beizi:'#aa5e65',len:'long',style:'coil',pin:'#e3be66',nofight:1});
-PEOPLE.q3_officialwife=chibi({robe:'#dbc8b2',beizi:'#806e9a',len:'long',style:'coil',pin:'#c8ad6b',nofight:1});
-PEOPLE.q3_elderwife=chibi({robe:'#a88c74',beizi:'#705c52',len:'long',style:'coil',hair:'#77706a',elder:1,nofight:1});
-PEOPLE.q3_courtesan=chibi({robe:'#e2d4c2',beizi:'#6687ac',len:'long',style:'coil',pin:'#e8bfa4',nofight:1});
-PEOPLE.q3_musician=chibi({robe:'#e5b8b3',beizi:'#a26479',len:'long',style:'coil',pin:'#e2bb63',fan:1,nofight:1});
-PEOPLE.q3_dancer=chibi({robe:'#d7ddc1',beizi:'#6e9d83',len:'long',style:'coil',pin:'#e8d19a',nofight:1});
-PEOPLE.q3_madam=chibi({robe:'#9c4e4d',beizi:'#792f38',len:'long',style:'coil',pin:'#e0ad4a',nofight:1});
-PEOPLE.q3_refugee=chibi({robe:'#8e8275',len:'short',hat:'band',basket:1,skin:1,legs:'#584639',nofight:1});
-PEOPLE.q3_wounded=chibi({robe:'#77636a',len:'knee',hat:'band',skin:1,legs:'#39323a',nofight:1});
+PEOPLE.q3_girl=chibi({q2walk:1,robe:'#a84943',len:'short',style:'twin',pin:'#e4b881',legs:'#503128',nofight:1});
+PEOPLE.q3_boy=chibi({q2walk:1,robe:'#506a85',len:'short',style:'top',legs:'#3e3a38',nofight:1});
+PEOPLE.q3_apprentice=chibi({q2walk:1,robe:'#8b7d67',len:'short',hat:'soft',fan:1,belt:1,legs:'#4d3a2b',nofight:1});
+PEOPLE.q3_toddler=chibi({q2walk:1,robe:'#c7aa83',len:'short',style:'top',legs:'#5a4636',nofight:1});
+PEOPLE.q3_wife=chibi({q2walk:1,robe:'#c7b29c',beizi:'#627b91',len:'long',style:'coil',pin:'#bcb3a4',nofight:1});
+PEOPLE.q3_merchantwife=chibi({q2walk:1,robe:'#e1c4a0',beizi:'#aa5e65',len:'long',style:'coil',pin:'#e3be66',nofight:1});
+PEOPLE.q3_officialwife=chibi({q2walk:1,robe:'#dbc8b2',beizi:'#806e9a',len:'long',style:'coil',pin:'#c8ad6b',nofight:1});
+PEOPLE.q3_elderwife=chibi({q2walk:1,robe:'#a88c74',beizi:'#705c52',len:'long',style:'coil',hair:'#77706a',elder:1,nofight:1});
+PEOPLE.q3_courtesan=chibi({q2walk:1,robe:'#e2d4c2',beizi:'#6687ac',len:'long',style:'coil',pin:'#e8bfa4',nofight:1});
+PEOPLE.q3_musician=chibi({q2walk:1,robe:'#e5b8b3',beizi:'#a26479',len:'long',style:'coil',pin:'#e2bb63',fan:1,nofight:1});
+PEOPLE.q3_dancer=chibi({q2walk:1,robe:'#d7ddc1',beizi:'#6e9d83',len:'long',style:'coil',pin:'#e8d19a',nofight:1});
+PEOPLE.q3_madam=chibi({q2walk:1,robe:'#9c4e4d',beizi:'#792f38',len:'long',style:'coil',pin:'#e0ad4a',nofight:1});
+PEOPLE.q3_refugee=chibi({q2walk:1,robe:'#8e8275',len:'short',hat:'band',basket:1,skin:1,legs:'#584639',nofight:1});
+PEOPLE.q3_wounded=chibi({q2walk:1,robe:'#77636a',len:'knee',hat:'band',skin:1,legs:'#39323a',nofight:1});
 PEOPLE.q3_khitan=chibi({robe:'#46658a',len:'knee',hat:'fur',fur:'#e1cda6',skin:1,belt:1,legs:'#3f342e',nofight:1});
 PEOPLE.q3_jinworker=chibi({robe:'#745b44',len:'knee',style:'jurchen',hat:'fur',fur:'#c7b18b',skin:1,belt:1,legs:'#3e332c',nofight:1});
 PEOPLE.q3_banditred=chibi({robe:'#6b3431',len:'short',hat:'band',weapon:'saber',skin:1,belt:1,legs:'#332727'});
@@ -201,9 +204,9 @@ PEOPLE.liaorider=chibi({robe:'#3c5c83',len:'knee',hat:'fur',fur:'#e0d1b1',weapon
 // Court-floor figures are small animated sprites. The full grade costume sheets
 // in q2/ remain the detailed references and are not replaced by these figures.
 PEOPLE.court_song_ruler=chibi({robe:'#dfad32',trim:'#8a3620',round:1,len:'long',style:'top',pin:'#f7df7a',belt:1,beltc:'#a36e20',legs:'#4a2020',skin:0});
-PEOPLE.court_song_green=chibi({robe:'#42845d',round:1,len:'long',hat:'futou',belt:1,beltc:'#272322',legs:'#26201d'});
-PEOPLE.court_song_scarlet=chibi({robe:'#b63f35',round:1,len:'long',hat:'futou',belt:1,beltc:'#272322',legs:'#26201d'});
-PEOPLE.court_song_purple=chibi({robe:'#684b83',round:1,len:'long',hat:'futou',belt:1,beltc:'#272322',legs:'#26201d'});
+PEOPLE.court_song_green=chibi({q2walk:1,robe:'#42845d',round:1,len:'long',hat:'futou',belt:1,beltc:'#272322',legs:'#26201d'});
+PEOPLE.court_song_scarlet=chibi({q2walk:1,robe:'#b63f35',round:1,len:'long',hat:'futou',belt:1,beltc:'#272322',legs:'#26201d'});
+PEOPLE.court_song_purple=chibi({q2walk:1,robe:'#684b83',round:1,len:'long',hat:'futou',belt:1,beltc:'#272322',legs:'#26201d'});
 PEOPLE.court_song_scribe=chibi({robe:'#617488',len:'long',hat:'soft',fan:1,belt:1,legs:'#2a2420'});
 PEOPLE.court_liao_ruler=chibi({robe:'#324c86',trim:'#e8be59',len:'long',hat:'fur',fur:'#e6d7b8',belt:1,beltc:'#d1a43f',skin:1,beard:'mustache'});
 PEOPLE.court_liao_noble=chibi({robe:'#315d91',trim:'#dcc371',len:'long',hat:'fur',fur:'#e2d3b0',belt:1,skin:1,beard:'goatee'});

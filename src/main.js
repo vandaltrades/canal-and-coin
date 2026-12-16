@@ -145,3 +145,4 @@ window.ARM=ARMM;window.ENC=ENCM;ENCM.setUI(ui);
  document.addEventListener('fullscreenchange',()=>{fb.classList.toggle('on',!!document.fullscreenElement);fit()});
  addEventListener('keydown',e=>{if(e.target.tagName=='INPUT'||e.target.tagName=='TEXTAREA'||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key=='p'||e.key=='P'){window.togglePanel()}else if((e.key=='f'||e.key=='F')&&fsOk){window.toggleFull()}})}
 
+import * as GRADE from './grade.js';window.GRADE=GRADE;// v1.45 personal grades
