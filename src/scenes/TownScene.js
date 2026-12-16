@@ -78,7 +78,7 @@ export default class TownScene extends Phaser.Scene{
   this.courtDoor=null;const court=courtFor(S.visiting);if(court){
    const pos=S.town.court||(S.visiting=='kaifeng'?[26,8]:S.visiting=='yanjing'?[26,7]:[25,10]);
    const x=(pos[0]+.5)*T,y=(pos[1]+.5)*T;
-   const open=()=>{if(this.scene.isActive('court')||ui.modalOpen)return;this.hpath=[];this.scene.launch('court')};
+   const open=()=>{if(this.scene.isActive('court')||ui.modalOpen)return;this.hpath=[];this.scene.launch('court',{origin:'town',audience:false})};
    this.courtDoor=this.add.text(x,y,'ENTER COURT',{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:'#ffe8ab',backgroundColor:'#30201bbb',padding:{x:5,y:3}}).setOrigin(.5).setDepth(9e5-3).setInteractive({useHandCursor:true});
    this.courtDoor.on('pointerdown',open);
    const key=e=>{if(e.key.toLowerCase()!='e'||e.target.tagName=='INPUT'||e.target.tagName=='TEXTAREA')return;if(ui.modalOpen||!this.scene.isActive('town'))return;if(Math.hypot(this.hp.x-x,this.hp.y-y)<32)return open();const near=VEN.nearby(this);if(near)return VEN.enter(this,near);const dx=this.hp.x-x,dy=this.hp.y-y;if(dx*dx+dy*dy<(T*4)**2)open()};
