@@ -140,8 +140,19 @@ export function treeKey(key,r){const c=cult();if(!key||!c||c=='kaifeng')return k
 
 // ================= v1.35: new pieces for the composed capital hearts =================
 // the palace city's golden roofs beyond the gate
-BLD.kf_palace=mk(640,96,d=>{const{r}=d;for(const[x,y,w,h]of[[0,40,150,16],[490,40,150,16],[120,22,130,18],[390,22,130,18],[230,6,180,22]]){r(x+8,y+h,w-16,30,RED);for(let i=x+12;i<x+w-12;i+=10)r(i,y+h,3,30,REDD);roofC(d,x,y,w,h,GOLDR)}
- r(0,84,640,12,'#c8bca4');r(0,84,640,1,MARBL);for(let x=0;x<640;x+=8)r(x,80,2,16,MARB)});
+// Layered palace precinct: separate roof tiers, masonry terraces and bracketed halls.
+BLD.kf_palace=mk(640,150,d=>{const{r}=d;
+ for(const [x,y,w,h] of [[28,44,148,20],[464,44,148,20],[136,25,144,23],[360,25,144,23],[234,7,172,26]]){
+  const base=y+h+36;
+  r(x-4,base,w+8,12,MARBD);r(x-4,base,w+8,2,MARBL);
+  front(d,x+8,y+h+5,w-16,31,{wall:'#d9b88a'});
+  brackets(d,x+3,y+h,w-6);roofC(d,x,y,w,h,GOLDR);
+ }
+ r(0,117,640,33,MARBD);r(0,117,640,3,MARBL);
+ for(let y=123;y<149;y+=7){r(0,y,640,1,'#a89d89');for(let x=(y%2)*8;x<640;x+=16)r(x,y,1,7,'#a89d89')}
+ for(let x=4;x<640;x+=16){r(x,109,3,13,MARB);r(x-1,108,5,2,MARBL)}
+ r(0,113,640,3,MARB);
+});
 // the palace wall either side of the gate: red wall on marble, a corner pavilion and a ramp
 
 BLD.kf_rail=mk(32,22,d=>{const{r}=d;r(0,10,32,8,MARB);r(0,10,32,1,MARBL);r(0,17,32,2,MARBD);for(const x of[0,15,30]){r(x,4,3,16,MARBL);r(x,3,3,2,MARBD)}r(4,12,9,3,MARBD);r(19,12,9,3,MARBD)},1);
@@ -263,7 +274,7 @@ export function sync(sc){const T=S.town,TS=32,sack=S.ecity&&S.ecity[S.visiting]&
  (sc.capImgs||[]).forEach(i=>i.destroy());sc.capImgs=[];if(sc.capTw){sc.capTw.forEach(t=>t.remove());}sc.capTw=[];if(!key)return;
  const img=(k,x,y,dep)=>{const[t,f]=texOf(k);if(f?!sc.textures.exists(t)||!sc.textures.get(t).has(f):!sc.textures.exists(t))return null;const im=sc.add.image(x,y,t,f||undefined).setOrigin(.5,1).setDepth(dep);if(t=='capat')im.setScale(.5);sc.capImgs.push(im);return im};
  const tex=(im,k,ph=0)=>{if(k.startsWith('c_'))im.setTexture(k+'_side'+ph);else{const[t,f]=texOf(k);im.setTexture(t,f||undefined)}};
- for(const it of T.capd){const bx=(it.x+it.w/2)*TS+(it.ox||0),by=(it.y+1)*TS+(it.oy||0);const im=img(it.k,bx,by,it.lo?(it.y-it.h+1)*TS-8:by-(it.nb?2:0));if(im&&it.fx)im.setFlipX(true);if(im&&S.visiting==='kaifeng'){const scales={'%kaifeng_palace_gate':1.65,'%kaifeng_palace_wing':1.16,'@bd1':.62,'@bd10':.62};if(scales[it.k])im.setScale(scales[it.k]);}if(im&&decline){if(PEOPLE.test(it.k))im.setAlpha(.22);else if(it.k[0]!='@')im.setTint(0xb9afa3)}}
+ for(const it of T.capd){const bx=(it.x+it.w/2)*TS+(it.ox||0),by=(it.y+1)*TS+(it.oy||0);const im=img(it.k,bx,by,it.lo?(it.y-it.h+1)*TS-8:by-(it.nb?2:0));if(im&&it.fx)im.setFlipX(true);if(im&&S.visiting==='kaifeng'){const scales={'%kaifeng_palace_gate':1.65,'%kaifeng_palace_wing':1.16,'@bd1':.62,'@bd10':.62};if(scales[it.k])im.setScale(scales[it.k]);if(it.k==='kf_palace')im.setDepth(1);}if(im&&decline){if(PEOPLE.test(it.k))im.setAlpha(.22);else if(it.k[0]!='@')im.setTint(0xb9afa3)}}
  if(decline){for(const[x,y]of [[20,12],[31,15],[23,18],[34,10]]){const im=img('@fl5',(x+.5)*TS,(y+1)*TS,(y+1)*TS);if(im)im.setTint(0x77716a)}}
  // townsfolk walking to and fro: two walk frames, or one figure that bobs as it steps
  for(const w of decline?[]:T.walk||[]){const im=img((w.f||w.fv)[0],0,0,0);if(!im)continue;const st={t:Math.random(),d:1};const len=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1])*TS;
