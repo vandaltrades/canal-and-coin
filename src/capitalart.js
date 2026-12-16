@@ -1,3 +1,4 @@
+import {ornament} from './architecture.js';
 import {lanes} from './streets.js';
 import {prepareStreet,bindStreet} from './district.js';
 // capitalart.js: the Kaifeng, Liao and Jin capitals. v1.40 lays each heart to Alvin's layout references with the bespoke
@@ -292,42 +293,20 @@ export function sync(sc){
  const img=(k,x,y,dep)=>{const[t,f]=k==='%kaifeng_guard'?['c_soldier_downi',null]:texOf(k);if(f?!sc.textures.exists(t)||!sc.textures.get(t).has(f):!sc.textures.exists(t))return null;const im=sc.add.image(x,y,t,f||undefined).setOrigin(.5,1).setDepth(dep);if(t=='capat')im.setScale(.5);sc.capImgs.push(im);return im};
  const tex=(im,k,ph=0)=>{if(k.startsWith('c_'))im.setTexture(k+'_side'+ph);else{const[t,f]=texOf(k);im.setTexture(t,f||undefined)}};
  const images=new Map();
- // The ceremonial square is a single ground-level layer, below buildings and actors.
- if(S.visiting==='kaifeng'){
-  // Crop the shared precinct texture to contiguous dry, unoccupied runs.
-  // Existing saves may contain canals or buildings inside the reference rectangle.
-  const source=sc.textures.exists('b_kf_precinct')&&sc.textures.get('b_kf_precinct').getSourceImage();
-  if(source){
-   const left=26.5*TS-source.width/2,top=17*TS-source.height;
-   for(let y=Math.floor(top/TS);y<17;y++){
-    let start=null;
-    for(let x=Math.floor(left/TS);x<=Math.ceil((left+source.width)/TS);x++){
-     const t=at(x,y),dry=x<Math.ceil((left+source.width)/TS)&&t&&t.t!=='C'&&t.t!=='R'&&t.t!=='S'&&t.bi<0;
-     if(dry&&start===null)start=x;
-     if(!dry&&start!==null){
-      const x0=Math.max(left,start*TS),x1=Math.min(left+source.width,x*TS),y0=Math.max(top,y*TS),y1=Math.min(17*TS,(y+1)*TS);
-      if(x1>x0&&y1>y0){
-       const im=img('kf_precinct',left,top,.25);
-       if(im)im.setOrigin(0,0).setCrop(x0-left,y0-top,x1-x0,y1-y0);
-      }
-      start=null;
-     }
-    }
-   }
-  }
- }
  for(const it of T.capd){
   const [bx,by]=[(it.x+it.w/2)*TS+(it.ox||0),(it.y+1)*TS+(it.oy||0)];const im=img(it.k==='lo_court'?'%liao_yurt':it.k,bx,by,it.lo?(it.y-it.h+1)*TS-8:by-(it.nb?2:0));if(!im)continue;
   images.set(it,im);
-  if(it.k==='lo_rider')im.setScale(1.28);
-  if(it.k==='lo_court')im.setScale(1.72).setX(bx+28);
-  if(it.k==='Lh1'||it.k==='Lh2'||it.k==='Jh2')im.setScale(1.13);
-  if(it.k==='@fl9')im.setScale(.37);
+  if(it.k==='lo_rider')im.setScale(1.28).setX(bx-32);
+  if(it.k==='kf_palace'){
+   // The saved inner palace wall terminates at the tower bases.
+   im.setPosition(26.5*TS,7.5*TS).setDisplaySize(15*TS,174);
+  }
+  ornament(im,it.k);
   if(it.k==='%kaifeng_stone_bridge')im.setDepth(18*TS-8);
   
   if(it.k==='%kaifeng_official'&&it.x===18)im.setX(20*32+6);
   if(it.k==='%kaifeng_guard'&&it.y===8)im.setTexture('c_soldier_sidei').setFlipX(it.x>26);
-  if(im&&it.fx)im.setFlipX(true);if(im&&S.visiting==='kaifeng'){const scales={'%kaifeng_palace_gate':1.65,'%kaifeng_palace_wing':1.16,'@bd1':.62,'@bd10':.62};if(scales[it.k])im.setScale(it.w===2?.29:scales[it.k]);if(it.k==='kf_palace')im.setDepth(1);}if(im&&S.visiting==='yanjing'){if(it.k==='%liao_pagoda')im.setScale(1.35);if(it.k==='%liao_tile_hall')im.setScale(1.08);if(it.k==='%liao_yurt')im.setScale(1.08);}if(im&&S.visiting==='dongjing'&&it.k==='%jin_great_hall')im.setScale(1.48);if(im&&decline){if(PEOPLE.test(it.k))im.setAlpha(.22);else if(it.k[0]!='@')im.setTint(0xb9afa3)}}
+  if(im&&it.fx)im.setFlipX(true);if(it.k==='kf_palace')im.setDepth(1);if(im&&decline){if(PEOPLE.test(it.k))im.setAlpha(.22);else if(it.k[0]!='@')im.setTint(0xb9afa3)}}
  bindStreet(sc,images,decline);
  if(decline){for(const[x,y]of [[20,12],[31,15],[23,18],[34,10]]){const im=img('@fl5',(x+.5)*TS,(y+1)*TS,(y+1)*TS);if(im)im.setTint(0x77716a)}}
  // townsfolk walking to and fro: two walk frames, or one figure that bobs as it steps
