@@ -22,3 +22,8 @@ Next: inspect rendering depth conventions, establish a browser screenshot/test p
 - 9386929: clip precinct paving to contiguous dry unoccupied tile runs, preserving water and existing buildings. Rendering-only; no saved map changes. Phaser crop positioning and sprite count need browser verification; no runtime tests performed.
 
 - 853cc97: initial northern capital landmark hierarchy: Yanjing pagoda 1.35x and temple halls 1.08x, Dongjing/Liaoyang great hall 1.25x, retaining bottom anchors and saved collision footprints. These are provisional art-direction choices, not a reconstruction; check roof overlap and court access visually. Runtime verification still open.
+
+## Capital district pass
+The three active capital squares use clean painted architecture split into foreground and background layers in src/district.js. Actors, goods, traffic, procession and court interactions stay in the scene. src/streets.js maps their positions to each district. Older towns without a court or with buildings occupying the square use the previous renderer. Saved tile ownership and collision footprints are unchanged.
+
+Tested in Chrome at 1440 by 900 with tests/capitals-v140.cjs and before/after screenshots. All 28 checks passed, including route reachability and a reload in Liaoyang. The reload check now verifies the visible district artwork instead of counting the previous decoration sprites. Visual approval, exhaustive route alignment, inventory regression and performance profiling remain open. This pass covers the three capital centers only.
