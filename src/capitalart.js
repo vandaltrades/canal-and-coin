@@ -263,7 +263,7 @@ export function sync(sc){const T=S.town,TS=32,sack=S.ecity&&S.ecity[S.visiting]&
  (sc.capImgs||[]).forEach(i=>i.destroy());sc.capImgs=[];if(sc.capTw){sc.capTw.forEach(t=>t.remove());}sc.capTw=[];if(!key)return;
  const img=(k,x,y,dep)=>{const[t,f]=texOf(k);if(f?!sc.textures.exists(t)||!sc.textures.get(t).has(f):!sc.textures.exists(t))return null;const im=sc.add.image(x,y,t,f||undefined).setOrigin(.5,1).setDepth(dep);if(t=='capat')im.setScale(.5);sc.capImgs.push(im);return im};
  const tex=(im,k,ph=0)=>{if(k.startsWith('c_'))im.setTexture(k+'_side'+ph);else{const[t,f]=texOf(k);im.setTexture(t,f||undefined)}};
- for(const it of T.capd){const bx=(it.x+it.w/2)*TS+(it.ox||0),by=(it.y+1)*TS+(it.oy||0);const im=img(it.k,bx,by,it.lo?(it.y-it.h+1)*TS-8:by-(it.nb?2:0));if(im&&it.fx)im.setFlipX(true);if(im&&decline){if(PEOPLE.test(it.k))im.setAlpha(.22);else if(it.k[0]!='@')im.setTint(0xb9afa3)}}
+ for(const it of T.capd){const bx=(it.x+it.w/2)*TS+(it.ox||0),by=(it.y+1)*TS+(it.oy||0);const im=img(it.k,bx,by,it.lo?(it.y-it.h+1)*TS-8:by-(it.nb?2:0));if(im&&it.fx)im.setFlipX(true);if(im&&S.visiting==='kaifeng'){const scales={'%kaifeng_palace_gate':1.65,'%kaifeng_palace_wing':1.16,'@bd1':.62,'@bd10':.62};if(scales[it.k])im.setScale(scales[it.k]);}if(im&&decline){if(PEOPLE.test(it.k))im.setAlpha(.22);else if(it.k[0]!='@')im.setTint(0xb9afa3)}}
  if(decline){for(const[x,y]of [[20,12],[31,15],[23,18],[34,10]]){const im=img('@fl5',(x+.5)*TS,(y+1)*TS,(y+1)*TS);if(im)im.setTint(0x77716a)}}
  // townsfolk walking to and fro: two walk frames, or one figure that bobs as it steps
  for(const w of decline?[]:T.walk||[]){const im=img((w.f||w.fv)[0],0,0,0);if(!im)continue;const st={t:Math.random(),d:1};const len=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1])*TS;
