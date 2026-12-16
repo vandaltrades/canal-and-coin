@@ -168,6 +168,19 @@ BLD.lo_loom=mk(56,48,d=>{const{r}=d;shadow(d,28,46,26,2);for(const x of[4,48])r(
 BLD.jn_pal=mk(32,56,d=>{const{r,p}=d;for(let x=0;x<32;x+=4){const h=46+((x*7)%5);r(x,56-h,3,h,x%8?LOG:LOGD);r(x+1,56-h-1,1,1,LOGD);r(x,56-h,3,2,SNOW)}r(0,22,32,2,LOGD);r(0,44,32,2,LOGD);r(0,52,32,4,SNOWD)},1);
 
 
+// Render-only stone precinct paving. One shared texture, no new collision cells.
+// Repeated masonry courses are offset to avoid a rigid checkerboard.
+BLD.kf_precinct=mk(640,288,d=>{const{r,p}=d;
+ r(0,0,640,288,'#b6aa94');
+ for(let y=0;y<288;y+=12){for(let x=-24+(y/12%2)*24;x<640;x+=48){
+  const n=((x+48)*17+y*13)%7;const colors=['#c3b7a0','#c8bca6','#c1b49d','#cbbfa9','#bfb39e','#c5b9a3','#c9bda7'];
+  r(x+1,y+1,46,10,colors[n]);r(x+1,y+1,46,1,'#d5c9b3');r(x+1,y+10,46,1,'#a99c86');
+ }}
+ // Imperial avenue, inset borders and a continuous central stone lane.
+ for(const x of[254,386]){r(x,0,3,288,'#e1d4bb');r(x+3,0,2,288,'#91836e')}
+ for(let y=0;y<288;y+=24){r(260,y,126,23,'#cfc3ae');r(260,y,126,1,'#e0d5c1');r(260,y+22,126,1,'#a99d88');r(322,y,1,23,'#b8ab95')}
+},1);
+
 // ---- the atlas of painted figures, trees and Song shopfronts (from the V2 handoff pack), drawn at half scale ----
 import ATL from './capart/capitals.png';
 import FR from './capart/capitals.json';
@@ -274,6 +287,8 @@ export function sync(sc){const T=S.town,TS=32,sack=S.ecity&&S.ecity[S.visiting]&
  (sc.capImgs||[]).forEach(i=>i.destroy());sc.capImgs=[];if(sc.capTw){sc.capTw.forEach(t=>t.remove());}sc.capTw=[];if(!key)return;
  const img=(k,x,y,dep)=>{const[t,f]=texOf(k);if(f?!sc.textures.exists(t)||!sc.textures.get(t).has(f):!sc.textures.exists(t))return null;const im=sc.add.image(x,y,t,f||undefined).setOrigin(.5,1).setDepth(dep);if(t=='capat')im.setScale(.5);sc.capImgs.push(im);return im};
  const tex=(im,k,ph=0)=>{if(k.startsWith('c_'))im.setTexture(k+'_side'+ph);else{const[t,f]=texOf(k);im.setTexture(t,f||undefined)}};
+ // The ceremonial square is a single ground-level layer, below buildings and actors.
+ if(S.visiting==='kaifeng')img('kf_precinct',26.5*TS,17*TS,.25);
  for(const it of T.capd){const bx=(it.x+it.w/2)*TS+(it.ox||0),by=(it.y+1)*TS+(it.oy||0);const im=img(it.k,bx,by,it.lo?(it.y-it.h+1)*TS-8:by-(it.nb?2:0));if(im&&it.fx)im.setFlipX(true);if(im&&S.visiting==='kaifeng'){const scales={'%kaifeng_palace_gate':1.65,'%kaifeng_palace_wing':1.16,'@bd1':.62,'@bd10':.62};if(scales[it.k])im.setScale(scales[it.k]);if(it.k==='kf_palace')im.setDepth(1);}if(im&&decline){if(PEOPLE.test(it.k))im.setAlpha(.22);else if(it.k[0]!='@')im.setTint(0xb9afa3)}}
  if(decline){for(const[x,y]of [[20,12],[31,15],[23,18],[34,10]]){const im=img('@fl5',(x+.5)*TS,(y+1)*TS,(y+1)*TS);if(im)im.setTint(0x77716a)}}
  // townsfolk walking to and fro: two walk frames, or one figure that bobs as it steps
