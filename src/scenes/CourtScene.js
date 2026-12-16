@@ -17,6 +17,7 @@ export const courtFor=id=>COURTS[id]||null;
 export default class CourtScene extends Phaser.Scene{
  constructor(){super('court')}
  create(){
+  this.leaving=false;
   const c=courtFor(S.visiting);if(!c){this.scene.start('town');return}
   this.court=c;this.scene.sleep('town');ui.mode='court';bus.emit('scene','court');
   const w=1536,h=1024;this.cameras.main.setBounds(0,0,w,h);this.cameras.main.setZoom(1);
