@@ -1,3 +1,4 @@
+import {profile} from './regalia.js';
 // chars.js: chibi people (24x32), big trees, bushes and rocks. Drawn in code, outlined, softly shadowed.
 import {figure as wenFig} from './grade.js';
 import {mk,rnd} from './art.js';
@@ -85,7 +86,13 @@ export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],
   if(h=='turban'){r(6,-2,12,6,'#f0ece0');r(7,-1,10,1,'#d8d0c0');r(6,1,12,1,'#d8d0c0');r(6,3,12,1,'#c8c0b0');r(11,-3,2,2,'#c8a040')}
   if(h=='fur'){r(6,-1,12,5,'#8a6a48');r(7,-1,10,1,'#a88a68');for(let x=7;x<17;x+=2)p(x,3,'#6a4a30');r(5,3,2,6,'#8a6a48');r(17,3,2,6,'#8a6a48');if(back)r(11,4,2,10,'#2a1a10')}
   // ---- carried things ----
-  if(pose){drawPose(r,p,pose,o,{rb,rbd,sk,skd});if(pose.ouch&&!o.beard){p(15,11,'#7a2a20')}return}
+  if(pose){
+   if(o.songRank){
+    D.X.clearRect(X-1,Y-7,26,36);
+    D.X.drawImage(profile(o.songRank),X-3,Y-6+oy,29,42);
+    for(const dx of [10+st*2,12-st*2]){rl(dx-1,30,4,7,'#49302b');rl(dx-1,36,5,2,'#2d2020')}
+   }
+   drawPose(r,p,pose,o,{rb,rbd,sk,skd});if(pose.ouch&&!o.beard){p(15,11,'#7a2a20')}return}
   if(o.pole){r(-2,14,28,1,'#8a5a32');r(-2,15,5,5,'#a5703f');r(21,15,5,5,'#a5703f');r(-2,15,5,1,'#c8a070');r(21,15,5,1,'#c8a070');r(0,13,1,2,'#6b4430');r(23,13,1,2,'#6b4430')}
   if(o.basket&&!back){r(2,20,4,4,'#c9a860');r(2,20,4,1,'#e2c682');p(3,19,'#8a6a40')}
   if(o.weapon=='spear'){r(20,-1,1,38,'#6b4430');r(19,-4,3,3,'#c8ccd0');p(20,-5,'#e8ecf0');r(19,-1,3,2,'#c2412d')}
@@ -144,12 +151,12 @@ export const WU_LOOKS=[
  {robe:'#b8342a',len:'long',hat:'doumou',sheath:1,armor:1,skirt:1,mirror:'#d0d4d8',pads:'#c8a040',scarf:'#c2412d',skin:1,legs:'#3a2418',boots:'#1d140e',beard:'goatee'},// garrison commander: long lamellar coat, chest mirror, beast-head shoulders, red scarf
  {robe:'#5a3a7a',len:'long',hat:'doumou',helmc:'black',sheath:1,armor:'black',skirt:1,mirror:'#e0b040',pads:'#e0b040',scarf:'#c2412d',skin:1,legs:'#2a1a20',boots:'#1d140e',beard:'goatee'},// military governor: black-lacquered armour trimmed in gold over a purple robe
  {robe:'#5a3a7a',len:'long',hat:'doumou',helmc:'gold',flapc:'#a07818',sheath:1,armor:'gold',skirt:1,mirror:'#fff0a0',pads:'#e0b040',scarf:'#5a3a7a',skin:1,legs:'#2a1a20',boots:'#1d140e',beard:'long'}];// grand marshal: gilt lamellar, gilt doumou, purple robe and scarf, long beard
-WU_LOOKS.forEach((o,i)=>{PEOPLE['hero_wu'+i]=chibi({...o,q2walk:1})});// v1.45: walking frames from the supplied SongArmy figures (cast.js)
+WU_LOOKS.forEach((o,i)=>{PEOPLE['hero_wu'+i]=chibi({...o,songRank:[1,2,6,7,8][i],q2walk:1})});// v1.45: walking frames from the supplied SongArmy figures (cast.js)
 export const heroKey=S=>S.path=='wu'?'hero_wu'+Math.max(0,Math.min(4,S.rank||0)):S.path=='wen'?'hero_wen'+wenFig():'hero_'+S.path;
 // v1.24 (kit sheet merchant): rich brown-red robe with gold trim and belt, black cap, goatee, purse and abacus
 PEOPLE.hero_fu=chibi({q2walk:1,robe:'#8a4430',beizi:'#c8962c',len:'long',hat:'soft',purse:1,abacus:1,belt:1,beltc:'#e0a63a',jade:1,beard:'goatee',beardc:'#2a1a10',brow:'thick',legs:'#3a2a20'});// merchant: soft-tailed cap, purse, abacus
-PEOPLE.soldier=chibi({robe:'#a8352a',len:'knee',hat:'helm',weapon:'spear',armor:1,legs:'#4a2a20'});
-PEOPLE.soldier_nw=chibi(Object.assign({robe:'#a8352a',len:'knee',hat:'helm',weapon:'spear',armor:1,legs:'#4a2a20'},{weapon:null}));// hands free: the weapon is drawn separately while striking
+PEOPLE.soldier=chibi({songRank:2,robe:'#a8352a',len:'knee',hat:'helm',weapon:'spear',armor:1,legs:'#4a2a20'});
+PEOPLE.soldier_nw=chibi(Object.assign({songRank:2,robe:'#a8352a',len:'knee',hat:'helm',weapon:'spear',armor:1,legs:'#4a2a20'},{weapon:null}));// hands free: the weapon is drawn separately while striking
 PEOPLE.escort=chibi({robe:'#c8a040',len:'short',hat:'band',weapon:'saber',skin:1,belt:1,legs:'#3a2a20'});
 PEOPLE.escort_nw=chibi(Object.assign({robe:'#c8a040',len:'short',hat:'band',weapon:'saber',skin:1,belt:1,legs:'#3a2a20'},{weapon:null}));// hands free: the weapon is drawn separately while striking
 PEOPLE.bandit=chibi({robe:'#3a3a3a',len:'short',hat:'band',weapon:'saber',skin:2,legs:'#2a2020',belt:1});
@@ -196,7 +203,7 @@ PEOPLE.q3_khitan=chibi({robe:'#46658a',len:'knee',hat:'fur',fur:'#e1cda6',skin:1
 PEOPLE.q3_jinworker=chibi({robe:'#745b44',len:'knee',style:'jurchen',hat:'fur',fur:'#c7b18b',skin:1,belt:1,legs:'#3e332c',nofight:1});
 PEOPLE.q3_banditred=chibi({robe:'#6b3431',len:'short',hat:'band',weapon:'saber',skin:1,belt:1,legs:'#332727'});
 PEOPLE.q3_banditgrey=chibi({robe:'#565750',len:'short',hat:'band',weapon:'spear',skin:2,belt:1,legs:'#272827'});
-PEOPLE.q3_songcavalry=chibi({robe:'#aa3732',len:'knee',hat:'helm',weapon:'spear',armor:'iron',skin:1,belt:1,legs:'#352c2a'});
+PEOPLE.q3_songcavalry=chibi({songRank:2,robe:'#aa3732',len:'knee',hat:'helm',weapon:'spear',armor:'iron',skin:1,belt:1,legs:'#352c2a'});
 PEOPLE.q3_liaocavalry=chibi({robe:'#3d5c85',len:'knee',hat:'fur',weapon:'saber',armor:'leather',skin:1,belt:1,legs:'#343131'});
 PEOPLE.q3_jincavalry=chibi({robe:'#393b46',len:'knee',style:'jurchen',hat:'jinhelm',weapon:'spear',armor:'iron',skin:1,belt:1,legs:'#27282a'});
 PEOPLE.liaofoot=chibi({robe:'#526b8a',len:'knee',hat:'fur',fur:'#d2bb92',weapon:'spear',armor:'leather',skin:1,belt:1,legs:'#353331'});

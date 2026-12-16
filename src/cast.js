@@ -1,7 +1,5 @@
-// cast.js (v1.45): townsfolk drawn from the supplied character sheets (src/q2/people.png, src/q3/people_a/b.png)
-// instead of the old code-drawn chibi figures. Most of the supplied figures are front views only, so walking
-// follows Qingshui.html: the figure bobs, the two halves of the feet lift in turn, and side views are the front
-// view (mirrored for left). The merchant and porter have authored side and back views; they get the same steps.
+// Shared atlas poses for named characters and procedurally assigned villagers.
+import {rear,profile} from './regalia.js';
 import q2map from './q2/frames.json';
 import q3frames from './q3/frames.json';
 import boxes from './q2/regions.json';
@@ -24,7 +22,7 @@ export const FIG={farmer:A('farmer'),boatman:A('boatman'),weaver:A('weaver'),ser
  elder:Q(9,35),lady:Q(10,35),hatfarmer:Q(11),lass:Q(13,30),noblelady:Q(14),cook:Q(15)};
 
 // named cast members that the game already draws by key (PEOPLE in chars.js)
-export const CAST={folk0:['hatfarmer'],folk1:['wife'],folk2:['courier'],folk3:['lady'],folk4:['apprentice'],folk5:['cook'],folk6:['physician'],
+export const CAST={soldier:['army2'],soldier_nw:['army2'],q3_songcavalry:['army2'],folk0:['hatfarmer'],folk1:['wife'],folk2:['courier'],folk3:['lady'],folk4:['apprentice'],folk5:['cook'],folk6:['physician'],
  vendor:['vendor'],child:['child'],farmhand:['farmer'],butcher:['cook'],woodcutter:['courier'],hunter:['courier'],
  singer:['musician'],singer2:['courtesan'],singer3:['dancer'],
  // the Governor by personal grade: SongCivil figures 0-8 are grades 9 to 1, green, scarlet, purple (grade.js)
@@ -65,11 +63,29 @@ export function stepFrame(src,w,h,f,shadow=true){const c=cv(w,h),g=c.getContext(
  for(const j of[0,1]){const lift=step&&((f==1)==(j==0))?2:0,sx=j?half:0,sw=j?fw-half:half;
   g.drawImage(src,sx,top,sw,leg,x0+sx,foot-leg-lift,sw,leg)}
  return c}
+const backs=new Map();
+function view(name,dir){
+ const src=figure(name);
+ if(dir==='side'&&name.startsWith('army')){
+  const rank=Number(name.slice(-1)),key=name+'-side';
+  if(!backs.has(key)){
+   const side=cv(30,38),g=side.getContext('2d');
+   g.drawImage(profile(rank),0,0,30,38);
+   g.fillStyle='#382523';g.fillRect(9,32,5,6);g.fillRect(17,32,5,6);
+   g.fillStyle='#95362b';g.fillRect(9,22,6,6);g.fillStyle='#ffcc99';g.fillRect(11,28,4,3);
+   backs.set(key,side)
+  }
+  return backs.get(key)
+ }
+ if(dir!=='up')return src;
+ if(!backs.has(name))backs.set(name,rear(name,src));
+ return backs.get(name)
+}
 // every walk frame of a cast member, as chars.js names them
-export function frames(name,w=32,h=50){const src=figure(name),F={};
- for(const d of['down','up','side']){for(let f=0;f<4;f++)F[d+f]=stepFrame(src,w,h,f);F[d+'i']=stepFrame(src,w,h,'i')}return F}
+export function frames(name,w=32,h=50){const F={};
+ for(const d of['down','up','side']){const src=view(name,d);for(let f=0;f<4;f++)F[d+f]=stepFrame(src,w,h,f);F[d+'i']=stepFrame(src,w,h,'i')}return F}
 export function frameFor(key,w,h){const m=/^c_(.+)_(side|up|down)(i|[0-3])$/.exec(key);if(!m||!CAST[m[1]]||!ready())return null;
- return stepFrame(figure(CAST[m[1]][0]),w,h,m[3]=='i'?'i':+m[3])}
+ return stepFrame(view(CAST[m[1]][0],m[2]),w,h,m[3]=='i'?'i':+m[3])}
 // a head-and-shoulders portrait for the People panel and talks
 export function portraitURL(name){if(!ready()||!FIG[name])return null;const src=figure(name),c=cv(32,40),g=c.getContext('2d');
  g.drawImage(src,Math.round(16-src.width/2),40-src.height);return c.toDataURL()}
