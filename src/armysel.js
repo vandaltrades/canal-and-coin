@@ -5,6 +5,7 @@
 import {S,bus} from './state.js';
 import {ui,armyModal,orgModal} from './ui.js';
 import * as ARM from './armies.js';
+import {flag} from './armyui.js';
 import {rat} from './realm.js';
 import * as WAR from './war.js';
 import {TOWNS,LAIRS} from './data.js';
@@ -30,8 +31,8 @@ export function march(x,y){const L=sel();if(!L.length)return false;let err='',ok
  else if(err)ui.toast(err);render();return true}
 
 // the banner bar: one chip per army; selected chips are lit, with what you can do with them
-function chip(a){const st=a.path.length?'marching':a.order.k=='siege'?'siege':ARM.isRaid(a.order.k)?'attack':'camp';
- return`<button class="ab ${isSel(a.id)?'on':''}" data-asel="${a.id}" title="Click to select, shift-click to add"><i style="background:${ARM.colOf(a)}"></i>${esc(a.n.replace(' Banner',''))} <b>×${ARM.size(a)}</b> <small>${st}</small></button>`}
+function chip(a){const st=a.path.length?'marching':a.order.k=='siege'?'siege':ARM.isRaid(a.order.k)?'attack':'camp';const sc=a.path.length?'go':st=='camp'?'':'war';
+ return`<button class="ab ${isSel(a.id)?'on':''}" data-asel="${a.id}" title="Click to select, shift-click to add">${flag(a)}${esc(a.n.replace(' Banner',''))} <b>×${ARM.size(a)}</b> <span class="st ${sc}">${st}</span></button>`}
 let last='';
 export function render(){let el=document.getElementById('armsel');const v=document.getElementById('view');if(!v)return;
  if(!el){el=document.createElement('div');el.id='armsel';v.appendChild(el);

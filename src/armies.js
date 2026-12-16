@@ -11,6 +11,7 @@ import {count} from './town.js';
 import * as MA from './martial.js';
 import * as VET from './veterans.js';
 import * as JH from './jinhost.js';
+export {html,orgHTML,garrisonHTML,listHTML} from './armyui.js';
 
 const P=()=>S.party;
 export const list=()=>S.armies||(S.armies=[]);
@@ -23,7 +24,7 @@ const REG=k=>/^l?(archer|spear|xbow|cav)$/.test(k);
 export const KN={army:'Army regulars',yamen:'Yamen soldiers',merc:'Mercenaries',priv:'Household retainers',biaoju:'Escort guards',disc:'School drill sergeants',archer:'Archers (bought)',spear:'Spearmen (bought)',xbow:'Crossbowmen (bought)',cav:'Cavalry (bought)',larcher:'Archers (on loan)',lspear:'Spearmen (on loan)',lxbow:'Crossbowmen (on loan)',lcav:'Cavalry (on loan)'};
 const GA=()=>window.GA||{standDown:()=>''};
 export const LEAD={wu:1.25,wen:1,fu:.7};
-const LEADN={wu:'Your officers drill them as regulars',wen:'Led by a civil commissioner',fu:'Hired men under a merchant banner: brave enough, but they break sooner'};
+export const LEADN={wu:'Your officers drill them as regulars',wen:'Led by a civil commissioner',fu:'Hired men under a merchant banner: brave enough, but they break sooner'};
 const SURN=['Han','Yue','Zhang','Liu','Wang','Zhao','Li','Yang','Wu','Guo','Shi','Ma'],GIVEN=['Shizhong','Fei','Jun','Guang','De','Kui','Tong','Zhen','Yan','Hu','Bao','Rong'];
 const BANNERS=['Black Tiger','Red Phoenix','Iron Pine','White Horse','Thunder','Green River','Golden Wing','Mountain Wolf'];
 export function str(a){const L=LEAD[S.path]||1;let s=0;for(const k in a.men)s+=(a.men[k]||0)*(PER[k]||1)*(REG(k)?Math.max(1,L):L);return Math.round(s*(a.drill?1.05:1)*VET.mult(a.xp))}
@@ -125,33 +126,12 @@ function share(a,grp){const others=grp.filter(b=>b!==a&&b._pool);const sum=grp.r
  for(const b of grp)delete b._b;S.armies=list().filter(b=>size(b)>=1)}
 // pay: 1 cash a man each month in the field
 bus.on('monthHome',()=>{let n=0;for(const a of list())n+=size(a);if(!n)return;const pay=Math.round(n*(S.path=='fu'?1.2:1));S.coin-=pay;if(S.rep_last)S.rep_last.up=(S.rep_last.up||0)+pay});
-// the panel for one army
-export function html(id,esc,row){const a=list().find(x=>x.id==id);if(!a)return'';const t=targets(a);const here=t.find(x=>x.d<=1);
- let h=`<h2>${esc(a.n)}</h2><p class="hint">Commander ${esc(a.cmd)}. ${LEADN[S.path]||''}.</p>`+row('Men',size(a))+Object.entries(a.men).filter(([,v])=>v>0).map(([k,v])=>row('&nbsp; '+(KN[k]||k),v)).join('')+row('Rank',`${VET.rankName(a.xp)} ${VET.stars(a.xp)}${VET.mult(a.xp)>1?' (+'+Math.round((VET.mult(a.xp)-1)*100)+'% strength)':''}${VET.nextAt(a.xp)!=null?' <small>next after '+Math.max(1,Math.ceil(VET.nextAt(a.xp)-(a.xp||0)))+' more honours: a won siege gives 2</small>':''}`)+row('Strength',str(a))+row('Orders',a.path.length?'Marching to '+esc(a.order.n)+` (${a.path.length} leagues to go)`:a.order.k=='siege'||a.order.k=='retake'?`${a.order.k=='retake'?'Retaking':'Besieging'} ${esc(a.order.n)}: day ${Math.floor(a.days)} of 10`:isRaid(a.order.k)?`Waiting for the other banners to attack the ${esc(a.order.n)}`:'In camp'+(here?' at '+esc(here.n):''));
- {const fr=friends(a.id),n=size(a);if(fr.length){h+=`<h3>Send men to another banner</h3>`+fr.map(b=>`<div class="plan"><div><b>${esc(b.n)}</b> <small>${size(b)} men, alongside</small></div>${[10,Math.floor(n/2),n].filter((v,i,A)=>v>0&&A.indexOf(v)==i).map(v=>`<button class="mini" data-wx="atr:${a.id}:${b.id}_${v}">${v==n?'All '+v+' (merge)':v}</button>`).join(' ')}</div>`).join('')}
-  else if(list().length>1)h+=`<p class="hint">March two banners to the same spot to move men between them.</p>`;
-  if(Object.keys(a.men).some(k=>k[0]=='l'&&a.men[k]>0))h+=`<p><button class="btn" data-ga="home:${a.id}">Send the borrowed men home now</button></p>`;
-  if(atHome(a)){const sp=spare();h+=`<h3>The garrison</h3><p>${[10,50].map(v=>`<button class="mini" data-wx="arein:${a.id}:${v}" ${sp>=v?'':'disabled'}>Draw ${v} men</button>`).join(' ')} <button class="mini" data-wx="arein:${a.id}:${sp}" ${sp?'':'disabled'}>Draw all ${sp}</button> &nbsp; ${[10,Math.floor(n/2)].filter(v=>v>0&&v<n).map(v=>`<button class="mini" data-wx="arel:${a.id}:${v}">Send ${v} back</button>`).join(' ')}</p>`}}
- h+=`<p><button class="mini" data-wx="aorg:${a.id}">Split, merge or share out men…</button></p>`;
- if(besiegers(a.order.id).length>1&&a.order.k=='siege')h+=`<p class="ok">${besiegers(a.order.id).map(b=>esc(b.n)).join(', ')} besiege ${esc(a.order.n)} together and will storm it as one host (strength ${besiegers(a.order.id).reduce((t,b)=>t+str(b),0)}).</p>`;
- h+=`<h3>If a city falls</h3><p><button class="mini ${a.pol=='hold'?'on':''}" data-wx="apol:${a.id}:hold">Hold it</button> <button class="mini ${a.pol=='sack'?'on':''}" data-wx="apol:${a.id}:sack">Sack it</button></p>`;
- h+=`<h3>March on</h3>`+t.filter(x=>x.d>1&&!isRaid(x.k)).slice(0,9).map(x=>`<div class="plan"><div><b>${esc(x.n)}</b> <small>${esc(x.who)}, ${x.d} leagues${x.k=='siege'||x.k=='retake'?`, defenders about ${x.str}${x.str>str(a)?' (stronger than you)':''}`:''}</small></div><button class="btn ${x.k=='siege'||x.k=='retake'?'red':''}" data-wx="ago:${a.id}:${x.id}">${x.k=='siege'?'Besiege':x.k=='retake'?'Retake':'March'}</button></div>`).join('');
- {const R=t.filter(x=>isRaid(x.k));if(R.length)h+=`<h3>Clear the hills</h3><p class="hint">Bandit forts, beast dens and the marsh fortress. Banners sent to the same place attack together; a win clears it just as your own fight would.</p>`+R.map(x=>`<div class="plan"><div><b>${esc(x.n)}</b> <small>${esc(x.who)}, ${x.d} leagues, defenders about ${x.str}${x.str>str(a)?' <span class="bad">(stronger than this banner)</span>':''}</small></div><button class="btn red" data-wx="ago:${a.id}:${x.id}">Attack</button></div>`).join('')}
- if(here&&here.k=='home')h+=`<p><button class="btn" data-wx="adis:${a.id}">Stand down: back to the garrison</button></p>`;return h}
-// the garrison panel's banner section
-export function garrisonHTML(esc,row){let h=`<h3>Armies under a banner</h3><p>Men who follow you fight beside you. Men under a banner march on their own under a commander: to besiege and take cities of the Xia, Liao and Jin while you are elsewhere. ${S.path=='fu'?'A merchant\'s hired men are weaker man for man (x0.7), so bring big numbers.':S.path=='wu'?'Your regulars fight best under your officers (x1.25).':''} One banner per garrison; each man costs 1 cash a month in the field.</p>`;
- h+=list().map(a=>row(esc(a.n),`${size(a)} men, strength ${str(a)} <button class="mini" data-army="${a.id}">Orders</button>`)).join('');
- const sp=spare();h+=row('Men who can march',sp+(sp?' <small>('+spareParts().map(([k,v])=>v+' '+({army:'army',yamen:'yamen',merc:'mercenaries',priv:'retainers',biaoju:'escorts',disc:'school drill sergeants'}[k])).join(', ')+')</small>':''));
- if(list().length<cap())h+=`<p>${[20,50,100].map(n=>`<button class="btn red" data-act="war" data-w="banner" data-n="${n}" ${sp>=n?'':'disabled'}>Raise ${n} under a banner</button>`).join(' ')} <button class="btn red" data-act="war" data-w="banner" data-n="${sp}" ${sp>=20?'':'disabled'}>All ${sp}</button></p>`;
- else h+=`<p class="hint">Build another garrison to raise another banner.</p>`;return h}
+// v1.47: the panels themselves (orders, combined army, garrison, realm list) live in armyui.js
 // v1.22: each banner flies its own colour, so armies can be told apart on the map and in town
 const COL={'Black':'#2a2a2e','Red':'#b8342a','Iron':'#5a6a78','White':'#e8e2d0','Thunder':'#6a4aa0','Green':'#2f7a4a','Golden':'#d8a830','Mountain':'#7a5a3a'};
 export const colOf=a=>COL[a.n.split(' ')[0]]||'#b8342a';
 // in camp at home: standing still within two leagues of Qingshui's gate. Such an army also shows inside the town.
 export function atHome(a){const home=TOWNS.find(t=>t.home);return !a.path.length&&Math.hypot(a.x-home.gate[0],a.y-home.gate[1])<=2}
-// the realm panel's list: every banner, where it is, and a button for its orders
-export function listHTML(esc){if(!list().length)return'';return`<h3>Banner armies</h3>`+list().map(a=>{const st=a.path.length?(isRaid(a.order.k)?'marching to attack ':'marching to ')+esc(a.order.n):a.order.k=='siege'?'besieging '+esc(a.order.n):atHome(a)?'in camp at Qingshui':'in camp';
- return`<div class="plan"><div><b><span style="display:inline-block;width:9px;height:9px;border:1px solid #d8a830;background:${colOf(a)};margin-right:4px"></span>${esc(a.n)}</b> <small>${size(a)} men, ${st}</small></div><button class="btn" data-army="${a.id}">Orders</button> <button class="mini" data-army-find="${a.id}">Find</button></div>`}).join('')}
 
 // v1.22 (Alvin): armies are steered like the hero. March to any tile; an enemy city there means a siege, your own
 // town a march to its gate.
@@ -182,7 +162,7 @@ export function loseMen(id,n){const a=list().find(b=>b.id==id);if(!a||n<1)return
 // v1.46 (Alvin: "the combined army panel should give me an easy option to split / merge / reallocate banners").
 // Splitting makes a detachment banner on the same spot: it does not use up a garrison's banner, and folds back in
 // when merged. Men only change banners where the banners stand together; "Gather" marches them to one spot first.
-const byId=id=>list().find(b=>b.id==id);
+export const byId=id=>list().find(b=>b.id==id);
 export function split(id,n){const a=byId(id);if(!a)return'';n=Math.floor(+n);if(!(n>=1)||n>=size(a))return`Keep at least one man in the ${a.n}: split off between 1 and ${size(a)-1}.`;
  const b=newBanner(a.x,a.y,{});b.from=a.from||'split';b.xp=a.xp;b.pol=a.pol;b.drill=a.drill;const d0=a.men.disc||0;moveMen(a,b.men,n);{const moved=d0-(a.men.disc||0);if(moved>0)b.discs=(a.discs||[]).splice(0,moved)}
  if(a.path.length){b.path=a.path.slice();b.order={...a.order};b.acc=a.acc}
@@ -201,16 +181,3 @@ export function gather(to,ids){const t=byId(to);if(!t)return'';let n=0;for(const
  return n?`${n} banner${n>1?'s march':' marches'} to join the ${t.n}.`:'They already stand together.'}
 // groups of banners standing within a league of each other
 export function clusters(ids){const L=ids.map(byId).filter(Boolean),out=[];for(const a of L){const g=out.find(G=>G.some(b=>close(a,b)));if(g)g.push(a);else out.push([a])}return out}
-export function orgHTML(ids,esc,row){const L=ids.map(byId).filter(Boolean);if(!L.length)return'<p>No banners.</p><button class="btn" data-close>Close</button>';const all=L.map(a=>a.id).join(',');
- const tot=L.reduce((s,a)=>s+size(a),0),st=L.reduce((s,a)=>s+str(a),0);const where=a=>a.path.length?'marching to '+esc(a.order.n):atHome(a)?'in camp at Qingshui':isRaid(a.order.k)?'waiting to attack':a.order.k=='siege'?'besieging '+esc(a.order.n):'in camp';
- let h=`<h2>${L.length>1?'Combined army':'Banner'}: ${L.length} banner${L.length>1?'s':''}, ${tot} men</h2><p class="hint">Total strength ${st}. Split a banner to send men two ways; merge or even out banners that stand together. Banners apart can gather on one first.</p>`;
- const C=clusters(L.map(a=>a.id));
- for(const g of C){const gid=g.map(a=>a.id).join(',');h+=`<div class="ownbox">`;if(C.length>1)h+=`<p><b>${g.length>1?'Together':'Alone'}</b> <small>${where(g[0])}</small></p>`;
-  for(const a of g){const n=size(a);const fr=g.filter(b=>b!==a);
-   h+=`<div class="plan"><div><b><span style="display:inline-block;width:9px;height:9px;border:1px solid #d8a830;background:${colOf(a)};margin-right:4px"></span>${esc(a.n)}</b> <small>${n} men, strength ${str(a)}, ${where(a)}</small></div></div>`+
-   `<p>Split off: ${n>=2?[Math.floor(n/2),Math.floor(n/3)].filter((v,i,A)=>v>0&&v<n&&A.indexOf(v)==i).map(v=>`<button class="mini" data-wx="asplit:${a.id}:${v}">${v==Math.floor(n/2)?'Half ('+v+')':v}</button>`).join(' ')+` <input type="number" id="asn-${a.id}" min="1" max="${n-1}" value="${Math.min(n-1,20)}" style="width:56px"> <button class="mini" data-wx="asplitn:${a.id}">Split</button>`:'<small>too few men</small>'}`+
-   (fr.length?`<br>Move <input type="number" id="amvn-${a.id}" min="1" max="${n}" value="${Math.min(n,10)}" style="width:56px"> to <select id="amvt-${a.id}">${fr.map(b=>`<option value="${b.id}">${esc(b.n.replace(' Banner',''))}</option>`).join('')}</select> <button class="mini" data-wx="amv:${a.id}">Move</button>`:'')+`</p>`}
-  if(g.length>1)h+=`<p>${g.map(a=>`<button class="btn" data-wx="amerge:${a.id}:${gid}">Merge all into ${esc(a.n.replace(' Banner',''))}</button>`).join(' ')} <button class="btn" data-wx="abal:${gid}">Even out the men</button></p>`;
-  if(C.length>1)h+=`<p><button class="mini" data-wx="agather:${g[0].id}:${all}">Gather the others here</button></p>`;
-  h+=`</div>`}
- return h+`<p><button class="btn" data-close>Done</button></p>`}
