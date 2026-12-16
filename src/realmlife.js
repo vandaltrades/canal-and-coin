@@ -85,3 +85,6 @@ export function html(id,esc){const p=get(id);if(!p)return'';const s=st(p.id);con
 export function choose(id,i){const p=get(id);if(!p)return'';const a=acts(p)[+i];if(!a||a[1]())return'';const r=a[2]();if(r)log(p.n+': '+r);bus.emit('cargo');return r}
 // for the Realm tab: your patron villages and what they send
 export function summary(){const mine=places().filter(p=>p.k=='hamlet'&&st(p.id).pat);return mine}
+// v1.46: a banner army that camps at (or beside) a threatened patron hamlet drives the hill bandits off
+bus.on('bannerCamp',a=>{for(const p of places()){if(p.k!='hamlet'||Math.abs(p.x-a.x)>1||Math.abs(p.y-a.y)>1)continue;const s=st(p.id);if(!s.threat)continue;s.threat=0;S.qfame=(S.qfame||0)+3;S.coin+=20;
+ const t=`The ${a.n} drives the bandits back into the hills. ${p.n} cheers your men and the headman sends 20 cash.`;log(t);ST.post&&ST.post(p.n+' saved',`<p>${t}</p><button class="btn" data-close>Good</button>`)}});
