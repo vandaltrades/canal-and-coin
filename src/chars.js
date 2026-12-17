@@ -101,7 +101,7 @@ export function chibi(o){const F={};const sk=SKIN[o.skin||0],skd=SKD[o.skin||0],
   if(o.fan&&!back){r(17,19+(-st>0?1:0),4,3,'#f4ecd0');p(18,20,'#3b5590');p(20,21,'#8a5a32')}
   if(o.abacus&&!back){r(1,18,5,4,'#6b4430');r(2,19,3,2,'#3a2a1c');p(2,19,'#e0a63a');p(4,20,'#e0a63a')}},1);
  for(const dir of['down','up','side']){for(let f=0;f<4;f++)F[dir+f]=o.q2walk?mk(32,50,()=>{}):draw(dir,f);F[dir+'i']=o.q2walk?mk(32,50,()=>{}):draw(dir,'i')}
- if(!o.nofight){const w=weaponOf(o),P=POSES[w];for(let i=0;i<4;i++)F['a'+i]=draw('side',0,{...P[i],w});F.h=draw('side',0,{...POSES.hit,w,ouch:1});F.k=draw('side',0,{...POSES.block,w})}return F}
+ if(!o.nofight){Object.defineProperty(F,'outfit',{value:o});const w=weaponOf(o),P=POSES[w];for(let i=0;i<4;i++)F['a'+i]=draw('side',0,{...P[i],w});F.h=draw('side',0,{...POSES.hit,w,ouch:1});F.k=draw('side',0,{...POSES.block,w})}return F}
 
 // ---------- fighting poses (Alvin: the fights must read properly) ----------
 // Each weapon gets four attack frames: wind-up, strike, follow-through, recover; plus a flinch (h) and a block (k).
@@ -132,6 +132,26 @@ function drawPose(r,p,P,o,C){const[hx,hy]=P.H,a=(P.a||0)*Math.PI/180,ux=Math.cos
  line(p,12,15,hx,hy,arm,2);line(p,12,16,hx,hy+1,arm);r(hx-1,hy-1,3,3,C.sk);p(hx+1,hy-1,C.skd);
  if(o.pads)r(10,14,4,3,o.pads)}
 
+// Use the actual walking costume during combat. Keep the original hand
+// positions and weapon arcs relative to the shoulder on the wider canvas.
+export function actionFrame(scene,id,f,frames){
+ const o=frames.outfit;
+ if(!o||!(/^(a[0-3]|h|k)$/.test(f)))return null;
+ const weapon=weaponOf(o),pose=f==='h'?POSES.hit:f==='k'?POSES.block:POSES[weapon][+f[1]];
+ const key='c_'+id+'_side'+(pose.st>0?'1':pose.st<0?'3':'i');
+ if(!scene.textures.exists(key))return null;
+ const body=scene.textures.get(key).getSourceImage();
+ const c=document.createElement('canvas');c.width=96;c.height=54;
+ const ctx=c.getContext('2d'),lean=pose.lean||0;
+ ctx.imageSmoothingEnabled=false;
+ ctx.save();ctx.translate(48,50);ctx.transform(1,0,-lean/32,1,0,0);
+ ctx.drawImage(body,-body.width/2,4-body.height+(pose.dip||0));ctx.restore();
+ const x0=36+Math.round(lean*.55),y0=13+(pose.dip||0);
+ const r=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x0+x,y0+y,w,h)};
+ const p=(x,y,col)=>r(x,y,1,1,col);
+ drawPose(r,p,{...pose,w:weapon},o,{rbd:shade(o.robe||'#805432',.75),sk:SKIN[o.skin||0],skd:SKD[o.skin||0]});
+ return c
+}
 // a cast of townsfolk and the named sprites the game uses
 export const PEOPLE={};
 const FOLK=[{robe:'#d8ccb0',legs:'#5a4a3a',len:'short',hat:'bamboo',belt:1},{robe:'#c9a46a',beizi:'#4f7a52',len:'long',style:'bun',hair:'#2a1a10'},{robe:'#7a8a96',len:'short',legs:'#3a3a3a',style:'top',belt:1},
