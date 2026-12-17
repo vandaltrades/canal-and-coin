@@ -20,12 +20,12 @@ export function indoor(sc,key){
  if(rect&&sc.textures.exists('q2-'+sheet)){
   const [x,y,r,b]=rect,w=Math.min(80,114*(r-x)/(b-y));
   g.drawImage(sc.textures.get('q2-'+sheet).getSourceImage(),x,y,r-x,b-y,(80-w)/2,0,w,114)
- }else if(dir!=='up'){
+ }else if(dir==='down'){
   // These roles already have their own street poses. Fit the visible body, excluding shadow and padding.
   const pose=sc.textures.get(key).getSourceImage();
   g.drawImage(pose,0,pose.height-41,pose.width,37,0,0,80,114)
  }else g.drawImage(sc.textures.get('c_'+kind+'_downi').getSourceImage(),0,0,80,114);
- const pose=!merchant&&dir==='up'?rear(id,src):army&&dir==='side'?profile(index,true):src;
+ const pose=!merchant&&dir==='up'?rear(id,src):!merchant&&dir==='side'?(army?profile(index,true):rear(id,src,true)):src;
  const fig=document.createElement('canvas');fig.width=80;fig.height=114;
  fig.getContext('2d').drawImage(pose,0,0,80,114);
  const c=stepFrame(fig,96,128,f==='i'?'i':+f,false);

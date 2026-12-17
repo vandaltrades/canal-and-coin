@@ -5,7 +5,7 @@ function settlement(sc,t,T){
  const homes=t.home?Object.values(S.home?.town?.bl||S.town?.bl||{}).filter(b=>b?.k==='house').length:0;
  const size=t.home?(homes>=40?3:homes>=18?2:homes>=8?1:homes>=3?.5:.2):CITIES[t.id]?.size??1;
  const tier=['kaifeng','yanjing','dongjing'].includes(t.id)?5:size>=3?4:size>=2?3:size>=1?2:size>=.5?1:0;
- const w=[46,56,66,78,88,102][tier];
+ const w=[52,63,76,90,104,128][tier];
  if(sc.textures.exists('cc_contact_shadow'))sc.over['base-'+t.id]=sc.add.image(t.x*T+35,(t.y+2)*T-3,'cc_contact_shadow').setDisplaySize(w*1.36,w*.36).setDepth((t.y+2)*T-1);
  return atlasPiece(sc.add.image(t.x*T+32,(t.y+2)*T,'architecture-realmWard').setTint(0xfff4df).setOrigin(.5,1).setDepth((t.y+2)*T),'realmWard',tier,w)
 }
@@ -44,7 +44,8 @@ import * as ARM from '../armies.js';
 // v1.43 (lag): town names on the realm map were Phaser Text objects, each a fresh canvas and texture on every
 // realm redraw (entering the realm, a new season, a lair cleared). They are drawn once into cached textures now.
 function nameTex(sc,n,col){const ok=!document.fonts||document.fonts.check('bold 11px Nunito');const k='rn_'+(ok?'':'f')+col+'_'+n;if(sc.textures.exists(k))return k;const R=3,f="bold "+(11*R)+"px Nunito, sans-serif";
- const m=document.createElement('canvas').getContext('2d');m.font=f;const w=Math.ceil(m.measureText(n).width)+8*R,h=17*R;const c=sc.textures.createCanvas(k,w,h),x=c.getContext();
+ const m=document.createElement('canvas').getContext('2d');m.font=f;const w=Math.ceil(m.measureText(n).width)+16*R,h=18*R;const c=sc.textures.createCanvas(k,w,h),x=c.getContext();
+ x.beginPath();x.roundRect(R,R,w-2*R,h-2*R,4*R);x.fillStyle='#412615eb';x.fill();x.lineWidth=R;x.strokeStyle='#edbb63';x.stroke();
  x.font=f;x.textAlign='center';x.textBaseline='top';x.lineJoin='round';x.lineWidth=3*R;x.strokeStyle='#2b1b14';x.strokeText(n,w/2,2*R);x.fillStyle=col;x.fillText(n,w/2,2*R);c.refresh();return k}
 export default class RealmScene extends Phaser.Scene{
  constructor(){super('realm')}
@@ -112,15 +113,46 @@ export default class RealmScene extends Phaser.Scene{
  isWater(c){return c&&(c.t=='R'||c.t=='C'||c.t=='L')}
  redraw(){this.pendingArt=[];this.needsMap=false;this.season=seasonOf(S.m);const s=this.season;realmStart(this.textures);
   RL.tag();for(const k in this.over)this.over[k].destroy();this.over={};
-  const scatter=(x,y)=>{
-   const c=rat(x,y),i=y*RW+x;let key=null;if(c.rpl||c.town||c.ecity)return;const hr=((x*374761393+y*668265263)>>>0)%100;if(!c.road&&!c.lair&&((c.t==='M'||c.t==='m')&&hr<28||c.t==='F'&&hr<68||c.t==='f'&&hr<13)){
-   const f=c.t==='F'?7:c.t==='f'?8:6;
-   const im=atlasPiece(this.add.image(x*T+16,(y+1)*T,'architecture-realmWard').setOrigin(.5,1).setDepth((y+1)*T-1),'realmWard',f,(f===6?57:f===7?38:45)+hr%11);
-   if(s===3)im.setTint(0xcddbe8);else if(s===2)im.setTint(0xffd496);
-   this.over[i]=im;return
+  const atlas=this.textures.get('landscape');
+  if(!atlas.has('land0'))for(let i=0;i<16;i++){
+   const col=i%4,row=i>>2;
+   atlas.add('land'+i,0,[3,194,386,578][col],[20,215,393,588][row],186,[160,135,150,150][row])
   }
-  if(c.t=='F'&&!c.road)key=hr<40?'pr_pine'+s+(hr%2):'pr_tree'+s+(hr%3);else if((c.t=='M'||c.t=='m')&&!c.road&&!c.lair&&hr<22)key=hr<14?'pr_pine'+s+(hr%2):'pr_rock'+(hr%2);else if(c.t=='H'&&hr<15)key='pr_bush'+s+(hr%3);else if((c.t=='P'||c.t=='f')&&!c.road&&hr<4)key='pr_tree'+s+(hr%3);else if(c.t=='N'&&(x*7+y*5)%23==0)key='sp_camp';
-   if(key){const pr=key.startsWith('pr_');const im=this.add.image(x*T+(pr?16+(hr%9)-4:0),(y+1)*T,key).setOrigin(pr?.5:0,1).setDepth((y+1)*T);if(pr&&key.includes('tree')||key.includes('pine'))im.setScale(.8);if(c.t=='m'&&!cleared(c.reg))im.setTint(0x9a8a8a);this.over[i]=im}}
+  const scatter=(x,y)=>{
+   const c=rat(x,y),i=y*RW+x;
+   if(c.rpl||c.town||c.ecity||c.lair||c.road||c.trail||!('MmFfHPN'.includes(c.t)))return;
+   let h=Math.imul(x+1,374761393)^Math.imul(y+7,668265263);
+   h=Math.imul(h^(h>>>13),1274126177)>>>0;
+   const r=h%100;
+   let f=-1,w=0;
+   if(c.t==='M'||c.t==='m'){
+    if(r>38)return;
+    f=r===0?3:r<4?1:r<21?0:2;w=(f===2?52:77)+h%19
+   }else if(c.t==='F'){
+    if(r>64)return;f=r<30?4:r<48?6:r<57?5:13;w=39+h%20
+   }else if(c.t==='f'){
+    if(r>58)return;f=r<15?4:r<23?5:8+(h>>9&3);w=47+h%20
+   }else if(c.t==='H'){
+    if(r>24)return;f=r<2?12:r<10?6:13;w=f===12?57:30+h%20
+   }else{
+    if(r>27)return;
+    const near=[[1,0],[0,1],[-1,0],[0,-1]].map(([a,b])=>rat(x+a,y+b));
+    const bank=near.some(o=>o&&'RLC'.includes(o.t));
+    f=bank?(r<5?7:15):r===0&&near.some(o=>o?.road)?14:r<5?5:r<13?4:r<19?13:15;
+    if(c.t==='N'&&f<13)return;
+    if(!bank&&r<4&&near.some(o=>o?.road))f=14;
+    w=(f===15?13:f===14?23:f===13?25:43)+h%12
+   }
+   // Reserve the approaches to town gates and keep roads clear of tall scenery.
+   if(w>33)for(let j=-1;j<=0;j++)for(let k=-1;k<=1;k++){
+    const n=rat(x+k,y+j);if(n?.town||n?.ecity||n?.lair)return;
+    if(n?.road||n?.trail)w=Math.min(w,j?32:45)
+   }
+   const im=this.add.image(x*T+16+(h%7)-3,(y+1)*T-2,'landscape','land'+f).setOrigin(.5,1).setDepth((y+1)*T-2);
+   im.setScale(w/im.width);if(f!==14)im.setFlipX(!!(h&256));
+   if(s===3)im.setTint(0xc6d8eb);else if(s===2)im.setTint(0xffcf8a);
+   this.over[i]=im
+  }
   // Stage distant scenery in strips. The visible cells are drawn immediately.
   for(let y=0;y<RH;y++){
    const visible=Math.abs(y-S.hero.ry)<=16;
@@ -132,8 +164,7 @@ export default class RealmScene extends Phaser.Scene{
   // the actual road, water and travel grid underneath.
   for(let y=5;y<RH-5;y+=9)for(let x=5;x<RW-5;x+=9){const c=rat(x,y),v=((x*29+y*37)>>>0)%5;if(!c||c.road||c.town||c.ecity||c.rpl||c.lair)continue;
    if((c.t=='P'||c.t=='f'||c.t=='N')&&v==4){const animal=c.t=='N'?(c.realm=='jin'?'jinhorse':'khitanhorse'):((x+y)%2?'sheep':'ox');this.over['liv'+x+'_'+y]=this.add.image(x*T+16,(y+1)*T,'q3-animals',animal).setOrigin(.5,1).setDisplaySize(animal.includes('horse')?56:44,animal.includes('horse')?38:32).setDepth((y+1)*T-1)}
-   const kind=(c.t=='P'||c.t=='f')?v<3?'fields':null:(c.t=='M'||c.t=='m')?v==0?'pagoda':null:(c.t=='R'||c.t=='C')?v==0?'canal':null:c.t=='H'&&v==0?'shrine':null;
-   if(!kind)continue;const im=this.add.image(x*T+16,(y+1)*T,'q3-realm',kind).setOrigin(.5,1).setDisplaySize(kind=='canal'?88:kind=='fields'?76:72,kind=='canal'?68:kind=='fields'?60:68).setDepth((y+1)*T-1).setAlpha(.94);this.over['v'+x+'_'+y]=im}
+  }
   this.realmMotifs=[];let bridges=0,junks=0;
   for(let y=4;y<RH-4;y++)for(let x=4;x<RW-4;x++){const c=rat(x,y);if(!c)continue;
    if(bridges<9&&c.road&&(c.t=='R'||c.t=='C')&&(x*7+y*11)%13==0){const im=this.add.image(x*T+16,(y+1)*T,'q3-realm','bridge').setOrigin(.5,1).setDisplaySize(82,53).setDepth((y+1)*T-1);this.over['bridge'+x+'_'+y]=im;bridges++}

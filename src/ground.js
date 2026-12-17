@@ -31,6 +31,20 @@ const LV={5:1,6:2,11:3};export const lvOf=c=>LV[c]||0;const CH=20;
 export function paint(ctx,W,H,T,classOf,season,x0=0,y0=0,x1=W,y1=H,wildAt,heightAt){const s=season,px0=x0*T,py0=y0*T,pw=(x1-x0)*T,ph=(y1-y0)*T;if(pw<=0||ph<=0)return;
  const BD=18,img=ctx.createImageData(pw,ph),d=img.data,cls=new Uint8Array((pw+2*BD)*(ph+2*BD));const CW=pw+2*BD;
  const cAt=(px,py)=>{const tx0=Math.floor(px/T),ty0=Math.floor(py/T);const c0=classOf(Math.max(0,Math.min(W-1,tx0)),Math.max(0,Math.min(H-1,ty0)));
+  // Interpolate the realm shoreline between tile centres. Keep town canals square.
+  if(heightAt&&!TOWN){
+   const u=(px+.5)/T-.5,v=(py+.5)/T-.5,i=Math.floor(u),j=Math.floor(v),fx=u-i,fy=v-j;
+   if(i>=0&&j>=0&&i<W-1&&j<H-1){
+    const a=classOf(i,j),b=classOf(i+1,j),c=classOf(i,j+1),e=classOf(i+1,j+1);
+    const wa=a<=1,wb=b<=1,wc=c<=1,we=e<=1;
+    if((wa||wb||wc||we)&&!(wa&&wb&&wc&&we)){
+     const wet=(wa*(1-fx)+wb*fx)*(1-fy)+(wc*(1-fx)+we*fx)*fy;
+     if(wet>.48+(vn(px,py,8,23)-.5)*.14+(vn(px,py,3,17)-.5)*.055)
+      return c0<=1?c0:wa?a:wb?b:wc?c:e;
+     return c0>1?c0:!wa?a:!wb?b:!wc?c:e
+    }
+   }
+  }
   if(heightAt&&c0!=K.water&&c0!=K.sea&&c0!=K.canal&&c0!=K.dirt&&c0!=K.stone&&c0!=K.pave){const hh=heightAt(px,py);if(hh>=.55)return hh>=4.55?K.mtn:hh>=2.55?K.rock:K.hill;if(LV[c0])return K.grass}
   const a=WARP[c0];if(!a)return c0;
   const ox=(vn(px,py,11,1)-.5)*2*a+(vn(px,py,4,5)-.5)*3,oy=(vn(px,py,11,2)-.5)*2*a+(vn(px,py,4,6)-.5)*3;const tx=Math.max(0,Math.min(W-1,Math.floor((px+ox)/T))),ty=Math.max(0,Math.min(H-1,Math.floor((py+oy)/T)));const c1=classOf(tx,ty);if(c1==K.canal||c0==K.canal&&c1!=c0)return c0;if(c1==K.stone&&c0!=K.stone)return c0;if(TOWN&&(c0==K.water||c0==K.canal)!=(c1==K.water||c1==K.canal))return c0;if((c0==K.pave)!=(c1==K.pave))return c0;return c1};

@@ -6,7 +6,7 @@ import {S} from './state.js';
 import {SP,seasonOf,T} from './art.js';
 
 const isWater=c=>c&&(c.t=='R'||c.t=='C'||c.t=='L');
-export function rClass(x,y){const c=rat(x,y);if(!c)return K.sea;if(c.t=='T'||(c.road||c.trail)&&!isWater(c))return K.dirt;switch(c.t){case'S':return K.sea;case'R':case'L':return K.water;case'C':return K.canal;case'B':return K.sand;case'N':return K.north;case'f':return K.farm;case'H':return K.hill;case'm':return K.rock;case'M':return K.mtn}return K.grass}
+export function rClass(x,y){const c=rat(x,y);if(!c)return K.sea;if(c.t=='T'||(c.road||c.trail)&&!isWater(c))return K.grass;switch(c.t){case'S':return K.sea;case'R':case'L':return K.water;case'C':return K.water;case'B':return K.sand;case'N':return K.north;case'f':return K.farm;case'H':return K.hill;case'm':return K.rock;case'M':return K.mtn}return K.grass}
 let hd=null;
 function heights(){hd=new Int8Array(RW*RH);const q=[];for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const c=rat(x,y);if(c.t=='m'||c.t=='M')hd[y*RW+x]=99;else q.push([x,y])}
  for(let i=0;i<q.length;i++){const[x,y]=q[i],d=hd[y*RW+x];for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=RW||ny>=RH)continue;const i=ny*RW+nx;if(hd[i]>d+1){hd[i]=d+1;q.push([nx,ny])}}}}
@@ -52,7 +52,39 @@ function worker(){if(RWK===null){try{RWK=new Worker(new URL('./realmworker.js',i
 function snapshot(w){const cls=new Int8Array(RW*RH),hv=new Float32Array(RW*RH),wl=new Uint8Array(RW*RH);if(!hd)heights();
  for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const i=y*RW+x,c=rat(x,y);cls[i]=rClass(x,y);hv[i]=c.road||c.t=='T'?0:c.t=='M'?5.6:c.t=='m'?Math.min(5.4,.9+hd[i]*1.05):c.t=='H'?1.5:0;wl[i]=wild(x,y)?1:0}
  w.postMessage({grid:{gen:R.gen,W:RW,H:RH,T,cls,hv,wild:wl}});R.sent=R.gen}
+// Join adjacent road centres with matching tangents across paint chunks.
+function lanes(g,s,x0,y0,x1,y1){
+ const road=c=>c&&(c.road||c.trail||c.t==='T'||c.ecity);
+ const paths=[new Path2D(),new Path2D()],used=[false,false];
+ const centre=(x,y)=>[(x+.5)*T+Math.sin(y*1.7+x)*3,(y+.5)*T+Math.cos(x*1.35-y)*3];
+ for(let y=Math.max(0,y0-1);y<Math.min(y1+1,RH);y++)for(let x=Math.max(0,x0-1);x<Math.min(x1+1,RW);x++){
+  const c=rat(x,y);if(!road(c)||isWater(c))continue;
+  const [u,v]=centre(x,y),ends=[];
+  for(const [dx,dy] of [[1,0],[0,1],[-1,0],[0,-1]]){
+   const n=rat(x+dx,y+dy);if(!road(n))continue;
+   const [a,b]=centre(x+dx,y+dy);
+   ends.push([(a+u)/2,(b+v)/2])
+  }
+  if(!ends.length)continue;
+  const i=c.trail&&!c.road?0:1,p=paths[i];used[i]=true;
+  if(ends.length===2){p.moveTo(...ends[0]);p.quadraticCurveTo(u,v,...ends[1])}
+  else for(const e of ends){p.moveTo(u,v);p.lineTo(...e)}
+ }
+ if(!used.some(Boolean))return;
+ g.save();g.beginPath();g.rect(x0*T,y0*T,(x1-x0)*T,(y1-y0)*T);g.clip();g.lineCap='round';
+ for(const [width,col] of [[19,'#54492238'],[16,'#99713e'],[14,'#e1ac64'],[11,s===3?'#dbc49d':'#ffd88c'],[6,'#ffedb040']]){
+  g.strokeStyle=col;
+  for(let i=0;i<2;i++)if(used[i]){g.lineWidth=width*(i?1:.62);g.stroke(paths[i])}
+ }
+ // Fine gravel and worn patches stay fixed when a chunk is repainted.
+ for(let i=0;i<2;i++)if(used[i]){
+  g.lineWidth=i?2:1;g.setLineDash([2,9,4,7,1,13,3,14]);
+  g.strokeStyle='#bd854044';g.stroke(paths[i])
+ }
+ g.restore()
+}
 function finish(g,s,x0,y0,x1,y1){sprinkle(g,RW,RH,T,rClass,s,x0,y0,x1,y1);
+ lanes(g,s,x0,y0,x1,y1);
  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const c=rat(x,y);if(c.road&&isWater(c)){const h=passable(x-1,y)&&!isWater(rat(x-1,y));g.drawImage(h?SP.bridgeH:SP.bridgeV,x*T,y*T)}}mark(x0,y0,x1,y1)}
 const pick=near=>{if(!near)return 0;return R.queue.findIndex(q=>Math.hypot(q[0]+2-near.x,q[1]+2-near.y)<=near.r)};
 export function realmStep(ms,near,sync){if(!R.cv)return false;const g=R.g,t0=performance.now(),s=R.season;let did=0;
