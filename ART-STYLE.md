@@ -1,10 +1,10 @@
 # Canal & Coin art guide
 
-Use the original [village cast](src/q3/people_a.png) as the character reference. Compare new sprites with the merchant and farmer at the game's normal zoom before shipping.
+Use the original [merchant and porter sheet](src/q2/people.png) and [village cast](src/q3/people_a.png) as the character reference. Compare new sprites with the merchant and farmer at the game's normal zoom before shipping.
 
 ## Character proportions
 
-- Draw chibi pixel figures with a large round head, dot eyes, short limbs, compact hands and a dark brown outline. Use a few distinct shadow and highlight colours. Keep silhouettes readable at 37–38 pixels tall.
+- Match the older merchant and porter head-to-body ratios. Keep small dark eyes, layered cloth, muted earth colours and fine brown outlines. Avoid exaggerated heads and thick cartoon outlines. Keep silhouettes readable at 37–38 pixels tall.
 - Use a bottom-centred ground anchor. Keep every adult at street scale even when troop numbers grow. Give large groups more ranks and keep a path to the door.
 - Use [road characters](src/capart/roadfolk.webp) and [mounted characters](src/capart/riders.webp) as a matched set. Mounted figures stand about 50 pixels high including the horse. Keep the rider seated in all views.
 - Draw front, rear and profile poses. Mirror the profile for the opposite direction. Check both walking and stopping after a turn.

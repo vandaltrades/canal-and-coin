@@ -1,10 +1,11 @@
+import citizens from './capart/citizens.webp';
 import folk from './capart/roadfolk.webp';
 import {stepFrame} from './cast.js';
 import road from './capart/road.webp';
 import riders from './capart/riders.webp';
 
 export function loadRoad(sc){
- sc.load.image('road-folk',folk);
+ sc.load.image('citizens',citizens);sc.load.image('road-folk',folk);
  sc.load.image('road-art',road);
  sc.load.image('mounted-art',riders)
 }
@@ -21,11 +22,11 @@ export function registerRoad(sc){
   ['wagon-down',138,857,328,366,35],['wagon-up',764,857,343,312,30]
  ])piece(name,'road-art',...rect);
  for(const [j,d] of ['down','up','side'].entries()){
-  piece('mounted-envoy-'+d,'road-folk',[50,401,740][j],370,[283,280,320][j],352,50);
-  piece('draft-'+d,'mounted-art',[105,421,694][j],1146,[201,211,310][j],260,32);
+  piece('mounted-envoy-'+d,'road-folk',[113,427,720][j],347,[208,216,328][j],389,51);
+  piece('draft-'+d,'mounted-art',[108,411,680][j],1100,[217,228,363][j],330,33);
   for(const [name,y,h,x,w] of [
-   ['bandit',16,338,[67,416,726],[282,250,289]],
-   ['builder',738,335,[42,408,735],[297,269,285]]
+   ['bandit',26,312,[91,423,757],[234,231,221]],
+   ['builder',741,330,[90,415,754],[232,247,250]]
   ]){
    const key=name+'-'+d;
    piece(key,'road-folk',x[j],y,w[j],h,38);
@@ -50,9 +51,9 @@ export function registerRoad(sc){
   }
  }
  for(const [j,kind] of ['song','liao','jin'].entries()){
-  const [y,h]=[[14,368],[390,329],[726,361]][j];
-  for(const [d,x,w] of [['down',98,228],['up',413,228],['side',712,302]])
-   piece('mounted-'+kind+'-'+d,'mounted-art',x,y,w,h,50)
+  const [y,h]=[[0,376],[378,348],[727,368]][j];
+  for(const [d,x,w] of [['down',110,215],['up',425,225],['side',711,329]])
+   piece('mounted-'+kind+'-'+d,'mounted-art',x,y,w,h,51)
  }
 }
 export function riderKey(kind,dir){

@@ -9,7 +9,7 @@ const isWater=c=>c&&(c.t=='R'||c.t=='C'||c.t=='L');
 export function rClass(x,y){const c=rat(x,y);if(!c)return K.sea;if(c.t=='T'||(c.road||c.trail)&&!isWater(c))return K.dirt;switch(c.t){case'S':return K.sea;case'R':case'L':return K.water;case'C':return K.canal;case'B':return K.sand;case'N':return K.north;case'f':return K.farm;case'H':return K.hill;case'm':return K.rock;case'M':return K.mtn}return K.grass}
 let hd=null;
 function heights(){hd=new Int8Array(RW*RH);const q=[];for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const c=rat(x,y);if(c.t=='m'||c.t=='M')hd[y*RW+x]=99;else q.push([x,y])}
- while(q.length){const[x,y]=q.shift(),d=hd[y*RW+x];for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=RW||ny>=RH)continue;const i=ny*RW+nx;if(hd[i]>d+1){hd[i]=d+1;q.push([nx,ny])}}}}
+ for(let i=0;i<q.length;i++){const[x,y]=q[i],d=hd[y*RW+x];for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=RW||ny>=RH)continue;const i=ny*RW+nx;if(hd[i]>d+1){hd[i]=d+1;q.push([nx,ny])}}}}
 export function rHeight(px,py){if(!hd)heights();const fx=px/T-.5,fy=py/T-.5,x=Math.floor(fx),y=Math.floor(fy),tx=fx-x,ty=fy-y;
  const v=(i,j)=>{i=Math.max(0,Math.min(RW-1,i));j=Math.max(0,Math.min(RH-1,j));const c=rat(i,j);if(c.road||c.t=='T')return 0;return c.t=='M'?5.6:c.t=='m'?Math.min(5.4,.9+hd[j*RW+i]*1.05):c.t=='H'?1.5:0};
  const a=v(x,y),b=v(x+1,y),c=v(x,y+1),d=v(x+1,y+1);return a+(b-a)*tx+(c-a)*ty+(a-b-c+d)*tx*ty+(vn(px,py,22,41)-.5)*1.1+(vn(px,py,7,43)-.5)*.3}
@@ -22,6 +22,16 @@ const R={cv:null,g:null,tiles:null,key:'',want:'',queue:[],dirty:new Set(),fly:n
 export const realmKey=()=>seasonOf(S.m)+'|'+Object.keys(S.lairs||{}).filter(k=>S.lairs[k]).sort().join(',');
 export function realmReady(){return R.key==realmKey()&&!R.queue.length&&!R.fly.size}
 const NX=Math.ceil(RW*T/TS),NY=Math.ceil(RH*T/TS);
+// Allocate at most one map tile per idle town frame. Direct travel can
+// finish any remaining allocations synchronously through ensure().
+let nextTile=0;
+export function prepareTile(textures){
+ if(R.tiles||nextTile>=NX*NY)return false;
+ const i=nextTile%NX,j=Math.floor(nextTile/NX),key='rg_'+i+'_'+j;
+ nextTile++;
+ if(!textures.exists(key))textures.createCanvas(key,Math.min(TS,RW*T-i*TS),Math.min(TS,RH*T-j*TS));
+ return true
+}
 function ensure(textures){if(!R.cv){R.cv=document.createElement('canvas');R.cv.width=RW*T;R.cv.height=RH*T;R.g=R.cv.getContext('2d')}
  if(!R.tiles){R.tiles=[];for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const k='rg_'+i+'_'+j,w=Math.min(TS,RW*T-i*TS),h=Math.min(TS,RH*T-j*TS);if(!textures.exists(k))textures.createCanvas(k,w,h);R.tiles.push({k,x:i*TS,y:j*TS,w,h,tex:textures.get(k)})}}}
 // the tile images RealmScene lays out (world position + texture key)
@@ -36,7 +46,7 @@ function mark(x0,y0,x1,y1){const a=Math.max(0,Math.floor((x0*T-M)/TS)),b=Math.mi
 // v1.28 (Alvin: "still significant lag on the travel realm and inside town"): one 4x4 chunk costs 12-100 ms to paint, and the
 // town pre-painted the realm every third frame, so both views stuttered (and again every new season). Chunks now go to a
 // worker thread; this thread only pastes the finished pixels, adds flowers and bridges, and marks the GPU tiles dirty.
-// sync=true (entering the realm map) paints the view right here so the first frame is never blank.
+// Use the worker on entry too. A low-resolution base remains visible until detail arrives.
 let RWK=null;
 function worker(){if(RWK===null){try{RWK=new Worker(new URL('./realmworker.js',import.meta.url),{type:'module'});RWK.onmessage=e=>{const m=e.data;if(m.gen!==R.gen)return;R.fly.delete(m.x0+','+m.y0);R.done.push(m)};RWK.onerror=e=>{console.warn('realm worker',e.message);RWK=0;for(const q of R.fly.values())R.queue.unshift(q);R.fly.clear()}}catch(e){RWK=0}}return RWK}
 function snapshot(w){const cls=new Int8Array(RW*RH),hv=new Float32Array(RW*RH),wl=new Uint8Array(RW*RH);if(!hd)heights();

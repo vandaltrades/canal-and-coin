@@ -91,8 +91,7 @@ function flagTex(scene){const k='gar_flag';if(scene.textures.exists(k))return k;
  c.refresh();return k}
 export function draw(scene,T,over){for(const id in GARRISONS){const t=tw(id);if(!t)continue;const live=isGarrison(id);
  over['gf'+id]=scene.add.image(t.x*T-4,(t.y+2)*T-14,flagTex(scene)).setOrigin(0,1).setDepth((t.y+2)*T+2).setAlpha(live?1:.45);
- const inf=S.garr&&S.garr[id]?S.garr[id].inf:null;
- over['gt'+id]=scene.add.text(t.x*T+32,(t.y+2)*T+17,`Garrison · ${KIND[GARRISONS[id].k].n}${inf!=null&&live?' · '+inf:''}`,{fontFamily:'Nunito',fontSize:'9px',fontStyle:'bold',color:'#fff4d8',backgroundColor:live?'rgba(140,28,22,.92)':'rgba(70,60,60,.85)',padding:{x:3,y:1}}).setOrigin(.5,0).setDepth(9e5).setResolution(3)}}
+}}
 export const hoverTag=id=>isGarrison(id)?` (garrison: ${KIND[GARRISONS[id].k].n.toLowerCase()})`:'';
 
 // the town panel's garrison box

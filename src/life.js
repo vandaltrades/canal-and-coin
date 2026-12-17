@@ -61,7 +61,10 @@ export default class Life{
  fromList(){if(this._from&&this.t-this._fromT<20)return this._from;const home=TOWNS.find(t=>t.home);const near=TOWNS.filter(t=>!t.home).sort((a,b)=>Math.hypot(a.x-home.x,a.y-home.y)-Math.hypot(b.x-home.x,b.y-home.y)).slice(0,6);
   const pk=TOWNS.filter(t=>!t.home&&(S.pacts||{})[t.id]);this._from=[...pk,...pk,...near].map(t=>t.n);this._fromT=this.t;return this._from}
  spawn(person){const rd=this.roads();if(!rd.length)return null;let start=null;if(person.traveller&&this.gates.length)start=rnd(this.gates);const h=person.home&&bld(person.home);if(h){const d=door(h);if(d)start=d}if(!start)start=rnd(rd);
-  const key='v'+person.id;ensureTex(this.sc,key,lookOf(person));const[x,y]=start;const img=this.sc.add.image(x*T+16,y*T+22,'c_'+key+'_downi').setOrigin(.5,1);
+  const look=lookOf(person);
+  // Share the walking frames, keeping each resident's identity and job separate.
+  const key=look.cast?'cast_'+look.cast:'v'+person.id;
+  ensureTex(this.sc,key,look);const[x,y]=start;const img=this.sc.add.image(x*T+16,y*T+22,'c_'+key+'_downi').setOrigin(.5,1);
   return{person,key,x:x*T+16,y:y*T+22,tile:[x,y],path:[],wait:person.traveller?.2:Math.random()*2,visits:0,img,spd:32+Math.random()*18,lane:(Math.random()-.5)*14,bub:null,bt:0,vx:0,vy:0,walkT:Math.random()*999,inside:0}}
  pick(f){const rd=this.roads();const h=f.person.home&&bld(f.person.home);let goal;
   if(f.person.traveller){const want=2+(f.person.seed%2);let g2=null;if(f.visits<want&&this.venues.length){const b=rnd(this.venues);g2={d:door(b),b,venue:1}}else if(this.gates.length)g2={d:rnd(this.gates),leave:1};

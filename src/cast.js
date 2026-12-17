@@ -21,9 +21,16 @@ export const FIG={farmer:A('farmer'),boatman:A('boatman'),weaver:A('weaver'),ser
  army1:M(1),army2:M(2),army6:M(6),army7:M(7),army8:M(8),
  elder:Q(9,35),lady:Q(10,35),hatfarmer:Q(11),lass:Q(13,30),noblelady:Q(14),cook:Q(15)};
 
+// Use the same street canvas and foot anchor for the remaining roles.
+const roles=['pupil','teacher','guard','stablehand','trader','delegate','scribe','seniorMonk','khitanlord','liaoguard','iron','tangut','worker','chieftain','diplomat','herder'];
+roles.forEach((name,i)=>{FIG[name]=['citizens',i,37]});
 // named cast members that the game already draws by key (PEOPLE in chars.js)
 export const CAST={soldier:['army2'],soldier_nw:['army2'],q3_songcavalry:['army2'],folk0:['hatfarmer'],folk1:['wife'],folk2:['courier'],folk3:['lady'],folk4:['apprentice'],folk5:['cook'],folk6:['physician'],
  vendor:['vendor'],child:['child'],farmhand:['farmer'],butcher:['cook'],woodcutter:['courier'],hunter:['courier'],
+ disciple:['pupil'],disciple2:['pupil'],master:['teacher'],escort:['guard'],escort_nw:['guard'],horseboy:['stablehand'],horsemerch:['trader'],envoy:['delegate'],
+ court_song_scribe:['scribe'],court_liao_monk:['seniorMonk'],court_liao_noble:['liaonoble'],court_liao_guard:['liaoguard'],court_jin_guard:['jinguard'],court_jin_chief:['chieftain'],court_jin_envoy:['diplomat'],
+ q3_jinworker:['worker'],q3_khitan:['herder'],q3_liaocavalry:['liaoguard'],q3_jincavalry:['iron'],
+ jinchief:['chieftain'],jinfoot:['jinguard'],jinfoot_nw:['jinguard'],jinrider:['iron'],jinrider_nw:['iron'],liaofoot:['liaoguard'],liaorider:['liaoguard'],xiafoot:['tangut'],xiafoot_nw:['tangut'],xiarider:['tangut'],xiarider_nw:['tangut'],
  singer:['musician'],singer2:['courtesan'],singer3:['dancer'],
  // the Governor by personal grade: SongCivil figures 0-8 are grades 9 to 1, green, scarlet, purple (grade.js)
  hero_wen0:['civ0'],hero_wen1:['civ1'],hero_wen2:['civ2'],hero_wen3:['civ3'],hero_wen4:['civ4'],hero_wen5:['civ5'],hero_wen6:['civ6'],hero_wen7:['civ7'],hero_wen8:['civ8'],
@@ -48,7 +55,9 @@ const fcache={};
 // the figure alone, scaled to its height, feet on the bottom row
 function figure(name){const id=name;if(fcache[id])return fcache[id];const[s,f,H]=FIG[name];let img,x,y,w,h;
  if(s=='q2'||s=='civ'||s=='army'){const t=s=='q2'?'people':s=='civ'?'SongCivil':'SongArmy';img=SC.textures.get('q2-'+t).getSourceImage();[x,y,w,h]=s=='q2'?q2map.people[f]:boxes[t][f];w-=x;h-=y}
- else{img=SC.textures.get(s=='q3a'?'q3-people_a':'q3-people_b').getSourceImage();[x,y,w,h]=q3frames[s=='q3a'?'people_a':'people_b'][f];
+ else{if(s==='citizens'){
+  img=SC.textures.get('citizens').getSourceImage();x=Math.round(f%4*img.width/4);y=Math.round(Math.floor(f/4)*img.height/4);w=Math.floor(img.width/4);h=Math.floor(img.height/4)
+ }else{img=SC.textures.get(s=='q3a'?'q3-people_a':'q3-people_b').getSourceImage();[x,y,w,h]=q3frames[s=='q3a'?'people_a':'people_b'][f]}
   // trim to the figure's own box so that every sheet scales by the figure's real height
   const t=cv(w,h),g=t.getContext('2d');g.drawImage(img,x,y,w,h,0,0,w,h);const d=g.getImageData(0,0,w,h).data;let t0=h,b0=0,l0=w,r0=0;
   for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(d[(j*w+i)*4+3]>20){t0=Math.min(t0,j);b0=Math.max(b0,j);l0=Math.min(l0,i);r0=Math.max(r0,i)}

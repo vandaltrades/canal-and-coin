@@ -102,11 +102,22 @@ bus.on('imperialAudience',()=>setTimeout(()=>{
  if(!origin||!S.court?.boon)return;
  ui.close();manager.getScene(origin).scene.launch('court',{origin,audience:true})
 },0));
-function go(scene){const g=window.game;for(const k of['court','venue','town','realm'])if(g.scene.isActive(k)||g.scene.isSleeping(k))g.scene.stop(k);g.scene.start(scene)}
+function go(scene,reset=false){
+ const manager=window.game.scene;
+ for(const k of ['court','venue','town','realm']){
+  if(k==='realm'&&!reset){
+   if(scene==='town'&&manager.isActive(k))manager.sleep(k);
+   continue
+  }
+  if(manager.isActive(k)||manager.isSleeping(k))manager.stop(k)
+ }
+ if(scene==='realm'&&manager.isSleeping('realm'))manager.wake('realm');
+ else manager.start(scene)
+}
 function start(fresh){fixPrices();S.hero.mode=S.hero.mode||'town';if(fresh)VEN.starter();if(growTown(S.town)){S.hero.x=Math.min(S.hero.x||24,70);log('Your prefecture has been granted more land to the east and south.')}if(S.home)growTown(S.home.town);if(!S.prioFix){// v0.97 (Alvin): stars left on finished buildings by older versions are cleared once
  for(const t of[S.town,S.home&&S.home.town])if(t&&t.bl)for(const b of Object.values(t.bl))if(!b.site&&!b.upg)b.prio=0;S.prioFix=1}JK.applyFallen();{const t=S.home?S.home.town:S.town;const n=town.mendRoads(t);if(n)log(`Road crews filled ${n} gap${n>1?'s':''} in your roads.`)}if(S.geo==1120){// v0.95 the realm grew north and west: move everything placed on the old map by the same offset
  const sh=o=>{if(o&&typeof o.x=='number'){o.x+=GEOM.DX;o.y+=GEOM.DY}};if(S.hero.rx!=null){S.hero.rx+=GEOM.DX;S.hero.ry+=GEOM.DY}(S.sites||[]).forEach(sh);(S.leads||[]).forEach(sh);for(const c of S.convoys||[])if(c.path)c.path=c.path.map(([x,y])=>[x+GEOM.DX,y+GEOM.DY]);S.geo=1121}
- if(S.geo!=1121){S.geo=1121;[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}go(S.hero.mode=='realm'?'realm':'town');live=1;// a route that was under way when the game saved waits for Continue (C)
+ if(S.geo!=1121){S.geo=1121;[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}go(S.hero.mode=='realm'?'realm':'town',true);live=1;// a route that was under way when the game saved waits for Continue (C)
  if(S.hero.mode=='realm'&&S.hero.goal&&(S.hero.goal.x!=S.hero.rx||S.hero.goal.y!=S.hero.ry)){hero.path=[];hero.goal=S.hero.goal;hero.held=1}else{hero.goal=null;hero.held=0;hero.path=[]}ui.refresh()}
 // v1.17 (Alvin: reloading in Mingzhou at 11 am put him back on the road at 4 am): the game used to save only on
 // entering or leaving a town, opening the menu and at month's end. Now it also saves every 20 seconds of play and when
@@ -118,7 +129,7 @@ bus.on('leaveTown',()=>{if(ui.mode!='town')return;S.hero.mode='realm';if(S.visit
 // visiting a great city: swap its map and people in, keep your own town safe in S.home
 function goHome(){if(!S.visiting)return;S.xt[S.visiting]={town:S.town,people:S.people,v:CITY_V};S.town=S.home.town;S.people=S.home.people;delete S.home;delete S.visiting}
 bus.on('enterCity',id=>{S.xt=S.xt||{};if(!S.xt[id]||(S.xt[id].v||1)<CITY_V&&S.visiting!=id&&!OWN.isOwned(id))S.xt[id]=genCity(id);if(!S.visiting){S.home={town:S.town,people:S.people};S.town=S.xt[id].town;S.people=S.xt[id].people;S.visiting=id}S.hero.mode='town';S.hero.x=26;S.hero.y=33;const hp=S.town.heart&&({kaifeng:[26,14],yanjing:[26,13],dongjing:[25,12]}[id]||S.town.heart);if(hp){S.hero.x=hp[0];S.hero.y=hp[1];ui.setZoom(1.6)}ui.ctx=null;save();go('town')});// v1.35: a capital opens close up on its heart
-bus.on('enterTown',()=>{goHome();S.tradeLoad={};S.hero.mode='town';S.hero.x=26;S.hero.y=30;save();go('town')});
+bus.on('enterTown',()=>{goHome();S.tradeLoad={};S.hero.mode='town';const hall=town.blds().find(b=>b.k==='yamen'),arrival=hall&&town.door(hall);[S.hero.x,S.hero.y]=arrival||[26,30];save();go('town')});
 bus.on('sendHome',()=>{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate});
 setInterval(()=>{if(S.town)checkAch()},3000);
 import * as Q from './quests.js';window.Q=Q;window.TOWNS=TW;window.LAIRS=LAIRS0;window.B=B0;window.RWH=[RW0,RH0];window.offerTest=offerFor;

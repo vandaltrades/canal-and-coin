@@ -48,15 +48,27 @@ function nameTex(sc,n,col){const ok=!document.fonts||document.fonts.check('bold 
  x.font=f;x.textAlign='center';x.textBaseline='top';x.lineJoin='round';x.lineWidth=3*R;x.strokeStyle='#2b1b14';x.strokeText(n,w/2,2*R);x.fillStyle=col;x.fillText(n,w/2,2*R);c.refresh();return k}
 export default class RealmScene extends Phaser.Scene{
  constructor(){super('realm')}
- create(){this.dead=0;this.armSpr=null;this.cvSpr=null;this.tfSpr=null;this.sqTxt=null;this.events.once('shutdown',()=>{this.dead=1});this.ground=realmStart(this.textures);realmStep(300,{x:S.hero.rx??64,y:S.hero.ry??51,r:24},true);realmFlush();this.wf=0;this.season=-1;this.over={};this.bandSpr=new Map();// v1.17: a pulsing ring marks the lair you are headed for, or the soldier's lead lair
+ create(){this.dead=0;this.armSpr=null;this.cvSpr=null;this.tfSpr=null;this.sqTxt=null;this.events.once('shutdown',()=>{this.dead=1});this.ground=realmStart(this.textures);realmStep(3,{x:S.hero.rx??64,y:S.hero.ry??51,r:24});realmFlush(1);this.wf=0;this.season=-1;this.over={};this.bandSpr=new Map();// v1.17: a pulsing ring marks the lair you are headed for, or the soldier's lead lair
  this.ring=this.add.circle(0,0,26).setStrokeStyle(3,0xffd040).setFillStyle(0xffd040,.12).setDepth(9e5-1).setVisible(false);this.tweens.add({targets:this.ring,scale:{from:.8,to:1.25},alpha:{from:1,to:.45},duration:900,yoyo:true,repeat:-1});this.time.addEvent({delay:400,loop:true,callback:()=>this.markLair()});
-  this.waterL=waterLayer(this);for(const t of realmTiles(this.textures))this.add.image(t.x,t.y,t.k).setOrigin(0).setDepth(0);this.cameras.main.setBounds(0,0,RW*T,RH*T);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
+  this.waterL=waterLayer(this);
+  // Seed the entire view with one texel per tile while worker tiles stream in.
+  if(!this.textures.exists('realm-underlay')){
+   const base=this.textures.createCanvas('realm-underlay',RW,RH),ctx=base.getContext();
+   for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){
+    const c=rat(x,y);if(this.isWater(c)||c.t==='S')continue;
+    ctx.fillStyle=c.road?'#ddba7f':c.t==='M'||c.t==='m'?'#6f785d':c.t==='F'?'#5c863c':'#8da555';
+    ctx.fillRect(x,y,1,1)
+   }
+   base.refresh()
+  }
+  this.add.image(0,0,'realm-underlay').setOrigin(0).setDisplaySize(RW*T,RH*T).setDepth(-1);
+  for(const t of realmTiles(this.textures))this.add.image(t.x,t.y,t.k).setOrigin(0).setDepth(0);this.cameras.main.setBounds(0,0,RW*T,RH*T);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
   this.realmNight=this.add.rectangle(0,0,1,1,0x355179,0).setOrigin(0).setScrollFactor(0).setDepth(8e5).setBlendMode(Phaser.BlendModes.MULTIPLY);
   this.realmWeather=Array.from({length:48},(_,i)=>{const im=this.add.image(0,0,'sp_wx_rain').setScrollFactor(0).setDepth(8e5+1).setVisible(false);return{im,x:Math.random(),y:Math.random(),phase:i*.73}});
   this.heroC=this.add.container(0,0);this.heroS=this.add.image(0,0,'c_'+heroKey(S)+'_down0').setOrigin(.5,1);this.heroC.add(this.heroS);this.follow=[];for(let i=0;i<3;i++)this.follow.push(this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1).setVisible(false));
   this.dest=this.add.rectangle(0,0,T,T).setStrokeStyle(2,0xe0a63a).setOrigin(0).setDepth(9e5).setVisible(false);
   this.label=this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'11px',color:'#fff',backgroundColor:'rgba(43,27,20,.85)',padding:{x:4,y:2}}).setDepth(9e5+1).setVisible(false).setResolution(3);
-  this.redraw();this.cameras.main.startFollow(this.heroC,true,.12,.12);
+  this.heroC.setPosition(S.hero.rx*T+16,S.hero.ry*T+28);this.redraw();this.cameras.main.startFollow(this.heroC,true,.12,.12);
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
   this.input.on('pointerdown',p=>{this.ds={x:p.x,y:p.y,sx:this.cameras.main.scrollX,sy:this.cameras.main.scrollY,m:0}});
   this.input.on('pointermove',p=>{const w=this.cameras.main.getWorldPoint(p.x,p.y);{const a=this.armyAt(w.x,w.y);for(const[id,q]of (this.armSpr||new Map()))q.hover=a&&a.id==id;this.game.canvas.style.cursor=a?'pointer':'';if(a&&!p.isDown){this.label.setText(a.n+': click for orders').setPosition(w.x+12,w.y-24).setVisible(true);return}}const x=Math.floor(w.x/T),y=Math.floor(w.y/T),c=rat(x,y);
@@ -78,19 +90,44 @@ export default class RealmScene extends Phaser.Scene{
     document.querySelectorAll('#modal [data-rgo]').forEach(b=>b.onclick=()=>{ui.close();go(opts[+b.dataset.rgo])});return}
    go(opts[0]||null)});
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
-  const offs=[bus.on('month',()=>{if(this.season!=seasonOf(S.m))this.redraw()}),bus.on('lairCleared',()=>this.redraw()),bus.on('realmChanged',()=>this.redraw()),bus.on('findArmy',id=>this.findArmy(id)),bus.on('findHost',id=>this.findHost(id)),bus.on('leads',()=>{for(const r of TR.RUINS)if(this.over['r'+r.id])this.over['r'+r.id].setAlpha(TR.explored(r.id)?.55:1)})];this.events.once('shutdown',()=>offs.forEach(f=>f&&f()));if(ui.findHost){const id=ui.findHost;ui.findHost=null;this.time.delayedCall(300,()=>this.findHost(id))}if(ui.findArmy){const id=ui.findArmy;ui.findArmy=null;this.time.delayedCall(300,()=>{this.drawArmies(this.time.now);this.findArmy(id)})}
+  const invalidate=()=>{if(this.scene.isSleeping())this.needsMap=true;else this.redraw()};
+  const resume=()=>{
+   this.ds=null;this.label.setVisible(false);
+   if(this.train)this.train.trail.length=0;
+   this.heroC.setPosition(S.hero.rx*T+16,S.hero.ry*T+28);
+   this.cameras.main.setZoom(ui.zoom).startFollow(this.heroC,true,.12,.12);
+   if(this.needsMap||this.season!==seasonOf(S.m))this.redraw();
+   else{
+    const home=TOWNS.find(t=>t.home);
+    if(home){this.over['t'+home.id]?.destroy();this.over['base-'+home.id]?.destroy();this.over['t'+home.id]=settlement(this,home,T)}
+   }
+   bus.emit('scene','realm');
+   if(ui.findHost){const id=ui.findHost;ui.findHost=null;this.time.delayedCall(100,()=>this.findHost(id))}
+   if(ui.findArmy){const id=ui.findArmy;ui.findArmy=null;this.time.delayedCall(100,()=>this.findArmy(id))}
+  };
+  this.events.on('wake',resume);
+  this.events.once('shutdown',()=>this.events.off('wake',resume));
+  const offs=[bus.on('month',()=>{if(this.season!=seasonOf(S.m))invalidate()}),bus.on('lairCleared',invalidate),bus.on('realmChanged',invalidate),bus.on('findArmy',id=>this.findArmy(id)),bus.on('findHost',id=>this.findHost(id)),bus.on('leads',()=>{for(const r of TR.RUINS)if(this.over['r'+r.id])this.over['r'+r.id].setAlpha(TR.explored(r.id)?.55:1)})];this.events.once('shutdown',()=>offs.forEach(f=>f&&f()));if(ui.findHost){const id=ui.findHost;ui.findHost=null;this.time.delayedCall(300,()=>this.findHost(id))}if(ui.findArmy){const id=ui.findArmy;ui.findArmy=null;this.time.delayedCall(300,()=>{this.drawArmies(this.time.now);this.findArmy(id)})}
   bus.emit('scene','realm')}
  isWater(c){return c&&(c.t=='R'||c.t=='C'||c.t=='L')}
- redraw(){this.season=seasonOf(S.m);const s=this.season;realmStart(this.textures);
+ redraw(){this.pendingArt=[];this.needsMap=false;this.season=seasonOf(S.m);const s=this.season;realmStart(this.textures);
   RL.tag();for(const k in this.over)this.over[k].destroy();this.over={};
-  for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const c=rat(x,y),i=y*RW+x;let key=null;if(c.rpl||c.town||c.ecity)continue;const hr=((x*374761393+y*668265263)>>>0)%100;if(!c.road&&!c.lair&&((c.t==='M'||c.t==='m')&&hr<28||c.t==='F'&&hr<68||c.t==='f'&&hr<13)){
+  const scatter=(x,y)=>{
+   const c=rat(x,y),i=y*RW+x;let key=null;if(c.rpl||c.town||c.ecity)return;const hr=((x*374761393+y*668265263)>>>0)%100;if(!c.road&&!c.lair&&((c.t==='M'||c.t==='m')&&hr<28||c.t==='F'&&hr<68||c.t==='f'&&hr<13)){
    const f=c.t==='F'?7:c.t==='f'?8:6;
    const im=atlasPiece(this.add.image(x*T+16,(y+1)*T,'architecture-realmWard').setOrigin(.5,1).setDepth((y+1)*T-1),'realmWard',f,(f===6?57:f===7?38:45)+hr%11);
    if(s===3)im.setTint(0xcddbe8);else if(s===2)im.setTint(0xffd496);
-   this.over[i]=im;continue
+   this.over[i]=im;return
   }
   if(c.t=='F'&&!c.road)key=hr<40?'pr_pine'+s+(hr%2):'pr_tree'+s+(hr%3);else if((c.t=='M'||c.t=='m')&&!c.road&&!c.lair&&hr<22)key=hr<14?'pr_pine'+s+(hr%2):'pr_rock'+(hr%2);else if(c.t=='H'&&hr<15)key='pr_bush'+s+(hr%3);else if((c.t=='P'||c.t=='f')&&!c.road&&hr<4)key='pr_tree'+s+(hr%3);else if(c.t=='N'&&(x*7+y*5)%23==0)key='sp_camp';
    if(key){const pr=key.startsWith('pr_');const im=this.add.image(x*T+(pr?16+(hr%9)-4:0),(y+1)*T,key).setOrigin(pr?.5:0,1).setDepth((y+1)*T);if(pr&&key.includes('tree')||key.includes('pine'))im.setScale(.8);if(c.t=='m'&&!cleared(c.reg))im.setTint(0x9a8a8a);this.over[i]=im}}
+  // Stage distant scenery in strips. The visible cells are drawn immediately.
+  for(let y=0;y<RH;y++){
+   const visible=Math.abs(y-S.hero.ry)<=16;
+   const left=visible?Math.max(0,Math.floor(S.hero.rx)-24):0,right=visible?Math.min(RW,Math.floor(S.hero.rx)+25):0;
+   for(let x=left;x<right;x++)scatter(x,y);
+   this.pendingArt.push(()=>{for(let x=0;x<left;x++)scatter(x,y);for(let x=right;x<RW;x++)scatter(x,y)})
+  }
   // Sparse illustrated vignettes echo the supplied realm concept while retaining
   // the actual road, water and travel grid underneath.
   for(let y=5;y<RH-5;y+=9)for(let x=5;x<RW-5;x+=9){const c=rat(x,y),v=((x*29+y*37)>>>0)%5;if(!c||c.road||c.town||c.ecity||c.rpl||c.lair)continue;
@@ -102,7 +139,8 @@ export default class RealmScene extends Phaser.Scene{
    if(bridges<9&&c.road&&(c.t=='R'||c.t=='C')&&(x*7+y*11)%13==0){const im=this.add.image(x*T+16,(y+1)*T,'q3-realm','bridge').setOrigin(.5,1).setDisplaySize(82,53).setDepth((y+1)*T-1);this.over['bridge'+x+'_'+y]=im;bridges++}
    if(junks<8&&c.t=='S'&&!c.road&&(x*19+y*23)%61==0){const im=this.add.image(x*T+16,(y+1)*T,'q3-realm','junks').setOrigin(.5,1).setDisplaySize(88,63).setDepth((y+1)*T-1);this.over['junk'+x+'_'+y]=im;this.realmMotifs.push({im,y:im.y,phase:x+y});junks++}}
   for(const tw of TOWNS){const im=settlement(this,tw,T);this.over['t'+tw.id]=im;if(tw.id=='kaifeng'&&(S.fallen||[]).includes('kaifeng')){im.setTint(0x8c8175);this.over['fall'+tw.id]=this.add.image(tw.x*T+32,(tw.y+2)*T,'q3-realm','ruins').setOrigin(.5,1).setDisplaySize(92,72).setDepth((tw.y+2)*T+1).setAlpha(.75)}const idx=TOWNS.indexOf(tw);if(S.towns.includes(idx)||tw.home)this.over['f'+tw.id]=this.add.image(tw.x*T+50,tw.y*T-6,'sp_flag').setOrigin(0,1).setDepth((tw.y+2)*T+2);
-   this.over['n'+tw.id]=this.add.image(tw.x*T+32,(tw.y+2)*T+2,nameTex(this,tw.n,tw.jin?'#f4c0b0':'#fff')).setOrigin(.5,0).setDepth(9e5).setScale(1/3)}
+   const name=()=>{this.over['n'+tw.id]=this.add.image(tw.x*T+32,(tw.y+2)*T+2,nameTex(this,tw.n,tw.jin?'#f4c0b0':'#fff')).setOrigin(.5,0).setDepth(9e5).setScale(1/3)};
+   if(Math.hypot(tw.x-S.hero.rx,tw.y-S.hero.ry)<22)name();else this.pendingArt.push(name)}
   GA.draw(this,T,this.over);
   for(const r of TR.ruinTiles()){this.over['r'+r.id]=this.add.image(r.x*T+16,(r.y+1)*T,'sp_ruin').setOrigin(.5,1).setDepth((r.y+1)*T).setAlpha(TR.explored(r.id)?.55:1)}
   {const fp=FT.place();if(fp&&!FT.fort().gone){this.over.fort=this.add.image(fp[0]*T+16,(fp[1]+1)*T,'outlaw-keep').setOrigin(.5,1).setDepth((fp[1]+1)*T);const off=bus.on('fortGone',()=>{this.over.fort&&this.over.fort.destroy()});this.events.once('shutdown',off)}}
@@ -114,7 +152,8 @@ export default class RealmScene extends Phaser.Scene{
   for(const e of WAR.ECITIES){for(let y=e.y;y<e.y+2;y++)for(let x=e.x;x<e.x+2;x++){const c=rat(x,y);if(c)c.ecity=e.id}const st=WAR.state(e.id),o=WAR.owner(e);
    const im=settlement(this,e,T);if(!st.held&&st.sacked&&S.y*12+S.m-st.sacked<24){im.setTint(0x7a6a60);this.over['fallen'+e.id]=this.add.image(e.x*T+32,(e.y+2)*T,'q3-realm','ruins').setOrigin(.5,1).setDisplaySize(86,68).setDepth((e.y+2)*T+1).setAlpha(.7)}this.over['e'+e.id]=im;
    this.over['ef'+e.id]=this.add.image(e.x*T+50,e.y*T-6,'sp_flag').setOrigin(0,1).setDepth((e.y+2)*T+1).setTint(st.held?0xffffff:o=='xia'?0xe8e0c8:0x3a3a44);
-   this.over['en'+e.id]=this.add.text(e.x*T+32,(e.y+2)*T+2,e.n,{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:st.held?'#d8f0c0':'#f4c0b0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,0).setDepth(9e5).setResolution(3)}
+   const name=()=>{this.over['en'+e.id]=this.add.image(e.x*T+32,(e.y+2)*T+2,nameTex(this,e.n,st.held?'#d8f0c0':'#f4c0b0')).setOrigin(.5,0).setDepth(9e5).setScale(1/3)};
+   if(Math.hypot(e.x-S.hero.rx,e.y-S.hero.ry)<22)name();else this.pendingArt.push(name)}
   // borders of the neighbour states (v0.95): a dashed line in each state's colour, and its name across its land
   {const segs=[];const g={lineStyle:(w,c,a)=>{g.w=w;g.c=c;g.a=a},lineBetween:(x1,y1,x2,y2)=>segs.push([g.w,g.c,g.a,x1,y1,x2,y2])};const COL={xia:0xd8b060,liao:0x6a8ab0,jin:0x2a2a30,tubo:0x9a6ab0,dali:0x5aa070};
    const who=(x,y)=>{const c=rat(x,y);if(!c||c.t=='S')return null;return c.ecity?WAR.realmOf(c.ecity):c.t=='T'?'':(c.realm=='liuqiu'?null:c.realm||'')};
@@ -122,11 +161,11 @@ export default class RealmScene extends Phaser.Scene{
    // v1.14 perf: the border lines are baked into 512px canvas tiles (a live Graphics with thousands of lines was rebuilt every frame)
    {const TS=512,sig=segs.length+':'+segs.reduce((h,q)=>(h*31+q[1]+q[3]*7+q[4]*13)>>>0,0),bk={};
     for(const q of segs){const i0=Math.floor((Math.min(q[3],q[5])-4)/TS),i1=Math.floor((Math.max(q[3],q[5])+4)/TS),j0=Math.floor((Math.min(q[4],q[6])-4)/TS),j1=Math.floor((Math.max(q[4],q[6])+4)/TS);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)(bk[i+'_'+j]=bk[i+'_'+j]||[]).push(q)}
-    for(const id in bk){const k='rb_'+id;const[i,j]=id.split('_').map(Number);if(this.textures.exists(k)&&this.textures.get(k).customData&&this.textures.get(k).customData.sig==sig){}else{if(this.textures.exists(k))this.textures.remove(k);const ct=this.textures.createCanvas(k,TS,TS),c=ct.getContext();c.lineCap='butt';
+    for(const id in bk)this.pendingArt.push(()=>{const k='rb_'+id;const[i,j]=id.split('_').map(Number);if(this.textures.exists(k)&&this.textures.get(k).customData&&this.textures.get(k).customData.sig==sig){}else{if(this.textures.exists(k))this.textures.remove(k);const ct=this.textures.createCanvas(k,TS,TS),c=ct.getContext();c.lineCap='butt';
       for(const q of bk[id]){c.lineWidth=q[0];c.strokeStyle='rgba('+(q[1]>>16&255)+','+(q[1]>>8&255)+','+(q[1]&255)+','+q[2]+')';c.beginPath();c.moveTo(q[3]-i*TS,q[4]-j*TS);c.lineTo(q[5]-i*TS,q[6]-j*TS);c.stroke()}ct.customData={sig};ct.refresh()}
-     this.over['bd'+id]=this.add.image(i*TS,j*TS,k).setOrigin(0).setDepth(9e5-10)}}
+     this.over['bd'+id]=this.add.image(i*TS,j*TS,k).setOrigin(0).setDepth(9e5-10)})}
    const LBL=[['WESTERN XIA',105.2,40.2,'#e8c880'],['LIAO',113.5,42.6,'#b8c8e0'],['JIN',121.6,42.9,'#f0b0a0'],['QINGTANG TRIBES',99.5,34.0,'#d0b8e0'],['DALI',103.8,24.6,'#b8e0b8'],['GREAT SONG',113.5,31.6,'#fff0c0']];
-   for(const[t,lo,la,c]of LBL){const[px,py]=P(lo,la);this.over['lb'+t]=this.add.text(px*T,py*T,t,{fontFamily:'serif',fontSize:'44px',fontStyle:'bold',color:c,stroke:'#2b1b14',strokeThickness:6}).setOrigin(.5).setAlpha(.55).setDepth(9e5-9).setResolution(2)}}
+   for(const[t,lo,la,c]of LBL)this.pendingArt.push(()=>{const[px,py]=P(lo,la);this.over['lb'+t]=this.add.text(px*T,py*T,t,{fontFamily:'serif',fontSize:'44px',fontStyle:'bold',color:c,stroke:'#2b1b14',strokeThickness:6}).setOrigin(.5).setAlpha(.55).setDepth(9e5-9).setResolution(2)})}
   for(const L of LAIRS){if(S.lairs[L.id]||L.k!=='bandit')continue;this.over['l'+L.id]=this.add.image(L.x*T+16,(L.y+1)*T,'outlaw-camp').setOrigin(.5,1).setDepth((L.y+1)*T);
    // v1.17 (Alvin: no tiger-den marker on the realm map): every lair is named on the map, in red, like the towns
    this.over['ln'+L.id]=this.add.text(L.x*T+16,(L.y+1)*T+2,L.n.split(/ (of|at|in) the | of | at | in /)[0],{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:'#ffb4a0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,0).setDepth(9e5).setResolution(3)}}
@@ -147,9 +186,9 @@ export default class RealmScene extends Phaser.Scene{
      f:this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'9px',color:'#fff',backgroundColor:'rgba(32,82,52,.9)',padding:{x:2,y:1}}).setOrigin(.5,1).setResolution(3),
      flag:t.esc=='biaoju'?this.add.text(0,0,'鏢',{fontFamily:'Noto Serif SC',fontSize:'9px',color:'#7a1a10',backgroundColor:'#f0c040',padding:{x:1,y:0}}).setOrigin(0,1).setResolution(3):null};
     for(let i=0;i<men;i++)s.e.push(this.add.image(0,0,'c_escort_down0').setOrigin(.5,1));this.tmSpr.set(t.id,s)}
-   const go=t.st=='go'&&moving,wt=t.st!='go'?(t.id%3-1)*10:0;const put=(img,back,kind,ox=0)=>{const p=TMS.where(t,back)||at;const px=p[0]*T+16+ox+wt,py=p[1]*T+28;const dx=p[2]||1,dy=p[3]||0;
+   const go=t.st=='go'&&moving,wt=t.st!='go'?(t.id%3-1)*10:0;const put=(img,back,kind,ox=0)=>{const p=TMS.where(t,back)||at;const px=p[0]*T+16+ox+wt,py=p[1]*T+28;const dx=p[2]||0,dy=p[3]||0;
      if(kind){const fr=face(kind,dx,dy,go,time+back*300);img.setTexture(fr.k).setFlipX(fr.flip)}else img.setFlipX(dx<0);img.setPosition(px,py).setDepth(py+1+(t.st!='go'?70:0));return[px,py,dx]};
-   const[lx,ly]=put(s.m,0,'horsemerch');const[hx,hy,hd]=put(s.h,.35,null);if(go)s.h.setTexture('l_horse'+(Math.floor(time/250)%2));put(s.c,.6,null,0);{const ck=cartKey(t.cargo);const k=ck&&this.textures.exists(ck)?ck:'l_cart';if(s.c.texture.key!=k)s.c.setTexture(k)}
+   const[lx,ly]=put(s.m,0,'horsemerch');const[hx,hy,hd]=put(s.h,.35,null);const vertical=Math.abs(at[3])>Math.abs(at[2]);s.h.setTexture(vertical?(at[3]<0?'draft-up':'draft-down'):'draft-side');put(s.c,.6,null,0);{const ck=cartKey(t.cargo);const k=vertical?(at[3]<0?'wagon-up':'wagon-down'):ck&&this.textures.exists(ck)?ck:'l_cart';if(s.c.texture.key!=k)s.c.setTexture(k)}
    s.e.forEach((img,i)=>put(img,.85+i*.3,'escort',(i%2?5:-5)));if(s.flag){const p=s.e.length?s.e[0]:s.c;s.flag.setPosition(p.x+3,p.y-30).setDepth(p.depth+1)}
    s.f.setText(t.st=='off'?t.n+' (stood down)':t.st=='wait'?t.n+': waiting':(t.lbl||t.n)).setPosition(lx,ly-40).setDepth(9e5);s.x=lx;s.y=ly}
   for(const[id,s]of this.tmSpr)if(!live.has(id)){this.killTeam(s);this.tmSpr.delete(id)}}
@@ -169,12 +208,17 @@ export default class RealmScene extends Phaser.Scene{
   for(const m of this.realmMotifs||[])m.im.y=m.y+Math.sin(time/480+m.phase)*1.4;
   for(const p of this.realmWeather){const im=p.im;if(!k){im.setVisible(false);continue}if(im.texture.key!=k)im.setTexture(k);const speed=kind=='rain'?390:kind=='snow'?52:35;const sway=kind=='rain'?0:Math.sin(time/650+p.phase)*18;p.y=(p.y+speed*dt/Math.max(1,h))%1;p.x=(p.x+(kind=='rain'?70:8)*dt/Math.max(1,w))%1;im.setPosition(p.x*w+sway,p.y*h).setAlpha(kind=='rain'?.68:.72).setVisible(true)}
  }
- update(time,delta){if(this.dead)return;const dt=Math.min(.1,delta/1000);this.realmAtmos(time,dt);if(!ui.speed&&!ui.modalOpen){this.drawArmies(time);this.drawHosts(time);this.drawTeams(time,false);return}{const cm=this.cameras.main,v=cm.worldView,near={x:(v.x+v.width/2)/32,y:(v.y+v.height/2)/32,r:Math.hypot(v.width,v.height)/64+5};realmStep(6,near);if(realmDirty()&&time-(this._fl||0)>(realmNearDone(near)?30:60)){this._fl=time;realmFlush(1)}/* v1.28: one 512px tile upload per call, spread over frames */}
+ update(time,delta){if(this.dead)return;
+  // Build distant labels and border tiles within a small per-frame budget.
+  const limit=performance.now()+2;
+  while(this.pendingArt.length&&performance.now()<limit)this.pendingArt.shift()();
+  const dt=Math.min(.1,delta/1000);this.realmAtmos(time,dt);{const cm=this.cameras.main,v=cm.worldView,near={x:(v.x+v.width/2)/32,y:(v.y+v.height/2)/32,r:Math.hypot(v.width,v.height)/64+5};realmStep(3,near);if(realmDirty()&&time-(this._fl||0)>(realmNearDone(near)?24:16)){this._fl=time;realmFlush(1)}/* v1.28: one 512px tile upload per call, spread over frames */}
+  if(!ui.speed&&!ui.modalOpen){this.drawArmies(time);this.drawHosts(time);this.drawTeams(time,false);return}
   const k=this.keys;if(!hero.path.length&&!ui.modalOpen){const mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(mx||my){const nx=S.hero.rx+(mx||0),ny=S.hero.ry+(mx?0:my);if(passable(nx,ny)||(rat(nx,ny)&&rat(nx,ny).lair)){hero.path=[[nx,ny]];hero.k=0;hero.nudge=1;if(hero.goal)hero.held=1;this.cameras.main.startFollow(this.heroC,true,.12,.12)}}}
   {const L=(S.leads||[]).filter(l=>l.kind!='market').concat(TR.maps().map(id=>TR.RUINS.find(r=>r.id==id)).filter(r=>r&&r.x!=null)),k=L.map(l=>l.id).join(',');if(k!==this.leadKey){this.leadKey=k;(this.leadSpr||[]).forEach(s=>s.destroy());this.leadSpr=L.map(l=>this.add.image(l.x*T+16,(l.y+1)*T-2,'q_lead0').setOrigin(.5,1).setDepth((l.y+1)*T+5))}
    const f=Math.floor(time/500)%2;for(const s of this.leadSpr)s.setTexture('q_lead'+f)}
   {this.cvSpr=this.cvSpr||new Map();const live=new Set();for(const c of (S.convoys||[])){if(c.sup&&!c.water)continue;live.add(c.id);let s=this.cvSpr.get(c.id);if(!s){s={m:this.add.image(0,0,'c_horsemerch_down0').setOrigin(.5,1),h:this.add.image(0,0,'l_horse0').setOrigin(.5,1),f:this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'9px',color:'#fff',backgroundColor:'rgba(122,40,24,.85)',padding:{x:2,y:1}}).setOrigin(.5,1).setResolution(3)};this.cvSpr.set(c.id,s)}
-    const[x,y,dx,dy]=CV.where(c),px=x*T+16,py=y*T+28;if(c.water){s.m.setVisible(false);s.h.setTexture(c.boat=='junk'?'sp_junk':'sp_boat').setScale(c.boat=='junk'?1:1.6).setFlipX(dx<0).setPosition(px,py+Math.sin(time/300+c.id)*1.5).setDepth(py);s.f.setText(c.lbl||(c.st=='out'?'to '+TOWNS.find(t=>t.id==c.to).n:'home')).setPosition(px,py-(c.boat=='junk'?38:26)).setDepth(9e5);continue}const fr=face('horsemerch',dx,dy,true,time);s.m.setTexture(fr.k).setFlipX(fr.flip).setPosition(px+(dx<0?6:-6),py).setDepth(py+1);s.h.setTexture('l_horse'+(Math.floor(time/250)%2)).setFlipX(dx<0).setPosition(px+(dx<0?-8:8),py).setDepth(py);s.f.setText(c.lbl||(c.st=='out'?'to '+TOWNS.find(t=>t.id==c.to).n:'home')).setPosition(px,py-40).setDepth(9e5)}
+    const[x,y,dx,dy]=CV.where(c),px=x*T+16,py=y*T+28;if(c.water){s.m.setVisible(false);s.h.setTexture(c.boat=='junk'?'sp_junk':'sp_boat').setScale(c.boat=='junk'?1:1.6).setFlipX(dx<0).setPosition(px,py+Math.sin(time/300+c.id)*1.5).setDepth(py);s.f.setText(c.lbl||(c.st=='out'?'to '+TOWNS.find(t=>t.id==c.to).n:'home')).setPosition(px,py-(c.boat=='junk'?38:26)).setDepth(9e5);continue}const fr=face('horsemerch',dx,dy,true,time);s.m.setTexture(fr.k).setFlipX(fr.flip).setPosition(px+(dx<0?6:-6),py).setDepth(py+1);s.h.setTexture(Math.abs(dy)>Math.abs(dx)?dy<0?'draft-up':'draft-down':'draft-side').setFlipX(dx<0).setPosition(px+(dx<0?-8:8),py).setDepth(py);s.f.setText(c.lbl||(c.st=='out'?'to '+TOWNS.find(t=>t.id==c.to).n:'home')).setPosition(px,py-40).setDepth(9e5)}
    for(const[id,s]of this.cvSpr)if(!live.has(id)){s.m.destroy();s.h.destroy();s.f.destroy();this.cvSpr.delete(id)}}
   SV.draw(this,time,true);
   this.drawArmies(time);this.drawHosts(time);this.drawTeams(time,true);
@@ -191,8 +235,8 @@ export default class RealmScene extends Phaser.Scene{
       ride(p,k,Math.round(px),Math.round(py),dx,dy,!m.robbed,time+i*80).setAlpha(m.robbed?.5:1);
       return
      }
-     p.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(px),Math.round(py)-(mounted?9:0)).setDepth(py+1).setAlpha(m.robbed?.5:1);if(mounted)g.hs[i].setPosition(Math.round(px),Math.round(py)+4).setFlipX(dx<0).setDepth(py).setTexture('l_horse'+(m.robbed?0:Math.floor(time/220)%2))});
-    if(g.cart){const px=(x-dx/L*.9)*T+16,py=(y-dy/L*.9)*T+30;g.cart.setPosition(px,py).setFlipX(dx<0).setDepth(py)}
+     p.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(px),Math.round(py)-(mounted?9:0)).setDepth(py+1).setAlpha(m.robbed?.5:1);if(mounted)g.hs[i].setPosition(Math.round(px),Math.round(py)+4).setFlipX(dx<0).setDepth(py).setTexture(Math.abs(dy)>Math.abs(dx)?dy<0?'draft-up':'draft-down':'draft-side')});
+    if(g.cart){const px=(x-dx/L*.9)*T+16,py=(y-dy/L*.9)*T+30;g.cart.setTexture(Math.abs(dy)>Math.abs(dx)?dy<0?'wagon-up':'wagon-down':'l_cart').setPosition(px,py).setFlipX(dx<0).setDepth(py)}
     if(g.f){g.f.setPosition(x*T+16,y*T-16).setDepth(9e5-1).setText(m.robbed?'Robbed!':m.label)}}
    for(const[id,g]of this.tfSpr)if(!seen.has(id)){g.ppl.forEach(p=>p.destroy());g.hs.forEach(h=>h&&h.destroy());g.cart&&g.cart.destroy();g.f&&g.f.destroy();this.tfSpr.delete(id)}}
   if(hero.goal)this.dest.setPosition(hero.goal.x*T,hero.goal.y*T).setVisible(true);else if(!hero.path.length)this.dest.setVisible(false);
