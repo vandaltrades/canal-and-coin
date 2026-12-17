@@ -286,12 +286,13 @@ export function dress(id,o){const c=cultOf(id);if(!c||c=='kaifeng')return;const 
  for(let y=R[1];y<=R[3]+9&&n<60;y+=2)for(let x=R[0]-9;x<=R[2]+9&&n<60;x+=3){if(x>=R[0]-1&&x<=R[2]+1&&y<=R[3]+1)continue;const b=o.put('house',x,y);if(b){b.l=1+((x+y)%3?1:0);b.p=CAP[b.l];b.fed=true;n++}}}
 
 // ---- drawing them in the town scene (called every second or so; rebuilds only when the city changes) ----
+const streetKinds={'%kaifeng_guard':'soldier','%kaifeng_porter':'porter0','%kaifeng_official':'court_song_scarlet','%kaifeng_merchant':'horsemerch','%jin_warrior':'court_jin_guard','%jin_smith':'q3_jinworker','%jin_sled_porter':'q3_jinworker','%jin_fur_trader':'court_jin_envoy','%liao_rug_seller':'q3_khitan','%liao_monk':'court_liao_monk','%liao_archer':'court_liao_guard'};
 const PEOPLE=/^(c_q3_|@(pp|me|sc|la)|%\w+_(official|guard|merchant|porter|archer|monk|rug_seller|warrior|smith|fur_trader|sled_porter))/;
 export function sync(sc){
  if(S.town?.capd&&!sc.capKey)prepareStreet();
  const T=S.town,TS=32,sack=S.ecity&&S.ecity[S.visiting]&&S.ecity[S.visiting].sacked,decline=!!((sack&&S.y*12+S.m-sack<24)||(S.fallen||[]).includes(S.visiting)||(S.visiting=='yanjing'&&S.jk&&S.jk.liao)),key=T&&T.capd&&S.visiting?S.visiting+':'+T.capd.length+':'+decline:'';if(sc.capKey===key)return;if(key&&!atlas(sc))return;sc.capKey=key;
  (sc.capImgs||[]).forEach(i=>i.destroy());sc.capImgs=[];if(sc.capTw){sc.capTw.forEach(t=>t.remove());}sc.capTw=[];if(!key)return;
- const img=(k,x,y,dep)=>{const[t,f]=k==='%kaifeng_guard'?['c_soldier_downi',null]:texOf(k);if(f?!sc.textures.exists(t)||!sc.textures.get(t).has(f):!sc.textures.exists(t))return null;const im=sc.add.image(x,y,t,f||undefined).setOrigin(.5,1).setDepth(dep);if(t=='capat')im.setScale(.5);sc.capImgs.push(im);return im};
+ const img=(k,x,y,dep)=>{const[t,f]=streetKinds[k]?['c_'+streetKinds[k]+'_downi',null]:texOf(k);if(f?!sc.textures.exists(t)||!sc.textures.get(t).has(f):!sc.textures.exists(t))return null;const im=sc.add.image(x,y,t,f||undefined).setOrigin(.5,1).setDepth(dep);if(t=='capat')im.setScale(.5);sc.capImgs.push(im);return im};
  const tex=(im,k,ph=0)=>{if(k.startsWith('c_'))im.setTexture(k+'_side'+ph);else{const[t,f]=texOf(k);im.setTexture(t,f||undefined)}};
  const images=new Map();
  muster(sc);
@@ -300,7 +301,7 @@ export function sync(sc){
   const [bx,by]=[(it.x+it.w/2)*TS+(it.ox||0),(it.y+1)*TS+(it.oy||0)];const im=img(it.k==='lo_court'?'%liao_yurt':it.k,bx,by,it.lo?(it.y-it.h+1)*TS-8:by-(it.nb?2:0));if(!im)continue;
   images.set(it,im);
   if(it.k==='@fl9'&&it.y<=13)im.setX(848+(it.x<26?-1:1)*144);
-  if(it.k==='lo_rider')im.setScale(1.08).setPosition(711,451).setDepth(451);
+  if(it.k==='lo_rider')im.setTexture('mounted-liao-side').setScale(1).setPosition(711,451).setDepth(451);
   if(it.k==='kf_palace'){
    // The saved inner palace wall terminates at the tower bases.
    im.setPosition(26.5*TS,7.5*TS).setDisplaySize(15*TS,174);
@@ -320,9 +321,9 @@ export function sync(sc){
   const w=lane?{...original,a:lane.slice(0,2),b:lane.slice(2)}:original;
   const im=img((w.f||w.fv)[0],0,0,0);if(!im)continue;const st={t:Math.random(),d:1};const len=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1])*TS;
   const step=()=>{st.t+=st.d*24*.09/len;if(st.t>1){st.t=1;st.d=-1}if(st.t<0){st.t=0;st.d=1}const x=(w.a[0]+(w.b[0]-w.a[0])*st.t+.5)*TS,y=(w.a[1]+(w.b[1]-w.a[1])*st.t+1)*TS-4;const ph=Math.floor(st.t*len/7)%2;
-   const kind={'%kaifeng_guard':'soldier','%kaifeng_porter':'porter0','%jin_warrior':'court_jin_guard','%liao_rug_seller':'q3_khitan'}[w.f?.[0]];
+   const kind=streetKinds[w.f?.[0]];
    const dx=w.b[0]-w.a[0],dy=w.b[1]-w.a[1],vertical=Math.abs(dy)>Math.abs(dx);
-   if(kind&&(vertical||kind==='soldier')){
+   if(kind){
     const dir=vertical?(dy*st.d<0?'up':'down'):'side';
     im.setTexture('c_'+kind+'_'+dir+Math.floor(st.t*len/5)%4).setFlipX(!vertical&&dx*st.d<0)
    }else if(w.f){tex(im,w.f[ph],ph);if(dx)im.setFlipX(st.d*dx<0)}else tex(im,w.fv[st.d>0?0:1]);im.setPosition(x,w.f&&!w.bob?y:y-ph).setDepth(y)};step();sc.capTw.push(sc.time.addEvent({delay:90,loop:true,callback:step}))}

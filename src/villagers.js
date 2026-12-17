@@ -57,7 +57,13 @@ export function genPerson(seed,city){const F=FOLK[city];const g=R(seed+11);const
  const job=elder?pick(g,['widow','monk','herbalist','scribe','idler','farmer']):F&&g()<.65?pick(g,F.jobs):pick(g,JOBS);
  const P={seed,name:sur+' '+given,female,age,job,temper:pick(g,TEMPER),look};
  // v1.45: Song townsfolk are drawn from the supplied cast by trade, sex and age; foreign dress keeps the drawn figure
- look.cast=CAST.castFor(P,!!(F&&F.mstyle)||look.hat=='turban');return P}
+ look.cast=CAST.castFor(P,look.hat==='turban');
+ if(F?.mstyle&&!female&&!elder&&age!=='youth'){
+  const liao=city==='yanjing'||city==='shangjing',xia=F.mstyle==='tangut';
+  look.cast=job==='monk'?'seniorMonk':job==='soldier'?(xia?'tangut':liao?'liaoguard':'jinguard'):
+   job==='peddler'?(liao?'liaonoble':'trader'):job==='herder'||job==='drover'?'herder':'worker'
+ }
+ return P}
 
 // textures are built lazily the first time a person is seen
 const made=new Set();
@@ -71,7 +77,7 @@ export function pruneTex(scene,people){const keep=new Set();for(const P of peopl
 export function sweepTex(scene,people){const keep=new Set();for(const P of people)for(const id in P||{})keep.add('v'+(P[id].id??id));
  const used=new Set();const walk=L=>{for(const o of L){if(o.texture&&o.texture.key)used.add(o.texture.key);if(o.list)walk(o.list)}};
  for(const sc of scene.scene.manager.getScenes(false))if(sc.children)walk(sc.children.list);
- let n=0;for(const key of [...made]){if(keep.has(key))continue;const ks=[];let busy=0;for(const f of['down','up','side'])for(const s of['0','1','2','3','i']){const k='c_'+key+'_'+f+s;if(used.has(k))busy=1;ks.push(k)}
+ let n=0;for(const key of [...made]){if(keep.has(key)||key.startsWith('cast_'))continue;const ks=[];let busy=0;for(const f of['down','up','side'])for(const s of['0','1','2','3','i']){const k='c_'+key+'_'+f+s;if(used.has(k))busy=1;ks.push(k)}
   if(busy)continue;for(const k of ks)if(scene.textures.exists(k))scene.textures.remove(k);made.delete(key);n++}return n}
 export function portrait(look){return look.cast&&CAST.portraitURL(look.cast)||chibi(look).downi.toDataURL()}
 

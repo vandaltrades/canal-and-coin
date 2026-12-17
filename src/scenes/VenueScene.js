@@ -42,8 +42,8 @@ export default class VenueScene extends Phaser.Scene{
   this.hero=actor(heroKey(S),480,563);
   const sheet=this.textures.get('road-folk');sheet.setFilter(0);
   const row=['kaifeng','yanjing','dongjing'].indexOf(S.visiting);
-  const sy=1091,sh=344;
-  for(const [i,sx,sw] of [[0,41,288],[1,400,283],[2,760,276]]){
+  const sy=1092,sh=340;
+  for(const [i,sx,sw] of [[0,78,273],[1,413,238],[2,758,239]]){
    const key=row+'-'+i;
    if(!sheet.has(key))sheet.add(key,0,sx,sy,sw,sh)
   }
@@ -102,7 +102,7 @@ export default class VenueScene extends Phaser.Scene{
   const step=walking?Math.sin(walk*(b-a)*Math.PI/19):0;
   const target=start+(end-start)*walk;
   const turn=smooth((u-duration+.44)/.44);
-  const x=count?target-dir*(24-48*turn):a-22;
+  const x=count?target-dir*(20-40*turn):a-22;
   const flip=count>0&&(turn>.5?-dir:dir)<0,scale=i?1:.9;
   const size=98*scale;
   const base=y-4-Math.abs(step)*3-(crouch?6:0);
@@ -116,7 +116,7 @@ export default class VenueScene extends Phaser.Scene{
   shadow.setX(x);
   const carried=lift>0;
   hands.setVisible(carried);
-  load.setVisible(count>0).setPosition(target,y-18-lift*(46*scale+Math.abs(step)*3-18)).setDepth(carried?y+1:y+.1);
+  load.setVisible(count>0).setPosition(target,y-18-lift*(42*scale+Math.abs(step)*3-18)).setDepth(carried?y+1:y+.1);
   pads.forEach((pair,j)=>pair.forEach((item,k)=>item.setVisible(j+2*k<count-1)))
  }
 }
