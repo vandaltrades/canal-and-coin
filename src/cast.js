@@ -4,8 +4,6 @@ import q2map from './q2/frames.json';
 import q3frames from './q3/frames.json';
 import boxes from './q2/regions.json';
 
-  // Exclude fragments from the neighbouring figures before fitting the height.
-  if(name==='vendor'||name==='liaonoble'){const edge=Math.round(w*.09);x+=edge;w-=edge*(name==='liaonoble'?2:1)}
 let SC=null;// the Boot scene, once its sheets are loaded
 export const ready=()=>!!(SC&&SC.textures.exists('q2-people')&&SC.textures.exists('q3-people_a')&&SC.textures.exists('q2-SongCivil'));
 export function init(scene){SC=scene}
@@ -60,6 +58,8 @@ function figure(name){const id=name;if(fcache[id])return fcache[id];const[s,f,H]
  else{if(s==='citizens'){
   img=SC.textures.get('citizens').getSourceImage();x=Math.round(f%4*img.width/4);y=Math.round(Math.floor(f/4)*img.height/4);w=Math.floor(img.width/4);h=Math.floor(img.height/4)
  }else{img=SC.textures.get(s=='q3a'?'q3-people_a':'q3-people_b').getSourceImage();[x,y,w,h]=q3frames[s=='q3a'?'people_a':'people_b'][f]}
+  // Exclude fragments from the neighbouring figures before fitting the height.
+  if(name==='vendor'||name==='liaonoble'){const edge=Math.round(w*.09);x+=edge;w-=edge*(name==='liaonoble'?2:1)}
   // trim to the figure's own box so that every sheet scales by the figure's real height
   const t=cv(w,h),g=t.getContext('2d');g.drawImage(img,x,y,w,h,0,0,w,h);const d=g.getImageData(0,0,w,h).data;let t0=h,b0=0,l0=w,r0=0;
   for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(d[(j*w+i)*4+3]>20){t0=Math.min(t0,j);b0=Math.max(b0,j);l0=Math.min(l0,i);r0=Math.max(r0,i)}
@@ -86,6 +86,11 @@ function view(name,dir){
    g.fillStyle='#95362b';g.fillRect(9,22,6,6);g.fillStyle='#ffcc99';g.fillRect(11,28,4,3);
    backs.set(key,side)
   }
+  return backs.get(key)
+ }
+ if(dir==='side'){
+  const key=name+'-side';
+  if(!backs.has(key))backs.set(key,rear(name,src,true));
   return backs.get(key)
  }
  if(dir!=='up')return src;
