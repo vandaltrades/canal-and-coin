@@ -1,0 +1,20 @@
+# Qingshui 3D preview
+
+Run `npm ci` and `npm run dev`. The production build uses `npm run build`. A WebGL 2 browser is required for the Three.js view. Use a separate browser profile for preview saves.
+
+## Trying the branch
+
+- Choose a new career. Fresh games open the 2D realm at the home gate. Saved games keep their existing scene.
+- Keep Qingshui in view with the hero at the gate. Zoom in with the wheel or the plus button. Resolve the opening quest when it appears. Zoom out past the village overview to return to the realm.
+- Drag to pan, right-drag to orbit, and use Follow to centre on the hero. Click a street or use the usual movement keys. Hover to identify a person or building.
+- Click a resident to approach and talk. Select workers to inspect their job, and a hall to open its game panel and walk inside. Foreground buildings open up for visibility.
+- Use Build to place a building. The cursor follows the original tile footprint. Zoom out and back in to check that the construction site is still present.
+
+## Scope
+
+The renderer reads the home grid, people and movement from TownScene. Existing travel checks and save data remain authoritative. A zoom and crossfade connect the two coordinate systems. Zooming does not let a hero elsewhere on the map enter Qingshui remotely.
+
+The shared architectural kit covers building categories. Several trades use the same shell. Characters share rigs and costume variants. Dedicated venues, encounters, other towns and capitals retain their existing game scenes. The prototype does not reproduce every combat, weather, resource or seasonal effect in 3D.
+
+The graphics target is a desktop RTX 5060 Ti. The canvas is capped at 2560 physical pixels wide with a 2048-square cached directional shadow. Town terrain is batched into 8 by 8 tile sections. Measure a mature save, zoom transitions and frame times on the target hardware before setting an FPS guarantee.
+

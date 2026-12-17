@@ -332,16 +332,19 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
     this.painting=key;for(const[x,y]of line)place(ui.tool,x,y);ui.refresh()}return}
   if(Math.abs(dx)+Math.abs(dy)>6){this.dragStart.moved=1;this.cameras.main.stopFollow();this.cameras.main.setScroll(this.dragStart.sx-dx/this.cameras.main.zoom,this.dragStart.sy-dy/this.cameras.main.zoom)}}
  up(p){const ds=this.dragStart;this.dragStart=null;this.painting=null;if(!ds||ds.moved||ui.modalOpen)return;if(ui.tool){if(p.button==2)ui.setTool(null);return}
+  this.interactWorld(this.cameras.main.getWorldPoint(p.x,p.y),p.button)
+ }
+ interactWorld(w,button=0,building=false){
   this.onArrive=null;
-  const w=this.cameras.main.getWorldPoint(p.x,p.y);const entrance=VEN.hit(this,w.x,w.y);
+  const entrance=!building&&VEN.hit(this,w.x,w.y);
   if(entrance){ui.tip('');return VEN.enter(this,entrance)}
-  {const a=this.campAt(w.x,w.y);if(a){armyModal(a.id);return}}const who=this.life&&this.life.at(w.x,w.y);if(who){this.talkTo(who);return}
-  const t=this.tile(p),c=at(t.x,t.y);if(!c)return;
+  if(!building){const a=this.campAt(w.x,w.y);if(a){armyModal(a.id);return}const who=this.life&&this.life.at(w.x,w.y);if(who){this.talkTo(who);return}}
+  const t={x:Math.floor(w.x/T),y:Math.floor(w.y/T)},c=at(t.x,t.y);if(!c)return;
   if(c.wild){const z=ZONES.find(z=>z.id==c.wild);if(z)ui.show({type:'zone',z})}
   if(c.rare){const hx=Math.floor(this.hp.x/T),hy=Math.floor((this.hp.y-4)/T);if(Math.max(Math.abs(hx-t.x),Math.abs(hy-t.y))>1){ui.toast(`${GN[c.rare.g]} glints up there. Cut a mountain path to reach it.`);return}
    if(this.digging)return;this.digDo(t,c,hx,hy);return}
   if(c.bi>=0){const b=bld(c.bi);
-   if(this.venues&&!b.site&&!BIG[b.k]&&!['paddy','wheat','soy','greens','tea','mulberry','lotus','pepper','well','clay'].includes(b.k)&&p.button===0){
+   if(this.venues&&!b.site&&!BIG[b.k]&&!['paddy','wheat','soy','greens','tea','mulberry','lotus','pepper','well','clay'].includes(b.k)&&button===0){
     ui.show({type:'building',id:b.id});return VEN.enter(this,VEN.localRoom(b,B[b.k].n))
    }
    if(this.inside===b&&!b.site){

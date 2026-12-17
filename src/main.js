@@ -115,7 +115,7 @@ function go(scene,reset=false){
  if(scene==='realm'&&manager.isSleeping('realm'))manager.wake('realm');
  else manager.start(scene)
 }
-function start(fresh){fixPrices();S.hero.mode=S.hero.mode||'town';if(fresh)VEN.starter();if(growTown(S.town)){S.hero.x=Math.min(S.hero.x||24,70);log('Your prefecture has been granted more land to the east and south.')}if(S.home)growTown(S.home.town);if(!S.prioFix){// v0.97 (Alvin): stars left on finished buildings by older versions are cleared once
+function start(fresh){fixPrices();S.hero.mode=S.hero.mode||'town';if(fresh){VEN.starter();S.hero.mode='realm';[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate;ui.zoom=1}if(growTown(S.town)){S.hero.x=Math.min(S.hero.x||24,70);log('Your prefecture has been granted more land to the east and south.')}if(S.home)growTown(S.home.town);if(!S.prioFix){// v0.97 (Alvin): stars left on finished buildings by older versions are cleared once
  for(const t of[S.town,S.home&&S.home.town])if(t&&t.bl)for(const b of Object.values(t.bl))if(!b.site&&!b.upg)b.prio=0;S.prioFix=1}JK.applyFallen();{const t=S.home?S.home.town:S.town;const n=town.mendRoads(t);if(n)log(`Road crews filled ${n} gap${n>1?'s':''} in your roads.`)}if(S.geo==1120){// v0.95 the realm grew north and west: move everything placed on the old map by the same offset
  const sh=o=>{if(o&&typeof o.x=='number'){o.x+=GEOM.DX;o.y+=GEOM.DY}};if(S.hero.rx!=null){S.hero.rx+=GEOM.DX;S.hero.ry+=GEOM.DY}(S.sites||[]).forEach(sh);(S.leads||[]).forEach(sh);for(const c of S.convoys||[])if(c.path)c.path=c.path.map(([x,y])=>[x+GEOM.DX,y+GEOM.DY]);S.geo=1121}
  if(S.geo!=1121){S.geo=1121;[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}go(S.hero.mode=='realm'?'realm':'town',true);live=1;// a route that was under way when the game saved waits for Continue (C)
@@ -125,12 +125,13 @@ function start(fresh){fixPrices();S.hero.mode=S.hero.mode||'town';if(fresh)VEN.s
 // the page is closed, reloaded or hidden, with the realm route in hand, so a reload resumes the exact spot and hour.
 let live=0;function autoSave(){if(!live||!S.town||!S.hero)return;S.hero.goal=hero.goal&&(hero.path.length||hero.held)?{...hero.goal}:null;save()}
 setInterval(()=>{if(ui.speed&&!document.hidden)autoSave()},20000);addEventListener('pagehide',autoSave);addEventListener('beforeunload',autoSave);document.addEventListener('visibilitychange',()=>{if(document.hidden)autoSave()});window.autoSave=autoSave;
-bus.on('booted',()=>{initUI(start);if(sessionStorage.getItem('cc-autoload')){sessionStorage.removeItem('cc-autoload');if(load()){start(false);ui.toast('Game loaded');return}}ui.title(load()?{path:S.path,y:S.y}:null)});
+import {installQingshui} from './qzoom.js';
+bus.on('booted',()=>{initUI(start);installQingshui();if(sessionStorage.getItem('cc-autoload')){sessionStorage.removeItem('cc-autoload');if(load()){start(false);ui.toast('Game loaded');return}}ui.title(load()?{path:S.path,y:S.y}:null)});
 bus.on('leaveTown',()=>{if(ui.mode!='town')return;S.hero.mode='realm';if(S.visiting){const tw=TW.find(t=>t.id==S.visiting)||WARM.ec(S.visiting);goHome();[S.hero.rx,S.hero.ry]=tw.gate||RM.gateOf(tw)}else{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}save();grace();go('realm')});
 // visiting a great city: swap its map and people in, keep your own town safe in S.home
 function goHome(){if(!S.visiting)return;S.xt[S.visiting]={town:S.town,people:S.people,v:CITY_V};S.town=S.home.town;S.people=S.home.people;delete S.home;delete S.visiting}
 bus.on('enterCity',id=>{S.xt=S.xt||{};if(!S.xt[id]||(S.xt[id].v||1)<CITY_V&&S.visiting!=id&&!OWN.isOwned(id))S.xt[id]=genCity(id);if(!S.visiting){S.home={town:S.town,people:S.people};S.town=S.xt[id].town;S.people=S.xt[id].people;S.visiting=id}S.hero.mode='town';S.hero.x=26;S.hero.y=33;const hp=S.town.heart&&({kaifeng:[26,14],yanjing:[26,13],dongjing:[25,12]}[id]||S.town.heart);if(hp){S.hero.x=hp[0];S.hero.y=hp[1];ui.setZoom(1.6)}ui.ctx=null;save();go('town')});// v1.35: a capital opens close up on its heart
-bus.on('enterTown',()=>{goHome();S.tradeLoad={};S.hero.mode='town';const hall=town.blds().find(b=>b.k==='yamen'),arrival=hall&&town.door(hall);[S.hero.x,S.hero.y]=arrival||[26,30];save();go('town')});
+bus.on('enterTown',options=>{goHome();S.tradeLoad={};S.hero.mode='town';const hall=town.blds().find(b=>b.k==='yamen'),arrival=hall&&town.door(hall);const back=options?.zoomReturn;[S.hero.x,S.hero.y]=back?.town===S.town&&town.at(back.x,back.y)?[back.x,back.y]:arrival||[26,30];save();go('town')});
 bus.on('sendHome',()=>{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate});
 setInterval(()=>{if(S.town)checkAch()},3000);
 import * as Q from './quests.js';window.Q=Q;window.TOWNS=TW;window.LAIRS=LAIRS0;window.B=B0;window.RWH=[RW0,RH0];window.offerTest=offerFor;
