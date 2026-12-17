@@ -73,9 +73,10 @@ export function portrait(kind){
 
 // Right-facing uniform shared by drill, combat and horizontal travel.
 const uniforms=new Map();
-export function profile(rank=2){
- if(uniforms.has(rank))return uniforms.get(rank);
- const {canvas,box,path,oval,band}=brush(32,40),trim=rank>=7?gold:'#b98b68';
+export function profile(rank=2,room=false){
+ const key=rank+(room?'-room':'');
+ if(uniforms.has(key))return uniforms.get(key);
+ const {canvas,box,path,oval,band}=room?brush(80,114):brush(32,40),trim=rank>=7?gold:'#b98b68';
  if(rank>=7)path('M13 16Q4 19 1 34L11 32L20 19Z','#ae3529',1);
  path('M10 16H22L25 34H6Z','#a84332',1);
  for(let j=0;j<5;j++)for(let i=0;i<4;i++)box(9+3*i,18+3*j,3,3,rank===8&&j%2?'#bf8643':'#67565a',.6,.6);
@@ -91,7 +92,15 @@ export function profile(rank=2){
   if(rank!==6){path('M16 4Q12 -3 6 4L10 3L13 5Z','#c1462e',.8);oval(15,4,1.6,1.2,gold)}
  }
  box(7,18,9,5,'#645258',2,1);box(7,21,9,1,trim);
- uniforms.set(rank,canvas);return canvas
+ if(room){
+  for(const x of [9,18]){
+   box(x,34,5,5,'#512e26',1,.9);box(x,34,5,1.4,trim);
+   box(x,37,7,2.5,'#322329',1,.8)
+  }
+  box(9,22,6,7,'#a84332',1,.9);box(10,27,5,1.5,'#67565a',.3,.7);
+  oval(13,30,2.3,2,'#ffcc99',.8)
+ }
+ uniforms.set(key,canvas);return canvas
 }
 
 // Rear silhouettes have their own clothing, headgear and hair. Use the front
@@ -110,8 +119,8 @@ function dye(src){
 export function rear(name,src){
  const {canvas,oval,box,path,band,wings}=brush(Math.round(src.height*.8),src.height);
  const army=name.startsWith('army'),grade=Number(name.slice(-1)),civ=name.startsWith('civ');
- const plate=army||name==='jinguard',cape=army&&grade>=7;
- const robe=plate?'#a44334':({cook:'#ddc8ac',merchant:'#b66534',server:'#e9d9bb',porter:'#936842',courtesan:'#759ba2',musician:'#bf7782',physician:'#b0b29c',elder:'#b7997b',dancer:'#a6bd9b',vendor:'#bda46f',boatman:'#4b627e',child:'#c84e3d'})[name]||dye(src),hair=/elder/.test(name)?'#877a71':'#362727';
+ const plate=army||['jinguard','liaoguard','tangut','iron','chieftain'].includes(name),cape=army&&grade>=7;
+ const robe=army?'#a44334':({liaoguard:'#3e5679',jinguard:'#4a4343',tangut:'#e1bf8a',iron:'#8b5545',chieftain:'#8e3f33',worker:'#996849',herder:'#55739c',seniorMonk:'#ce8333',courtesan:'#c9bfa5',cook:'#ddc8ac',merchant:'#b66534',server:'#e9d9bb',porter:'#936842',musician:'#bf7782',physician:'#b0b29c',elder:'#b7997b',dancer:'#a6bd9b',vendor:'#bda46f',boatman:'#4b627e',child:'#c84e3d'})[name]||dye(src),hair=/elder/.test(name)?'#877a71':'#362727';
  const trim=army&&grade>=7?gold:'#ae8767';
  for(const x of [10,17]){box(x,30,5,9,'#523934',1,1);box(x,37,5,2,ink,1)}
  for(const x of [5,21]){
@@ -120,8 +129,9 @@ export function rear(name,src){
  path('M9 16H23L26 34Q16 36 6 34Z',robe,1);
  path('M11 24L9 34H13ZM21 24L19 34H23Z','#24141640');
  if(plate){
-  for(let y=17;y<33;y+=3)for(let x=8;x<23;x+=4)box(x,y,4,3,'#615459',.4,.65);
-  for(const x of [5,21])box(x,18,6,4,'#615459',1,1);
+  const metal=army?'#615459':robe;
+  for(let y=17;y<33;y+=3)for(let x=8;x<23;x+=4)box(x,y,4,3,metal,.4,.65);
+  for(const x of [5,21])box(x,18,6,4,metal,1,1);
  }
  band(24,'#55312b');
  if(cape){path('M9 15H23L28 33Q17 38 4 33Z','#a53328',1);path('M12 18L9 33L15 34ZM21 18L24 32L19 34Z','#7a251e');box(7,32,18,1,trim)}
@@ -131,14 +141,22 @@ export function rear(name,src){
   for(const y of [11,14,17])box(7,y,18,1,ink);
   box(7,10,18,1,trim);box(15,4,2,6,trim);
   if(grade!==6){path('M15 4Q16 -3 24 3L21 4L18 3L17 5Z','#c44c32',.7);oval(16,4,1.6,1.3,gold)}
- }else if(civ)wings();
- else if(name==='jinguard'||name==='liaonoble'){oval(16,7,9,6,'#633938',1);box(6,8,20,4,'#dbba8e',2,1)}
+ }else if(civ||name==='delegate'||name==='clerk')wings();
+ else if(plate){
+  const shade=name==='liaoguard'?'#485674':name==='tangut'?'#d6b377':name==='jinguard'?'#464552':'#795245';
+  path('M6 12Q7 4 16 2Q25 4 26 12L25 18H7Z',shade,1);
+  box(6,10,20,2,trim,.5,.6);box(15,3,2,7,trim);
+  for(const y of [14,17])box(7,y,18,1,ink);
+  if(name==='jinguard'||name==='chieftain')path('M15 4Q12 -2 7 4L14 6Z','#aa3027',.7)
+ }
+ else if(['liaonoble','worker','herder','khitanlord'].includes(name)){oval(16,7,9,6,'#633938',1);box(6,8,20,4,'#dbba8e',2,1)}
  else if(name==='cook'){oval(16,6,9,5,'#ebe0c8',1);box(7,8,18,3,'#fff6df',1,.7)}
- else if(name==='monk')oval(16,11,8.7,8.4,'#d79a72',1);
+ else if(name==='monk'||name==='seniorMonk')oval(16,11,8.7,8.4,'#d79a72',1);
  else if(/hatfarmer|farmer/.test(name))path('M2 12L16 1L30 12Q16 18 2 12Z','#c29354',1);
+ else if(name==='teacher'||name==='elder'){oval(16,11,9,8,'#c3b3a3',1);oval(16,4,4,3,'#ebe0cc',1)}
  else if(/girl|child|toddler|lass/.test(name)){
   for(const x of [9,23]){oval(x,5,3.5,3.5,hair,1);box(x-2,7,4,1.5,'#cf5749')}
- }else if(/wife|lady|musician|dancer|courtesan|madam|weaver|server/.test(name)){
+ }else if(/wife|lady|musician|dancer|courtesan|madam|weaver|server/i.test(name)){
   oval(16,5,6,4,hair,1);box(7,5,18,1,gold);oval(23,5,2,2,robe);
   path('M12 13H20L18 24L16 28L13 23Z',hair,.6)
  }else{

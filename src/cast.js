@@ -4,6 +4,8 @@ import q2map from './q2/frames.json';
 import q3frames from './q3/frames.json';
 import boxes from './q2/regions.json';
 
+  // Exclude fragments from the neighbouring figures before fitting the height.
+  if(name==='vendor'||name==='liaonoble'){const edge=Math.round(w*.09);x+=edge;w-=edge*(name==='liaonoble'?2:1)}
 let SC=null;// the Boot scene, once its sheets are loaded
 export const ready=()=>!!(SC&&SC.textures.exists('q2-people')&&SC.textures.exists('q3-people_a')&&SC.textures.exists('q2-SongCivil'));
 export function init(scene){SC=scene}
@@ -25,7 +27,7 @@ export const FIG={farmer:A('farmer'),boatman:A('boatman'),weaver:A('weaver'),ser
 const roles=['pupil','teacher','guard','stablehand','trader','delegate','scribe','seniorMonk','khitanlord','liaoguard','iron','tangut','worker','chieftain','diplomat','herder'];
 roles.forEach((name,i)=>{FIG[name]=['citizens',i,37]});
 // named cast members that the game already draws by key (PEOPLE in chars.js)
-export const CAST={soldier:['army2'],soldier_nw:['army2'],q3_songcavalry:['army2'],folk0:['hatfarmer'],folk1:['wife'],folk2:['courier'],folk3:['lady'],folk4:['apprentice'],folk5:['cook'],folk6:['physician'],
+export const CAST={hero_wu:['army1'],soldier:['army2'],soldier_nw:['army2'],q3_songcavalry:['army2'],folk0:['hatfarmer'],folk1:['wife'],folk2:['courier'],folk3:['lady'],folk4:['apprentice'],folk5:['cook'],folk6:['physician'],
  vendor:['vendor'],child:['child'],farmhand:['farmer'],butcher:['cook'],woodcutter:['courier'],hunter:['courier'],
  disciple:['pupil'],disciple2:['pupil'],master:['teacher'],escort:['guard'],escort_nw:['guard'],horseboy:['stablehand'],horsemerch:['trader'],envoy:['delegate'],
  court_song_scribe:['scribe'],court_liao_monk:['seniorMonk'],court_liao_noble:['liaonoble'],court_liao_guard:['liaoguard'],court_jin_guard:['jinguard'],court_jin_chief:['chieftain'],court_jin_envoy:['diplomat'],
@@ -62,7 +64,7 @@ function figure(name){const id=name;if(fcache[id])return fcache[id];const[s,f,H]
   const t=cv(w,h),g=t.getContext('2d');g.drawImage(img,x,y,w,h,0,0,w,h);const d=g.getImageData(0,0,w,h).data;let t0=h,b0=0,l0=w,r0=0;
   for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(d[(j*w+i)*4+3]>20){t0=Math.min(t0,j);b0=Math.max(b0,j);l0=Math.min(l0,i);r0=Math.max(r0,i)}
   x+=l0;y+=t0;w=r0-l0+1;h=b0-t0+1}
- const k=H/h,W=Math.max(1,Math.round(w*k)),c=cv(W,H),g=c.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(img,x,y,w,h,0,0,W,H);
+ const k=H/h,W=Math.min(32,Math.max(1,Math.round(w*k))),c=cv(W,H),g=c.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(img,x,y,w,h,0,0,W,H);
  return fcache[id]=c}
 // one walk frame: f is 'i' (standing) or 0-3. Steps 1 and 3 lift the left or right foot and raise the body a pixel.
 export function stepFrame(src,w,h,f,shadow=true){const c=cv(w,h),g=c.getContext('2d'),fw=src.width,fh=src.height,x0=Math.round(w/2-fw/2),foot=h-4;

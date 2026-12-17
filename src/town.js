@@ -328,8 +328,42 @@ export const stuck=b=>{const j=b.site||b.upg;return j&&!ready(b)&&j.prog>=.2};
 export const jobOf=b=>b.site||b.upg;
 function syncBuilders(){const want=crewSize(),d=homeDoor();if(!d)return;const hired=Object.values(S.people||{}).filter(p=>p.hired=='builder');
  while(builders.length<want)builders.push({x:d[0],y:d[1],path:[],job:null,st:'idle',i:builders.length});while(builders.length>want)builders.pop();
- {const bc=baseCrew()+YM.corveeCrew()+streetB();builders.forEach((w,i)=>{w.person=i<bc?null:hired[i-bc]})}}
-function builderUpdate(w,dt){const spd=2.2*dt;
+ {const bc=baseCrew()+YM.corveeCrew()+streetB();builders.forEach((w,i)=>{w.person=i<bc?null:hired[i-bc]})}return d}
+// Stay idle while strolling so a new site can claim the worker immediately.
+// Pick short, connected stretches. Spread out and avoid resting at the yamen.
+function stroll(w,dt,d){
+ if(!d)return;
+ const x=Math.round(w.x),y=Math.round(w.y);
+ if(w.path.length&&w.path.some(([a,b])=>!at(a,b)?.road))w.path=[];
+ if(w.path.length)return;
+ const fromGate=Math.abs(x-d[0])+Math.abs(y-d[1]);
+ if(fromGate>9){
+  const p=roadPath([x,y],d);
+  if(p?.length>1){w.path=p.slice(1,-2);return}
+ }
+ if(fromGate>1&&(w.rest=(w.rest||0)-dt)>0)return;
+ const step=w.turn=(w.turn||0)+1;
+ const route=[],radius=5+w.i%5;
+ let a=x,b=y;
+ for(let j=0;j<3+(step+w.i)%4;j++){
+  const options=[];
+  for(const [dx,dy] of DIRS){
+   const u=a+dx,v=b+dy,c=at(u,v);
+   if(!c?.road||c.bi>=0||c.capb||route.some(p=>p[0]===u&&p[1]===v))continue;
+   const dist=Math.abs(u-d[0])+Math.abs(v-d[1]);
+   if(dist>radius&&dist>=Math.abs(a-d[0])+Math.abs(b-d[1]))continue;
+   const occupied=builders.some(o=>o!==w&&Math.round(o.path.at(-1)?.[0]??o.x)===u&&Math.round(o.path.at(-1)?.[1]??o.y)===v);
+   const score=(dist<2?12:0)+(occupied?6:0)+(u===x&&v===y?5:0)+(dx===w.lastDX&&dy===w.lastDY?-1:0);
+   options.push({u,v,score})
+  }
+  if(!options.length)break;
+  const best=Math.min(...options.map(o=>o.score)),choices=options.filter(o=>o.score===best);
+  const {u,v}=choices[(w.i+step+j)%choices.length];
+  w.lastDX=u-a;w.lastDY=v-b;a=u;b=v;route.push([a,b])
+ }
+ w.path=route;w.rest=.8+((w.i*7+step*3)%9)*.32
+}
+function builderUpdate(w,dt,d){let spd=2.2*dt;
  if(w.job&&!S.town.bl[w.job]){w.job=null;w.st='idle';w.path=[]}
  if(w.st=='idle'){const free=blds().filter(b=>jobOf(b)&&door(b)&&!stuck(b)&&builders.filter(o=>o.job==b.id).length<Math.max(3,b.w*b.h)*(b.prio?2:1));free.sort((a,c)=>((c.prio?1:0)-(a.prio?1:0))||(ready(c)-ready(a))||(Math.abs(a.x-w.x)+Math.abs(a.y-w.y))-(Math.abs(c.x-w.x)+Math.abs(c.y-w.y)));
   // v0.99 (Alvin: "they are just not going to the sites"): try each site in turn, not only the first; a builder standing
@@ -346,7 +380,7 @@ function builderUpdate(w,dt){const spd=2.2*dt;
    // starts at its door. A site whose road reaches no other road at all is still served this way.
    if(!went){const ym=blds().find(x=>x.k=='yamen');for(const b of free.slice(0,8)){const p=ym&&roadPath(doors(ym),doors(b));if(p){w.x=p[0][0];w.y=p[0][1];w.job=b.id;w.path=p.slice(1);w.st='go';went=1;break}}}
    if(!went){const b=free[0],dd=doors(b);if(dd.length){w.x=dd[0][0];w.y=dd[0][1];w.job=b.id;w.path=[];w.st='work';went=1}}
-   if(!went)w.retry=1.5}else{const d=homeDoor();if(d&&(Math.round(w.x)!=d[0]||Math.round(w.y)!=d[1])&&!w.path.length){const p=roadPath([Math.round(w.x),Math.round(w.y)],d);if(p){w.path=p;w.st='home'}}}}
+   if(!went)w.retry=1.5}else{stroll(w,dt,d);spd=1.05*dt}}
  if(w.path.length){let left=spd;while(left>0&&w.path.length){const[tx,ty]=w.path[0];const dx=tx-w.x,dy=ty-w.y,dd=Math.hypot(dx,dy);if(dd<=left){w.x=tx;w.y=ty;w.path.shift();left-=dd}else{w.x+=dx/dd*left;w.y+=dy/dd*left;left=0}w.dx=dx;w.dy=dy}
   if(!w.path.length){if(w.st=='go')w.st='work';else if(w.st=='home')w.st='idle'}return}
  if(w.st=='work'){const b=bld(w.job);const j=b&&jobOf(b);if(!j){w.job=null;w.st='idle';return}
@@ -360,7 +394,7 @@ function builderUpdate(w,dt){const spd=2.2*dt;
 let syncT=0,assignT=0;
 let stT=0;
 let fullT=3;
-export function update(dt){if(!S.town)return;if((stT-=dt)<=0){stT=2;staffNow()}const staff0=S.staff??1;syncBuilders();for(const w of builders)builderUpdate(w,dt);
+export function update(dt){if(!S.town)return;if((stT-=dt)<=0){stT=2;staffNow()}const staff0=S.staff??1;const gate=syncBuilders();for(const w of builders)builderUpdate(w,dt,gate);
  for(const b of blds()){const D=B[b.k];
   if(b.site){const s=b.site;if(s.prog>=1&&b.k=='pagoda'&&LM.stageDone(b)){continue}if(s.prog>=1){delete b.site;b.prog=0;b.prio=0;// Alvin: a finished priority site drops its star
 log('Finished building: '+D.n+'.');bus.emit('finished',b)}continue}

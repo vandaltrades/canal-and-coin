@@ -31,18 +31,8 @@ export function registerRoad(sc){
    const key=name+'-'+d;
    piece(key,'road-folk',x[j],y,w[j],h,38);
    const src=sc.textures.get(key).getSourceImage();
-   if(name==='bandit'&&d==='side'){
-    for(const id of ['bandit','q3_banditred','q3_banditgrey','rebel']){
-     for(const [pose,shift] of [['a0',-3],['a1',2],['a2',6],['a3',1],['h',-5],['k',-2]]){
-      const key='c_'+id+'_'+pose;
-      if(sc.textures.exists(key))continue;
-      const c=document.createElement('canvas');c.width=40;c.height=50;
-      c.getContext('2d').drawImage(stepFrame(src,32,50,pose==='a2'?1:0),4+shift,0);
-      sc.textures.addCanvas(key,c)
-     }
-    }
-   }
-   for(const id of name==='builder'?['builder0','builder1']:['bandit','q3_banditred','q3_banditgrey','rebel']){
+   // Weapons and reactions are composited from these same street poses.
+   for(const id of name==='builder'?['builder0','builder1']:['bandit','bandit_nw','q3_banditred','q3_banditgrey','rebel']){
     for(const f of [0,1,2,3,'i']){
      const texture='c_'+id+'_'+d+f;
      if(!sc.textures.exists(texture))sc.textures.addCanvas(texture,stepFrame(src,32,50,f))
