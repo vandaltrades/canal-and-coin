@@ -59,12 +59,32 @@ export function painted(shader){
  vec2 panel=(N.y>.57?pointLocal.xz:N.x>N.z?pointLocal.zy:pointLocal.xy)/units;
  vec4 brush=texture2D(grainMap,panel*.61);
  float patina=(brush.r-.5)*.44+(brush.b-.5)*.16;
+ if(matId>6.5&&matId<7.5){
+  vec2 crown=vec2(pointWorld.x+.48*pointWorld.y,pointWorld.z+.89*pointWorld.y)/units;
+  vec4 veins=texture2D(grainMap,crown*.847);
+  float vein=veins.r*.56+veins.b*.44;
+  patina+=(vein-.49)*1.14;
+  diffuseColor.rgb=mix(diffuseColor.rgb*.77,diffuseColor.rgb*vec3(1.43,1.29,.94),smoothstep(.32,.75,vein));
+ }
  float lit=step(3.5,matId)*step(matId,4.5);
  float horizontal=smoothstep(.66,.98,N.y);
  float outside=1.-indoors;
- float top=horizontal*outside*(1.-step(5.5,matId));
+ float top=horizontal*outside*(1.-step(5.5,matId)+step(6.5,matId));
  vec2 soil=pointWorld.xz/units;
- if(matId>.5 && matId<1.5){
+ if(matId>7.5){
+  vec2 cobble=soil*vec2(1.82,3.06);
+  cobble.x+=mod(floor(cobble.y),2.)*.5;
+  vec2 tile=floor(cobble);
+  vec2 cut=fract(cobble)-.5;
+  vec2 border=abs(cut)+vec2(.026*(brush.r-.5));
+  float joint=max(border.x,border.y);
+  float face=1.-smoothstep(.448,.50,joint);
+  float clay=texture2D(grainMap,(tile+.5)/256.).b;
+  patina+=.21*(clay-.5)+.13*(brush.g-.5);
+  patina-=.28*(1.-face)+.081*smoothstep(.36,.45,joint);
+  patina+=.08*smoothstep(.31,.45,-cut.y)*face;
+  diffuseColor.rgb*=mix(vec3(.69,.73,.61),vec3(1.),smoothstep(.04,.53,texture2D(grainMap,soil*.132).r));
+ }else if(matId>.5 && matId<1.5){
   vec2 tileUV=abs(faceLocal.z)>abs(faceLocal.x)?panel:panel.yx;
   vec2 row=fract(tileUV*vec2(9.,6.));
   vec2 fade=smoothstep(vec2(.02),vec2(.18),fwidth(tileUV)*vec2(9.,6.));
@@ -76,7 +96,9 @@ export function painted(shader){
   patina+=(brush.a-.5)*.29;
  }else if(matId>4.5&&matId<5.5){
   vec4 turf=texture2D(grainMap,soil*.121);
-  patina+=(turf.r-.48)*.56+(brush.b-.5)*.16;
+  patina+=(turf.r-.48)*.63+(brush.b-.5)*.38;
+  vec4 moss=texture2D(grainMap,soil*.033);
+  diffuseColor.rgb*=mix(vec3(.62,.75,.59),vec3(1.19,1.14,.91),smoothstep(.2,.71,moss.r));
   diffuseColor.rgb*=mix(vec3(.81,.88,.89),vec3(1.21,1.11,.94),turf.r);
  }
  diffuseColor.rgb*=1.+patina;
@@ -84,7 +106,10 @@ export function painted(shader){
  float frost=smoothstep(.1,.8,brush.r+.1)*air.z*top;
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.91,1.),frost*.84);
  `).replace('#include <opaque_fragment>',`
- if(matId>5.5)outgoingLight+=air.x*diffuseColor.rgb*vec3(.21,.206,.227);
+ if(matId>5.5&&matId<6.5){
+  float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+  outgoingLight+=diffuseColor.rgb*(air.x*vec3(.21,.206,.227)+.15*rim);
+ }
  float flicker=.94+.038*sin(skyTime*4.+pointWorld.x)+.022*sin(skyTime*7.3);
  outgoingLight+=lit*vec3(1.,.445,.108)*(.14+air.x*1.28)*flicker;
  float wet=top*air.y*smoothstep(.35,.72,texture2D(grainMap,soil*.079).r);

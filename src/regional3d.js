@@ -18,6 +18,25 @@ function song(w,d,royal,tower){
  const f=d*.5,W=w-(tower?1.16:.53),D=Math.max(.7,d-.94),z=-.2,y=.36;
  box(0,.03,z,W+.32,y,D+.35,stone);
  steps(W*.56,f,4);
+ // Raised stone parapets, mouldings and lantern standards frame the central stair.
+ for(const s of sides){
+  const X=s*w*.384;
+  box(X,.023,f-.154,w*.208,.209,.268,stone);
+  box(X,.225,f-.154,w*.227,.061,.291,cream);
+  for(let j=-2;j<=2;j++){
+   const u=X+j*.042*w;
+   box(u,.28,f-.14,.064,.243,.069,stone);
+   if(j%2===0)clump(u,.562,f-.14,.067,.079,.066,cream)
+  }
+  box(X,.496,f-.14,w*.197,.041,.085,0xd8c9ad);
+  if(royal){
+   const x=s*w*.285;
+   tube([x,0,f-.083],[x,1.85,f-.083],.044,red,9);
+   box(x,1.71,f-.083,.46,.057,.07,gold);
+   banner(x, .551,f-.013,red,1.033);
+   for(const side of sides)lantern(x+side*.16,1.523,f-.028,.066)
+  }
+ }
  for(const s of sides){
   for(let i=0;i<4;i++)box(s*(W*.31-i*.034),.08+i*.075,f-.09-i*.11,.105,.19,.19,cream);
   for(let i=0;i<4;i++)box(s*(W*.415),.1+i*.085,f-.53,W*.16,.076,.055,0x917963)
@@ -43,6 +62,11 @@ function song(w,d,royal,tower){
    tube([x,base,front+.2],[x,base+h,front+.2],.061,red,8);
    for(const [v,width,c] of [[0,.15,gold],[h-.23,.19,blue],[h-.157,.31,0x267361],[h-.09,.43,red]])
     box(x,base+v,front+.2,width,.067,.218,c);
+   if(j<count&&(l||tower)){
+    const span=a*.92/count;
+    for(let k=1;k<=3;k++)box(x+k*span/4,base+.071,front+.32,.025,.205,.036,red);
+    box(x+span*.5,base+.19,front+.327,span,.036,.034,gold)
+   }
    if(l||tower)box(x,base+.05,front+.32,.059,.29,.068,cream)
   }
   if(l||tower)box(0,base+.308,front+.32,a,.056,.07,red);
@@ -77,10 +101,21 @@ function tent(w,d,royal){
    clump(...p,.077,.08,.071,i%2?cream:gold)
   }
  }
- band(r,r+r*.58,1.075,.217,0xffedc7);
+ // Felt canopy in successively pitched courses, with a painted blue border.
+ const dome=t=>[r*(1+.58*t),1.075-.858*t+.142*Math.sin(t*Math.PI)];
+ for(let i=0;i<8;i++){
+  const [y,u]=dome(i/8),[Y,v]=dome((i+1)/8);
+  band(y,Y,u,v,i===1?blue:i===2?0xd9ae57:0xffedc7);
+  for(let j=0;j<32;j+=2)tube(pt(j,y,u+.004),pt(j,Y,v+.004),.014,0xb98641,5)
+ }
+ for(let i=0;i<32;i++){
+  const [y,k]=dome(.181);
+  const c=pt(i,y,k+.013);
+  clump(...c,.064,.052,.067,i%2?cream:gold)
+ }
  band(r,r+.075,1.084,1.044,blue);
  band(r*1.48,r*1.58,.375,.23,gold);
- for(let i=0;i<32;i+=2)tube(pt(i,r,1.077),pt(i,r*1.58,.22),.018,0xbe8741,5);
+
  tube([0,r*1.565,z],[0,r*1.66,z],a*.222,blue,16,a*.164);
  tube([0,r*1.66,z],[0,r*1.81,z],a*.182,gold,16,.046);
  clump(0,r*1.83,z,.093,.112,.093,gold);
@@ -125,6 +160,13 @@ function lodge(w,d,royal,forge=false){
   }
   lantern(s*gate*.64,h*.71,f+.239,.083)
  }
+ for(const s of sides){
+  if(royal)banner(s*gate*.735,.14,f+.207,red,h*.681);
+  if(!forge){
+   for(let i=0;i<3;i++)box(s*gate*.272,.27+.217*i,f+.213,gate*.258,.035,.046,ink);
+   clump(s*.078,.496,f+.23,.049,.049,.038,gold)
+  }
+ }
  if(forge){
   clump(0,.23,f+.22,.36,.235,.15,0xf34516);
   clump(0,.25,f+.32,.24,.144,.105,0xffbc22);
@@ -154,6 +196,13 @@ function stall(w,d,city,good){
   box(i*w*.104,.84,z+.14,w*.105,.17,.056,i%2?cream:c)
  }
  box(0,.03,z,w*.82,.35,.46,timber);
+ for(let j=-4;j<=4;j++)box(j*w*.085,.088,z+.237,w*.079,.259,.037,j%2?0x945932:0xa86434);
+ for(const s of sides)box(s*w*.391,.035,z+.21,.064,.375,.085,ink);
+ box(0,.348,z+.249,w*.83,.041,.054,0x67351e);
+ for(let i=-4;i<=4;i++){
+  const x=i*w*.104;
+  quad([x-w*.05,.846,z+.173],[x,.759,z+.198],[x+w*.05,.846,z+.173],[x,.883,z+.178],i%2?cream:c)
+ }
  for(let i=-1;i<=1;i++)goods(good,i*w*.243,.385,z,.98);
  lantern(w*.381,.719,z+.15,.083)
 }

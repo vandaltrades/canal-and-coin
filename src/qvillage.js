@@ -1,7 +1,7 @@
 import {DAY_S} from './trade.js';
 import {goods,carry,cargo,deposit} from './goods3d.js';
 import {lighting,waterPaint} from './light3d.js';
-import {ground} from './qmodels.js';
+import {paving,ground,sapling,sprout,outcrop,meadow} from './qmodels.js';
 import {sync as syncCapital} from './capitalart.js';
 import {streetBuilding,localHouse} from './regional3d.js';
 import {skyEffects} from './qmodels.js';
@@ -50,8 +50,8 @@ function block(scene,x0,z0){
     for(let i=-1;i<=1;i++)clump(X+i*.28,.013,Z+.25*Math.sin(i*17+n),.099,.017,.064,snowy&&n%5===0?0xe1e1d9:0xb38e67);
     continue
    }
-   box(X,-.34,Z,1,.33,1,song?0x9f9487:0x99846b);
-   for(let i=0;i<3;i++)for(let j=0;j<2;j++)box(x+.25+j*.5,-.022,z+(i+.5)/3,.486,.035,.318,avenue[(i+j+n)%4]);
+   paving(X,Z,avenue[n%4]);
+   if(n%7===2)for(let i=0;i<4;i++)clump(x+.114+.18*i,.021,z+.14+.09*Math.cos(n*i),.047,.013,.021,song?0xe99599:0xaa9049);
    continue
   }
   const turf=liao?[0xb4a051,0xb9a856,0xaf9e4f,0xbba85a]:[0x95aa52,0x9ab454,0x96ae56,0x97ab51];
@@ -61,12 +61,7 @@ function block(scene,x0,z0){
    tube([X,0,Z],[X,.21,Z],.19,wood,8,.145);
    tube([X,.21,Z],[X,.223,Z],.123,0xd5a364,8);continue
   }
-  if(!snowy&&n%4===0){
-   for(let i=-1;i<=1;i++){
-    const u=X+i*.112,v=Z+.21*Math.cos(i+n);
-    tube([u,.008,v],[u+.053,.078+(n%5)*.018,v],.022,liao?0x94752e:0x688134,3,.002)
-   }
-  }
+  if(!snowy)meadow(X,Z,liao,n%3?9:21);
   const along=at(x+1,z)?.road||at(x-1,z)?.road;
   if(song&&along&&n%7===0){
    tube([X,0,Z],[X,1.76,Z],.052,wood);
@@ -76,21 +71,29 @@ function block(scene,x0,z0){
   else if(liao&&n<8)tree(X,0,Z,1.47+n*.054,4);
   else if(snowy&&n<9){
    tree(X,0,Z,1.51+n*.048,2);
-   const height=1.51+n*.048;
-   for(let k=0;k<4;k++)tube([X,height*(.35+k*.18),Z],[X,height*(.71+k*.17),Z],height*(.268-k*.044),0xfafaff,8,.018)
   }else if(snowy){
    if(n%5===0)clump(X,0,Z,.449,.067,.37,0xfafafa)
   }else if(c.t==='F'){
    if(n<21)tree(X,0,Z,1.35+n*.039,n%9===0?1:0);
-   else if(n<68){tube([X,0,Z],[X,1,Z],.095,wood,5);clump(X,1.02,Z,.64,.72,.6,0x598639)}
+   else if(n<68)sapling(X,.01,Z,1.04+n*.006,n%11===0)
   }else if(c.t==='H'||c.t==='K'||c.t==='M'){
-   clump(X,.02,Z,.8,.72+n*.014,.72,0x898979);clump(X+.23,.12,Z+.33,.51,.41,.4,0x66764a)
+   outcrop(X,Z,.76+n*.012,c.t==='M',true)
   }else if(n<16){
    clump(X,.054,Z,.23,.145,.23,0x738e30);
    for(let j=-1;j<=1;j++)clump(X+j*.1,.18,Z,.044,.04,.047,n%2?0xffec99:0xffbfc2)
   }
   for(const [dx,dz] of [[1,0],[0,1],[-1,0],[0,-1]])if(isW(at(x+dx,z+dz))){
-   box(X+dx*.47,-.28,Z+dz*.47,dx?.125:1,.34,dz?.125:1,rock);
+   if(c.t==='C'||song||c.road){
+    for(let i=0;i<2;i++)for(let j=-1;j<=1;j++){
+     const u=(j+i*.06)/3;
+     box(X+dx*.46+u*dz,-.26+.162*i,Z+dz*.46+u*dx,dx?.161:.322,.155,dz?.161:.322,(n+i+j)%2?rock:0xb1a68e)
+    }
+   }else{
+    for(let i=-2;i<=2;i++){
+     const t=.51+.06*Math.sin(n+i*4);
+     clump(X+t*dx+i*.17*dz,-.091,Z+t*dz+i*.17*dx,.197,.154,.19,i%2?0x90805c:0x7d8957)
+    }
+   }
    if(!snowy&&n%3===2){
     for(let k=-1;k<=1;k++){
      const u=X+dx*.53+dz*k*.11,v=Z+dz*.53+dx*k*.11;
@@ -122,7 +125,8 @@ export function building(scene,b,inside){
   if(k==='paddy'||k==='lotus')box(0,.056,0,w-.14,.018,d-.14,0x58847e);
   for(let i=0;i<w*4;i++)for(let j=0;j<d*4;j++){
    const x=(i+.5)/4-w/2,z=(j+.5)/4-d/2,h=[.024,.067,.136,.197,.04][stage]*(1+((i+j)%3)*.13);
-   clump(x,.07+h,z,stage===0?.044:.099,h,.097,stage===0?0xb89459:stage===4?0xbe913e:ripe&&['wheat','paddy'].includes(k)?0xe2b53f:0x659431);
+   if(stage>0&&stage<4)sprout(x,z,h,k,ripe);
+   else clump(x,.07+h,z,.051,h,.05,stage===0?0xb89459:0xbe913e);
    if(ripe&&['pepper','lotus'].includes(k))clump(x,.07+2*h,z,.064,.065,.061,k==='pepper'?0xe0471c:0xffb3ce)
   }
  }else if(k==='well'){
@@ -226,7 +230,11 @@ export function createVillage(){
  cursor.visible=false;scene.add(cursor);
  const halo=new T.Mesh(new T.RingGeometry(.34,.394,36),new T.MeshBasicMaterial({color:0xffdd50,side:T.DoubleSide}));
  halo.rotation.x=-Math.PI/2;scene.add(halo);
- const shadeGeo=new T.CircleGeometry(.29,16),shadeMat=new T.MeshBasicMaterial({color:0x321a10,opacity:.33,transparent:true,depthWrite:false});
+ const shadeGeo=new T.CircleGeometry(.45,24),shadeMat=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,
+  vertexShader:'varying vec2 p;void main(){p=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'varying vec2 p;void main(){gl_FragColor=vec4(.082,.047,.018,.53*(1.-smoothstep(.08,.5,length(p))));}'
+ });
  const templates=new Map(),actors=new Map(),blocks=new Map(),buildings=new Map();
  const px=new T.Vector3();
  let sc=null,town=null,active=false,focus=true,cx=0,cz=0,az=.19,level=2.4,target=2.4;

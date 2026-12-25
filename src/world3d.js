@@ -1,6 +1,6 @@
 import {goods,carry,cargo} from './goods3d.js';
-import {lighting,waterPaint} from './light3d.js';
-import {ground} from './qmodels.js';
+import {lighting,waterPaint,painted} from './light3d.js';
+import {ground,meadow,conifer,sapling} from './qmodels.js';
 import {landmark} from './regional3d.js';
 import {CITIES} from './city.js';
 import * as T from 'three';
@@ -171,14 +171,65 @@ function shop(scene,sc){
  }
 }
 
+// Sum the neighbouring elevation samples before adding erosion. Coordinates
+// are global, so adjacent chunks meet even when generated in different frames.
+function relief(x,z){
+ const i=Math.floor(x),j=Math.floor(z),c=rat(i,j);
+ if(!c||c.road||c.trail||c.lair||c.ecity||c.town||!'HmM'.includes(c.t))return 0;
+ let total=0,weight=0,shore=1;
+ for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+  const q=rat(a,b),dx=Math.abs(x-a-.5),dz=Math.abs(z-b-.5);
+  const h=!q||q.road||q.trail||q.lair||q.town||q.ecity?0:q.t==='H'?.38:q.t==='m'?.91:q.t==='M'?1.48:0;
+  if(!h)shore=Math.min(shore,Math.max(dx-.5,dz-.5)*2.12);
+  const w=Math.max(0,1-(dx*dx+dz*dz)*.69)**2;
+  total+=h*w;weight+=w
+ }
+ const fold=.78+.19*Math.sin(3.2*x+1.7*z+Math.sin(z*3.1))+.12*Math.sin(5*z-4.1*x)+.072*Math.sin(x*13+z*7)+.033*Math.cos(z*23-x*17);
+ return T.MathUtils.smoothstep(shore,0,.99)*fold*total/weight
+}
+function hills(group,x0,z0){
+ const verts=[],colors=[],ids=[],lookup=new Map(),color=new T.Color(),res=8;
+ const plain=new T.Color(0x99b35b),greens=new T.Color(0x638642),scree=new T.Color(0x73756a),snow=new T.Color(0xe9ebdd);
+ function sample(x,z){
+  const key=z*res*(RW*res+1)+x*res;
+  if(lookup.has(key))return lookup.get(key);
+  const h=relief(x,z),index=verts.length/3;
+  verts.push(x,h-.017,z);
+  const band=h+.075*Math.cos(x*5+z*11);
+  color.copy(greens).lerp(scree,T.MathUtils.smoothstep(band,.34,.92)).lerp(snow,T.MathUtils.smoothstep(band,1.09,1.37));
+  color.multiplyScalar(.91+.19*Math.sin(8*x-3*z)+.16*Math.sin(17*z+4*x));
+  color.lerp(plain,1-T.MathUtils.smoothstep(h,.015,.32));
+  colors.push(color.r,color.g,color.b);lookup.set(key,index);return index
+ }
+ for(let z=z0;z<z0+8;z++)for(let x=x0;x<x0+8;x++){
+  if(!relief(x+.5,z+.5))continue;
+  for(let j=0;j<res;j++)for(let i=0;i<res;i++){
+   const u=x+i/res,v=z+j/res,d=1/res;
+   const a=sample(u,v),b=sample(u+d,v),c=sample(u,v+d),e=sample(u+d,v+d);
+   ids.push(a,c,b,b,c,e)
+  }
+  for(let i=0;i<3;i++){
+   const u=x+.5+.34*Math.sin(i*2.2+x+z),v=z+.5+.39*Math.cos(i*2.2+x+z),h=relief(u,v);
+   if(h<.72)conifer(u,h-.026,v,.36+i*.058,false,true)
+  }
+ }
+ if(!ids.length)return;
+ const geo=new T.BufferGeometry();
+ geo.setIndex(ids);geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ geo.setAttribute('finishId',new T.Uint8BufferAttribute(new Uint8Array(verts.length/3),1));
+ geo.computeVertexNormals();
+ const mat=new T.MeshLambertMaterial({vertexColors:true});mat.onBeforeCompile=painted;
+ group.add(new T.Mesh(geo,mat))
+}
 function terrain(scene,x0,z0){
- const g=new T.Group();scene.add(g);begin(1+x0+z0*RW);
+ const g=new T.Group();scene.add(g);begin(1+x0+z0*RW);hills(g,x0,z0);
  for(let j=z0;j<z0+8;j++)for(let i=x0;i<x0+8;i++){
   const c=rat(i,j);if(!c)continue;
   const x=i+.5,z=j+.5,n=(i*17+j*37+i*j*11)%101;
   const water='RCLS'.includes(c.t);
   if(!water)ground(x,-.29,z,1,.29,1,c.t==='T'||c.ecity?0xc1aa70:c.realm==='xia'?0xcbb078:[0x97ae58,0x99b35b,0x91a953,0x99af59][n%4]);
-  else if(n%4===1)box(x,-.132,z,.28,.015,.024,0x87d0bc);
+
   if(!water&&!c.road)for(const [a,b] of [[0,1],[1,0],[-1,0],[0,-1]]){
    if(!'RCLS'.includes(rat(i+a,j+b)?.t))continue;
    for(let k=-2;k<=2;k++){
@@ -193,23 +244,16 @@ function terrain(scene,x0,z0){
     const q=rat(i+a,j+b);if(q?.road||q?.trail||q?.town)box(x+a*.31,-.07,z+b*.31,a?.4:w,.084,b?.4:w,color)
    }
   }else if(!water&&!c.ecity&&!c.town&&!c.lair){
-   if('HmM'.includes(c.t)){
-    const h=(c.t==='M'?1.27:c.t==='m'?.74:.31)+n/235;
-    const peak=x-.15;
-    for(const side of [-1,1]){
-     clump(x+side*.32,.023,z+.14,.48,h*.47,.51,side===1?0x60774c:0x78905d);
-     clump(x+side*.27,.02,z-.22,.42,.39,.38,0x43654a)
-    }
-    tube([x,-.21,z],[peak,h,z],.84,c.t==='M'?0x85817a:0x68825c,7,.06);
-    tube([x-.09,h*.58,z],[x-.15,h+.02,z],.326,c.t==='M'?0xf4eacf:0xaab070,7,.024)
-   }else if(c.t==='F'||n%17===0){
+   if('HmM'.includes(c.t))continue;
+   if(c.t==='F'||n%17===0){
     for(let a=0;a<(c.t==='F'?3:1);a++){
      const u=x+(a-1)*.268,v=z+(a%2?-.22:.17);
-     box(u,0,v,.067,.26,.067,wood);
-     if((i+j+a)%3===0)clump(u,.34,v,.25,.297,.24,n%8===0?0xe99998:0x548948);
-    else for(let k=0;k<2;k++)tube([u,.125+k*.19,v],[u,.48+k*.19+n*.002,v],.25-k*.063,[0x496d39,0x286048,0x628533][a],6,.011)
+     if((i+j+a)%3===0)sapling(u,0,v,.58+n*.002,n%8===0);
+     else conifer(u,0,v,.62+n*.002,false,true)
     }
-   }else if(n%3===0)for(let a=0;a<3;a++)box(x-.28+a*.23,.001,z,.16,.021,.66,n%2?0xc7b857:0x799641)
+   }else if(n%3===0){
+    for(let a=0;a<5;a++)box(x-.38+a*.19,.001,z,.128,.036,.79,n%2?0xc7b857:0x799641)
+   }else meadow(x,z,c.realm==='xia',8)
   }
   const tw=TOWNS.find(t=>t.x===i&&t.y===j);
   if(tw||c.ecity&&rat(i-1,j)?.ecity!==c.ecity&&rat(i,j-1)?.ecity!==c.ecity){
@@ -267,7 +311,7 @@ function road(scene,sc){
    }
    const p=a.g.position,d=Math.hypot(p.x-x,p.z-z);
    if(d>.001)a.g.rotation.y=Math.atan2(p.z-z,x-p.x);
-   p.set(x,id==='boat'?-.12:.035,z);
+   p.set(x,id==='boat'?-.12:.035+relief(x,z),z);
    if(a.actor){
     a.actor.root.rotation.y=0;
     const f=d>.001?Math.sin(t*.016):0;
@@ -277,8 +321,8 @@ function road(scene,sc){
   const [u,v]=heroPos();put(sc,u+.5,v+.5,heroRole(),.9);ring.position.set(u+.5,.052,v+.5);
   // A traveller on a city tile must stay visible above its roofs.
   const c=rat(Math.round(u),Math.round(v));
-  const lift=c?.town||c?.ecity?1.77:c?.t==='M'?1.38:c?.t==='m'?.91:0;
-  people.get(sc).g.position.y+=lift;ring.position.y+=lift;
+  const lift=c?.town||c?.ecity?1.77:0;
+  people.get(sc).g.position.y+=lift;ring.position.y+=lift+relief(u+.5,v+.5);
   for(const [b,s] of sc.bandSpr||[])put(s,s.x/32,s.y/32-.34,['wolf','bear','tiger','boar'].includes(b.k)?b.k:8);
   for(const list of [sc.armSpr,sc.hostSpr])for(const [code,q] of list||[])if(q.box){
    const b=q.box;
@@ -295,7 +339,7 @@ function road(scene,sc){
   const key=hero.path.length+':'+hero.path.at(-1);
   if(pathKey!==key){
    pathKey=key;while(markers.children.length)dispose(markers.children[0]);
-   begin(2);for(const [a,b] of hero.path)box(a+.5,.056,b+.5,.134,.061,.134,gold);finish(markers,false)
+   begin(2);for(const [a,b] of hero.path)box(a+.5,.056+relief(a+.5,b+.5),b+.5,.134,.061,.134,gold);finish(markers,false)
   }
  }
 }
