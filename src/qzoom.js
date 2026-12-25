@@ -22,6 +22,7 @@ export function installQingshui(){
   village=a.createVillage();world=b.world;prepareCombat()
  }).catch(fallback);
  bus.on('scene',next=>{
+  if(mode==='realm'&&next==='town'&&['kaifeng','yanjing','dongjing'].includes(S.visiting))zoom=1;
   if(mode==='town')zoom=ui.zoom;
   if(mode==='town'&&next==='realm')baseZoom(1.75);
   close()

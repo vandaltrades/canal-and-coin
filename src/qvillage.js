@@ -1,3 +1,5 @@
+import {sync as syncCapital} from './capitalart.js';
+import {streetBuilding,localHouse} from './regional3d.js';
 import {skyEffects} from './qmodels.js';
 import {now as weather} from './weather.js';
 import {cropStage} from './q3/crops.js';
@@ -19,26 +21,48 @@ function remove(o){
 }
 function block(scene,x0,z0){
  const group=new T.Group();scene.add(group);begin(1+x0+W*z0);
+ const song=S.visiting==='kaifeng',liao=S.visiting==='yanjing';
+ const avenue=song?[0xe2cfac,0xd6bf9e,0xe0c9ab,0xd7c7ae]:liao?[0xcfaf79,0xcdb27f,0xd2b380,0xceae79]:[0xd8ba8c,0xd8bb91,0xe2c499,0xd9b987];
  for(let z=z0;z<Math.min(z0+8,H);z++)for(let x=x0;x<Math.min(x0+8,W);x++){
   const snowy=S.visiting==='dongjing',c=at(x,z),X=x+.5,Z=z+.5,n=((x+1)*731+z*347+x*z*57)%97;
   if(isW(c)){
    if(c.road||c.bridge){
     const across=at(x-1,z)?.road||at(x+1,z)?.road;
-    for(let i=-2;i<=2;i++)box(X+(across?i*.2:0),-.06,Z+(across?0:i*.2),across?.19:1,.105,across?1:.19,0xc0905b);
-    for(let s of [-1,1])box(X+(across?0:s*.48),.04,Z+(across?s*.48:0),across?1:.06,.105,across?.06:1,wood)
+    for(let i=-2;i<=2;i++)box(X+(across?i*.2:0),-.06,Z+(across?0:i*.2),across?.19:1,.105,across?1:.19,song?0xbab3a2:0xc0905b);
+    for(let s of [-1,1]){
+    const u=X+(across?0:s*.48),v=Z+(across?s*.48:0);
+    box(u,.173,v,across?1:.065,.062,across?.065:1,song?0xd6cdb8:wood);
+    for(const i of [-.37,0,.37])box(u+(across?i:0),.037,v+(across?0:i),.085,.244,.085,song?0xede4cd:wood)
+   }
    }
    continue
   }
   if(c.capb||c.road){
-   box(X,-.34,Z,1,.33,1,snowy?0xa1acb4:0x99846b);
-   for(let i=0;i<3;i++)for(let j=0;j<2;j++)box(x+.25+j*.5,-.022,z+(i+.5)/3,.486,.035,.318,snowy?0xd6dee4:[0xd8ba8c,0xd8bb91,0xe2c499,0xd9b987][(i+j+n)%4]);
+   if(liao||snowy){
+    box(X,-.34,Z,1,.35,1,liao?avenue[n%4]:[0xbd9870,0xb59672,0xc1a17d,0xb99a73][n%4]);
+    for(let i=-1;i<=1;i++)clump(X+i*.28,.013,Z+.25*Math.sin(i*17+n),.099,.017,.064,snowy&&n%5===0?0xe1e1d9:0xb38e67);
+    continue
+   }
+   box(X,-.34,Z,1,.33,1,song?0x9f9487:0x99846b);
+   for(let i=0;i<3;i++)for(let j=0;j<2;j++)box(x+.25+j*.5,-.022,z+(i+.5)/3,.486,.035,.318,avenue[(i+j+n)%4]);
    continue
   }
-  box(X,-.36,Z,1,.36,1,snowy?0xe6edef:c.bi>=0?0xb59e6b:[0x98ae52,0xa0b558,0x9eb456,0x99ad54][n%4]);
+  const turf=liao?[0xb4a051,0xb9a856,0xaf9e4f,0xbba85a]:[0x95aa52,0x9ab454,0x96ae56,0x97ab51];
+  box(X,-.36,Z,1,.36,1,snowy?0xdce8ec:c.bi>=0?0xb59e6b:turf[n%4]);
   if(c.bi>=0)continue;
-  if(snowy&&n<14){
+  const along=at(x+1,z)?.road||at(x-1,z)?.road;
+  if(song&&along&&n%7===0){
+   tube([X,0,Z],[X,1.76,Z],.052,wood);
+   box(X,1.61,Z,.787,.079,.081,wood);
+   for(const side of [-1,1])lantern(X+side*.302,1.34,Z,.126)
+  }else if(song&&n<8)tree(X,0,Z,1.56+n*.057,n%2?1:3);
+  else if(liao&&n<8)tree(X,0,Z,1.47+n*.054,4);
+  else if(snowy&&n<9){
    tree(X,0,Z,1.51+n*.048,2);
-   tube([X,1.25,Z],[X,2.02+n*.049,Z],.28,0xfafaff,8,.01)
+   const height=1.51+n*.048;
+   for(let k=0;k<4;k++)tube([X,height*(.35+k*.18),Z],[X,height*(.71+k*.17),Z],height*(.268-k*.044),0xfafaff,8,.018)
+  }else if(snowy){
+   if(n%5===0)clump(X,0,Z,.449,.067,.37,0xfafafa)
   }else if(c.t==='F'){
    if(n<21)tree(X,0,Z,1.35+n*.039,n%9===0?1:0);
    else if(n<68){tube([X,0,Z],[X,1,Z],.095,wood,5);clump(X,1.02,Z,.64,.72,.6,0x598639)}
@@ -50,8 +74,8 @@ function block(scene,x0,z0){
   }
   for(const [dx,dz] of [[1,0],[0,1],[-1,0],[0,-1]])if(isW(at(x+dx,z+dz))){
    box(X+dx*.47,-.28,Z+dz*.47,dx?.125:1,.34,dz?.125:1,rock);
-   if(n%11===1)tree(X,0,Z,1.5,3);
-   for(let j=-1;j<=1;j++)clump(X+.39*dx+dz*j*.24,.06,Z+.39*dz+dx*j*.24,.14,.12+(j+1)*.045,.15,0x83a140)
+   if(!snowy&&n>16&&n%(song?4:11)===1)tree(X,0,Z,1.74,liao?4:3);
+   for(let j=-1;j<=1;j++)clump(X+.39*dx+dz*j*.24,.06,Z+.39*dz+dx*j*.24,.14,.12+(j+1)*.045,.15,snowy?0xf5ffff:0x83a140)
   }
  }
  const soil=finish(group);
@@ -60,7 +84,8 @@ function block(scene,x0,z0){
   shader.fragmentShader='varying vec3 groundPos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    vec2 p=groundPos.xz;
    float grain=fract(52.982*fract(dot(floor(p*29.),vec2(.06711056,.00583715))));
-   diffuseColor.rgb*=.95+.18*grain+.064*sin(p.x*2.+sin(p.y*1.7))*cos(p.y*3.);
+   float moss=sin(p.x*3.1+sin(p.y*1.7))*cos(p.y*3.)+.43*sin(p.x*12.4+p.y*8.6);
+   diffuseColor.rgb*=.906+.195*grain+.087*moss;
   `)
  };
  return group
@@ -129,7 +154,7 @@ export function building(scene,b,inside){
   }
  }else{
   const high=civic||k==='inn'||b.l>=2;
-  house(0,.055,-d*.09,Math.max(.65,w-.93),Math.max(.65,d*.64-.2),civic?1.29:1.02,civic,k==='pagoda'?3:high?2:1);
+  if(localHouse(S.visiting,w,d,high,civic,k,b.id)){finish(g);return g}
   const front=d*.23;
   box(0,.16,front,.66,1,.19,0x582820);
   for(const s of [-1,1]){
@@ -210,33 +235,14 @@ export function createVillage(){
   district={group,key:sc.venues};dirty=true;
   for(const d of sc.venues||[]){
    const plan=streets[S.visiting]?.find(a=>a[5]===d.name);
-   const x=plan?plan[1]+plan[3]/2:(d.l+d.r)/64;
-   const w=plan?plan[3]:Math.max(1.2,(d.r-d.l)/32*.84);
-   const h=plan?plan[4]:1.65;
-   const z=(plan?plan[2]+1:d.b/32)-h/2;
-   const court=d.room<0,stall=h<=1,red=S.visiting==='kaifeng';
+   const lot=S.town.wards?.find(l=>l.name===d.name);
+   const w=plan?.[3]??lot?.w??Math.max(1.2,(d.r-d.l)/32*.84),h=plan?.[4]??lot?.h??1.65;
+   const x=plan?plan[1]+w/2:lot?lot.x+w/2:(d.l+d.r)/64;
+   const z=(plan?plan[2]+1:lot?.y??d.b/32)-h/2;
    const obj=new T.Group();group.add(obj);obj.position.set(x,0,z);
    obj.userData.hit={label:d.name,action:()=>VEN.enter(sc,d)};
    begin(Math.floor(x*337+z*31));
-   const f=h/2;
-   house(0,.04,-.12,Math.max(.85,w-.63),Math.max(.45,h-.56),court?1.68:stall?.83:1.08,court&&red,court?3:w>=4?2:1,S.visiting==='dongjing'?0xe2eaf4:S.visiting==='yanjing'?0x337474:null);
-   const color=red?0xab3323:S.visiting==='yanjing'?0x267070:0x444351;
-   box(0,.12,f-.24,w*.36,.94,.08,color);
-   for(const side of [-1,1]){
-    box(side*.1,.48,f-.18,.054,.085,.05,0xf8c052);
-    lantern(side*w*.31,.86,f-.1,.103);
-    if(court){
-     tube([side*1.52,0,f],[side*1.52,2,f],.092,0xab3223);
-     box(side*1.52,1.78,f,.24,.12,.24,0xffc954);
-     clump(side*1.97,.42,f,.29,.48,.28,rock)
-    }
-   }
-   if(court)for(let j=0;j<3;j++)box(0,.04+j*.06,f-.18-j*.095,2.65-j*.15,.065,.32,rock);
-   else if(!d.domestic){
-    box(0,.96,f-.1,w*.62,.08,.45,color);
-    box(-w*.24,.05,f-.08,w*.32,.35,.3,wood);
-    for(let i=0;i<5;i++)clump(-w*.35+i*w*.056,.44,f-.08,.07,.086,.08,[0xf39c29,0x7b9b49,0xce6450][d.room%3])
-   }
+   streetBuilding(S.visiting,d,plan?.[0]||'',w,h,lot?.n??-1);
    finish(obj)
   }
  }
@@ -314,8 +320,8 @@ export function createVillage(){
   halo.position.set(hero.x/32,.091,(hero.y-7)/32);
   const folk=sc.life?.folk||[];
   for(const f of folk)if(!f.gone&&f.person){
-   const p=f.person;
-   show(f,f.img,role(p),[p.name,p.job].filter(Boolean).join(' · '),()=>{sc.onArrive=null;sc.talkTo(f)},p.age==='youth'?.73:1)
+   const p=f.person,id=role(p);
+   show(f,f.img,id===7&&S.visiting==='dongjing'?21:id===7&&S.visiting==='yanjing'?20:id,[p.name,p.job].filter(Boolean).join(' · '),()=>{sc.onArrive=null;sc.talkTo(f)},p.age==='youth'?.73:1)
   }
   const job=(w,title,site)=>()=>{
    if(w.person){ui.talk(w.person,()=>{});return}
@@ -330,12 +336,18 @@ export function createVillage(){
   }
   if(S.visiting){
    for(const man of sc.musterUnits?.children?.entries||[]){
-    show(man,man,S.visiting==='kaifeng'?13:18,'Palace guard',()=>ui.toast('On duty at the palace'));
+    show(man,man,S.visiting==='kaifeng'?13:S.visiting==='dongjing'?19:18,'Palace guard',()=>ui.toast('On duty at the palace'));
     const a=actors.get(man);if(a)a.g.rotation.y=Math.PI/2
    }
    for(const im of sc.capImgs||[]){
     const key=im?.texture?.key;
-    if(key?.startsWith('c_'))show(im,im,/guard|soldier/.test(key)?13:/monk/.test(key)?4:/porter|worker/.test(key)?5:/official|scribe/.test(key)?6:11,'Resident',()=>ui.toast('On the streets of '+S.visiting))
+    if(key?.startsWith('c_')){
+     const north=S.visiting==='yanjing',jin=S.visiting==='dongjing';
+     const role=/guard|soldier/.test(key)?north?18:jin?19:13:/monk/.test(key)?4:
+      /girl|wife/.test(key)?9:/porter/.test(key)?5:/official|scribe/.test(key)?6:
+      north?20:jin?21:/vendor/.test(key)?11:3;
+     show(im,im,role,'Resident',()=>ui.toast('On the streets of '+S.visiting),/boy|girl/.test(key)?.69:1)
+    }
    }
   }
   const hall=blds().find(b=>b.k==='yamen');
@@ -387,7 +399,7 @@ export function createVillage(){
   if(!ray.ray.intersectPlane(plane,px))return {};
   const x=Math.floor(px.x),y=Math.floor(px.z);
   if(!ui.tool){
-   const targets=[district.group,...actors.values()].map(a=>a.g).concat([...buildings.values()].map(v=>v.group));
+   const targets=[district.group,...Array.from(actors.values(),a=>a.g),...Array.from(buildings.values(),v=>v.group)];
    const hits=ray.intersectObjects(targets,true);
    for(const hit of hits){
     let o=hit.object;if(!o.visible||o.geometry===shadeGeo)continue;
@@ -455,7 +467,7 @@ export function createVillage(){
   }else if(at(x,y))sc.interactWorld({x:x*32+16,y:y*32+16},e.button)
  };
  canvas.onwheel=e=>{e.preventDefault();if(!ui.modalOpen)ui.setZoom(ui.zoom*(e.deltaY<0?1.25:.8))};
- const elevation=()=>clamp(1.24-.202*level,.63,1.18);
+ const elevation=()=>clamp((streets[S.visiting]?.913:1.119)-.155*level,.588,1.12);
  // Lower foreground roofs that lie between the camera and the player's feet.
  function sightline(){
   const x=sc.hp.x/32,z=(sc.hp.y-7)/32;
@@ -487,11 +499,17 @@ export function createVillage(){
   }
   frame++;level+=(target-level)*(1-Math.exp(-dt*.012));
   if(!focus&&Object.values(sc.keys||{}).some(k=>k?.isDown))focus=true;
-  if(focus){cx=sc.hp.x/32;cz=(sc.hp.y-7)/32}
+  if(focus){
+   cx=sc.hp.x/32;cz=(sc.hp.y-7)/32;
+   if(streets[S.visiting]){
+    const offset=clamp(2.12-level,0,1)*clamp((22-cz)*.2,0,1)*2.94;
+    cx-=offset*Math.sin(az);cz-=offset*Math.cos(az)
+   }
+  }
   const delta=elevation(),height=7.7/level;
   cam.top=height;cam.bottom=-height;cam.right=height*w/h;cam.left=-cam.right;
   cam.position.set(cx+55*Math.sin(az)*Math.cos(delta),.6+55*Math.sin(delta),cz+55*Math.cos(az)*Math.cos(delta));cam.lookAt(cx,.6,cz);cam.updateProjectionMatrix();
-  if(lastCheck<0||time-lastCheck>280||stamp!==sc.inside?.id){refresh();lastCheck=time;stamp=sc.inside?.id}
+  if(lastCheck<0||time-lastCheck>280||stamp!==sc.inside?.id||district?.key!==sc.venues){refresh();lastCheck=time;stamp=sc.inside?.id}
   const night=nightF();sun.intensity=2.1-1.8*night;sky.intensity=1.63-.86*night;
   if(dirty||Math.hypot(cx-sun.target.position.x,cz-sun.target.position.z)>7){
    sun.position.set(cx-18,26,cz+12);sun.target.position.set(cx,0,cz);renderer.shadowMap.needsUpdate=true;dirty=false
@@ -503,7 +521,8 @@ export function createVillage(){
   renderer,
   start(sceneRef,zoom){
    lastW=0;district&&remove(district.group);district=null;dirty=true;
-   sc=sceneRef;if(town!==S.town){clear();town=S.town}
+   sc=sceneRef;if(town!==S.town){clear();town=S.town;az=streets[S.visiting]?.058:.19}
+   if(streets[S.visiting]&&!sc.venues)syncCapital(sc);
    active=true;focus=true;drag=null;target=zoom;level=.52;lastCheck=-1;
    canvas.style.display='block';guide.style.display='flex';canvas.getAnimations().forEach(a=>a.cancel());
    canvas.animate([{opacity:0,transform:'scale(.66)'},{opacity:1,transform:'scale(1)'}],{duration:430,easing:'ease-out'});

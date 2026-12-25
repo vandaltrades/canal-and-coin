@@ -1,3 +1,5 @@
+import {landmark} from './regional3d.js';
+import {CITIES} from './city.js';
 import * as T from 'three';
 import {S} from './state.js';
 import {ui} from './ui.js';
@@ -29,9 +31,9 @@ function move(a,x,z,t,base=.02){
  }
 }
 function palace(scene,sc){
- const song=sc.court.key==='kaifeng',jin=sc.court.key==='jin',lacquer=song?red:jin?0x4b3329:0x17525a;
+ const song=sc.court.key==='kaifeng',jin=sc.court.key==='jin',lacquer=song?red:jin?0x60331c:0x223f80;
  begin(610);
- for(let i=-10;i<=10;i++)for(let j=-4;j<=10;j++)box(i,-.2,j,.99,.2,.99,(i+j)%2?stone:0xcdb688);
+ for(let i=-10;i<=10;i++)for(let j=-4;j<=10;j++)box(i,-.2,j,.99,.2,.99,jin?((i+j)%2?0xa66c39:0xb47f46):song?((i+j)%2?stone:0xcdb688):((i+j)%2?0xe4c791:0xe9d2ab));
  for(const side of [-1,1]){
   box(side*1.46,.015,4,.08,.018,12,gold);
   for(let j=0;j<4;j++){
@@ -41,18 +43,39 @@ function palace(scene,sc){
    lantern(x-side*.59,2.93,z,.24)
   }
  }
- box(0,0,4,2.95,.018,12,sc.decline?0x736052:0xa5201b);
+ box(0,0,4,2.95,.018,12,sc.decline?0x736052:song?0xa5201b:jin?0x852a1b:0x213971);
  for(let j=0;j<10;j++)for(const side of [-1,1])box(side*1.31,.02,j,.11,.01,.56,gold);
  box(0,0,-3.3,21,5.5,.32,lacquer);
  for(let i=-10;i<=10;i++){
+  if(jin){
+   for(let j=0;j<15;j++)tube([i-.5,j*.34+.17,-3.07],[i+.5,j*.34+.17,-3.07],.18,j%2?0x91542b:0x77401c,7);
+   if(i%3===0)box(i,.05,-2.81,.25,4.9,.25,0x54260f);
+   continue
+  }
+  if(!song){
+   const depth=-2.85+i*i*.022;
+   box(i,0,depth,1,4.8,.14,0xf4d6a1);
+   for(const side of [-1,1])for(let j=0;j<4;j++)
+    tube([i-.5,1.65+(j+side*.37)*.73,depth+.081],[i+.5,1.65+(j-side*.37)*.73,depth+.081],.042,wood,5);
+   box(i,.24,depth+.11,1,.87,.08,lacquer);
+   clump(i,.65,depth+.16,.24,.24,.06,gold);
+   tube([i,4.39,depth],[i*.5,6.4,-.58],.071,wood);
+   continue
+  }
   box(i,.5,-3.09,.84,3.9,.15,0x56221a);
   for(let j=-1;j<=1;j++)box(i+j*.21,.75,-2.97,.034,3.34,.06,gold);
   if(i%2===0)lantern(i,3.46,-2.61,.19)
  }
  for(let i=0;i<4;i++)box(0,.145*i,-1.1-i*.117,6-i*.5,.15,3.4-i*.41,i%2?gold:lacquer);
- box(0,.58,-1.38,3.4,3.65,.18,0x6b2717);
+ for(const side of [-1,1]){
+  const x=side*2.23;
+  box(x,.22,-1.26,.64,3.89,.12,lacquer);
+  for(let j=0;j<5;j++)clump(x,1+j*.55,-1.15,.147,.156,.035,gold);
+  lantern(side*3.08,2.53,-1.07,.26)
+ }
+ box(0,.58,-1.38,3.4,3.65,.18,song?0x6b2717:lacquer);
  clump(0,2.74,-1.22,1.32,1.32,.12,gold);
- clump(0,2.74,-1.1,1.13,1.13,.09,0xe57428);
+ clump(0,2.74,-1.1,1.13,1.13,.09,song?0xe57428:jin?0x772e19:0x2845a1);
  for(let i=0;i<16;i++)clump(Math.cos(i*.393)*.9,2.74+Math.sin(i*.393)*.9,-1,.067,.069,.065,gold);
  box(0,.58,-.23,1.06,.4,.73,gold);box(0,.95,-.59,1.06,.97,.15,lacquer);
  for(const s of [-1,1]){
@@ -68,7 +91,7 @@ function palace(scene,sc){
  let player,m=0;
  for(const {kind,im} of sc.actors){
   const ruler=kind===sc.court.ruler,guard=kind===sc.court.guard;
-  const id=im===sc.hero?heroRole():ruler?14:guard?song?13:18:kind.startsWith('minister')?15+m++:/purple|noble/.test(kind)?15:/scarlet|chief/.test(kind)?16:17;
+  const id=im===sc.hero?heroRole():ruler?song?14:jin?23:22:guard?song?13:jin?19:18:!song?jin?21:20:kind.startsWith('minister')?15+m++:/purple|noble/.test(kind)?15:/scarlet|chief/.test(kind)?16:17;
   const a=actor(scene,id,ruler?1.27:1.12);
   if(im===sc.hero){player=a;continue}
   a.root.position.set((im.x-1152)/100,ruler?.77:.02,(im.y-sc.throne)/100);
@@ -83,12 +106,17 @@ function palace(scene,sc){
 }
 function shop(scene,sc){
  const x=v=>(v-480)/63,z=v=>(v-480)/63;
- const cloth=S.visiting==='yanjing'?0x206863:S.visiting==='dongjing'?0x654448:red;
+ const cloth=S.visiting==='yanjing'?0x254684:S.visiting==='dongjing'?0x654448:red;
  begin(52);
  for(let i=-10;i<10;i++)box(0,-.16,i*.34,10,.16,.332,[0xb98047,0xa76c39,0xb07841][Math.abs(i)%3]);
  box(0,0,-3.18,10,4,.2,wood);
  for(let i=-4;i<=4;i++){
-  box(i,.26,-3,.87,3.44,.18,i%2?0xcb9148:0xebb666);
+  if(S.visiting==='dongjing'){
+   for(let j=0;j<13;j++)tube([i-.5,.2+j*.29,-3],[i+.5,.2+j*.29,-3],.156,j%2?0x874a27:0x98562e,8);
+   if(i%2===0)lantern(i,3.22,-2.35,.15);
+   continue
+  }
+  box(i,.26,-3,.87,3.44,.18,S.visiting==='yanjing'?0xffdc9c:i%2?0xcb9148:0xebb666);
   for(let j=-2;j<=2;j++)box(i+j*.17,.4,-2.9,.035,3.24,.04,wood);
   if(i%2===0)lantern(i,3.22,-2.35,.15)
  }
@@ -115,7 +143,7 @@ function shop(scene,sc){
  });
  const player=actor(scene,heroRole(),1.38);
  const crew=sc.team.map(w=>{
-  const a=actor(scene,w.i?3:11,1.43);
+  const a=actor(scene,S.visiting==='dongjing'?21:S.visiting==='yanjing'?20:w.i?3:11,1.43);
   a.root.userData.click=()=>w.body.emit('pointerdown');
   const pads=w.pads.flat().map(im=>{const c=crate.clone();scene.add(c);c.position.set(x(im.x),(w.y-im.y)/63,z(w.y)-.14);return {im,c}});
   const load=crate.clone();scene.add(load);
@@ -138,6 +166,17 @@ function shop(scene,sc){
  }
 }
 
+function groundMesh(g){
+ const mesh=finish(g,false);
+ mesh.material.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec3 worldGround;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n worldGround=position;');
+  shader.fragmentShader='varying vec3 worldGround;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   vec2 p=worldGround.xz;
+   float textureGrain=fract(52.982*fract(dot(floor(p*41.),vec2(.06711056,.00583715))));
+   diffuseColor.rgb*=.87+.21*textureGrain+.102*sin(p.x*3.+sin(p.y*4.))*cos(p.y*3.7)+.065*cos(p.x*15.+p.y*12.);
+  `)
+ }
+}
 function terrain(scene,x0,z0){
  const g=new T.Group();scene.add(g);begin(1+x0+z0*RW);
  for(let j=z0;j<z0+8;j++)for(let i=x0;i<x0+8;i++){
@@ -146,6 +185,13 @@ function terrain(scene,x0,z0){
   const water='RCLS'.includes(c.t);
   if(!water)box(x,-.29,z,1,.29,1,c.t==='T'||c.ecity?0xc1aa70:c.realm==='xia'?0xcbb078:[0x97ae58,0x99b35b,0x91a953,0x99af59][n%4]);
   else if(n%4===1)box(x,-.132,z,.28,.015,.024,0x87d0bc);
+  if(!water&&!c.road)for(const [a,b] of [[0,1],[1,0],[-1,0],[0,-1]]){
+   if(!'RCLS'.includes(rat(i+a,j+b)?.t))continue;
+   for(let k=-2;k<=2;k++){
+    const l=.48+.05*Math.cos(k+n);
+    clump(x+a*l+k*b*.201,-.055,z+b*l+k*a*.201,.19,.114,.185,(k+n)%3?0xb1a86f:0x788b4f)
+   }
+  }
   if(c.road||c.trail){
    const w=c.trail?.14:.31,color=water?0x935129:c.trail?0xb18a51:0xe2c08a;
    box(x,-.09,z,w,.11,w,color);
@@ -155,22 +201,31 @@ function terrain(scene,x0,z0){
   }else if(!water&&!c.ecity&&!c.town&&!c.lair){
    if('HmM'.includes(c.t)){
     const h=(c.t==='M'?1.27:c.t==='m'?.74:.31)+n/235;
-    tube([x,-.21,z],[x-.15,h,z],.84,0x747e65,7,.03);
+    const peak=x-.15;
+    for(const side of [-1,1]){
+     clump(x+side*.32,.023,z+.14,.48,h*.47,.51,side===1?0x60774c:0x78905d);
+     clump(x+side*.27,.02,z-.22,.42,.39,.38,0x43654a)
+    }
+    tube([x,-.21,z],[peak,h,z],.84,c.t==='M'?0x85817a:0x68825c,7,.06);
     tube([x-.09,h*.58,z],[x-.15,h+.02,z],.326,c.t==='M'?0xf4eacf:0xaab070,7,.024)
    }else if(c.t==='F'||n%17===0){
     for(let a=0;a<(c.t==='F'?3:1);a++){
      const u=x+(a-1)*.268,v=z+(a%2?-.22:.17);
      box(u,0,v,.067,.26,.067,wood);
-     tube([u,.16,v],[u,.61+n*.003,v],.213,[0x496d39,0x286048,0x628533][a],6,.011)
+     if((i+j+a)%3===0)clump(u,.34,v,.25,.297,.24,n%8===0?0xe99998:0x548948);
+    else for(let k=0;k<2;k++)tube([u,.125+k*.19,v],[u,.48+k*.19+n*.002,v],.25-k*.063,[0x496d39,0x286048,0x628533][a],6,.011)
     }
    }else if(n%3===0)for(let a=0;a<3;a++)box(x-.28+a*.23,.001,z,.16,.021,.66,n%2?0xc7b857:0x799641)
   }
   const tw=TOWNS.find(t=>t.x===i&&t.y===j);
   if(tw||c.ecity&&rat(i-1,j)?.ecity!==c.ecity&&rat(i,j-1)?.ecity!==c.ecity){
-   const big=tw?.cap||!!c.ecity;
-   const town=new T.Group();g.add(town);town.position.set(i+1,.04,j+1);town.scale.setScalar(big?.38:.31);
-   finish(g);begin(i+j*37);
+   const id=tw?.id||c.ecity,big=tw?.cap||!!c.ecity;
+   const town=new T.Group();g.add(town);town.position.set(i+1,.04,j+1);town.scale.setScalar(big?.38:.226+.039*(CITIES[id]?.size||1));
+   groundMesh(g);begin(i+j*37);
    box(0,0,0,5,.14,5,stone);
+   if(['kaifeng','dongjing','yanjing'].includes(id)){
+    landmark(id);finish(town);continue
+   }
    house(0,.12,-1,2.45,1.7,1.18,big,big?2:1);
    for(const s of [-1,1]){
     house(s*1.29,.12,.93,1.43,1.23,.84);
@@ -180,20 +235,35 @@ function terrain(scene,x0,z0){
    finish(town);
   }
   if(c.lair&&!S.lairs?.[c.lair.id||c.lair]){
-   box(x,.03,z,.79,.48,.72,wood);
+   for(const side of [-1,1]){
+    box(x+side*.36,0,z,.085,.42,.81,wood);
+    for(let j=0;j<6;j++)tube([x+side*.36,.36,z-.35+j*.137],[x+side*.36,.55,z-.35+j*.137],.055,wood,5,.015)
+   }
+   box(x,.03,z,.79,.38,.72,wood);
+   box(x,.04,z+.365,.235,.36,.036,0x3e261b);
    for(let a=-2;a<=2;a++)box(x+a*.16,.48,z+.3,.074,.14,.1,red);
    box(x,0,z,.043,1.28,.04,wood);box(x+.18,.98,z,.35,.23,.05,0x41252a)
   }
  }
- finish(g,false);return g
+ groundMesh(g);return g
 }
 function road(scene,sc){
  const tiles=new Map(),people=new Map();
- begin(36);box(RW/2,-.4,RH/2,RW+80,.26,RH+80,0x399892);finish(scene,false);
+ begin(36);box(RW/2,-.4,RH/2,RW+80,.26,RH+80,0x308c8c);
+ const sea=finish(scene,false),tide={value:0};
+ sea.material.onBeforeCompile=shader=>{
+  shader.uniforms.tide=tide;
+  shader.fragmentShader='uniform float tide;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   vec2 p=gl_FragCoord.xy;
+   float a=sin(p.y*.75+tide+sin(p.x*.13+tide))+cos(p.y*.38-tide+p.x*.049);
+   diffuseColor.rgb+=vec3(.028,.115,.14)*smoothstep(1.52,2.,a)+.011*sin(p.y*.19+sin(p.x*.067+tide));
+  `)
+ };
  const ring=new T.Mesh(new T.RingGeometry(.33,.393,32),new T.MeshBasicMaterial({color:0xffda49,side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;scene.add(ring);
  const markers=new T.Group();scene.add(markers);
  let pathKey='';
  return (t,x,z,r)=>{
+  tide.value=t*.001;
   const seen=new Set();
   for(let j=Math.floor((z-r)/8)*8;j<=z+r;j+=8)for(let i=Math.floor((x-r)/8)*8;i<=x+r;i+=8){
    if(i<0||j<0||i>=RW||j>=RH)continue;
@@ -221,7 +291,7 @@ function road(scene,sc){
   const [u,v]=heroPos();put(sc,u+.5,v+.5,heroRole(),.9);ring.position.set(u+.5,.052,v+.5);
   // A traveller on a city tile must stay visible above its roofs.
   const c=rat(Math.round(u),Math.round(v));
-  const lift=c?.town||c?.ecity?1.53:c?.t==='M'?1.38:c?.t==='m'?.91:0;
+  const lift=c?.town||c?.ecity?1.77:c?.t==='M'?1.38:c?.t==='m'?.91:0;
   people.get(sc).g.position.y+=lift;ring.position.y+=lift;
   for(const [b,s] of sc.bandSpr||[])put(s,s.x/32,s.y/32-.34,['wolf','bear','tiger','boar'].includes(b.k)?b.k:8);
   for(const list of [sc.armSpr,sc.hostSpr])for(const [code,q] of list||[])if(q.box){

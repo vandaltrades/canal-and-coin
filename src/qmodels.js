@@ -71,7 +71,7 @@ function house(x,y,z,w,d,h,royal=false,levels=1,hue=null){
 function tree(x,y,z,scale,kind=0){
  const h=scale; tube([x,y,z],[x+.08*h,y+h*.81,z],.092*h,0x563720,6,.045*h);
  if(kind===2){for(let j=0;j<4;j++)tube([x,y+h*(.24+j*.18),z],[x,y+h*(.69+j*.17),z],h*(.34-j*.055),j%2?0x326449:0x285843,8,.02);return}
- const pal=kind===1?[0xe97499,0xffc3c8,0xffa6b6,0xf38499]:kind===3?[0xaac539,0x8cae2c,0x688f2a]:[0x4e832c,0x7eac2c,0x5b942a,0x95bb38];
+ const pal=kind===4?[0xf0aa32,0xdc6923,0xb43721,0xe7b343]:kind===1?[0xe97499,0xffc3c8,0xffa6b6,0xf38499]:kind===3?[0xaac539,0x8cae2c,0x688f2a]:[0x4e832c,0x7eac2c,0x5b942a,0x95bb38];
  for(let j=0;j<7;j++){
  const a=j*2.4,b=j<6?.31:.14,X=x+cos(a)*b*h,Z=z+sin(a)*b*h,Y=y+h*(j<6?r(.57,.81):.95);
  if(j<5)tube([x,y+h*.33,z],[X,Y,Z],h*.05,wood,4,h*.022);
@@ -89,14 +89,36 @@ function oval(x,y,z,w,h,d,c){
 function person(o,id,x,y,z,h,bow=false){
  const root=joint(o,x,y,z),body=joint(root,0,.28,0),head=joint(body,0,.48,0),arms=[],legs=[];
  root.scale.setScalar(h/1.23);
- const guard=id===13||id===18,rider=id===12,straw=id===0||id===1,hat=(id>=14&&id<=17)||id===6||rider||id===11,lady=[2,9].includes(id);
- const robe=[0x99904e,0x304e71,0xcb6552,0x467371,0xe99f36,0x805335,0x24634b,0xb9b19b,0x87553a,0x659a70,0xa73928,0x903f24,0xb12e20,0x76322b,0xffb51e,0x6e3884,0xc53026,0x206473,0x304667][id],trim=rider||hat?gold:ivory;
+ const north=id>=18,fur=id===19||id===21||id===23,prince=id===22||id===23;
+ const guard=id===13||id===18||id===19,rider=id===12,straw=id===0||id===1,hat=(id>=14&&id<=17)||id===6||rider||id===11,lady=[2,9].includes(id);
+ const robe=[0x99904e,0x304e71,0xcb6552,0x467371,0xe99f36,0x805335,0x24634b,0xb9b19b,0x87553a,0x659a70,0xa73928,0x903f24,0xb12e20,0x76322b,0xffb51e,0x6e3884,0xc53026,0x206473,0x244a8c,0x653324,0x324d87,0x98522a,0x234699,0xb74817][id],trim=rider||hat||prince?gold:fur?0xe6bb87:ivory;
  tube([0,0,0],[0,.39,0],.211,robe,12,.154);
  tube([0,.015,0],[0,.043,0],.215,trim,12,.21);
  tube([0,.159,0],[0,.21,0],.196,leather,12,.19);
  box(.19,.159,0,.03,.055,.082,gold);
  for(const s of [-1,1])tube([.1,.385,.12*s],[.18,.24,.01*s],.026,trim,5);
- if(guard)for(let i=0;i<3;i++)box(.172,.202+i*.046,0,.039,.033,.23,tile);
+ // Back details stay visible in formation and on the march.
+ if(guard){
+  for(const s of [-1,1]){
+   for(let i=0;i<3;i++)box(s*.17,.206+i*.049,0,.042,.042,.224,fur?leather:tile);
+   box(-.19,.213,.076*s,.018,.144,.019,gold);
+   box(0,.282,.184*s,.177,.077,.092,tile);
+   box(0,.281,.185*s,.186,.018,.098,gold)
+  }
+  box(-.199,.241,0,.012,.078,.077,gold)
+ }else{
+  tube([-.093,.359,-.125],[-.177,.19,.069],.025,trim,5);
+  box(-.198,.072,0,.048,.131,.056,rider?gold:robe);
+  box(-.205,.144,0,.029,.052,.132,trim);
+  if(lady){
+   for(const s of [-1,1])oval(-.208,.193,s*.063,.048,.044,.067,0xf7be64)
+  }
+ }
+ if(north)tube([0,.331,0],[0,.385,0],.202,trim,10,.166);
+ if(id===11||rider){
+  box(.014,.098,-.198,.103,.118,.07,leather);
+  box(.014,.163,-.237,.081,.018,.014,gold)
+ }
  if(id===5){box(-.2,.1,0,.18,.24,.33,leather);box(-.2,.2,0,.19,.035,.34,0xc88a46)}
  flush(body,false);
  oval(0,.087,0,.246,.239,.245,hair);oval(.062,.061,0,.209,.197,.224,skin);
@@ -111,11 +133,24 @@ function person(o,id,x,y,z,h,bow=false){
  oval(.263,.021,0,.017,.016,.025,0xf09e6a);
  tube([.255,-.018,-.034],[.255,-.018,.034],.008,ink,6);
  oval(-.01,.218,0,.235,.108,.241,hair);
- if(id===14||rider||id===11||id===7){
+ if(prince||id===14||rider||id===11||id===7){
   for(const s of [-1,1])tube([.264,-.005,0],[.23,-.05,.084*s],.021,hair,7,.009);
   oval(.158,-.096,0,.074,.071,.096,hair)
  }
- if(guard){
+ if(north){
+  const color=fur?0x764026:0x233c6c;
+  tube([0,.193,0],[0,.386,0],.27,guard?tile:color,12,.104);
+  tube([0,.178,0],[0,.241,0],.276,fur?0xceb592:gold,12,.271);
+  if(guard||prince){
+   tube([0,.367,0],[0,.461,0],.085,gold,9,.021);
+   tube([0,.432,0],[-.238,.385,0],.052,red,7,.024);
+   box(.267,.209,0,.026,.083,.063,red)
+  }
+  for(const side of [-1,1]){
+   box(-.076,.062,side*.215,.166,.144,.061,color);
+   if(!guard)tube([-.16,.119,.176*side],[-.21,-.124,.16*side],.041,hair,6,.019)
+  }
+ }else if(guard){
   oval(0,.235,0,.265,.148,.265,tile);
   tube([0,.187,0],[0,.22,0],.285,gold,12);
   tube([0,.34,0],[-.105,.435,0],.06,red,7,.02);
@@ -136,7 +171,10 @@ function person(o,id,x,y,z,h,bow=false){
  }else{
   oval(-.107,.326,0,.109,.105,.104,hair);
   tube([-.105,.281,0],[-.105,.311,0],.107,lady?red:0x35405c,9);
-  if(lady){tube([-.11,.29,-.16],[-.11,.29,.16],.014,gold);for(const s of [-1,1])oval(-.11,.29,.15*s,.04,.042,.04,0xfb7291)}
+  if(lady){
+   oval(-.184,.092,0,.105,.137,.176,hair);
+   for(const a of [-1,1])tube([-.155,.269,.081*a],[-.237,.019,.144*a],.023,red,6,.013);
+   tube([-.11,.29,-.16],[-.11,.29,.16],.014,gold);for(const s of [-1,1])oval(-.11,.29,.15*s,.04,.042,.04,0xfb7291)}
   else tube([0,.197,0],[0,.24,0],.254,robe,12,.235)
  }
  flush(head,false);
@@ -155,6 +193,8 @@ function person(o,id,x,y,z,h,bow=false){
   flush(arm,false);
   const leg=joint(root,0,.315,.092*s);legs.push(leg);
   tube([0,0,0],[.01,-.239,0],.078,0x52332b,8,.065);
+  tube([.01,-.232,0],[.01,-.19,0],.071,ink,8);
+  oval(.043,-.282,0,.113,.027,.079,0x896249);
   oval(.04,-.253,0,.112,.06,.077,ink);
   flush(leg,false)
  }
@@ -263,7 +303,7 @@ export function animal(g,k){
  if(hen)oval(.235,.549,0,.064,.064,.032,red);
  tube([-.21,.251,0],[-.4,.436,0],.074,c,6,.046);flush(g,false)
 }
-export {box,tree,house,roof,clump,person,tube,lantern,horse,cart}
+export {quad,box,tree,house,roof,clump,person,tube,lantern,horse,cart}
 export function dispose(root){
  root.removeFromParent();
  const seen=new Set();
