@@ -1,5 +1,10 @@
+import {skyEffects} from './qmodels.js';
+import {now as weather} from './weather.js';
+import {cropStage} from './q3/crops.js';
 // Qingshui is rendered from the live town grid. Phaser remains the simulation clock.
 import * as T from 'three';
+import * as VEN from './venues.js';
+import {streets} from './streets.js';
 import {S,bus} from './state.js';
 import {ui,armyModal} from './ui.js';
 import {B} from './data.js';
@@ -15,7 +20,7 @@ function remove(o){
 function block(scene,x0,z0){
  const group=new T.Group();scene.add(group);begin(1+x0+W*z0);
  for(let z=z0;z<Math.min(z0+8,H);z++)for(let x=x0;x<Math.min(x0+8,W);x++){
-  const c=at(x,z),X=x+.5,Z=z+.5,n=((x+1)*731+z*347+x*z*57)%97;
+  const snowy=S.visiting==='dongjing',c=at(x,z),X=x+.5,Z=z+.5,n=((x+1)*731+z*347+x*z*57)%97;
   if(isW(c)){
    if(c.road||c.bridge){
     const across=at(x-1,z)?.road||at(x+1,z)?.road;
@@ -24,14 +29,17 @@ function block(scene,x0,z0){
    }
    continue
   }
-  if(c.road){
-   box(X,-.34,Z,1,.33,1,0x99846b);
-   for(let i=0;i<3;i++)for(let j=0;j<2;j++)box(x+.25+j*.5,-.022,z+(i+.5)/3,.486,.035,.318,[0xd8ba8c,0xd8bb91,0xe2c499,0xd9b987][(i+j+n)%4]);
+  if(c.capb||c.road){
+   box(X,-.34,Z,1,.33,1,snowy?0xa1acb4:0x99846b);
+   for(let i=0;i<3;i++)for(let j=0;j<2;j++)box(x+.25+j*.5,-.022,z+(i+.5)/3,.486,.035,.318,snowy?0xd6dee4:[0xd8ba8c,0xd8bb91,0xe2c499,0xd9b987][(i+j+n)%4]);
    continue
   }
-  box(X,-.36,Z,1,.36,1,c.bi>=0?0xb59e6b:[0x98ae52,0xa0b558,0x9eb456,0x99ad54][n%4]);
+  box(X,-.36,Z,1,.36,1,snowy?0xe6edef:c.bi>=0?0xb59e6b:[0x98ae52,0xa0b558,0x9eb456,0x99ad54][n%4]);
   if(c.bi>=0)continue;
-  if(c.t==='F'){
+  if(snowy&&n<14){
+   tree(X,0,Z,1.51+n*.048,2);
+   tube([X,1.25,Z],[X,2.02+n*.049,Z],.28,0xfafaff,8,.01)
+  }else if(c.t==='F'){
    if(n<21)tree(X,0,Z,1.35+n*.039,n%9===0?1:0);
    else if(n<68){tube([X,0,Z],[X,1,Z],.095,wood,5);clump(X,1.02,Z,.64,.72,.6,0x598639)}
   }else if(c.t==='H'||c.t==='K'||c.t==='M'){
@@ -70,9 +78,12 @@ export function building(scene,b,inside){
   for(let i=0;i<=Math.floor(4*b.site.prog);i++)box(0,.1+i*.22,-d*.4,w*.84,.19,.15,wood);
   for(let i=0;i<4;i++)box(0,.1+i*.095,d*.25,w*.57,.08,.23,0xbd8849)
  }else if(farm){
+  const stage=cropStage(b,S.m),ripe=stage===3;
+  if(k==='paddy'||k==='lotus')box(0,.056,0,w-.14,.018,d-.14,0x58847e);
   for(let i=0;i<w*4;i++)for(let j=0;j<d*4;j++){
-   const x=(i+.5)/4-w/2,z=(j+.5)/4-d/2,h=.12+((i+j)%3)*.048;
-   clump(x,h,z,.125,h,.122,['wheat','paddy'].includes(k)?0xe2b53f:0x659431)
+   const x=(i+.5)/4-w/2,z=(j+.5)/4-d/2,h=[.024,.067,.136,.197,.04][stage]*(1+((i+j)%3)*.13);
+   clump(x,.07+h,z,stage===0?.044:.099,h,.097,stage===0?0xb89459:stage===4?0xbe913e:ripe&&['wheat','paddy'].includes(k)?0xe2b53f:0x659431);
+   if(ripe&&['pepper','lotus'].includes(k))clump(x,.07+2*h,z,.064,.065,.061,k==='pepper'?0xe0471c:0xffb3ce)
   }
  }else if(k==='well'){
   tube([0,0,0],[0,.52,0],.45,rock,10);tube([0,.52,0],[0,.54,0],.33,0x215567,10);
@@ -161,7 +172,7 @@ export function createVillage(){
  Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:1,far:90});sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.023;
  const water=new T.Mesh(new T.PlaneGeometry(160,140),new T.MeshStandardMaterial({color:0x298a89,roughness:.57}));
  water.rotation.x=-Math.PI/2;water.position.set(W/2,-.18,H/2);scene.add(water);
- const clock={value:0};
+ const precipitation=skyEffects(scene),clock={value:0};
  water.material.onBeforeCompile=shader=>{
   shader.uniforms.stream=clock;
   shader.fragmentShader='uniform float stream;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
@@ -171,7 +182,7 @@ export function createVillage(){
   `)
  };
  const hint=document.createElement('div');hint.style.cssText='position:absolute;bottom:12px;left:50%;transform:translateX(-50%);padding:6px 11px;background:#291913ed;border:1px solid #c8995c;color:#ffe8b3;border-radius:5px;pointer-events:none;display:none;z-index:2';el.append(hint);
- const guide=document.createElement('div');guide.style.cssText='position:absolute;right:12px;bottom:14px;display:none;gap:5px;z-index:2';el.append(guide);
+ const guide=document.createElement('div');guide.style.cssText='position:absolute;right:48px;bottom:14px;display:none;gap:5px;z-index:2';el.append(guide);
  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0);
  const cursor=new T.Mesh(new T.BoxGeometry(1,.065,1),new T.MeshBasicMaterial({color:0xffbe46,transparent:true,opacity:.46,depthWrite:false}));
  cursor.visible=false;scene.add(cursor);
@@ -190,11 +201,51 @@ export function createVillage(){
   for(const {group} of [...blocks.values(),...buildings.values()])remove(group);
   blocks.clear();buildings.clear();for(const a of actors.values())if(a.vehicle)remove(a.g);else a.g.removeFromParent();actors.clear()
  }
+ // Door paths can be rerouted. Keep architecture on its original survey.
+ let district;
+ function avenues(){
+  if(district&&district.key===sc.venues)return;
+  if(district)remove(district.group);
+  const group=new T.Group();scene.add(group);
+  district={group,key:sc.venues};dirty=true;
+  for(const d of sc.venues||[]){
+   const plan=streets[S.visiting]?.find(a=>a[5]===d.name);
+   const x=plan?plan[1]+plan[3]/2:(d.l+d.r)/64;
+   const w=plan?plan[3]:Math.max(1.2,(d.r-d.l)/32*.84);
+   const h=plan?plan[4]:1.65;
+   const z=(plan?plan[2]+1:d.b/32)-h/2;
+   const court=d.room<0,stall=h<=1,red=S.visiting==='kaifeng';
+   const obj=new T.Group();group.add(obj);obj.position.set(x,0,z);
+   obj.userData.hit={label:d.name,action:()=>VEN.enter(sc,d)};
+   begin(Math.floor(x*337+z*31));
+   const f=h/2;
+   house(0,.04,-.12,Math.max(.85,w-.63),Math.max(.45,h-.56),court?1.68:stall?.83:1.08,court&&red,court?3:w>=4?2:1,S.visiting==='dongjing'?0xe2eaf4:S.visiting==='yanjing'?0x337474:null);
+   const color=red?0xab3323:S.visiting==='yanjing'?0x267070:0x444351;
+   box(0,.12,f-.24,w*.36,.94,.08,color);
+   for(const side of [-1,1]){
+    box(side*.1,.48,f-.18,.054,.085,.05,0xf8c052);
+    lantern(side*w*.31,.86,f-.1,.103);
+    if(court){
+     tube([side*1.52,0,f],[side*1.52,2,f],.092,0xab3223);
+     box(side*1.52,1.78,f,.24,.12,.24,0xffc954);
+     clump(side*1.97,.42,f,.29,.48,.28,rock)
+    }
+   }
+   if(court)for(let j=0;j<3;j++)box(0,.04+j*.06,f-.18-j*.095,2.65-j*.15,.065,.32,rock);
+   else if(!d.domestic){
+    box(0,.96,f-.1,w*.62,.08,.45,color);
+    box(-w*.24,.05,f-.08,w*.32,.35,.3,wood);
+    for(let i=0;i<5;i++)clump(-w*.35+i*w*.056,.44,f-.08,.07,.086,.08,[0xf39c29,0x7b9b49,0xce6450][d.room%3])
+   }
+   finish(obj)
+  }
+ }
  function refresh(){
+  avenues();
   const seen=new Set();
   for(const b of blds()){
    seen.add(b.id);
-   const inside=sc.inside?.id===b.id,signature=[b.k,b.x,b.y,b.w,b.h,b.l,b.site?Math.floor(b.site.prog*4):'done',inside?JSON.stringify([b.st,b.inv]):''].join('/');
+   const inside=sc.inside?.id===b.id,signature=[b.k,B[b.k].kind==='farm'?cropStage(b,S.m):0,b.x,b.y,b.w,b.h,b.l,b.site?Math.floor(b.site.prog*4):'done',inside?JSON.stringify([b.st,b.inv]):''].join('/');
    const old=buildings.get(b.id);if(old?.signature===signature)continue;
    if(old)remove(old.group);
    const group=building(scene,b,inside);
@@ -272,9 +323,21 @@ export function createVillage(){
    if(b)ui.show({type:'building',id:b.id});
    else ui.modal('<h2>'+title+'</h2><p>'+(w.job||w.st==='work'?'On duty':'Available for work')+'</p><button data-close>Close</button>')
   };
+  if(!S.visiting){
   builders.forEach((w,i)=>show(w,sc.bSpr?.[i],5,'Builder',job(w,'Builder',w.job),1,w.st==='work'));
   porters.forEach((w,i)=>show(w,sc.pv?.slots[i]?.c,5,'Porter',job(w,'Porter',w.job?.dst??w.job?.src)));
   for(const [id,w] of Object.entries(gatherers))show(w,sc.gSpr?.[id]?.c,0,'Gatherer',job(w,'Gatherer',id),1,w.st==='work');
+  }
+  if(S.visiting){
+   for(const man of sc.musterUnits?.children?.entries||[]){
+    show(man,man,S.visiting==='kaifeng'?13:18,'Palace guard',()=>ui.toast('On duty at the palace'));
+    const a=actors.get(man);if(a)a.g.rotation.y=Math.PI/2
+   }
+   for(const im of sc.capImgs||[]){
+    const key=im?.texture?.key;
+    if(key?.startsWith('c_'))show(im,im,/guard|soldier/.test(key)?13:/monk/.test(key)?4:/porter|worker/.test(key)?5:/official|scribe/.test(key)?6:11,'Resident',()=>ui.toast('On the streets of '+S.visiting))
+   }
+  }
   const hall=blds().find(b=>b.k==='yamen');
   for(const f of sc.life?.extra||[]){
    if(f.k==='guard')show(f,f.img,13,'Yamen guard',()=>{if(hall)ui.show({type:'building',id:hall.id})});
@@ -324,7 +387,7 @@ export function createVillage(){
   if(!ray.ray.intersectPlane(plane,px))return {};
   const x=Math.floor(px.x),y=Math.floor(px.z);
   if(!ui.tool){
-   const targets=[...actors.values()].map(a=>a.g).concat([...buildings.values()].map(v=>v.group));
+   const targets=[district.group,...actors.values()].map(a=>a.g).concat([...buildings.values()].map(v=>v.group));
    const hits=ray.intersectObjects(targets,true);
    for(const hit of hits){
     let o=hit.object;if(!o.visible||o.geometry===shadeGeo)continue;
@@ -434,10 +497,12 @@ export function createVillage(){
    sun.position.set(cx-18,26,cz+12);sun.target.position.set(cx,0,cz);renderer.shadowMap.needsUpdate=true;dirty=false
   }
   if(!ui.tool)cursor.visible=false;
-  clock.value=time*.001;sightline();cast(time);renderer.render(scene,cam)
+  precipitation(time,weather(),cx,cz,cam.right+5);clock.value=time*.001;sightline();cast(time);renderer.render(scene,cam)
  }
  return {
+  renderer,
   start(sceneRef,zoom){
+   lastW=0;district&&remove(district.group);district=null;dirty=true;
    sc=sceneRef;if(town!==S.town){clear();town=S.town}
    active=true;focus=true;drag=null;target=zoom;level=.52;lastCheck=-1;
    canvas.style.display='block';guide.style.display='flex';canvas.getAnimations().forEach(a=>a.cancel());

@@ -1,3 +1,4 @@
+import {paintFight} from './combatView.js';
 import {riderKey} from './roadart.js';
 // battle.js (v1.07, Alvin: "realm encounters should resolve via a popup screen with actual battle instead of text.
 // the 2 sides should fight and be animated"). Every fight that goes through the battle card (road bandits, Jin and
@@ -106,7 +107,7 @@ export function play(en,sn,r,resHTML,onEnd){const cv=document.getElementById('bt
   if(u.st=='atk')return img(n+'a'+Math.min(3,Math.floor(u.t/.125)))||img(n+'sidei');
   if(u.st=='hit')return img(n+'h')||img(n+'sidei');if(u.st=='block')return img(n+'k')||img(n+'sidei');
   if(u.st=='walk'||u.st=='flee')return img(n+'side'+(Math.floor(now/110+u.ph)%4));return img(n+'sidei')}
- function draw(now){x.setTransform(1,0,0,1,0,0);const sh=shook>0?(Math.random()-.5)*3:0;x.translate(sh,0);x.drawImage(bg,0,0);
+ function draw(now){x.setTransform(1,0,0,1,0,0);const sh=shook>0?(Math.random()-.5)*3:0;x.translate(sh,0);if(!paintFight(x,U,now,SC)){x.drawImage(bg,0,0);
   if(phase=='form'){x.globalAlpha=Math.min(1,t*2);for(const[s,col]of[[0,'#a8352a'],[1,en.k=='jin'?'#2a2a30':en.k=='xia'?'#e4dccb':'#3a3a3a']]){if(BEAST[en.k]&&s==1)continue;const fx=s?W-22:22;x.fillStyle='#5a3a20';x.fillRect(fx,TOP-6,2,40);x.fillStyle=col;x.fillRect(s?fx-14:fx+2,TOP-6,14,18);x.fillStyle='#e0a63a';x.fillRect(s?fx-14:fx+2,TOP+11,14,2)}x.globalAlpha=1}
   const L=[...U].filter(u=>u.st!='gone').sort((a,b)=>(a.st=='dead'?-1:0)-(b.st=='dead'?-1:0)||a.y-b.y);
   for(const u of L){
@@ -128,7 +129,7 @@ export function play(en,sn,r,resHTML,onEnd){const cv=document.getElementById('bt
    if(u.tint)x.filter='hue-rotate(160deg) saturate(.6)';
    x.drawImage(im,-Math.round(im.width/2),up?0:-im.height-lift);x.filter='none';
    if(u.hero&&u.st!='dead'){x.fillStyle='#ffd560';x.beginPath();x.moveTo(-3,-im.height-lift-6);x.lineTo(3,-im.height-lift-6);x.lineTo(0,-im.height-lift-2);x.fill()}
-   x.restore()}
+   x.restore()}}
   for(const a of ARR){if(a.t<0||a.t>a.d)continue;const k=a.t/a.d,px=a.x+(a.tx-a.x)*k,py=a.y+(a.ty-a.y)*k-Math.sin(k*Math.PI)*40;const k2=Math.min(1,k+.04),qx=a.x+(a.tx-a.x)*k2,qy=a.y+(a.ty-a.y)*k2-Math.sin(k2*Math.PI)*40;
    x.strokeStyle='#3a2a1a';x.lineWidth=1;x.beginPath();x.moveTo(px,py);x.lineTo(px+(qx-px)*3,py+(qy-py)*3);x.stroke()}
   for(const f of FX){if(f.k=='spark'){x.fillStyle=`rgba(255,240,180,${1-f.t*2})`;const s=2+f.t*14;for(let i=0;i<4;i++){const a=i*Math.PI/2+.6;x.fillRect(f.x+Math.cos(a)*s,f.y+Math.sin(a)*s,2,2)}x.fillStyle='#fff';if(f.t<.12)x.fillRect(f.x-1,f.y-1,3,3)}

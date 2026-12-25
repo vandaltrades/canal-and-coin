@@ -21,8 +21,8 @@ const gem=new T.IcosahedronGeometry(1,0).attributes.position;
 function clump(x,y,z,a,b,d,col,noise=.09){let arr=[];for(let i=0;i<gem.count;i++){arr.push([x+gem.getX(i)*a,y+gem.getY(i)*b,z+gem.getZ(i)*d]);if(arr.length===3){tri(...arr,col,r(1-noise,1+noise));arr=[]}}}
 const windows=[];
 function lantern(x,y,z,size=.14){tube([x,y-size*1.45,z],[x,y+size*1.5,z],size*.56,wood);clump(x,y,z,size*1.16,size*1.48,size*1.16,0xff3514);box(x,y-size*2.2,z,.04,size,.04,gold)}
-function roof(x,y,z,w,d,h,imperial=false){
- const c=imperial?0xd48b20:tile,edge=imperial?0xffcf56:0x989190;
+function roof(x,y,z,w,d,h,imperial=false,hue=null){
+ const c=hue??(imperial?0xd48b20:tile),edge=imperial?0xffcf56:0x989190;
  const P=(side,u,v)=>{const xlen=w/2*(1-v)+w*.27*v,zlen=d/2*(1-v),t=y+h*(.4*v+.6*v*v+.24*pow(abs(u),5)*(1-v));
  return [x+(side<2?u:side===2?1:-1)*xlen,t,z+(side<2?(side?1:-1):u)*zlen]};
  for(let side=0;side<4;side++){
@@ -45,7 +45,7 @@ function roof(x,y,z,w,d,h,imperial=false){
  }
  box(x-w*.0,y+h,z,w*.61,.11,.14,edge);box(x,y-.12,z,w*.92,.12,d*.88,wood)
 }
-function house(x,y,z,w,d,h,royal=false,levels=1){
+function house(x,y,z,w,d,h,royal=false,levels=1,hue=null){
  box(x,y,z,w+.2,.19,d+.2,stone);y+=.19;
  for(let l=0;l<levels;l++){
  const f=z+d/2;
@@ -64,7 +64,7 @@ function house(x,y,z,w,d,h,royal=false,levels=1){
  for(let j=-1;j<2;j++)windows.push([m+j*w/n*.21,y+h*.37,f+.052,w/n*.15,h*.38])
  }
  if(royal||rand()<.35)for(let k of [-1,1])lantern(x+k*w*.42,y+h*.68,f+.25);
- roof(x,y+h,z,w+.92,d+.85,h*.66,royal);
+ roof(x,y+h,z,w+.92,d+.85,h*.66,royal,hue);
  y+=h*1.46;w*=.81;d*=.82;h*=.92
  }
 }
@@ -86,11 +86,11 @@ function oval(x,y,z,w,h,d,c){
  const pt=(i,j)=>{const a=i*pi/6,b=j*pi/6;return [x+w*sin(b)*cos(a),y+h*cos(b),z+d*sin(b)*sin(a)]};
  for(let j=0;j<6;j++)for(let i=0;i<12;i++)quad(pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1),c)
 }
-function person(o,id,x,y,z,h){
+function person(o,id,x,y,z,h,bow=false){
  const root=joint(o,x,y,z),body=joint(root,0,.28,0),head=joint(body,0,.48,0),arms=[],legs=[];
  root.scale.setScalar(h/1.23);
- const guard=id===13,rider=id===12,straw=id===0||id===1,hat=id===6||rider||id===11,lady=[2,9].includes(id);
- const robe=[0x99904e,0x304e71,0xcb6552,0x467371,0xe99f36,0x805335,0x24634b,0xb9b19b,0x87553a,0x659a70,0xa73928,0x903f24,0xb12e20,0x76322b][id],trim=rider||hat?gold:ivory;
+ const guard=id===13||id===18,rider=id===12,straw=id===0||id===1,hat=(id>=14&&id<=17)||id===6||rider||id===11,lady=[2,9].includes(id);
+ const robe=[0x99904e,0x304e71,0xcb6552,0x467371,0xe99f36,0x805335,0x24634b,0xb9b19b,0x87553a,0x659a70,0xa73928,0x903f24,0xb12e20,0x76322b,0xffb51e,0x6e3884,0xc53026,0x206473,0x304667][id],trim=rider||hat?gold:ivory;
  tube([0,0,0],[0,.39,0],.211,robe,12,.154);
  tube([0,.015,0],[0,.043,0],.215,trim,12,.21);
  tube([0,.159,0],[0,.21,0],.196,leather,12,.19);
@@ -111,7 +111,7 @@ function person(o,id,x,y,z,h){
  oval(.263,.021,0,.017,.016,.025,0xf09e6a);
  tube([.255,-.018,-.034],[.255,-.018,.034],.008,ink,6);
  oval(-.01,.218,0,.235,.108,.241,hair);
- if(rider||id===11||id===7){
+ if(id===14||rider||id===11||id===7){
   for(const s of [-1,1])tube([.264,-.005,0],[.23,-.05,.084*s],.021,hair,7,.009);
   oval(.158,-.096,0,.074,.071,.096,hair)
  }
@@ -125,7 +125,10 @@ function person(o,id,x,y,z,h){
   tube([-.016,.227,0],[-.029,.41,0],.239,0x403239,10,.198);
   tube([0,.239,0],[0,.26,0],.25,leather,12);
   box(.237,.222,0,.037,.058,.052,gold);
-  if(id!==11)for(const s of [-1,1])box(-.089,.203,.315*s,.108,.044,.31,ink)
+  if(id===14){
+   box(0,.404,0,.49,.048,.57,gold);
+   for(let i=-3;i<=3;i++)tube([.24,.42,i*.078],[.24,.25,i*.078],.01,gold,5)
+  }else if(id!==11)for(const s of [-1,1])box(-.089,.203,.315*s,.108,.044,.31,ink)
  }else if(straw){
   tube([0,.215,0],[0,.39,0],.39,0xc68b39,16,.057);
   tube([0,.208,0],[0,.227,0],.4,0xf2bc57,16,.375);
@@ -142,7 +145,12 @@ function person(o,id,x,y,z,h){
   tube([0,0,0],[.055,-.226,.052*s],.071,robe,8,.098);
   tube([.049,-.2,.048*s],[.055,-.23,.053*s],.1,trim,8);
   oval(.068,-.263,.055*s,.061,.064,.061,skin);
-  if(guard&&s===1){tube([.084,-.59,.055],[.084,.55,.055],.017,wood);tube([.084,.55,.055],[.084,.74,.055],.044,stone,5,.002)}
+  if(bow&&s===1){
+   for(const t of [-1,1]){
+    tube([.08,-.18,.05],[-.07,-.18+t*.39,.05],.025,wood);
+    tube([-.07,-.18+t*.39,.05],[-.17,-.18,.05],.006,ivory,4)
+   }
+  }else if(guard&&s===1){tube([.084,-.59,.055],[.084,.55,.055],.017,wood);tube([.084,.55,.055],[.084,.74,.055],.044,stone,5,.002)}
   if(id===0&&s===1){tube([-.2,-.21,.05],[.55,-.36,.05],.018,wood);box(.55,-.48,.05,.044,.15,.13,tile)}
   flush(arm,false);
   const leg=joint(root,0,.315,.092*s);legs.push(leg);
@@ -222,6 +230,27 @@ export function boat(g){
  flush(g,false);person(g,1,.62,.22,0,.84).root.rotation.y=-.65
 }
 export function animal(g,k){
+ if(['tiger','wolf','bear','boar'].includes(k)){
+  const tiger=k==='tiger',bear=k==='bear',wolf=k==='wolf';
+  const fur=tiger?0xe08629:bear?0x392625:wolf?0x787b82:0x654133;
+  for(const side of [-1,1]){
+   for(const end of [-1,1]){
+    tube([end*.24,.04,side*.123],[end*.21,.37,side*.123],bear?.085:.053,fur);
+    oval(end*.24,.038,side*.123,.08,.052,.061,leather)
+   }
+   oval(.315,.567,side*.115,.072,.106,.064,fur);
+   oval(.461,.478,side*.093,.024,.022,.021,gold);
+   if(k==='boar')tube([.47,.336,side*.067],[.53,.422,side*.1],.029,ivory,6,.005)
+  }
+  oval(0,.338,0,.39,bear?.274:.192,bear?.236:.181,fur);
+  oval(.32,.43,0,.176,.167,.161,fur);
+  oval(.47,.398,0,wolf?.153:.092,.072,.085,tiger?ivory:leather);
+  oval(wolf?.592:.545,.427,0,.047,.034,.047,ink);
+  tube([-.32,.34,0],[-.62,.206,0],wolf?.078:.034,fur);
+  if(tiger)for(let i=-2;i<3;i++)for(const side of [-1,1])
+   tube([i*.102,.522-Math.abs(i)*.012,0],[i*.112,.325,side*(.195-.016*Math.abs(i))],.035,ink,5,.011);
+  flush(g,false);return
+ }
  const hen=k==='hen',dog=k==='dog',c=hen?ivory:dog?0xbe7543:0x875230;
  for(const s of [-1,1])for(const j of [-1,1])box(s*.134,0,j*.08,.063,.27,.075,hen?gold:leather);
  oval(0,.265,0,.29,.167,.143,c);
@@ -235,4 +264,29 @@ export function animal(g,k){
  tube([-.21,.251,0],[-.4,.436,0],.074,c,6,.046);flush(g,false)
 }
 export {box,tree,house,roof,clump,person,tube,lantern,horse,cart}
+export function dispose(root){
+ root.removeFromParent();
+ const seen=new Set();
+ root.traverse(o=>{for(const v of [o.material,o.geometry,o.shadow])if(v&&!seen.has(v)){seen.add(v);v.dispose()}})
+}
+
+// One recycled point cloud for precipitation, local to the camera.
+export function skyEffects(scene){
+ const geo=new T.BufferGeometry(),coords=new Float32Array(1500*3);
+ geo.setAttribute('position',new T.BufferAttribute(coords,3));
+ const mat=new T.PointsMaterial({transparent:true,opacity:.68,depthWrite:false});
+ const cloud=new T.Points(geo,mat);cloud.frustumCulled=false;scene.add(cloud);
+ return (time,kind,x,z,r)=>{
+  const snow=kind==='snow';
+  cloud.visible=snow||kind==='rain';if(!cloud.visible)return;
+  mat.size=snow?.058:.032;mat.color.setHex(snow?0xffffff:0xb9e4ff);
+  const t=time*.001;
+  for(let i=0;i<coords.length;i+=3){
+   const y=8-(i*2.359+t*(snow?1:8))%8;
+   coords[i]=((i*.61803)%1-.5)*2*r+(snow?.28*Math.sin(i+t):y*.16);
+   coords[i+1]=y;coords[i+2]=((i*.9137)%1-.5)*2*r
+  }
+  cloud.position.set(x,0,z);geo.attributes.position.needsUpdate=true
+ }
+}
 

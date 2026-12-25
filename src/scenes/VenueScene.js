@@ -48,7 +48,7 @@ export default class VenueScene extends Phaser.Scene{
    if(!sheet.has(key))sheet.add(key,0,sx,sy,sw,sh)
   }
   const stock='i_'+good;
-  this.qty=qty;
+  this.qty=qty;this.roomName=d.name;this.good=good;
   this.team=[0,1].map(i=>{
    const y=i?508:409,a=i?270:360,b=i?700:605;
    const pads=[a,b].map((x,j)=>{

@@ -75,7 +75,8 @@ export default class RealmScene extends Phaser.Scene{
   this.input.on('pointermove',p=>{const w=this.cameras.main.getWorldPoint(p.x,p.y);{const a=this.armyAt(w.x,w.y);for(const[id,q]of (this.armSpr||new Map()))q.hover=a&&a.id==id;this.game.canvas.style.cursor=a?'pointer':'';if(a&&!p.isDown){this.label.setText(a.n+': click for orders').setPosition(w.x+12,w.y-24).setVisible(true);return}}const x=Math.floor(w.x/T),y=Math.floor(w.y/T),c=rat(x,y);
    let name='';if(c){const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==x&&l.y==y);if(ld)name=ld.title;else if(c.ruin){const r=TR.ruinAt(x,y);name=r.n+(TR.explored(r.id)?' (emptied)':TR.maps().includes(r.id)?' (you have the map)':' (no map)')}else if(c.town)name=TOWNS.find(t=>t.id==c.town).n+GA.hoverTag(c.town);else if(c.ecity){const e=WAR.ec(c.ecity),st=WAR.state(e.id);name=e.n+(st.held?' (your holding)':' ('+WAR.ONAME[WAR.owner(e)]+')')}else if(c.rpl){const pl=RL.get(c.rpl);name=pl?RL.label(pl):''}else if(c.lair&&!S.lairs[c.lair])name=LAIRS.find(l=>l.id==c.lair).n;else name=blockedWhy(x,y);if(Math.abs(x-S.hero.rx)<=1&&Math.abs(y-S.hero.ry)<=1&&RM_armed()){const P=S.party,t=S.troops||{};name=[['Yamen',P.yamen],['Army',P.army],['Troops',(t.archer||0)+(t.spear||0)+(t.xbow||0)+(t.cav||0)],['Retainers',P.priv],['Mercenaries',P.merc],['Escorts',P.biaoju]].filter(a=>a[1]>0).map(a=>a[0]+' '+a[1]).join(', ')}}if(AS.sel().length&&c)name=AS.intent(x,y);this.label.setVisible(!!name).setText(name).setPosition(x*T,y*T-16);
    if(p.isDown&&this.ds){const dx=p.x-this.ds.x,dy=p.y-this.ds.y;if(Math.abs(dx)+Math.abs(dy)>6){this.ds.m=1;this.cameras.main.stopFollow();this.cameras.main.setScroll(this.ds.sx-dx/this.cameras.main.zoom,this.ds.sy-dy/this.cameras.main.zoom)}}});
-  this.input.on('pointerup',p=>{const ds=this.ds;this.ds=null;if(!ds||ds.m||ui.modalOpen)return;const w=this.cameras.main.getWorldPoint(p.x,p.y);let x=Math.floor(w.x/T),y=Math.floor(w.y/T);const c=rat(x,y);if(!c)return;
+  this.input.on('pointerup',p=>{const ds=this.ds;this.ds=null;if(!ds||ds.m||ui.modalOpen)return;this.travelClick(p,this.cameras.main.getWorldPoint(p.x,p.y))});
+  this.travelClick=(p,w)=>{let x=Math.floor(w.x/T),y=Math.floor(w.y/T);const c=rat(x,y);if(!c)return;
    if(p.button==2){AS.clear();return}
    {const tm=this.teamAt(w.x,w.y);if(tm&&!AS.sel().length){econOpen('teams');return}}
    {const a=this.armyAt(w.x,w.y);if(a){const add=p.event&&(p.event.shiftKey||p.event.ctrlKey||p.event.metaKey);if(!add&&AS.sel().length==1&&AS.isSel(a.id)){armyModal(a.id);return}AS.pick(a.id,add);return}}
@@ -89,7 +90,7 @@ export default class RealmScene extends Phaser.Scene{
    const go=(o)=>{const r=travelTo(o?o.x:x,o?o.y:y,o?o.k:null,o?o.n:'');if(r.err){ui.toast(r.err);return}if(!ui.speed){ui.speed=1;ui.refresh()}if(r.note)ui.toast(r.note);else if(r.path.length>3)ui.toast('About '+pathDays(r.path)+' days on the road');this.dest.setPosition(r.x*T,r.y*T).setVisible(true);this.cameras.main.startFollow(this.heroC,true,.12,.12)};
    if(opts.length>1){ui.modal('<h2>Which place?</h2><p>Several places share this spot on the map.</p>'+opts.map((o,i)=>`<p><button class="btn ${i?'':'red'}" data-rgo="${i}">${o.n}</button></p>`).join('')+'<button class="btn" data-close>Cancel</button>');
     document.querySelectorAll('#modal [data-rgo]').forEach(b=>b.onclick=()=>{ui.close();go(opts[+b.dataset.rgo])});return}
-   go(opts[0]||null)});
+   go(opts[0]||null)};
   this.input.on('wheel',(p,o,dx,dy)=>ui.setZoom(ui.zoom*(dy<0?1.25:.8)));
   const invalidate=()=>{if(this.scene.isSleeping())this.needsMap=true;else this.redraw()};
   const resume=()=>{
