@@ -1,3 +1,6 @@
+import {lighting} from './light3d.js';
+import {skyEffects} from './qmodels.js';
+import {now as weather} from './weather.js';
 import * as T from 'three';
 import {begin,finish,tree,box,tube,person,animal,horse,lantern} from './qmodels.js';
 import {dispose} from './qmodels.js';
@@ -10,7 +13,10 @@ function arena(cv,duel){
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-cv.width/2,cv.width/2,cv.height/2,-cv.height/2,.1,1800);
  renderer.setSize(cv.width*2,cv.height*2,false);
  const light=new T.DirectionalLight(0xffedd0,2.1);
- light.position.set(-12,23,14);scene.add(light,new T.HemisphereLight(0xfff1d1,0xabb4bb,1.7));
+ const sky=new T.HemisphereLight(0xfff1d1,0xabb4bb,1.7);
+ light.position.set(-12,23,14);scene.add(light,sky);
+ const illuminate=lighting(scene,light,sky,'battle'),particles=skyEffects(scene);
+ scene.userData.pixelHeight=cv.height*2;
  const sin=duel?.43:.61;
  cam.position.set(0,850*sin,850*Math.sqrt(1-sin*sin));cam.lookAt(0,0,0);
  begin(746);
@@ -77,6 +83,7 @@ function arena(cv,duel){
    if(weapon)weapon.rotation.z=(p.w-180-p.sF+p.lean)*rad;
    if(mount)for(const {leg,shin,s,d} of mount.legs){leg.rotation.z=step*s*d*.49;shin.rotation.z=-Math.max(0,step*s*d)*.53}
   }
+  illuminate(now,cam,duel?42:24);particles(now,weather(),0,0,duel?151:305,duel?13:19);
   renderer.render(scene,cam)
  }}
 }

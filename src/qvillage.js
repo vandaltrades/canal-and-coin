@@ -1,3 +1,7 @@
+import {DAY_S} from './trade.js';
+import {goods,carry,cargo,deposit} from './goods3d.js';
+import {lighting,waterPaint} from './light3d.js';
+import {ground} from './qmodels.js';
 import {sync as syncCapital} from './capitalart.js';
 import {streetBuilding,localHouse} from './regional3d.js';
 import {skyEffects} from './qmodels.js';
@@ -9,9 +13,9 @@ import * as VEN from './venues.js';
 import {streets} from './streets.js';
 import {S,bus} from './state.js';
 import {ui,armyModal} from './ui.js';
-import {B} from './data.js';
-import {W,H,at,blds,isW,builders,porters,gatherers,place,why,door} from './town.js';
-import {nightF} from './trade.js';
+import {B,GN} from './data.js';
+import {W,H,at,blds,isW,builders,porters,gatherers,outOf,place,why,door} from './town.js';
+
 import {INFOLK} from './art.js';
 import * as FAM from './family.js';
 import {boat,cart,animal,horse,box,tree,house,clump,person,tube,lantern,begin,finish} from './qmodels.js';
@@ -37,9 +41,12 @@ function block(scene,x0,z0){
    }
    continue
   }
+  if(c.bi<0&&!c.capb&&(c.rare||c.ore)){
+   ground(X,-.36,Z,1,.36,1,snowy?0xe0e9ec:0x9c9e62);deposit(c,X,Z);continue
+  }
   if(c.capb||c.road){
    if(liao||snowy){
-    box(X,-.34,Z,1,.35,1,liao?avenue[n%4]:[0xbd9870,0xb59672,0xc1a17d,0xb99a73][n%4]);
+    ground(X,-.34,Z,1,.35,1,liao?avenue[n%4]:[0xbd9870,0xb59672,0xc1a17d,0xb99a73][n%4]);
     for(let i=-1;i<=1;i++)clump(X+i*.28,.013,Z+.25*Math.sin(i*17+n),.099,.017,.064,snowy&&n%5===0?0xe1e1d9:0xb38e67);
     continue
    }
@@ -48,8 +55,18 @@ function block(scene,x0,z0){
    continue
   }
   const turf=liao?[0xb4a051,0xb9a856,0xaf9e4f,0xbba85a]:[0x95aa52,0x9ab454,0x96ae56,0x97ab51];
-  box(X,-.36,Z,1,.36,1,snowy?0xdce8ec:c.bi>=0?0xb59e6b:turf[n%4]);
+  ground(X,-.36,Z,1,.36,1,snowy?0xdce8ec:c.bi>=0?0xb59e6b:turf[n%4]);
   if(c.bi>=0)continue;
+  if(c.stump){
+   tube([X,0,Z],[X,.21,Z],.19,wood,8,.145);
+   tube([X,.21,Z],[X,.223,Z],.123,0xd5a364,8);continue
+  }
+  if(!snowy&&n%4===0){
+   for(let i=-1;i<=1;i++){
+    const u=X+i*.112,v=Z+.21*Math.cos(i+n);
+    tube([u,.008,v],[u+.053,.078+(n%5)*.018,v],.022,liao?0x94752e:0x688134,3,.002)
+   }
+  }
   const along=at(x+1,z)?.road||at(x-1,z)?.road;
   if(song&&along&&n%7===0){
    tube([X,0,Z],[X,1.76,Z],.052,wood);
@@ -74,20 +91,18 @@ function block(scene,x0,z0){
   }
   for(const [dx,dz] of [[1,0],[0,1],[-1,0],[0,-1]])if(isW(at(x+dx,z+dz))){
    box(X+dx*.47,-.28,Z+dz*.47,dx?.125:1,.34,dz?.125:1,rock);
+   if(!snowy&&n%3===2){
+    for(let k=-1;k<=1;k++){
+     const u=X+dx*.53+dz*k*.11,v=Z+dz*.53+dx*k*.11;
+     tube([u,-.15,v],[u+.059,.28+k*.059,v],.029,0x829239,4,.009);
+     clump(u+.059,.28+k*.059,v,.049,.091,.045,song?0xffc7cb:0xcd9747)
+    }
+   }
    if(!snowy&&n>16&&n%(song?4:11)===1)tree(X,0,Z,1.74,liao?4:3);
    for(let j=-1;j<=1;j++)clump(X+.39*dx+dz*j*.24,.06,Z+.39*dz+dx*j*.24,.14,.12+(j+1)*.045,.15,snowy?0xf5ffff:0x83a140)
   }
  }
- const soil=finish(group);
- soil.material.onBeforeCompile=shader=>{
-  shader.vertexShader='varying vec3 groundPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ngroundPos=position;');
-  shader.fragmentShader='varying vec3 groundPos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-   vec2 p=groundPos.xz;
-   float grain=fract(52.982*fract(dot(floor(p*29.),vec2(.06711056,.00583715))));
-   float moss=sin(p.x*3.1+sin(p.y*1.7))*cos(p.y*3.)+.43*sin(p.x*12.4+p.y*8.6);
-   diffuseColor.rgb*=.906+.195*grain+.087*moss;
-  `)
- };
+ finish(group);
  return group
 }
 export function building(scene,b,inside){
@@ -136,21 +151,26 @@ export function building(scene,b,inside){
   for(const [key,count] of Object.entries({...b.st,...b.inv}))if(count>0){
    for(let n=0;n<Math.min(4,Math.ceil(count/5))&&i<24;n++,i++){
     const row=Math.floor(i/2);
-    box((i%2?1:-1)*w*.355,.255+Math.floor(row/4)*.36,(row%4-1.5)*d*.15,.34,.28,.35,[0xad7044,0xe8bb5d,0x927753,0xcd6754][key.length%4])
+    goods(key,(i%2?1:-1)*w*.355,.255+Math.floor(row/4)*.36,(row%4-1.5)*d*.15,.96)
    }
   }
   box(0,.07,-d*.23,w*.32,.43,.45,wood)
  }else if(k==='yard'){
   for(const s of [-1,1])box(s*w*.46,.07,0,.08,.53,d,wood);
-  for(let i=0;i<3;i++)for(let j=0;j<3;j++)box((i-1)*w*.26,.06,-d*.27+j*.44,w*.225,.34+((i+j)%3)*.16,.41,[0xab7040,0xd9934f,0xa66438][i]);
-  for(let j=0;j<5;j++)tube([-.88,.18,d*.31+j*.17-.36],[.88,.18,d*.31+j*.17-.36],.115,wood)
+  const stock=Object.entries(b.st||{}).filter(([,n])=>n>0);
+  let i=0;
+  for(let tier=0;tier<4&&i<18;tier++)for(const [key,n] of stock){
+   if(n<=tier*4||i>=18)continue;
+   goods(key,(i%3-1)*w*.274,.065+Math.floor(i/9)*.33,(Math.floor(i/3)%3-1)*d*.27,1.16);i++
+  }
  }else if(k==='market'||k==='nightmkt'){
   for(const s of [-1,1]){
    const x=s*w*.257;
    for(const j of [-1,1])box(x+j*w*.177,.06,-.25,.085,1.16,.09,wood);
    for(let i=0;i<7;i++)box(x+(i-3)*w*.061,1.24,-.25,w*.061,.09,1.36,i%2?0xffdeb0:s>0?0xad3926:0x316763);
    box(x,.07,.07,w*.4,.39,.61,wood);lantern(x,.97,.35,.12);
-   for(let i=-2;i<=2;i++)clump(x+i*w*.071,.55,.22,.13,.135,.14,[0xbd3b24,0xe8ba40,0x599b33][(i+2)%3])
+   const stock=Object.keys(b.st||{}).filter(g=>b.st[g]>0);
+   for(let i=-1;i<=1;i++)goods(stock[(i+1)%stock.length]||(s>0?['wine','tea','silk']:['greens','rice','fish'])[i+1],x+i*w*.115,.47,.16,Math.min(.94,w*.26))
   }
  }else{
   const high=civic||k==='inn'||b.l>=2;
@@ -197,15 +217,8 @@ export function createVillage(){
  Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:1,far:90});sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.023;
  const water=new T.Mesh(new T.PlaneGeometry(160,140),new T.MeshStandardMaterial({color:0x298a89,roughness:.57}));
  water.rotation.x=-Math.PI/2;water.position.set(W/2,-.18,H/2);scene.add(water);
- const precipitation=skyEffects(scene),clock={value:0};
- water.material.onBeforeCompile=shader=>{
-  shader.uniforms.stream=clock;
-  shader.fragmentShader='uniform float stream;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-   vec2 q=gl_FragCoord.xy;
-   float a=sin(q.y*.63+stream*1.8+sin(q.x*.11+stream))+cos(q.y*.22-stream+sin(q.x*.07));
-   diffuseColor.rgb+=vec3(.04,.15,.12)*smoothstep(1.57,2.,a);
-  `)
- };
+ const precipitation=skyEffects(scene),illuminate=lighting(scene,sun,sky,'town');
+ water.material.onBeforeCompile=waterPaint;
  const hint=document.createElement('div');hint.style.cssText='position:absolute;bottom:12px;left:50%;transform:translateX(-50%);padding:6px 11px;background:#291913ed;border:1px solid #c8995c;color:#ffe8b3;border-radius:5px;pointer-events:none;display:none;z-index:2';el.append(hint);
  const guide=document.createElement('div');guide.style.cssText='position:absolute;right:48px;bottom:14px;display:none;gap:5px;z-index:2';el.append(guide);
  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0);
@@ -224,7 +237,7 @@ export function createVillage(){
  button('Realm',()=>ui.setZoom(0));button('Follow',()=>{focus=true;target=2.6;az=.19});button('↶',()=>az-=.35);button('↷',()=>az+=.35);
  function clear(){
   for(const {group} of [...blocks.values(),...buildings.values()])remove(group);
-  blocks.clear();buildings.clear();for(const a of actors.values())if(a.vehicle)remove(a.g);else a.g.removeFromParent();actors.clear()
+  blocks.clear();buildings.clear();for(const a of actors.values())if(a.vehicle)remove(a.g);else {carry(a,[]);a.g.removeFromParent()}actors.clear()
  }
  // Door paths can be rerouted. Keep architecture on its original survey.
  let district;
@@ -251,7 +264,7 @@ export function createVillage(){
   const seen=new Set();
   for(const b of blds()){
    seen.add(b.id);
-   const inside=sc.inside?.id===b.id,signature=[b.k,B[b.k].kind==='farm'?cropStage(b,S.m):0,b.x,b.y,b.w,b.h,b.l,b.site?Math.floor(b.site.prog*4):'done',inside?JSON.stringify([b.st,b.inv]):''].join('/');
+   const inside=sc.inside?.id===b.id,signature=[b.k,B[b.k].kind==='farm'?cropStage(b,S.m):0,b.x,b.y,b.w,b.h,b.l,b.site?Math.floor(b.site.prog*4):'done',inside||['yard','market','nightmkt'].includes(b.k)?JSON.stringify([b.st,b.inv]):''].join('/');
    const old=buildings.get(b.id);if(old?.signature===signature)continue;
    if(old)remove(old.group);
    const group=building(scene,b,inside);
@@ -261,7 +274,7 @@ export function createVillage(){
   for(let z=0;z<H;z+=8)for(let x=0;x<W;x+=8){
    const id=z*W+x,old=blocks.get(id);let sig='';
    for(let y=z;y<Math.min(z+8,H);y++)for(let i=x;i<Math.min(x+8,W);i++){
-    const c=at(i,y);sig+=c.t+(c.road?'r':c.bi>=0?'b':'-')
+    const c=at(i,y);sig+=c.t+(c.road?'r':c.bi>=0?'b':'-')+(c.rare?c.rare.g+c.rare.n:c.ore|| (c.stump?'s':''))
    }
    if(old?.sig===sig)continue;
    if(old)remove(old.group);
@@ -276,7 +289,7 @@ export function createVillage(){
   if(!a){
    const g=new T.Group();scene.add(g);
    a={g,x,z,phase:0,vehicle:true};
-   if(kind==='boat')boat(g);else if(kind==='horse')a.rig=horse(g,1);else if(kind==='cart')cart(g);else animal(g,kind);
+   if(kind==='boat')boat(g);else if(kind==='horse')a.rig=horse(g,1);else if(kind==='cart')cart(g,false);else animal(g,kind);
    actors.set(key,a)
   }
   a.seen=frame;a.g.userData.hit={label,action};
@@ -290,13 +303,13 @@ export function createVillage(){
  }
  function cast(time){
   const hero=sc.hp;
-  function show(key,pos,id,label,action,scale=1,working=false){
+  function show(key,pos,id,label,action,scale=1,working=false,gatherGood=null){
    if(!pos||pos.visible===false||!Number.isFinite(pos.x+pos.y))return;
    const x=pos.x/32,z=(pos.y-7)/32;
    if(Math.abs(x-cx)>cam.right+cam.top+3||Math.abs(z-cz)>cam.right+cam.top*2+3)return;
    let a=actors.get(key);
    if(!a||a.id!==id){
-    if(a)a.g.removeFromParent();
+    if(a){carry(a,[]);a.g.removeFromParent()}
     if(!templates.has(id))templates.set(id,actorTemplate(id));
     const g=templates.get(id).clone();scene.add(g);
     const shade=new T.Mesh(shadeGeo,shadeMat);shade.rotation.x=-Math.PI/2;shade.position.y=.022;g.add(shade);
@@ -312,6 +325,11 @@ export function createVillage(){
    for(let i=0;i<2;i++){
     a.legs[i].rotation.z=walk*(i?-.46:.46);
     a.arms[i].rotation.z=working?.95+.47*Math.sin(time*.01):walk*(i?.39:-.39)
+   }
+   if(id===5||id===0){
+    const good=typeof key.carry==='string'?key.carry:key.carry&&gatherGood;
+    carry(a,good?[good]:[],true);
+    if(good){a.arms.forEach(arm=>arm.rotation.z=1.19);a.g.userData.hit.label+=' · '+(GN[good]||good)}
    }
    a.x=x;a.z=z;a.g.scale.setScalar(scale);
    a.g.position.set(x,.065,z)
@@ -332,7 +350,7 @@ export function createVillage(){
   if(!S.visiting){
   builders.forEach((w,i)=>show(w,sc.bSpr?.[i],5,'Builder',job(w,'Builder',w.job),1,w.st==='work'));
   porters.forEach((w,i)=>show(w,sc.pv?.slots[i]?.c,5,'Porter',job(w,'Porter',w.job?.dst??w.job?.src)));
-  for(const [id,w] of Object.entries(gatherers))show(w,sc.gSpr?.[id]?.c,0,'Gatherer',job(w,'Gatherer',id),1,w.st==='work');
+  for(const [id,w] of Object.entries(gatherers))show(w,sc.gSpr?.[id]?.c,0,'Gatherer',job(w,'Gatherer',id),1,w.st==='work',S.town.bl[id]?outOf(S.town.bl[id]):null);
   }
   if(S.visiting){
    for(const man of sc.musterUnits?.children?.entries||[]){
@@ -374,7 +392,9 @@ export function createVillage(){
   }
   for(const b of sc.life?.boats||[])vehicle(b,b.img,'boat','Canal boat',stores,.76);
   for(const c of [...(sc.train?.mem||[]),...(sc.supS?.values()||[])]){
-   vehicle(c.h,c.h,'horse','Draft horse',stores,.82);vehicle(c.c,c.c,'cart','Cargo cart',stores,.9)
+   vehicle(c.h,c.h,'horse','Draft horse',stores,.82);vehicle(c.c,c.c,'cart','Cargo cart',stores,.9);
+   const wagon=actors.get(c.c),good=c.i?.texture?.key?.slice(2);
+   if(wagon)carry(wagon,good?[good,good]:cargo(S.cargo))
   }
   for(const f of sc.life?.extra||[])if(['hen','dog','beast'].includes(f.k)){
    const label=f.sp||f.k;vehicle(f,f.img,f.k,label,()=>ui.toast(label),f.k==='hen'?.66:1)
@@ -391,7 +411,7 @@ export function createVillage(){
    const img=sc.famS?.[p.id]?.img;
    if(img?.alpha>0)show(img,img,p.by!=null?2:9,p.name||'Household',()=>ui.show({type:'building',id:manor.id}),img.scaleX||1)
   }
-  for(const [key,a] of actors)if(a.seen!==frame){if(a.vehicle)remove(a.g);else scene.remove(a.g);actors.delete(key)}
+  for(const [key,a] of actors)if(a.seen!==frame){if(a.vehicle)remove(a.g);else {carry(a,[]);scene.remove(a.g)}actors.delete(key)}
  }
  function pick(e){
   const rect=canvas.getBoundingClientRect();
@@ -415,7 +435,8 @@ export function createVillage(){
  }
  function hover(e){
   const {b,x,y,label}=pick(e),tool=ui.tool;
-  const title=tool?why(tool,x,y)||B[tool].n:b?describe(b):label;
+  const cell=at(x,y),ore=cell?.rare?.g||cell?.ore;
+  const title=tool?why(tool,x,y)||B[tool].n:b?describe(b):label||(ore?GN[ore]+(cell.rare?' · '+cell.rare.n+' remaining':''):'');
   hint.textContent=title||'';hint.style.display=title?'block':'none';
   canvas.style.cursor=title?'pointer':'grab';
   cursor.visible=!!tool&&!!at(x,y);
@@ -510,12 +531,15 @@ export function createVillage(){
   cam.top=height;cam.bottom=-height;cam.right=height*w/h;cam.left=-cam.right;
   cam.position.set(cx+55*Math.sin(az)*Math.cos(delta),.6+55*Math.sin(delta),cz+55*Math.cos(az)*Math.cos(delta));cam.lookAt(cx,.6,cz);cam.updateProjectionMatrix();
   if(lastCheck<0||time-lastCheck>280||stamp!==sc.inside?.id||district?.key!==sc.venues){refresh();lastCheck=time;stamp=sc.inside?.id}
-  const night=nightF();sun.intensity=2.1-1.8*night;sky.intensity=1.63-.86*night;
-  if(dirty||Math.hypot(cx-sun.target.position.x,cz-sun.target.position.z)>7){
-   sun.position.set(cx-18,26,cz+12);sun.target.position.set(cx,0,cz);renderer.shadowMap.needsUpdate=true;dirty=false
+  scene.userData.pixelHeight=canvas.height;
+  const hour=Math.round((S.dayT??72)/DAY_S*48);
+  if(dirty||sun.userData.hour!==hour||Math.hypot(cx-sun.target.position.x,cz-sun.target.position.z)>7){
+   sun.userData.hour=hour;
+   const a=Math.min(1,hour/29)*Math.PI;
+   sun.position.set(cx-22*Math.cos(a),15+17*Math.sin(a),cz+13);sun.target.position.set(cx,0,cz);renderer.shadowMap.needsUpdate=true;dirty=false
   }
   if(!ui.tool)cursor.visible=false;
-  precipitation(time,weather(),cx,cz,cam.right+5);clock.value=time*.001;sightline();cast(time);renderer.render(scene,cam)
+  precipitation(time,weather(),cx,cz,cam.right+5);sightline();cast(time);illuminate(time,cam);renderer.render(scene,cam)
  }
  return {
   renderer,

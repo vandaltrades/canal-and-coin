@@ -1,12 +1,14 @@
+import {painted,surface} from './light3d.js';
 import * as T from 'three';
 const pi=Math.PI,{sin,cos,abs,max,min,pow,sqrt}=Math;
 let seed=1120;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),r=(a,b)=>a+rand()*(b-a),pick=a=>a[Math.floor(rand()*a.length)],clamp=(x,a,b)=>min(b,max(a,x));
-let pos=[],cols=[];const color=new T.Color(),stone=0xada397,tile=0x414252,red=0xad3323,wood=0x67351e,gold=0xf3b53e,ivory=0xf5deb1;
-function tri(a,b,c,col,k=1){pos.push(...a,...b,...c);color.setHex(col).multiplyScalar(k);for(let i=0;i<3;i++)cols.push(color.r,color.g,color.b)}
+let pos=[],cols=[],tags=[],lamps=[],material=0;const color=new T.Color(),stone=0xada397,tile=0x414252,red=0xad3323,wood=0x67351e,gold=0xf3b53e,ivory=0xf5deb1;
+function tri(a,b,c,col,k=1){const tag=material||surface(col);tags.push(tag,tag,tag);pos.push(...a,...b,...c);color.setHex(col).multiplyScalar(k);for(let i=0;i<3;i++)cols.push(color.r,color.g,color.b)}
 function quad(a,b,c,d,col,k){tri(a,b,c,col,k);tri(a,c,d,col,k)}
 function flush(parent,sh=true,mat=null){
- const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(cols,3));geo.computeVertexNormals();const obj=new T.Mesh(geo,mat||new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));parent.add(obj);obj.castShadow=sh;obj.receiveShadow=true;pos=[];cols=[];return obj
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(cols,3));geo.setAttribute("finishId",new T.Uint8BufferAttribute(tags,1));geo.userData.lamps=lamps;lamps=[];tags=[];geo.computeVertexNormals();const obj=new T.Mesh(geo,mat||new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));if(!mat)obj.material.onBeforeCompile=painted;parent.add(obj);obj.castShadow=sh;obj.receiveShadow=true;pos=[];cols=[];return obj
 }
+export function ground(x,y,z,w,h,d,col){material=5;box(x,y,z,w,h,d,col);material=0}
 function box(x,y,z,w,h,d,col){
  const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2,t=y+h;
  const l=[a,y,c],m=[b,y,c],n=[b,y,e],o=[a,y,e],L=[a,t,c],M=[b,t,c],N=[b,t,e],O=[a,t,e];
@@ -20,7 +22,7 @@ function tube(a,b,R,col,n=7,R2=R){
 const gem=new T.IcosahedronGeometry(1,0).attributes.position;
 function clump(x,y,z,a,b,d,col,noise=.09){let arr=[];for(let i=0;i<gem.count;i++){arr.push([x+gem.getX(i)*a,y+gem.getY(i)*b,z+gem.getZ(i)*d]);if(arr.length===3){tri(...arr,col,r(1-noise,1+noise));arr=[]}}}
 const windows=[];
-function lantern(x,y,z,size=.14){tube([x,y-size*1.45,z],[x,y+size*1.5,z],size*.56,wood);clump(x,y,z,size*1.16,size*1.48,size*1.16,0xff3514);box(x,y-size*2.2,z,.04,size,.04,gold)}
+function lantern(x,y,z,size=.14){lamps.push([x,y,z]);tube([x,y-size*1.45,z],[x,y+size*1.5,z],size*.56,wood);clump(x,y,z,size*1.16,size*1.48,size*1.16,0xff3514);box(x,y-size*2.2,z,.04,size,.04,gold)}
 function roof(x,y,z,w,d,h,imperial=false,hue=null){
  const c=hue??(imperial?0xd48b20:tile),edge=imperial?0xffcf56:0x989190;
  const P=(side,u,v)=>{const xlen=w/2*(1-v)+w*.27*v,zlen=d/2*(1-v),t=y+h*(.4*v+.6*v*v+.24*pow(abs(u),5)*(1-v));
@@ -32,7 +34,7 @@ function roof(x,y,z,w,d,h,imperial=false,hue=null){
  const k=i%2?.95:1.11;
  for(let j=0;j<3;j++){
  const v=j/3,V=(j+1)/3;
- quad(P(side,u,v),P(side,U,v),P(side,U,V),P(side,u,V),c,k);
+ material=1;quad(P(side,u,v),P(side,U,v),P(side,U,V),P(side,u,V),c,k);material=0;
  if(side===1)tube(P(side,u,v),P(side,u,V),.022,imperial?gold:0x676778,4)
  }
  const a=P(side,u,0),b=P(side,U,0);
@@ -60,6 +62,7 @@ function house(x,y,z,w,d,h,royal=false,levels=1,hue=null){
  box(a,y,f,.095,h,.12,red);
  if(i===n)break;
  const m=a+w/n/2;
+ if(l===0)lamps.push([m,y+.5,f+.36,46]);
  box(m,y+.12,f+.015,w/n*.8,h*.74,.055,wood);
  for(let j=-1;j<2;j++)windows.push([m+j*w/n*.21,y+h*.37,f+.052,w/n*.15,h*.38])
  }
@@ -87,6 +90,7 @@ function oval(x,y,z,w,h,d,c){
  for(let j=0;j<6;j++)for(let i=0;i<12;i++)quad(pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1),c)
 }
 function person(o,id,x,y,z,h,bow=false){
+ material=6;
  const root=joint(o,x,y,z),body=joint(root,0,.28,0),head=joint(body,0,.48,0),arms=[],legs=[];
  root.scale.setScalar(h/1.23);
  const north=id>=18,fur=id===19||id===21||id===23,prince=id===22||id===23;
@@ -198,6 +202,7 @@ function person(o,id,x,y,z,h,bow=false){
   oval(.04,-.253,0,.112,.06,.077,ink);
   flush(leg,false)
  }
+ material=0;
  return {root,body,head,arms,legs}
 }
 
@@ -248,14 +253,14 @@ function horse(o,i){
  }
  return {chest,neck,tail,legs}
 }
-function cart(o){
+function cart(o,loaded=true){
  box(0,.29,0,1,.17,.65,wood);
  for(let s of [-1,1]){
  box(.37,.32,s*.25,1.55,.067,.07,0x9c5d34);
  for(let j=0;j<3;j++)box(0,.46+j*.1,s*.31,1,.085,.04,0xae7443);
  for(let j=0;j<10;j++){const point=a=>[.31*cos(a),.31+.31*sin(a),s*.4];tube(point(j*pi/5),point((j+1)*pi/5),.046,wood,5);tube([0,.31,s*.4],point(j*pi/5),.022,0xbe8653,4)}
  }
- for(let i=-1;i<=1;i++)clump(i*.29,.74,0,.24,.25,.31,0xe8b65e);
+ if(loaded)for(let i=-1;i<=1;i++)clump(i*.29,.74,0,.24,.25,.31,0xe8b65e);
  flush(o,false)
 }
 
@@ -310,23 +315,31 @@ export function dispose(root){
  root.traverse(o=>{for(const v of [o.material,o.geometry,o.shadow])if(v&&!seen.has(v)){seen.add(v);v.dispose()}})
 }
 
-// One recycled point cloud for precipitation, local to the camera.
+// One batched line field for showers, one soft point field for snow or petals.
 export function skyEffects(scene){
- const geo=new T.BufferGeometry(),coords=new Float32Array(1500*3);
- geo.setAttribute('position',new T.BufferAttribute(coords,3));
- const mat=new T.PointsMaterial({transparent:true,opacity:.68,depthWrite:false});
- const cloud=new T.Points(geo,mat);cloud.frustumCulled=false;scene.add(cloud);
- return (time,kind,x,z,r)=>{
-  const snow=kind==='snow';
-  cloud.visible=snow||kind==='rain';if(!cloud.visible)return;
-  mat.size=snow?.058:.032;mat.color.setHex(snow?0xffffff:0xb9e4ff);
-  const t=time*.001;
-  for(let i=0;i<coords.length;i+=3){
-   const y=8-(i*2.359+t*(snow?1:8))%8;
-   coords[i]=((i*.61803)%1-.5)*2*r+(snow?.28*Math.sin(i+t):y*.16);
-   coords[i+1]=y;coords[i+2]=((i*.9137)%1-.5)*2*r
+ const N=1600,geo=new T.BufferGeometry(),lineGeo=new T.BufferGeometry();
+ const pos=new Float32Array(N*3),lines=new Float32Array(N*6);
+ geo.setAttribute('position',new T.BufferAttribute(pos,3));lineGeo.setAttribute('position',new T.BufferAttribute(lines,3));
+ const soft=new T.ShaderMaterial({uniforms:{radius:{value:4},tint:{value:new T.Color()}},transparent:true,depthWrite:false,
+  vertexShader:'uniform float radius; varying float angle; void main(){angle=position.x+position.y;gl_PointSize=radius*(.81+.19*sin(angle));gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform vec3 tint;varying float angle;void main(){vec2 p=gl_PointCoord-.5;float d=length(vec2(p.x*cos(angle)-p.y*sin(angle),(p.y*cos(angle)+p.x*sin(angle))*1.35));gl_FragColor=vec4(tint,(1.-smoothstep(.21,.51,d))*.9);}'});
+ const flakes=new T.Points(geo,soft),drops=new T.LineSegments(lineGeo,new T.LineBasicMaterial({color:0xdcefff,depthWrite:false,opacity:.49,transparent:true}));
+ for(const o of [flakes,drops]){o.frustumCulled=false;o.raycast=()=>{};scene.add(o)}
+ return (time,kind,x,z,r,scale=1)=>{
+  const snow=kind==='snow',rain=kind==='rain',petals=kind==='petals';
+  drops.visible=rain;flakes.visible=snow||petals;if(!rain&&!flakes.visible)return;
+  const count=petals?225:snow?1100:N,t=time*.001;
+  soft.uniforms.tint.value.setHex(petals?0xffaac5:0xffffff);soft.uniforms.radius.value=petals?7:5;
+  for(let i=0;i<count;i++){
+   const y=8-(i*2.359+t*(snow?1.15:rain?10.8:.78))%8;
+   const u=((i*.618034)%1-.5)*2*r+(rain?y*.23:scale*(.54*Math.sin(i+t)+y*.37));
+   const v=((i*.91371)%1-.5)*2*r;
+   if(rain){const j=i*6;lines[j]=u;lines[j+1]=y*scale;lines[j+2]=v;
+    lines[j+3]=u+.086*scale;lines[j+4]=(y+.38)*scale;lines[j+5]=v
+   }else{pos[i*3]=u;pos[i*3+1]=y*scale;pos[i*3+2]=v+scale*Math.sin(t*.82+i)*.36}
   }
-  cloud.position.set(x,0,z);geo.attributes.position.needsUpdate=true
+  const obj=rain?drops:flakes;
+  obj.position.set(x,0,z);obj.geometry.setDrawRange(0,count*(rain?2:1));obj.geometry.attributes.position.needsUpdate=true
  }
 }
 

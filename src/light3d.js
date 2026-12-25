@@ -1,0 +1,175 @@
+import * as T from 'three';
+import {S} from './state.js';
+import {DAY_S,nightF} from './trade.js';
+import {now,mist} from './weather.js';
+
+// A tileable, mipmapped set of value noise, timber fibres, stipple and weave.
+// All batches sample the same small atlas in object space.
+let grain;
+function atlas(){
+ if(grain)return grain;
+ const size=256,data=new Uint8Array(size*size*4),noise=new Float32Array(size*size);
+ let seed=1120;
+ for(let i=0;i<noise.length;i++){seed=(Math.imul(1664525,seed)+1013904223)>>>0;noise[i]=seed/4294967296}
+ function sample(x,y,n){
+  const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,at=(a,b)=>noise[(a&n-1)+256*(b&n-1)];
+  return (at(i,j)*(1-u)+at(i+1,j)*u)*(1-v)+(at(i,j+1)*(1-u)+at(i+1,j+1)*u)*v
+ }
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=y*256+x,a=sample(x/32,y/32,8),b=sample(x/8,y/8,32),c=noise[i];
+  data[4*i]=255*(.45*a+.32*b+.23*c);
+  data[4*i+1]=125+65*Math.sin(y*Math.PI/4+a*8+b*.81)+54*(c-.5);
+  data[4*i+2]=255*c;
+  data[4*i+3]=Math.abs((x%6)-3)<1||Math.abs((y%6)-3)<1?55:168+c*64
+ }
+ grain=new T.DataTexture(data,size,size);grain.wrapS=grain.wrapT=T.RepeatWrapping;
+ grain.generateMipmaps=true;grain.minFilter=T.LinearMipMapLinearFilter;grain.magFilter=T.LinearFilter;grain.needsUpdate=true;
+ return grain
+}
+// Bake nearby lamps into one ground-space irradiance texture shared by batches.
+// A single texture lookup lights roads, people and water regardless of lamp count.
+const side=512,energy=new Uint8Array(side*side);
+const lanternMap=new T.DataTexture(energy,side,side,T.RedFormat);
+lanternMap.magFilter=lanternMap.minFilter=T.LinearFilter;lanternMap.needsUpdate=true;
+let lastScene;
+function spill(x,z,amplitude){
+ const u=Math.round((x+16)*4),v=Math.round((z+16)*4);
+ for(let j=Math.max(0,v-9);j<=Math.min(side-1,v+9);j++)for(let i=Math.max(0,u-9);i<=Math.min(side-1,u+9);i++){
+  const k=j*side+i,d=(i-u)**2+(j-v)**2;
+  energy[k]=Math.min(255,energy[k]+amplitude*Math.exp(-d*.044))
+ }
+}
+const env={lanternMap:{value:lanternMap},air:{value:new T.Vector4()},skyTime:{value:0},indoors:{value:0},units:{value:1},grainMap:{value:null}};
+const luminous=new Set([0xfac063,0xffc466,0xffb335,0xff3514,0xf34516,0xff7021,0xffbc22]);
+const wood=new Set([0x67351e,0x854422,0x824726,0x743b22,0x56221a,0x9a5123,0xb66d31,0x734023,0x97522e,0x77361d,0x914522,0x5a3320,0xa66c39,0xb47f46,0x854721,0xa76c39,0xb98047,0xb07841,0xae7443,0x63331d]);
+const silk=new Set([0xa5201b,0x213971,0x852a1b,0x244a8c,0x324d87,0xffebbd,0xffedc7,0x2a4990,0x6e3884,0xc53026,0x206473,0xb12e20]);
+export const surface=c=>luminous.has(c)?4:wood.has(c)?2:silk.has(c)?3:0;
+export function painted(shader){
+ env.grainMap.value=atlas();Object.assign(shader.uniforms,env);
+ shader.vertexShader='attribute float finishId; varying float matId; varying vec3 pointLocal,pointWorld,faceLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  matId=finishId;pointLocal=position;pointWorld=(modelMatrix*vec4(position,1.)).xyz;faceLocal=normal;
+ `);
+ shader.fragmentShader=`uniform sampler2D grainMap, lanternMap;
+ uniform float skyTime,indoors,units;
+ uniform vec4 air;
+ varying float matId;
+ varying vec3 pointLocal,pointWorld,faceLocal;
+ `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ vec3 N=abs(faceLocal);
+ vec2 panel=(N.y>.57?pointLocal.xz:N.x>N.z?pointLocal.zy:pointLocal.xy)/units;
+ vec4 brush=texture2D(grainMap,panel*.61);
+ float patina=(brush.r-.5)*.44+(brush.b-.5)*.16;
+ float lit=step(3.5,matId)*step(matId,4.5);
+ float horizontal=smoothstep(.66,.98,N.y);
+ float outside=1.-indoors;
+ float top=horizontal*outside*(1.-step(5.5,matId));
+ vec2 soil=pointWorld.xz/units;
+ if(matId>.5 && matId<1.5){
+  vec2 tileUV=abs(faceLocal.z)>abs(faceLocal.x)?panel:panel.yx;
+  vec2 row=fract(tileUV*vec2(9.,6.));
+  vec2 fade=smoothstep(vec2(.02),vec2(.18),fwidth(tileUV)*vec2(9.,6.));
+  patina+=(.105*cos(row.x*6.283)-.16*step(.85,row.x))*(1.-fade.x);
+  patina+=(.13*step(.1,row.y)-.125-.14*row.y)*(1.-fade.y);
+ }else if(matId>1.5&&matId<2.5){
+  patina+=(brush.g-.5)*.53;
+ }else if(matId>2.5&&matId<3.5){
+  patina+=(brush.a-.5)*.29;
+ }else if(matId>4.5&&matId<5.5){
+  vec4 turf=texture2D(grainMap,soil*.121);
+  patina+=(turf.r-.48)*.56+(brush.b-.5)*.16;
+  diffuseColor.rgb*=mix(vec3(.81,.88,.89),vec3(1.21,1.11,.94),turf.r);
+ }
+ diffuseColor.rgb*=1.+patina;
+ diffuseColor.rgb*=1.-.23*air.y*top;
+ float frost=smoothstep(.1,.8,brush.r+.1)*air.z*top;
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.91,1.),frost*.84);
+ `).replace('#include <opaque_fragment>',`
+ if(matId>5.5)outgoingLight+=air.x*diffuseColor.rgb*vec3(.21,.206,.227);
+ float flicker=.94+.038*sin(skyTime*4.+pointWorld.x)+.022*sin(skyTime*7.3);
+ outgoingLight+=lit*vec3(1.,.445,.108)*(.14+air.x*1.28)*flicker;
+ float wet=top*air.y*smoothstep(.35,.72,texture2D(grainMap,soil*.079).r);
+ outgoingLight+=wet*vec3(.043,.065,.089)*(1.-.67*air.x);
+ float pool=texture2D(lanternMap,(pointWorld.xz+16.)/128.).r;
+ outgoingLight+=pool*(air.x+.31*air.y)*vec3(1.,.41,.09)*(.17+diffuseColor.rgb*.67)*flicker*(1.-smoothstep(1.1,2.7,pointWorld.y));
+ float low=1.-smoothstep(.06,1.87,pointWorld.y/units);
+ outgoingLight=mix(outgoingLight,vec3(.69,.76,.79),air.w*outside*(.08+.17*low)*(1.-air.x*.8));
+ #include <opaque_fragment>`)
+}
+export function waterPaint(shader){
+ Object.assign(shader.uniforms,env);env.grainMap.value=atlas();
+ shader.vertexShader='varying vec2 shore;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nshore=(modelMatrix*vec4(position,1.)).xz;');
+ shader.fragmentShader='uniform vec4 air; uniform float skyTime; uniform sampler2D grainMap, lanternMap; varying vec2 shore;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ vec2 uvRiver=shore*vec2(.09,.23);
+ float waves=texture2D(grainMap,uvRiver+vec2(skyTime*.016,0.)).r;
+ float crest=sin(shore.y*62.+skyTime*2.+waves*15.)+cos(shore.x*11.+skyTime+waves*4.);
+ vec2 drop=fract(shore*2.)-.5;
+ float cycle=fract(skyTime*1.82+texture2D(grainMap,floor(shore*2.)/256.).b);
+ float splash=(1.-smoothstep(.01,.049,abs(length(drop)-cycle*.43)))*(1.-cycle);
+ diffuseColor.rgb=mix(vec3(.017,.139,.156),vec3(.079,.456,.425),smoothstep(.21,.8,waves));
+ diffuseColor.rgb+=vec3(.16,.26,.21)*(smoothstep(1.64,2.,crest)+air.y*splash);
+ `).replace('#include <opaque_fragment>',`
+ float glowWater=texture2D(lanternMap,(shore+16.+.18*waves)/128.).r;
+ outgoingLight+=glowWater*air.x*vec3(.82,.31,.07)*(.54+.31*crest);
+ #include <opaque_fragment>`)
+}
+
+// Lanterns are registered at mesh creation and drawn as a single additive pass.
+// The glow is excluded from ray picking and shadow maps.
+function lampGlow(scene){
+ const geo=new T.BufferGeometry(),pts=new Float32Array(1200*3);
+ geo.setAttribute('position',new T.BufferAttribute(pts,3));
+ const uniforms={power:{value:0},diameter:{value:1}};
+ const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms,
+  vertexShader:'uniform float diameter;void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=diameter;}',
+  fragmentShader:'uniform float power;void main(){float d=length(gl_PointCoord-.5);float a=exp(-9.*d)*max(0.,1.-d*2.);gl_FragColor=vec4(1.,.45,.096,a*power);}'});
+ const lights=new T.Points(geo,mat);lights.frustumCulled=false;lights.raycast=()=>{};scene.add(lights);
+ let last=-1;
+ const p=new T.Vector3();
+ return (t,level,pixels)=>{
+  lights.visible=level>.02;
+  if(!lights.visible){
+   if(lastScene!==-1){energy.fill(0);lanternMap.needsUpdate=true;lastScene=-1}
+   return
+  }
+  uniforms.power.value=level*1.08;uniforms.diameter.value=Math.min(256,3.1*pixels);
+  if(lastScene===scene.id&&last>=0&&t-last<330)return;
+  last=t;lastScene=scene.id;energy.fill(0);
+  let n=0;
+  scene.traverseVisible(o=>{
+   const lamps=o.geometry?.userData.lamps;if(!lamps?.length)return;
+   o.updateWorldMatrix(true,false);
+   for(const pos of lamps){
+    if(n>=pts.length)break;
+    p.fromArray(pos).applyMatrix4(o.matrixWorld);spill(p.x,p.z,pos[3]||155);
+    if(pos[3])continue;
+    p.y+=.066;p.toArray(pts,n);n+=3
+   }
+  });
+  lanternMap.needsUpdate=true;geo.setDrawRange(0,n/3);geo.attributes.position.needsUpdate=true
+ }
+}
+const noon=new T.Color(0xffecc6),sunset=new T.Color(0xff9953),moon=new T.Color(0x819fee),storm=new T.Color(0xb5c8d4);
+const pale=new T.Color(0xfff6e3),cool=new T.Color(0x869cd3),warm=new T.Color(0xffbc81);
+export function lighting(scene,sun,sky,kind){
+ const interior=['court','venue'].includes(kind),battle=kind==='battle';
+ const glow=lampGlow(scene);
+ if(interior){
+  for(const s of [-1,1]){
+   const fire=new T.PointLight(0xff9c43,6,kind==='court'?9:6,1.65);
+   fire.position.set(s*(kind==='court'?4.9:2.4),2.45,kind==='court'?1.2:-1.53);scene.add(fire)
+  }
+ }
+ return (time,cam,scale=1)=>{
+  const phase=(S.dayT??72)/DAY_S,n=nightF(),wx=now(),rain=+(wx==='rain'),snow=+(wx==='snow');
+  const dusk=Math.max(0,1-Math.min(Math.abs(phase-.081),Math.abs(phase-.551))/.131);
+  const cloud=rain*.78+snow*.56;
+  env.air.value.set(n,rain,snow,mist());env.skyTime.value=time*.001;
+  env.indoors.value=+interior;env.units.value=scale;
+  sun.color.copy(noon).lerp(sunset,dusk).lerp(storm,cloud).lerp(moon,n);
+  sky.color.copy(pale).lerp(warm,dusk*.43).lerp(storm,cloud*.59).lerp(cool,n);
+  sky.groundColor.setHex(interior?0xbe8160:0x999978).lerp(moon,n*.45);
+  sun.intensity=(2.36-.36*dusk)*(1-cloud*.75)*(1-n)+n*.85;
+  sky.intensity=1.57+cloud*.36-n*(interior?.69:.91)+(battle?.23:0);
+  glow(time,Math.min(1,n+.27*dusk+cloud*.26+(interior?.3:0)),scale*(scene.userData.pixelHeight||900)/(2*cam.top));
+ }
+}

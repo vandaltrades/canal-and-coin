@@ -1,3 +1,6 @@
+import {goods,carry,cargo} from './goods3d.js';
+import {lighting,waterPaint} from './light3d.js';
+import {ground} from './qmodels.js';
 import {landmark} from './regional3d.js';
 import {CITIES} from './city.js';
 import * as T from 'three';
@@ -5,7 +8,7 @@ import {S} from './state.js';
 import {ui} from './ui.js';
 import {GN,TOWNS,RW,RH} from './data.js';
 import {rat,heroPos,hero} from './realm.js';
-import {nightF} from './trade.js';
+
 import {now as weather} from './weather.js';
 import {skyEffects,dispose,person,begin,finish,clump,box,tube,lantern,house,animal,cart,boat,horse} from './qmodels.js';
 
@@ -134,19 +137,21 @@ function shop(scene,sc){
  }
  finish(scene);
  const crate=new T.Group();
- const color=/tea|green|herb/.test(sc.good)?0x679042:/silk|cloth/.test(sc.good)?cloth:0xc48b45;
- box(0,0,0,.39,.252,.33,color);
- for(const s of [-1,1])box(s*.123,0,0,.034,.259,.344,0x603822);
+ goods(sc.good,0,0,0,1.02);
  finish(crate);
+ const inspect=()=>ui.toast((GN[sc.good]||sc.good)+(sc.qty()==null?'':' · '+sc.qty()+' in stock'));
+ function item(){
+  const o=crate.clone();o.userData.click=inspect;scene.add(o);return o
+ }
  const stack=Array.from({length:40},(_,i)=>{
-  const c=crate.clone();scene.add(c);c.position.set((i%2?1:-1)*(1.69+Math.floor(i/2)%5*.56),.176+Math.floor(i/10)*.59,-2.42);return c
+  const c=item();c.position.set((i%2?1:-1)*(1.69+Math.floor(i/2)%5*.56),.176+Math.floor(i/10)*.59,-2.42);return c
  });
  const player=actor(scene,heroRole(),1.38);
  const crew=sc.team.map(w=>{
   const a=actor(scene,S.visiting==='dongjing'?21:S.visiting==='yanjing'?20:w.i?3:11,1.43);
   a.root.userData.click=()=>w.body.emit('pointerdown');
-  const pads=w.pads.flat().map(im=>{const c=crate.clone();scene.add(c);c.position.set(x(im.x),(w.y-im.y)/63,z(w.y)-.14);return {im,c}});
-  const load=crate.clone();scene.add(load);
+  const pads=w.pads.flat().map(im=>{const c=item();c.position.set(x(im.x),(w.y-im.y)/63,z(w.y)-.14);return {im,c}});
+  const load=item();
   return {a,w,pads,load}
  });
  return t=>{
@@ -166,24 +171,13 @@ function shop(scene,sc){
  }
 }
 
-function groundMesh(g){
- const mesh=finish(g,false);
- mesh.material.onBeforeCompile=shader=>{
-  shader.vertexShader='varying vec3 worldGround;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n worldGround=position;');
-  shader.fragmentShader='varying vec3 worldGround;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-   vec2 p=worldGround.xz;
-   float textureGrain=fract(52.982*fract(dot(floor(p*41.),vec2(.06711056,.00583715))));
-   diffuseColor.rgb*=.87+.21*textureGrain+.102*sin(p.x*3.+sin(p.y*4.))*cos(p.y*3.7)+.065*cos(p.x*15.+p.y*12.);
-  `)
- }
-}
 function terrain(scene,x0,z0){
  const g=new T.Group();scene.add(g);begin(1+x0+z0*RW);
  for(let j=z0;j<z0+8;j++)for(let i=x0;i<x0+8;i++){
   const c=rat(i,j);if(!c)continue;
   const x=i+.5,z=j+.5,n=(i*17+j*37+i*j*11)%101;
   const water='RCLS'.includes(c.t);
-  if(!water)box(x,-.29,z,1,.29,1,c.t==='T'||c.ecity?0xc1aa70:c.realm==='xia'?0xcbb078:[0x97ae58,0x99b35b,0x91a953,0x99af59][n%4]);
+  if(!water)ground(x,-.29,z,1,.29,1,c.t==='T'||c.ecity?0xc1aa70:c.realm==='xia'?0xcbb078:[0x97ae58,0x99b35b,0x91a953,0x99af59][n%4]);
   else if(n%4===1)box(x,-.132,z,.28,.015,.024,0x87d0bc);
   if(!water&&!c.road)for(const [a,b] of [[0,1],[1,0],[-1,0],[0,-1]]){
    if(!'RCLS'.includes(rat(i+a,j+b)?.t))continue;
@@ -221,7 +215,7 @@ function terrain(scene,x0,z0){
   if(tw||c.ecity&&rat(i-1,j)?.ecity!==c.ecity&&rat(i,j-1)?.ecity!==c.ecity){
    const id=tw?.id||c.ecity,big=tw?.cap||!!c.ecity;
    const town=new T.Group();g.add(town);town.position.set(i+1,.04,j+1);town.scale.setScalar(big?.38:.226+.039*(CITIES[id]?.size||1));
-   groundMesh(g);begin(i+j*37);
+   finish(g,false);begin(i+j*37);
    box(0,0,0,5,.14,5,stone);
    if(['kaifeng','dongjing','yanjing'].includes(id)){
     landmark(id);finish(town);continue
@@ -245,25 +239,17 @@ function terrain(scene,x0,z0){
    box(x,0,z,.043,1.28,.04,wood);box(x+.18,.98,z,.35,.23,.05,0x41252a)
   }
  }
- groundMesh(g);return g
+ finish(g,false);return g
 }
 function road(scene,sc){
  const tiles=new Map(),people=new Map();
  begin(36);box(RW/2,-.4,RH/2,RW+80,.26,RH+80,0x308c8c);
- const sea=finish(scene,false),tide={value:0};
- sea.material.onBeforeCompile=shader=>{
-  shader.uniforms.tide=tide;
-  shader.fragmentShader='uniform float tide;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-   vec2 p=gl_FragCoord.xy;
-   float a=sin(p.y*.75+tide+sin(p.x*.13+tide))+cos(p.y*.38-tide+p.x*.049);
-   diffuseColor.rgb+=vec3(.028,.115,.14)*smoothstep(1.52,2.,a)+.011*sin(p.y*.19+sin(p.x*.067+tide));
-  `)
- };
+ const sea=finish(scene,false);sea.material.onBeforeCompile=waterPaint;
  const ring=new T.Mesh(new T.RingGeometry(.33,.393,32),new T.MeshBasicMaterial({color:0xffda49,side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;scene.add(ring);
  const markers=new T.Group();scene.add(markers);
  let pathKey='';
  return (t,x,z,r)=>{
-  tide.value=t*.001;
+
   const seen=new Set();
   for(let j=Math.floor((z-r)/8)*8;j<=z+r;j+=8)for(let i=Math.floor((x-r)/8)*8;i<=x+r;i+=8){
    if(i<0||j<0||i>=RW||j>=RH)continue;
@@ -277,7 +263,7 @@ function road(scene,sc){
    if(!a){
     const g=new T.Group();scene.add(g);g.scale.setScalar(size);a={g};people.set(key,a);
     if(typeof id==='number')a.actor=actor(g,id,1.21);
-    else if(id==='cart')cart(g);else if(id==='boat')boat(g);else if(id==='horse')horse(g,0);else animal(g,id)
+    else if(id==='cart')cart(g,!key.c);else if(id==='boat')boat(g);else if(id==='horse')horse(g,0);else animal(g,id)
    }
    const p=a.g.position,d=Math.hypot(p.x-x,p.z-z);
    if(d>.001)a.g.rotation.y=Math.atan2(p.z-z,x-p.x);
@@ -302,7 +288,7 @@ function road(scene,sc){
   for(const [,s] of sc.cvSpr||[])put(s,s.h.x/32,s.h.y/32-.25,s.m.visible?'cart':'boat');
   for(const [,s] of sc.tfSpr||[])for(const p of s.ppl)if(p.visible)put(p,p.x/32,p.y/32-.27,3,.43);
   for(const m of sc.train?.mem||[]){
-   if(m.c?.visible)put(m,m.c.x/32,m.c.y/32-.31,'cart');
+   if(m.c?.visible){put(m,m.c.x/32,m.c.y/32-.31,'cart');const wagon=people.get(m);if(wagon)carry(wagon,cargo(S.cargo))}
    if(m.h?.visible)put(m.h,m.h.x/32,m.h.y/32-.31,'horse')
   }
   for(const [k,a] of people)if(!live.has(k)){dispose(a.g);people.delete(k)}
@@ -326,6 +312,7 @@ export function world(renderer,mode,sc){
   const [x,y]=heroPos();
   sc.cameras.main.centerOn(x*32+16,y*32+16)
  }
+ const illuminate=lighting(scene,sun,amb,mode);
  const precipitation=realm?skyEffects(scene):null;
  const tick=realm?road(scene,sc):court?palace(scene,sc):shop(scene,sc);
  const overlay=document.createElement('div'),bar=document.createElement('div'),label=document.createElement('span');
@@ -366,7 +353,8 @@ export function world(renderer,mode,sc){
   const p=ground(e);
   if(realm){sc.travelClick(e,{x:p.x*32,y:p.z*32});return}
   for(const hit of ray.intersectObjects(scene.children,true)){
-   let o=hit.object;while(o&&!o.userData.click)o=o.parent;
+   let o=hit.object;while(o&&o.visible&&!o.userData.click)o=o.parent;
+   if(o&&!o.visible)continue;
    if(o)return o.userData.click()
   }
   if(court){if(p.z<1.37&&sc.prompt)sc.prompt.emit('pointerdown');else if(p.z>=(sc.entryY-sc.throne)/100)sc.leave()}
@@ -383,8 +371,6 @@ export function world(renderer,mode,sc){
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,2560/w));renderer.setSize(w,h)
    }
    if(!w||!h)return;
-   const n=nightF(),rain=weather()==='rain';
-   amb.intensity=1.69-n*.74;sun.intensity=2.1-n*1.54-(rain?.35:0);
    if(realm)cm.preRender();
    const x=realm?cm.midPoint.x/32:0,z=realm?cm.midPoint.y/32:court?2.2+(sc.hero.y-sc.throne)*.0021:0;
    const angle=realm?.93:court?.57:.65;
@@ -396,7 +382,7 @@ export function world(renderer,mode,sc){
    precipitation?.(time,weather(),x,z,cam.right+5);
    tick(time,x,z,Math.ceil(Math.max(cam.right,half/Math.sin(angle))+3));
    if(!realm&&!court)label.textContent=sc.roomName+' · '+(GN[sc.good]||sc.good)+' '+(sc.qty()??'');
-   renderer.render(scene,cam)
+   scene.userData.pixelHeight=canvas.height;illuminate(time,cam);renderer.render(scene,cam)
   }
  }
 }

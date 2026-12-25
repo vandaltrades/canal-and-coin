@@ -1,3 +1,4 @@
+import {goods} from './goods3d.js';
 // Local coordinates: centre of the surveyed lot, positive Z towards the door.
 // All trim goes into the parent's single pickable, shadow-casting mesh.
 import {box,tube,clump,lantern,roof,house,tree,quad} from './qmodels.js';
@@ -153,12 +154,7 @@ function stall(w,d,city,good){
   box(i*w*.104,.84,z+.14,w*.105,.17,.056,i%2?cream:c)
  }
  box(0,.03,z,w*.82,.35,.46,timber);
- for(let i=-2;i<=2;i++){
-  const x=i*w*.146;
-  if(['silk','paper','books','hide'].includes(good))
-   tube([x,.46,z-.19],[x,.46,z+.19],.088,[blue,red,gold,cream,0x42807a][i+2]);
-  else for(let j=-1;j<=1;j++)clump(x+j*.044,.46+(j===0?.054:0),z+j*.091,.093,.097,.102,[0x83a241,0xec8624,0xc54e2c][(i+2)%3])
- }
+ for(let i=-1;i<=1;i++)goods(good,i*w*.243,.385,z,.98);
  lantern(w*.381,.719,z+.15,.083)
 }
 export function streetBuilding(city,venue,key,w,d,variant){
