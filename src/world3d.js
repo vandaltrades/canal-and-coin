@@ -4,7 +4,7 @@ import {goods,carry,cargo} from './goods3d.js';
 import {lighting,waterPaint,painted} from './light3d.js';
 import {meadow,conifer,sapling,tree} from './qmodels.js';
 import {landmark} from './regional3d.js';
-import {CITIES} from './city.js';
+import {locality} from './settlements.js';
 import * as T from 'three';
 import {S} from './state.js';
 import {ui} from './ui.js';
@@ -273,8 +273,8 @@ function terrain(scene,x0,z0){
   }
   const tw=TOWNS.find(t=>t.x===i&&t.y===j);
   if(tw||c.ecity&&rat(i-1,j)?.ecity!==c.ecity&&rat(i,j-1)?.ecity!==c.ecity){
-   const id=tw?.id||c.ecity,big=tw?.cap||!!c.ecity;
-   const town=new T.Group();g.add(town);town.position.set(i+1,.04,j+1);town.scale.setScalar(big?.38:.226+.039*(CITIES[id]?.size||1));town.scale.y*=big?1.19:1.13;town.userData.mapTown=true;
+   const id=tw?.id||c.ecity,profile=locality(id);
+   const town=new T.Group();g.add(town);town.position.set(i+1,.04,j+1);town.scale.setScalar(profile ? .202+.039*profile.rank:.38);town.scale.y*=profile?1.13:1.19;town.userData.mapTown=true;
    finish(g,false);begin(i+j*37);
    tube([0,-.12,0],[0,.125,0],2.97,0x9f966b,12,2.61);
    for(let j=0;j<16;j++){
@@ -282,18 +282,24 @@ function terrain(scene,x0,z0){
     if(j===0||j===15)continue;
     const u=Math.sin(a),v=Math.cos(a);
     if(j%4===1)sapling(2.53*u,.018,2.53*v,1.73,j%8===1);
-    tube([u*2.5,.068,v*2.5],[u*2.5,.55,v*2.5],.202,0x867962,7,.157)
+    if(!profile||profile.rank>=3||profile.plan==='frontier')tube([u*2.5,.068,v*2.5],[u*2.5,.55,v*2.5],.202,0x867962,7,.157)
    }
    if(['kaifeng','dongjing','yanjing'].includes(id)){
     landmark(id);finish(town);continue
    }
-   house(0,.12,-1,2.45,1.7,1.18,big,big?2:1);
+   const {rank,north,wealth,plan}=profile;
+   const tile=rank===0?0xa57436:north?0x634237:0x3b464a;
+   house(0,.12,-1,2.41,1.59,.91+rank*.072,rank>=3,rank===4?3:rank>=2?2:1,tile);
    for(const s of [-1,1]){
-    house(s*1.29,.12,.93,1.43,1.23,.84);
-    box(s*2.4,0,0,.2,.69,5,wood);
-    box(s*1.52,0,2.4,1.8,.65,.2,wood)
+    if(rank||s<0)house(s*1.21,.12,.93,1.23,1.14,.811,false,rank===4&&s>0?2:1,tile);
+    if(rank>=3||plan==='frontier'){
+     box(s*2.4,0,0,.2,.69,5,wood);
+     box(s*1.52,0,2.4,1.8,.65,.2,wood)
+    }
+    if(wealth===2)lantern(s*.57,1.09,1.54,.17)
    }
-   finish(town);
+   const model=finish(town);
+   if(!wealth)model.material.color.setHex(0x958978);
   }
   if(c.lair&&!S.lairs?.[c.lair.id||c.lair]){
    for(const side of [-1,1]){

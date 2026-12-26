@@ -49,7 +49,7 @@ export function equip(g,route){
  finish(axle,false);return {rig,axle}
 }
 
-export function routes(venues){
+export function routes(venues,profile){
  const lines=[],k=S.visiting==='kaifeng',j=S.visiting==='dongjing';
  const dealers=venues.filter(v=>v.domestic&&v.room===3);
  if(!dealers.length)return lines;
@@ -80,6 +80,24 @@ export function routes(venues){
    }
    a=b+1
   }
+ }
+ if(profile){
+  if(!profile.wealth)return [];
+  // Survey the transport corridors instead of assuming a capital street plan.
+  const limit=Math.max(1,profile.rank+profile.wealth-1);
+  if(profile.rank>0)for(const y of [14,21,18,24,10,28,8,16,19,25,29,32]){
+   if(lines.length>=limit)break;
+   scan(y,false,false,4,48)
+  }
+  const carts=lines.splice(0).slice(0,limit);
+  for(let y=3;y<36;y++)scan(y,false,true,4,48);
+  for(let x=9;x<44;x++)scan(x,true,true,2,36);
+  const chosen=[];
+  for(const r of lines.sort((a,b)=>(b.hi-b.lo)-(a.hi-a.lo))){
+   if(chosen.some(c=>c.vertical===r.vertical&&Math.abs(c.f-r.f)<=1))continue;
+   chosen.push(r);if(chosen.length>=limit)break
+  }
+  return [...carts,...chosen]
  }
  for(const z of [14,19,k?24:22,k?28:j?26:27,k?33:31,k?38:36,k?42:40])
   scan(z,false,false,z<20?39:5,60);

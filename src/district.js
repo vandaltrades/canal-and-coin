@@ -21,7 +21,7 @@ export function prepareStreet(){
  fortify()
 }
 export function bindStreet(sc,images,decline){
- const plan=streets[S.visiting];sc.venues=[];
+ const plan=streets[S.visiting];sc.venues=plan?[]:null;
  if(!plan)return;
  const lamps=[],smoke=[];
  // Edge planting follows the same depth order as the town's other trees.

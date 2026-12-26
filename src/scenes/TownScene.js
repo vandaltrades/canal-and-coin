@@ -1,3 +1,4 @@
+import {prepareSettlement} from '../settlements.js';
 import {layWards} from '../wards.js';
 import {streetTile} from '../paving.js';
 import {warehouseEvent,warehouseTick} from '../q2/shelves.js';
@@ -70,7 +71,7 @@ export default class TownScene extends Phaser.Scene{
   this.ring=this.add.circle(0,0,10,0,0).setStrokeStyle(1,0xfff0b4,.8).setDepth(9e5).setVisible(false);
   this.heroC=this.add.container(0,0).setDepth(10);this.heroS=this.add.image(0,0,'c_'+heroKey(S)+'_down0').setOrigin(.5,1);this.heroC.add(this.heroS);this.follow=[];for(let i=0;i<4;i++){const f=this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1).setVisible(false);this.follow.push(f)}
   this.dSpr=null;this.qSpr=null;this.wxK=null;this.wxE=null;this.mists=[];this.trail=[];this.hp={x:S.hero.x*T+16,y:S.hero.y*T+28};this.hpath=[];
-  SC=this;layWards();this.redrawAll();this.syncAll(true);this.life=new Life(this);this.harvest=new Harvest(this);
+  SC=this;layWards();this.localVenues=null;prepareSettlement(this);this.redrawAll();this.syncAll(true);this.life=new Life(this);this.harvest=new Harvest(this);
   this.venues=null;this.onArrive=null;this.capKey=null;this.capImgs=[];this.capTw=[];
   this.cameras.main.startFollow(this.heroC,true,.15,.15);
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);

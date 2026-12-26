@@ -27,6 +27,7 @@ import {SP,BLD,ITEM,WALK,BIG} from './art.js';
 import {PEOPLE,PROPS,LIFE,actionFrame} from './chars.js';
 // The SongArmy atlas supplies guard uniforms through cast.js.
 import './song.js';
+import {townArrival} from './settlements.js';
 import {genCity,CITY_V} from './city.js';
 import {raidTextures} from './raid.js';
 import {wildTextures} from './wildlife.js';
@@ -130,7 +131,7 @@ bus.on('booted',()=>{initUI(start);installQingshui();if(sessionStorage.getItem('
 bus.on('leaveTown',()=>{if(ui.mode!='town')return;S.hero.mode='realm';if(S.visiting){const tw=TW.find(t=>t.id==S.visiting)||WARM.ec(S.visiting);goHome();[S.hero.rx,S.hero.ry]=tw.gate||RM.gateOf(tw)}else{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}save();grace();go('realm')});
 // visiting a great city: swap its map and people in, keep your own town safe in S.home
 function goHome(){if(!S.visiting)return;S.xt[S.visiting]={town:S.town,people:S.people,v:CITY_V};S.town=S.home.town;S.people=S.home.people;delete S.home;delete S.visiting}
-bus.on('enterCity',id=>{S.xt=S.xt||{};if(!S.xt[id]||(S.xt[id].v||1)<CITY_V&&S.visiting!=id&&!OWN.isOwned(id))S.xt[id]=genCity(id);if(!S.visiting){S.home={town:S.town,people:S.people};S.town=S.xt[id].town;S.people=S.xt[id].people;S.visiting=id}S.hero.mode='town';S.hero.x=26;S.hero.y=33;const hp=S.town.heart&&({kaifeng:[26,14],yanjing:[26,13],dongjing:[25,12]}[id]||S.town.heart);if(hp){S.hero.x=hp[0];S.hero.y=hp[1];ui.setZoom(1.6)}ui.ctx=null;save();go('town')});// v1.35: a capital opens close up on its heart
+bus.on('enterCity',id=>{S.xt=S.xt||{};if(!S.xt[id]||(S.xt[id].v||1)<CITY_V&&S.visiting!=id&&!OWN.isOwned(id))S.xt[id]=genCity(id);if(!S.visiting){S.home={town:S.town,people:S.people};S.town=S.xt[id].town;S.people=S.xt[id].people;S.visiting=id}S.hero.mode='town';[S.hero.x,S.hero.y]=townArrival();const hp=S.town.heart&&({kaifeng:[26,14],yanjing:[26,13],dongjing:[25,12]}[id]||S.town.heart);if(hp){S.hero.x=hp[0];S.hero.y=hp[1];ui.setZoom(1.6)}else ui.setZoom(1.25);ui.ctx=null;save();go('town')});// v1.35: a capital opens close up on its heart
 bus.on('enterTown',options=>{goHome();S.tradeLoad={};S.hero.mode='town';const hall=town.blds().find(b=>b.k==='yamen'),arrival=hall&&town.door(hall);const back=options?.zoomReturn;[S.hero.x,S.hero.y]=back?.town===S.town&&town.at(back.x,back.y)?[back.x,back.y]:arrival||[26,30];save();go('town')});
 bus.on('sendHome',()=>{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate});
 setInterval(()=>{if(S.town)checkAch()},3000);

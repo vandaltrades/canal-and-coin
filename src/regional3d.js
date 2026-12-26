@@ -313,11 +313,21 @@ export function streetBuilding(city,venue,key,w,d,variant){
   }
  }
 }
-export function localHouse(city,w,d,high,royal,kind,seed){
+export function localHouse(city,w,d,high,royal,kind,seed,profile){
  if(city==='dongjing'&&!royal&&!high&&seed%3===1){lodge(w,d,false,kind==='smithy');return true}
  if(city==='yanjing'&&['house','ranch','manor'].includes(kind)&&seed%3!==1){tent(w,d,false);return true}
  const tile=[0x424452,0x4a5355,0x655450,0x363d46][seed%4];
- house(0,.055,-d*.09,Math.max(.65,w-.93),Math.max(.65,d*.64-.2),royal?1.29:1.02,royal,kind==='pagoda'||high&&w>=4?3:high||w>=3&&seed%3!==1?2:1,royal?null:tile);
+ let levels=kind==='pagoda'||high&&w>=4?3:high||w>=3&&seed%3!==1?2:1;
+ let color=royal?null:tile,storey=royal?1.29:1.02;
+ if(profile){
+  const {rank,plan,north,foreign}=profile;
+  levels=Math.min(levels,rank<2?1:rank<4?2:3);
+  if(kind==='pagoda')levels=Math.max(2,levels);
+  storey=royal?1.01+rank*.057:.855+rank*.049;
+  color=foreign==='xia'?0x925237:plan==='port'?0x35484d:north?0x59403c:tile;
+  if(royal)color=rank>=3&&kind==='temple'?0xb36f2d:north?0x493633:0x33434a
+ }
+ house(0,.055,-d*.09,Math.max(.65,w-.93),Math.max(.65,d*.64-.2),storey,royal,levels,color);
  const front=d*.23;
  // Trade-specific fixtures are kept off the middle approach tile.
  const side=w*.336,edge=d*.391;
@@ -372,7 +382,7 @@ export function landmark(city){
 
 // Repeated courtyard plans share geometry in the district renderer. Each
 // household still has its own front gate, approach and interior.
-export function wardHouse(city,lot){
+export function wardHouse(city,lot,wealth=1){
  const {w,h,n,g}=lot,liao=city==='yanjing',jin=city==='dongjing';
  const plaster=jin?0xc9a581:liao?0xd6b68b:0xe4d2b1;
  const tile=jin?0x914726:liao?0x434051:[0x31424a,0x444955,0x594a46][n%3];
@@ -397,6 +407,12 @@ export function wardHouse(city,lot){
   return
  }
  if(n>=6){
+  if(!wealth){
+   house(0,.05,-.31,1.055,.64,.84,false,1,0x534b46);
+   for(const s of sides)for(let j=0;j<5;j++)box(s*.387,.19+j*.128,.206,.654,.114,.06,j%2?0x74513a:0x88644a);
+   box(-.55,.061,.729,.715,.246,.367,timber);
+   return
+  }
   const dye=({fish:0x176276,tea:0x286147,silk:0x963053,logs:0x9c5e25,
    iron:0x414762,hide:0x8d471e,porcelain:0x31588a})[g]||[red,blue,0x9c6426][n-6];
   if(n===6)house(0,.05,-.392,1.068,.481,.891,false,2,tile);
@@ -423,6 +439,7 @@ export function wardHouse(city,lot){
    const x=-.684+j*.339;
    box(x,.398,.751,.312,.087,.345,0xb57b46);goods(g,x,.475,.751,.762)
   }
+  if(wealth===2)for(const x of [-.67,-.31,.03])goods(g,x,.691,.76,.64);
   box(.618,.056,.733,.398,.203,.37,ink);goods(g,.62,.273,.733,.86);
   return
  }
@@ -439,6 +456,7 @@ export function wardHouse(city,lot){
  }
  roof(0,1.126,f-.173,1.237,.537,.312,false,tile);
  for(let j=0;j<4;j++)box(0,.058,.214+j*.317,.584,.041,.293,stone);
+ if(!wealth){box(-.83,.062,.662,.5,.16,.391,0x856040);return}
  if(n%2)tree(-.79,.067,.649,1.22,jin?2:liao?4:1);
  else{
   box(-.838,.076,.608,.674,.35,.561,timber);

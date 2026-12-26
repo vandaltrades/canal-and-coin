@@ -1,3 +1,5 @@
+import {locality} from './settlements.js';
+import {residence,tradeFront,streetEdge} from './hamlets3d.js';
 import {equip,routes,travel} from './traffic3d.js';
 import {curtain,gatehouse,postern} from './fort3d.js';
 import {present} from './brush3d.js';
@@ -26,7 +28,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wood=0x824726,rock=0xa29c8d;
 function remove(o){
  o.removeFromParent();o.traverse(m=>{if(m.isMesh){m.geometry.dispose();m.material.dispose()}})
 }
-function block(scene,x0,z0){
+function block(scene,x0,z0,p){
  const group=new T.Group();scene.add(group);begin(1+x0+W*z0);
  const song=S.visiting==='kaifeng',liao=S.visiting==='yanjing';
  // A wooded far bank frames the northern moat beyond the playable grid.
@@ -83,11 +85,19 @@ function block(scene,x0,z0){
     for(let i=-1;i<=1;i++)clump(X+i*.28,.013,Z+.25*Math.sin(i*17+n),.099,.017,.064,snowy&&n%5===0?0xe1e1d9:0xb38e67);
     continue
    }
-   paving(X,Z,avenue[n%4]);
+   if(p&&p.rank<2){
+    ground(X,-.348,Z,1,.36,1,[0xcaa476,0xc6a172,0xd4af80,0xc8a576][n%4]);
+    for(const side of [-1,1])box(X+(at(x+1,z)?.road?0:side*.189),.011,Z+(at(x+1,z)?.road?side*.189:0),at(x+1,z)?.road?.957:.041,.006,at(x+1,z)?.road?.041:.957,0xb0885c)
+   }else paving(X,Z,p&&!p.wealth?0xa19881:p?.north?0xc2ab84:avenue[n%4]);
+   if(p&&c.road&&!c.capb&&c.bi<0){
+    const bank=isW(at(x+1,z))?1:isW(at(x-1,z))?-1:0;
+    const side=bank||(!at(x+1,z)?.road&&at(x+1,z)?.bi<0?1:0);
+    if(side)streetEdge(p,X+side*.446,Z,n,bank)
+   }
    if(n%7===2)for(let i=0;i<4;i++)clump(x+.114+.18*i,.021,z+.14+.09*Math.cos(n*i),.047,.013,.021,song?0xe99599:0xaa9049);
    continue
   }
-  const turf=liao?[0xb4a051,0xb9a856,0xaf9e4f,0xbba85a]:[0x95aa52,0x9ab454,0x96ae56,0x97ab51];
+  const turf=p?.north?[0xa59e58,0xb5a453,0xab9d55,0xb9a058]:liao?[0xb4a051,0xb9a856,0xaf9e4f,0xbba85a]:[0x95aa52,0x9ab454,0x96ae56,0x97ab51];
   ground(X,-.36,Z,1,.36,1,snowy?0xdce8ec:c.bi>=0?0xb59e6b:turf[n%4]);
   if(c.bi>=0)continue;
   if(c.stump){
@@ -96,7 +106,8 @@ function block(scene,x0,z0){
   }
   if(!snowy)meadow(X,Z,liao,n%3?9:21);
   const along=at(x+1,z)?.road||at(x-1,z)?.road;
-  if(song&&along&&n%7===0){
+  if(p&&along&&c.t==='G'&&n%6===0)tree(X,0,Z,1.58+n*.004,p.north?4:p.tea||p.plan==='canal'?3:1);
+  else if(song&&along&&n%7===0){
    tube([X,0,Z],[X,1.76,Z],.052,wood);
    box(X,1.61,Z,.787,.079,.081,wood);
    for(const side of [-1,1])lantern(X+side*.302,1.34,Z,.126)
@@ -141,7 +152,7 @@ function block(scene,x0,z0){
  finish(group);
  return group
 }
-export function building(scene,b,inside){
+export function building(scene,b,inside,p=locality()){
  const g=new T.Group(),w=b.w,d=b.h,k=b.k,kind=B[k].kind;
  scene.add(g);g.position.set(b.x+w/2,0,b.y+d/2);begin(57+b.id);
  const civic=['yamen','temple','pagoda','manor','academy','clanhall'].includes(k);
@@ -200,18 +211,25 @@ export function building(scene,b,inside){
    if(n<=tier*4||i>=18)continue;
    goods(key,(i%3-1)*w*.274,.065+Math.floor(i/9)*.33,(Math.floor(i/3)%3-1)*d*.27,1.16);i++
   }
+ }else if(p&&k==='house'){
+  residence(p,b)
  }else if(k==='market'||k==='nightmkt'){
   for(const s of [-1,1]){
    const x=s*w*.257;
    for(const j of [-1,1])box(x+j*w*.177,.06,-.25,.085,1.16,.09,wood);
    for(let i=0;i<7;i++)box(x+(i-3)*w*.061,1.24,-.25,w*.061,.09,1.36,i%2?0xffdeb0:s>0?0xad3926:0x316763);
    box(x,.07,.07,w*.4,.39,.61,wood);lantern(x,.97,.35,.12);
+   if(p&&!p.wealth){
+    for(let j=0;j<4;j++)box(x,.481+j*.134,.35,w*.39,.119,.055,j%2?0x78513e:0x926547);
+    continue
+   }
    const stock=Object.keys(b.st||{}).filter(g=>b.st[g]>0);
+   if(p?.wealth===2&&stock.length)goods(stock[0],x,.693,.123,.722);
    for(let i=-1;i<=1;i++)goods(stock[(i+1)%stock.length]||(s>0?['wine','tea','silk']:['greens','rice','fish'])[i+1],x+i*w*.115,.47,.16,Math.min(.94,w*.26))
   }
  }else{
-  const high=civic||k==='inn'||b.l>=2;
-  if(localHouse(S.visiting,w,d,high,civic,k,b.id)){finish(g);return g}
+  const high=civic||k==='inn'||b.l>=2||p&&p.rank>=3&&(shop||store)&&b.id%3!==0;
+  if(localHouse(p?.region||S.visiting,w,d,high,civic,k,b.id,p)){finish(g);return g}
   const front=d*.23;
   box(0,.16,front,.66,1,.19,0x582820);
   for(const s of [-1,1]){
@@ -219,13 +237,16 @@ export function building(scene,b,inside){
    if(w>2&&k!=='house')lantern(s*.51,1.01,front+.16,.108)
   }
   box(0,.06,d*.35,.94,.09,.44,rock);
-  if(shop){
+  if(p&&(shop||store||civic||['wharf','port','fishery','ranch','stable'].includes(k))){
+   const g=b.ore||B[k].out||p.products[b.id%p.products.length];
+   tradeFront(p,b,typeof g==='string'?g:p.products[0])
+  }else if(shop){
    for(const s of [-1,1]){
     box(s*w*.31,.09,d*.36,.54,.32,.42,wood);
     for(let i=-1;i<=1;i++)clump(s*w*.31+i*.17,.47,d*.36,.109,.124,.13,[0xc64423,0x8bb849,0xe0ae34][i+1])
    }
   }
-  if(store||kind==='make')for(let i=0;i<3;i++)box(-w*.37,.08+(i===2?.34:0),d*(i===1?.24:.36),.37,.34,.36,0x97522e);
+  if(!p&&(store||kind==='make'))for(let i=0;i<3;i++)box(-w*.37,.08+(i===2?.34:0),d*(i===1?.24:.36),.37,.34,.36,0x97522e);
   if(['kiln','smithy','tilekiln'].includes(k))box(w*.26,.1,-.25,.45,2.18,.45,0x765144);
   if(k==='house'&&w>=3)tree(w*.36,.07,d*.31,.77,1)
  }
@@ -294,30 +315,56 @@ export function createVillage(){
   blocks.clear();buildings.clear();for(const a of actors.values())if(a.vehicle)remove(a.g);else {carry(a,[]);a.g.removeFromParent()}actors.clear()
  }
  // Door paths can be rerouted. Keep architecture on its original survey.
- let district;
+ let district,profile;
+ function enterLocal(d){
+  if(d.target){
+   const b=d.target;
+   sc.interactWorld({x:(b.x+b.w/2)*32,y:(b.y+b.h/2)*32},0,true)
+  }else VEN.enter(sc,d)
+ }
  function avenues(){
-  if(district&&district.key===sc.venues)return;
+  const p=profile,venues=p?sc.localVenues||[]:sc.venues||[];
+  const stamp=p?p.key+'|'+blds().map(b=>b.id+'-'+!!b.site).join(','):'';
+  if(district&&district.key===sc.venues&&district.stamp===stamp)return;
   if(district)remove(district.group);
   const group=new T.Group();scene.add(group);
-  district={group,key:sc.venues,traffic:[],vendors:[],freight:[]};
+  district={group,stamp,key:sc.venues,traffic:[],vendors:[],freight:[]};
   const models=new Map();dirty=true;
-  if(streets[S.visiting]){
-   const walls=S.town.ramparts||[];
-   district.freight=routes(sc.venues||[]);
+  if(p||streets[S.visiting]){
+   const walls=p?sc.localWalls||[]:S.town.ramparts||[];
+   const fronts=venues.slice();
+   if(p)for(const b of blds()){
+    if(b.site||!['market','nightmkt','exchange','wharf','teahouse','fishery','port','warehouse','yard'].includes(b.k))continue;
+    const xy=door(b);if(!xy||!sc.pathTo(...xy))continue;
+    fronts.push({target:b,domestic:true,room:3,name:B[b.k].n,g:Object.keys(b.st||{}).find(k=>b.st[k]>0)||p.products[0],px:xy[0]*32+16,py:xy[1]*32+28})
+   }
+   district.freight=routes(fronts,p);
    visit.replaceChildren(new Option('Walk to…',''));
-   const dest=(name,x,y)=>visit.add(new Option(name,x+','+y));
+   const dest=(name,x,y)=>{
+    if(!Array.from(visit.options).some(o=>o.text===name))visit.add(new Option(name,x+','+y))
+   };
+   if(p){
+    const shop=fronts.find(d=>d.room===3),house=venues.find(d=>d.room!==3);
+    if(shop)dest('Market',Math.floor(shop.px/32),Math.floor(shop.py/32));
+    if(house)dest('Homes',Math.floor(house.px/32),Math.floor(house.py/32));
+    for(const b of blds().filter(b=>['yamen','port','temple','garrison'].includes(b.k))){
+     const step=door(b);if(step&&sc.pathTo(...step))dest(B[b.k].n,...step)
+    }
+   }else{
    dest('Palace square',...S.town.heart);
    dest('Canal market',53,14);
    const home=S.town.wards?.find(b=>b.outer&&b.n<6&&b.y>=26&&b.x>=49);
    if(home)dest('Courtyard lane',home.door,home.y);
-   for(const p of walls)if(p.outer&&p.gate)dest(p.name,...p.to);
+   }
+   for(const part of walls)if(part.gate&&(p||part.outer))dest(part.name,...part.to);
+   visit.hidden=visit.options.length<=1;
    for(const part of walls){
     const {x,z,w,h,palace,vertical,gate,tower,end,name}=part;
     const obj=new T.Group();group.add(obj);obj.position.set(x,0,z);
     begin(Math.floor(x*137+z*71));
     if(part.arch)postern(S.visiting,part.inner,name==='Water gate');
-    else if(gate)gatehouse(S.visiting,vertical?h:w,palace);
-    else curtain(S.visiting,vertical?h:w,palace||part.inner&&S.visiting==='kaifeng',tower,end);
+    else if(gate)gatehouse(p?.region||S.visiting,vertical?h:w,palace);
+    else curtain(p?.region||S.visiting,vertical?h:w,palace||part.inner&&S.visiting==='kaifeng',tower,end);
     const mesh=finish(obj);if(vertical)mesh.rotation.y=Math.PI/2;
     mesh.geometry.computeBoundingBox();
     if(part.outer&&!part.arch&&!gate)mesh.scale.y=1.18;
@@ -328,7 +375,7 @@ export function createVillage(){
     obj.userData.hit={label:name,action:()=>{
      // Walk to the nearest reachable arch, including the staffed gates.
      const exits=walls.filter(p=>p.to&&!!part.outer===!!p.outer).map(p=>p.to);
-     for(const d of sc.venues)if(!part.outer&&/Northern Gate|Palisade guardhouse/.test(d.name))
+     for(const d of venues)if(!part.outer&&/Northern Gate|Palisade guardhouse/.test(d.name))
       exits.push([Math.floor(d.px/32),Math.floor(d.py/32)]);
      exits.sort(([a,b],[c,d])=>Math.hypot(a-x,b-z)-Math.hypot(c-x,d-z));
      for(const [a,b] of exits){
@@ -344,6 +391,7 @@ export function createVillage(){
     jin_iron:'iron',jin_firewood:'logs',jin_furs:'hide',jin_grain:'rice'};
    for(const p of S.town.capd||[]){
     const g=wares[p.k.slice(1)];if(!g||p.nb||p.w!==1)continue;
+    if(p)continue;
     const shop=(sc.venues||[]).filter(d=>d.room>=0&&!d.domestic)
      .sort((a,b)=>Math.hypot(a.px/32-p.x,a.py/32-p.y)-(a.g===g?3:0)-
       Math.hypot(b.px/32-p.x,b.py/32-p.y)+(b.g===g?3:0))[0];
@@ -360,7 +408,8 @@ export function createVillage(){
    }
    // Local foot traffic uses the same walkable rows and doorways as the hero.
    const lanes=new Set();
-   for(const [i,d] of (sc.venues||[]).entries()){
+   for(const [i,d] of fronts.entries()){
+    if(p&&(!p.wealth||district.traffic.length>=(p.rank+1)*p.wealth*3))continue;
     const x=Math.floor(d.px/32),y=Math.floor(d.py/32);
     if(d.room<0||!at(x,y)?.capw&&!d.domestic)continue;
     const free=a=>(at(a,y)?.capw||at(a,y)?.road)&&sc.walkable(a,y,x,y);
@@ -372,27 +421,32 @@ export function createVillage(){
      district.traffic.push({d,l,r,y,i:i*2+j,carry:j?d.g:null})
    }
   }
-  for(const d of sc.venues||[]){
+  for(const d of venues){
    const plan=streets[S.visiting]?.find(a=>a[5]===d.name);
-   const lot=S.town.wards?.find(l=>l.name===d.name);
+   const lot=d.lot||S.town.wards?.find(l=>l.name===d.name);
    const w=plan?.[3]??lot?.w??Math.max(1.2,(d.r-d.l)/32*.84),h=plan?.[4]??lot?.h??1.65;
    const x=plan?plan[1]+w/2:lot?lot.x+w/2:(d.l+d.r)/64;
    const z=(plan?plan[2]+1:lot?.y??d.b/32)-h/2;
    const obj=new T.Group();group.add(obj);obj.position.set(x,0,z);
-   obj.userData.hit={label:d.name,action:()=>VEN.enter(sc,d)};
+   obj.userData.hit={label:d.name,action:()=>enterLocal(d)};
    begin(Math.floor(x*337+z*31));
    const signature=(lot?.outer||lot&&w===3&&h===3&&lot.n<5&&lot.n!==1)?[w,h,lot.n,lot.g].join('/'):null;
    let mesh;
    if(signature&&models.has(signature)){
     mesh=models.get(signature).clone();mesh.material=mesh.material.clone();obj.add(mesh)
    }else{
-    if(signature)wardHouse(S.visiting,lot);
+    if(lot?.stand){
+     box(0,.032,0,w*.87,.368,h*.79,wood);
+     if(p.wealth)goods(d.g,0,.426,0,.969)
+    }else if(lot?.regional){
+     streetBuilding(p.region,lot.regional==='lo_court'?{...d,room:-1}:d,lot.regional,w,h,-1)
+    }else if(signature)wardHouse(p?.region||S.visiting,lot,p?.wealth);
     else streetBuilding(S.visiting,d,plan?.[0]||'',w,h,lot?.n??-1);
     mesh=finish(obj);
     if(signature)models.set(signature,mesh)
    }
-   if(lot?.outer&&lot.n>=6)district.vendors.push({d,x:(x-.15)*32,y:(lot.y-.76)*32+7});
-   const rise=d.room<0?1.205:plan?1.17:1.13;
+   if(lot?.outer&&lot.n>=6&&p?.wealth!==0)district.vendors.push({d,x:(x-.15)*32,y:(lot.y-.76)*32+7});
+   const rise=p ? .89+p.rank*.057:d.room<0?1.205:plan?1.17:1.13;
    mesh.scale.y=rise;
    mesh.geometry.computeBoundingBox();
    const bb=mesh.geometry.boundingBox;
@@ -400,29 +454,31 @@ export function createVillage(){
   }
  }
  function refresh(){
+  profile=locality();
   avenues();
   const seen=new Set();
   for(const b of blds()){
    seen.add(b.id);
-   const inside=sc.inside?.id===b.id,signature=[b.k,B[b.k].kind==='farm'?cropStage(b,S.m):0,b.x,b.y,b.w,b.h,b.l,b.site?Math.floor(b.site.prog*4):'done',inside||['yard','market','nightmkt'].includes(b.k)?JSON.stringify([b.st,b.inv]):''].join('/');
+   const inside=sc.inside?.id===b.id,signature=[profile?.key,b.k,B[b.k].kind==='farm'?cropStage(b,S.m):0,b.x,b.y,b.w,b.h,b.l,b.site?Math.floor(b.site.prog*4):'done',inside||['yard','market','nightmkt'].includes(b.k)?JSON.stringify([b.st,b.inv]):''].join('/');
    const old=buildings.get(b.id);if(old?.signature===signature)continue;
    if(old)remove(old.group);
-   const group=building(scene,b,inside);
+   const group=building(scene,b,inside,profile);
    if(!inside&&!b.site&&!['farm','road'].includes(B[b.k].kind)&&!['yard','well','bridge','canal'].includes(b.k)){
     const mesh=group.children[0];
-    mesh.scale.y=streets[S.visiting]?1.16:1.105
+    mesh.scale.y=profile ? .934+.051*profile.rank:1.16
    }
+   if(profile&&!profile.wealth)group.children[0].material.color.setHex(0xb2a692);
    group.userData.hit={b};buildings.set(b.id,{group,signature});dirty=true
   }
   for(const [id,v] of buildings)if(!seen.has(id)){remove(v.group);buildings.delete(id);dirty=true}
   for(let z=0;z<H;z+=8)for(let x=0;x<W;x+=8){
-   const id=z*W+x,old=blocks.get(id);let sig='';
+   const id=z*W+x,old=blocks.get(id);let sig=profile?.key||'';
    for(let y=z;y<Math.min(z+8,H);y++)for(let i=x;i<Math.min(x+8,W);i++){
     const c=at(i,y);sig+=c.t+(c.road?'r':c.bi>=0?'b':'-')+(c.rare?c.rare.g+c.rare.n:c.ore|| (c.stump?'s':''))
    }
    if(old?.sig===sig)continue;
    if(old)remove(old.group);
-   blocks.set(id,{sig,group:block(scene,x,z)});dirty=true
+   blocks.set(id,{sig,group:block(scene,x,z,profile)});dirty=true
   }
  }
 
@@ -506,7 +562,7 @@ export function createVillage(){
   porters.forEach((w,i)=>show(w,sc.pv?.slots[i]?.c,5,'Porter',job(w,'Porter',w.job?.dst??w.job?.src)));
   for(const [id,w] of Object.entries(gatherers))show(w,sc.gSpr?.[id]?.c,0,'Gatherer',job(w,'Gatherer',id),1,w.st==='work',S.town.bl[id]?outOf(S.town.bl[id]):null);
   }
-  if(S.visiting){
+  if(S.visiting||profile){
    for(const man of sc.musterUnits?.children?.entries||[]){
     show(man,man,S.visiting==='kaifeng'?13:S.visiting==='dongjing'?19:18,'Palace guard',()=>ui.toast('On duty at the palace'));
     const a=actors.get(man);if(a)a.g.rotation.y=Math.PI/2
@@ -519,12 +575,12 @@ export function createVillage(){
     const {d,water}=route;
     vehicle(route,{x:x*32,y:z*32+5,yaw},'freight',
      (water?'Canal boat':'Horse cart')+' · '+(GN[d.g]||d.g)+' · '+d.name,
-     ()=>VEN.enter(sc,d),water?.784:.786)
+     ()=>enterLocal(d),water?.784:.786)
    }
    for(const vendor of district.vendors){
     const d=vendor.d;
     if(sparse&&d.px%3)continue;
-    show(vendor,vendor,11,d.name,()=>VEN.enter(sc,d),.873,true)
+    show(vendor,vendor,11,d.name,()=>enterLocal(d),.873,true)
    }
    for(const walker of district.traffic){
     const {d,l,r,y,i,carry}=walker;
@@ -533,7 +589,7 @@ export function createVillage(){
     const x=l+.5+clamp(len+.25-Math.abs(u-len-.25),0,len);
     const role=carry?5:[11,9,6,3,4,2,9][Math.floor(i/2)%7];
     show(walker,{x:x*32,y:y*32+(i%2?30:16)},role,
-     (carry?'Porter · ':'Resident · ')+d.name,()=>VEN.enter(sc,d),role===2?.74:1)
+     (carry?'Porter · ':'Resident · ')+d.name,()=>enterLocal(d),role===2?.74:1)
    }
    for(const im of sc.capImgs||[]){
     const key=im?.texture?.key;
@@ -667,7 +723,7 @@ export function createVillage(){
   }else if(at(x,y))sc.interactWorld({x:x*32+16,y:y*32+16},e.button)
  };
  canvas.onwheel=e=>{e.preventDefault();if(!ui.modalOpen)ui.setZoom(ui.zoom*(e.deltaY<0?1.25:.8))};
- const elevation=()=>clamp((streets[S.visiting]?.913:1.119)-.155*level,.588,1.12);
+ const elevation=()=>clamp((profile?1.067-.03*profile.rank:streets[S.visiting]?.913:1.119)-.155*level,.588,1.12);
  // Lower foreground roofs that lie between the camera and the player's feet.
  function sightline(){
   const x=sc.hp.x/32,z=(sc.hp.y-7)/32;
@@ -715,12 +771,15 @@ export function createVillage(){
   if(!focus&&Object.values(sc.keys||{}).some(k=>k?.isDown))focus=true;
   if(focus){
    cx=sc.hp.x/32;cz=(sc.hp.y-7)/32;
-   if(streets[S.visiting]){
+   if(profile){
+    const shift=clamp(1.91-level,0,1)*1.55;
+    cx-=shift*Math.sin(az);cz-=shift*Math.cos(az)
+   }else if(streets[S.visiting]){
     const offset=clamp(2.12-level,0,1)*clamp((22-cz)*.2,0,1)*4.28;
     cx-=offset*Math.sin(az);cz-=offset*Math.cos(az)
    }
   }
-  const delta=elevation(),height=(7.7+(streets[S.visiting]?3.93*clamp(2-level,0,1):0))/level;
+  const delta=elevation(),height=(7.7+(profile ? .46*profile.rank:3.93)*clamp(2-level,0,1))/level;
   cam.top=height;cam.bottom=-height;cam.right=height*w/h;cam.left=-cam.right;
   cam.position.set(cx+55*Math.sin(az)*Math.cos(delta),.6+55*Math.sin(delta),cz+55*Math.cos(az)*Math.cos(delta));cam.lookAt(cx,.6,cz);cam.updateProjectionMatrix();
   if(lastCheck<0||time-lastCheck>280||stamp!==sc.inside?.id||district?.key!==sc.venues){refresh();lastCheck=time;stamp=sc.inside?.id}
@@ -738,7 +797,7 @@ export function createVillage(){
   renderer,
   start(sceneRef,zoom){
    lastW=0;district&&remove(district.group);district=null;dirty=true;
-   sc=sceneRef;if(town!==S.town){clear();town=S.town;az=streets[S.visiting]?.058:.19}
+   sc=sceneRef;profile=locality();if(town!==S.town){clear();town=S.town;az=streets[S.visiting]?.058:.19}
    if(streets[S.visiting]&&!sc.venues)syncCapital(sc);
    active=true;focus=true;drag=null;target=zoom;level=.52;lastCheck=-1;
    visit.hidden=!streets[S.visiting];canvas.style.display='block';guide.style.display='flex';canvas.getAnimations().forEach(a=>a.cancel());
