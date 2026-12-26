@@ -1,0 +1,92 @@
+import {box,house,lantern,roof,tube,clump} from './qmodels.js';
+const red=0x9a281b,gold=0xf4c15a,cream=0xf4deac,ink=0x382720;
+const sides=[-1,1];
+// Local X follows the wall. A span and all its trim share a single mesh.
+export function curtain(city,w,palace,tower,end){
+ const jin=city==='dongjing',h=palace?1.8:jin?1.42:1.67;
+ const stone=palace?0x99362a:jin?0x795137:city==='yanjing'?0x746858:0x777470;
+ const cap=jin?0xe2e4e6:palace?0xd39c41:0xb7afa0;
+ box(0,0,0,w,h,.81,stone);
+ box(0,0,0,w,.31,.98,0x625851);
+ box(0,.29,0,w,.083,.93,0xada391);
+ box(0,h-.13,0,w,.14,.98,cap);
+ for(const s of sides){
+  if(jin){
+   for(let i=0;i<w*6;i++){
+    const x=(i+.5)/6-w/2;
+    tube([x,.32,s*.41],[x,h+.17,s*.41],.082,i%2?0x613925:0x976036,6);
+    tube([x,h+.17,s*.41],[x,h+.31,s*.41],.084,cap,6,.012)
+   }
+   box(0,h-.31,s*.5,w,.12,.066,ink)
+  }else{
+   for(let j=0;j<6;j++){
+    const y=.446+j*.179;
+    box(0,y,s*.408,w,.014,.012,palace?0x81281e:0x5c554d);
+    for(let i=0;i<w*2;i++){
+     const x=(i+(j%2?.8:.28))*.5-w/2;
+     box(x,y,s*.408,.014,.177,.016,palace?0x862d21:0x534d49)
+    }
+   }
+   box(0,h,s*.37,w,.15,.18,stone);
+   for(let i=0;i<w*2;i++){
+    const x=(i+.5)*.5-w/2;
+    box(x,h+.15,s*.37,.33,.264,.19,stone);
+    box(x,h+.404,s*.37,.37,.049,.226,cap);
+    box(x,h+.19,s*.47,.059,.159,.014,ink)
+   }
+  }
+ }
+ if(palace)roof(0,h+.39,0,w+.08,1.17,.31,true);
+ if(tower){
+  const x=(end?1:-1)*(w/2-.5);
+  box(x,0,0,1.43,h+.45,1.48,stone);
+  box(x,h+.4,0,1.61,.158,1.59,cap);
+  house(x,h+.56,0,1.06,1.02,.81,palace,2,palace?null:jin?0x995029:0x3e3e49);
+  for(const s of sides)lantern(x+s*.54,h+1.18,.71,.099)
+ }
+}
+export function gatehouse(city,w,royal=false){
+ const jin=city==='dongjing',liao=city==='yanjing';
+ const stone=jin?0x6d4631:liao?0x766451:0x757473,wood=jin?0x743a1d:red;
+ const tile=royal?0xce861a:jin?0xb26431:0x373540;
+ const gap=(w-2)/2,h=royal?2.18:1.85;
+ for(const s of sides){
+  const x=s*(gap+.5);
+  box(x,0,0,1,h,1.16,stone);
+  box(x,0,0,1.06,.24,1.31,0x534943);
+  for(let j=1;j<8;j++)box(x,j*.218,0,1,.031,1.171,0x514c43);
+  for(const f of sides){
+   box(s*(gap+.096),0,f*.591,.183,h,.148,wood);
+   box(x,.245,f*.604,.408,1.46,.072,red);
+   box(x,1.66,f*.617,.5,.075,.099,gold);
+   for(let i=0;i<3;i++)clump(x,.56+i*.35,f*.661,.094,.106,.025,gold);
+   lantern(s*(gap+.13),1.53,f*.78,.13);
+   for(let i=0;i<4;i++)box(s*(gap-i*.065),h-.55+i*.097,f*.52,.163,.104,.28,cream)
+  }
+  // Doors fold back inside the passage, clear of its walkable centre.
+  box(s*(gap-.024),0,0,.073,h-.24,1.06,red);
+  for(let i=0;i<4;i++)for(let j=0;j<5;j++)
+   clump(s*(gap-.072),.25+j*.27,i*.23-.345,.029,.03,.03,gold)
+ }
+ box(0,h-.24,0,w,.26,1.26,stone);
+ box(0,h-.031,0,w+.24,.136,1.47,cream);
+ for(const f of sides){
+  box(0,h-.372,f*.678,w*.402,.45,.092,gold);
+  box(0,h-.34,f*.701,w*.38,.38,.102,0x23222c);
+  for(let j=-1;j<=1;j++){
+   const x=j*w*.111;
+   box(x,h-.293,f*.759,.043,.289,.022,gold);
+   for(let i=0;i<3;i++)box(x,h-.257+i*.086,f*.759,.167,.023,.022,gold)
+  }
+  for(let j=0;j<w*4;j++)box((j+.5)*.25-w/2,h+.098,f*.687,.058,.34,.06,wood);
+  box(0,h+.39,f*.687,w,.062,.072,gold)
+ }
+ house(0,h+.113,0,w-.86,.89,.88,royal,w>=4?2:1,tile);
+ for(const s of sides){
+  const x=s*(w/2-.17);
+  tube([x,h,0],[x,h+1.92,0],.032,wood,6);
+  box(x+s*.174,h+.79,0,.344,.945,.044,liao?0x2c4577:red);
+  box(x+s*.174,h+.85,0,.355,.046,.053,gold);
+  clump(x,h+1.93,0,.064,.094,.064,gold)
+ }
+}

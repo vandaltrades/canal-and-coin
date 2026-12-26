@@ -1,3 +1,4 @@
+import {gatehouse} from './fort3d.js';
 import {goods} from './goods3d.js';
 // Local coordinates: centre of the surveyed lot, positive Z towards the door.
 // All trim goes into the parent's single pickable, shadow-casting mesh.
@@ -245,13 +246,51 @@ function stall(w,d,city,good){
 export function streetBuilding(city,venue,key,w,d,variant){
  const royal=venue.room<0,liao=city==='yanjing',jin=city==='dongjing',f=d/2;
  box(0,.002,0,w-.05,.047,d-.05,jin?0xd2c4a8:liao?0xcbb180:stone);
- if(variant>=6)return stall(w,d,city,venue.g);
+ if(/brick_gate|palisade_gate/.test(key))return gatehouse(city,w);
+ if(/Drum Tower|Bell Tower/.test(venue.name)){
+  box(0,0,0,.94,1.93,1.69,red);
+  house(0,1.91,0,.61,.94,.79,true,2);return
+ }
+ if(/Hall of State|Hanlin Academy|Imperial Secretariat/.test(venue.name)){
+  const grand=venue.name==='Hall of State';
+  box(0,0,0,w-.18,.53,d-.07,stone);
+  house(0,.53,0,w-.81,d-.73,grand?1.32:.94,true,grand?3:2);
+  steps(1.8,f,5);return
+ }
+ const shop=variant===6||variant===8;
+ if(variant===7)return stall(w,d,city,venue.g);
+ const urban=shop||variant===2||variant===3||variant===5||
+  /Exchange|Office|Guild|Lodge|Inn|Chancellery|Hall|Watch|Arsenal|Repository|Hostel|Granary|Scriptorium|Caravanserai|Reliquary/.test(venue.name)&&!royal;
+ if(urban&&d>1){
+  const high=w>=3&&/Hall|Inn|Exchange|Watch|Chancellery|Repository/.test(venue.name)||variant===3;
+  const color=jin?0x945128:liao?0x394053:variant===5?0x584842:0x384854;
+  const D=d-.97,front=D/2-.09;
+  house(0,.047,-.12,w-.94,D,high?.88:.83,false,high?3:2,color);
+  box(0,.187,front+.042,.53,.785,.13,ink);
+  for(const sign of sides){
+   const x=sign*(w-.91)*.405;
+   box(x,.077,front+.207,.073,1.03,.078,red);
+   lantern(x,.773,front+.304,.088);
+   if(w>=3)banner(sign*(w-.96)*.33,.275,front+.223,liao?blue:red,.535)
+  }
+  if(shop||/Exchange|Inn|Guild/.test(venue.name)){
+   const dye=liao?blue:variant===8?0x28685b:red;
+   for(let i=-3;i<=3;i++){
+    box(i*w*.107,1.013,front+.265,w*.108,.056,.49,i%2?dye:cream);
+    box(i*w*.107,.917,front+.495,w*.108,.119,.033,i%2?dye:cream)
+   }
+   const x=w*.28;
+   box(x,.057,f-.187,.52,.26,.38,timber);
+   goods(venue.g,x,.323,f-.187,.66)
+  }
+  steps(.66,f,2);return
+ }
  if(jin)return lodge(w,d,royal,/smithy/.test(key));
  if(liao&&/pagoda/.test(key))return pagoda(w,d);
  if(liao&&(royal||/yurt|Lh1/.test(key)||variant>=0&&variant<4))return tent(w,d,royal);
  if(royal||/palace_wing/.test(key))return song(w,d,royal,!royal);
  if(d<=1&&!liao)return stall(w,d,city,venue.g);
- const levels=/silk_shop|brick_gate/.test(key)||variant===3?2:1;
+ const levels=/silk_shop/.test(key)?3:w>=3||variant===1?2:1;
  const color=liao?0x443949:[0x43434c,0x36464a,0x595360][(variant+3)%3];
  const depth=Math.max(.52,d-.84);
  house(0,.039,-.16,w-.74,depth,1.02,false,levels,color);
@@ -275,10 +314,10 @@ export function streetBuilding(city,venue,key,w,d,variant){
  }
 }
 export function localHouse(city,w,d,high,royal,kind,seed){
- if(city==='dongjing'&&!royal){lodge(w,d,false,kind==='smithy');return true}
+ if(city==='dongjing'&&!royal&&!high&&seed%3===1){lodge(w,d,false,kind==='smithy');return true}
  if(city==='yanjing'&&['house','ranch','manor'].includes(kind)&&seed%3!==1){tent(w,d,false);return true}
  const tile=[0x424452,0x4a5355,0x655450,0x363d46][seed%4];
- house(0,.055,-d*.09,Math.max(.65,w-.93),Math.max(.65,d*.64-.2),royal?1.29:1.02,royal,kind==='pagoda'?3:high?2:1,royal?null:tile);
+ house(0,.055,-d*.09,Math.max(.65,w-.93),Math.max(.65,d*.64-.2),royal?1.29:1.02,royal,kind==='pagoda'||high&&w>=4?3:high||w>=3&&seed%3!==1?2:1,royal?null:tile);
  const front=d*.23;
  // Trade-specific fixtures are kept off the middle approach tile.
  const side=w*.336,edge=d*.391;

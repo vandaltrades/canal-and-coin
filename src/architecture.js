@@ -58,7 +58,7 @@ const buildings={
  'West dwelling':[6,147,98],'South dwelling':[7,147,101],'Palisade guardhouse':[8,152,111]
 };
 export function facade(im,id,name,plot){
- const [n,w,h,shift=0]=buildings[name];
+ const [n,w,h,shift=0]=buildings[name]??[id==='kaifeng'?2:3,plot.w*32,plot.h*32+47];
  dress(im,id,n,w,h).setX((plot.x+plot.w/2)*32+shift);
 }
 // Architectural details replacing older drawings in saved towns.

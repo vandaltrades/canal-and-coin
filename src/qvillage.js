@@ -1,3 +1,4 @@
+import {curtain,gatehouse} from './fort3d.js';
 import {present} from './brush3d.js';
 import {DAY_S} from './trade.js';
 import {goods,carry,cargo,deposit} from './goods3d.js';
@@ -27,6 +28,17 @@ function remove(o){
 function block(scene,x0,z0){
  const group=new T.Group();scene.add(group);begin(1+x0+W*z0);
  const song=S.visiting==='kaifeng',liao=S.visiting==='yanjing';
+ // A wooded far bank frames the northern moat beyond the playable grid.
+ if(z0===0&&streets[S.visiting]){
+  const winter=S.visiting==='dongjing';
+  for(let i=x0;i<x0+8;i++){
+   const z=-3.6+.58*Math.sin(i*.49)+.31*Math.sin(i*1.73);
+   clump(i+.5,-.32,z,1.95,.69,1.81,winter?0xe2e5e2:liao?0x989247:0x73903e);
+   if(i%2===0)tree(i+.42,.18,z,1.81+.81*Math.sin(i*2)**2,winter?2:liao?4:i%6?3:1);
+   else sapling(i+.41,.23,z+.56,1.34,song&&i%3===0);
+   if(i%2===1)tree(i+.16,.04,z-1.36,2.4+.65*Math.sin(i*.57),winter?2:liao?4:0)
+  }
+ }
  const avenue=song?[0xe2cfac,0xd6bf9e,0xe0c9ab,0xd7c7ae]:liao?[0xcfaf79,0xcdb27f,0xd2b380,0xceae79]:[0xd8ba8c,0xd8bb91,0xe2c499,0xd9b987];
  for(let z=z0;z<Math.min(z0+8,H);z++)for(let x=x0;x<Math.min(x0+8,W);x++){
   const snowy=S.visiting==='dongjing',c=at(x,z),X=x+.5,Z=z+.5,n=((x+1)*731+z*347+x*z*57)%97;
@@ -254,7 +266,68 @@ export function createVillage(){
   if(district&&district.key===sc.venues)return;
   if(district)remove(district.group);
   const group=new T.Group();scene.add(group);
-  district={group,key:sc.venues};dirty=true;
+  district={group,key:sc.venues,traffic:[]};dirty=true;
+  if(streets[S.visiting]){
+   const walls=S.town.ramparts||[];
+   for(const part of walls){
+    const {x,z,w,h,palace,vertical,gate,tower,end,name}=part;
+    const obj=new T.Group();group.add(obj);obj.position.set(x,0,z);
+    begin(Math.floor(x*137+z*71));
+    if(gate)gatehouse(S.visiting,w,palace);
+    else curtain(S.visiting,vertical?h:w,palace,tower,end);
+    const mesh=finish(obj);if(vertical)mesh.rotation.y=Math.PI/2;
+    mesh.geometry.computeBoundingBox();
+    const top=mesh.geometry.boundingBox.max.y;
+    // Keep the gate below the sightline from the Imperial Way to the court.
+    if(gate&&palace)mesh.scale.y=Math.min(1,4.34/top);
+    obj.userData.lot={w,h,height:top*mesh.scale.y};
+    obj.userData.hit={label:name,action:()=>{
+     // Walk to the nearest reachable arch, including the staffed gates.
+     const exits=walls.filter(p=>p.to).map(p=>p.to);
+     for(const d of sc.venues)if(/Northern Gate|Palisade guardhouse/.test(d.name))
+      exits.push([Math.floor(d.px/32),Math.floor(d.py/32)]);
+     exits.sort(([a,b],[c,d])=>Math.hypot(a-x,b-z)-Math.hypot(c-x,d-z));
+     for(const [a,b] of exits){
+      const path=sc.pathTo(a,b);if(!path)continue;
+      sc.hpath=path;sc.onArrive=null;focus=true;return
+     }
+     ui.toast('Approach the gate from the street')
+    }}
+   }
+   // The old market plan also reserves individual bins along the aisles.
+   // Give those otherwise invisible obstacles stock and a shopkeeper.
+   const wares={kaifeng_silk:'silk',kaifeng_porcelain:'porcelain',kaifeng_tea:'tea',kaifeng_coins:'paper',
+    jin_iron:'iron',jin_firewood:'logs',jin_furs:'hide',jin_grain:'rice'};
+   for(const p of S.town.capd||[]){
+    const g=wares[p.k.slice(1)];if(!g||p.nb||p.w!==1)continue;
+    const shop=(sc.venues||[]).filter(d=>d.room>=0&&!d.domestic)
+     .sort((a,b)=>Math.hypot(a.px/32-p.x,a.py/32-p.y)-(a.g===g?3:0)-
+      Math.hypot(b.px/32-p.x,b.py/32-p.y)+(b.g===g?3:0))[0];
+    if(!shop)continue;
+    const obj=new T.Group();group.add(obj);obj.position.set(p.x+.5,0,p.y+.5);
+    obj.userData.hit={label:(GN[g]||g)+' · '+shop.name,action:()=>VEN.enter(sc,shop)};
+    obj.userData.lot={w:1,h:1,height:.74};
+    begin(p.y*W+p.x);box(0,.035,0,.836,.33,.66,wood);
+    for(const side of [-1,1]){
+     box(0,.35,side*.309,.87,.104,.067,0xb5804d);
+     goods(g,side*.19,.392,0,.76)
+    }
+    finish(obj)
+   }
+   // Local foot traffic uses the same walkable rows and doorways as the hero.
+   const lanes=new Set();
+   for(const [i,d] of (sc.venues||[]).entries()){
+    const x=Math.floor(d.px/32),y=Math.floor(d.py/32);
+    if(y>21||d.room<0||!at(x,y)?.capw)continue;
+    const free=a=>at(a,y)?.capw&&sc.walkable(a,y,x,y);
+    let l=x,r=x;while(l>x-5&&free(l-1))l--;while(r<x+5&&free(r+1))r++;
+    const key=y+'-'+Math.floor(x/6);
+    if(r-l<2||lanes.has(key))continue;
+    lanes.add(key);
+    for(let j=0;j<(r-l>=5?2:1);j++)
+     district.traffic.push({d,l,r,y,i:i*2+j,carry:j?d.g:null})
+   }
+  }
   for(const d of sc.venues||[]){
    const plan=streets[S.visiting]?.find(a=>a[5]===d.name);
    const lot=S.town.wards?.find(l=>l.name===d.name);
@@ -374,6 +447,15 @@ export function createVillage(){
    for(const man of sc.musterUnits?.children?.entries||[]){
     show(man,man,S.visiting==='kaifeng'?13:S.visiting==='dongjing'?19:18,'Palace guard',()=>ui.toast('On duty at the palace'));
     const a=actors.get(man);if(a)a.g.rotation.y=Math.PI/2
+   }
+   for(const walker of district.traffic){
+    const {d,l,r,y,i,carry}=walker;
+    if(sc.capKey?.endsWith(':true')&&i%3)continue;
+    const len=r-l,u=(sc.time.now*(.00061+i%5*.000092)+i*2.379)%(2*len+1);
+    const x=l+.5+clamp(len+.25-Math.abs(u-len-.25),0,len);
+    const role=carry?5:[11,9,6,3,4,2,9][Math.floor(i/2)%7];
+    show(walker,{x:x*32,y:y*32+(i%2?30:16)},role,
+     (carry?'Porter · ':'Resident · ')+d.name,()=>VEN.enter(sc,d),role===2?.74:1)
    }
    for(const im of sc.capImgs||[]){
     const key=im?.texture?.key;
@@ -556,11 +638,11 @@ export function createVillage(){
   if(focus){
    cx=sc.hp.x/32;cz=(sc.hp.y-7)/32;
    if(streets[S.visiting]){
-    const offset=clamp(2.12-level,0,1)*clamp((22-cz)*.2,0,1)*3.29;
+    const offset=clamp(2.12-level,0,1)*clamp((22-cz)*.2,0,1)*4.28;
     cx-=offset*Math.sin(az);cz-=offset*Math.cos(az)
    }
   }
-  const delta=elevation(),height=7.7/level;
+  const delta=elevation(),height=(7.7+(streets[S.visiting]?3.93*clamp(2-level,0,1):0))/level;
   cam.top=height;cam.bottom=-height;cam.right=height*w/h;cam.left=-cam.right;
   cam.position.set(cx+55*Math.sin(az)*Math.cos(delta),.6+55*Math.sin(delta),cz+55*Math.cos(az)*Math.cos(delta));cam.lookAt(cx,.6,cz);cam.updateProjectionMatrix();
   if(lastCheck<0||time-lastCheck>280||stamp!==sc.inside?.id||district?.key!==sc.venues){refresh();lastCheck=time;stamp=sc.inside?.id}

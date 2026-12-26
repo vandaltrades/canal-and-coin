@@ -1,3 +1,4 @@
+import {fortify} from './ramparts.js';
 import {populate} from './wards.js';
 import {facade,ornament,dress} from './architecture.js';
 import {S} from './state.js';
@@ -17,6 +18,7 @@ export function prepareStreet(){
   town.capd.push({k:key,x,y,w,h,ox:0,oy:0,nb:0});
   cells.forEach(t=>{t.capb=1;t.capw=1})
  }
+ fortify()
 }
 export function bindStreet(sc,images,decline){
  const plan=streets[S.visiting];sc.venues=[];
