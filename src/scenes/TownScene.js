@@ -274,7 +274,9 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
  pathTo(tx,ty){const sx=Math.floor(this.hp.x/T),sy=Math.floor((this.hp.y-4)/T);const prev=new Map(),key=(x,y)=>y*W+x;const q=[[sx,sy]];prev.set(key(sx,sy),null);
   while(q.length){const[x,y]=q.shift();if(x==tx&&y==ty)break;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=key(nx,ny);if(prev.has(k)||!this.walkable(nx,ny,x,y))continue;prev.set(k,[x,y]);q.push([nx,ny])}if(q.length>3000)break}
   if(!prev.has(key(tx,ty)))return null;const p=[];let cur=[tx,ty];while(cur){p.push(cur);cur=prev.get(key(cur[0],cur[1]))}return p.reverse().slice(1)}
- heroUpdate(dt){const k=this.keys;let mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(ui.modalOpen)mx=my=0;let moving=false;
+ heroUpdate(dt){const k=this.keys;let mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(ui.modalOpen)mx=my=0;
+  if(this.viewYaw){const a=this.viewYaw;[mx,my]=[mx*Math.cos(a)+my*Math.sin(a),my*Math.cos(a)-mx*Math.sin(a)]}
+  let moving=false;
   // eased velocity: speed up and slow down over a few frames, diagonals at the same speed as straight lines
   const V=this.vel||(this.vel=[0,0]),MAX=118;let tx_=0,ty_=0;
   if(mx||my){this.onArrive=null;this.hpath=[];const n=Math.hypot(mx,my);tx_=mx/n*MAX;ty_=my/n*MAX;if(this.cameras.main._follow!==this.heroC)this.cameras.main.startFollow(this.heroC,true,.12,.12)}

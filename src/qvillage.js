@@ -21,7 +21,8 @@ import {ui,armyModal} from './ui.js';
 import {B,GN} from './data.js';
 import {W,H,at,blds,isW,builders,porters,gatherers,outOf,place,why,door} from './town.js';
 
-import {INFOLK} from './art.js';
+import {furnish} from './interiors3d.js';
+import {BIG} from './art.js';
 import * as FAM from './family.js';
 import {boat,cart,animal,horse,box,tree,house,clump,person,tube,lantern,begin,finish} from './qmodels.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wood=0x824726,rock=0xa29c8d;
@@ -152,9 +153,12 @@ function block(scene,x0,z0,p){
  finish(group);
  return group
 }
-export function building(scene,b,inside,p=locality()){
+export function building(scene,b,inside,p=locality(),live=true){
  const g=new T.Group(),w=b.w,d=b.h,k=b.k,kind=B[k].kind;
  scene.add(g);g.position.set(b.x+w/2,0,b.y+d/2);begin(57+b.id);
+ if(inside&&live&&!b.site&&BIG[b.k]){
+  g.userData.roomTick=furnish(g,{w,d,kind:k,building:b});return g
+ }
  const civic=['yamen','temple','pagoda','manor','academy','clanhall'].includes(k);
  const farm=['wheat','soy','greens','tea','pepper','mulberry','paddy','lotus'].includes(k);
  const shop=kind==='service'||kind==='make';
@@ -291,6 +295,7 @@ export function createVillage(){
  });
  const templates=new Map(),actors=new Map(),blocks=new Map(),buildings=new Map();
  const px=new T.Vector3();
+ let tilt=null,selected=null;
  let sc=null,town=null,active=false,focus=true,cx=0,cz=0,az=.19,level=2.4,target=2.4;
  let lastW=0,lastH=0,lastCheck=-1,stamp=0,drag=null,dirty=true,frame=0;
  function button(text,fn){
@@ -309,6 +314,19 @@ export function createVillage(){
   sc.hpath=path;sc.onArrive=null;sc.cameras.main.startFollow(sc.heroC,true,.15,.15);
   focus=true;ui.setZoom(1)
  };
+ const inspectRoom=button('Room view',()=>{
+  const b=sc.inside||selected;
+  if(!b||b.site||S.town.bl[b.id]!==b)return;
+  const data=VEN.localRoom(b,B[b.k].n);
+  if(sc.inside===b){data.px=sc.hp.x;data.py=sc.hp.y}
+  else{
+   const step=door(b);if(step){data.px=step[0]*32+16;data.py=step[1]*32+28}
+  }
+  VEN.enter(sc,data)
+ });
+ inspectRoom.hidden=true;
+ guide.title='Right-drag or Shift-drag to rotate and tilt. Scroll to zoom.';
+ button('Reset view',()=>{focus=true;tilt=null;az=streets[S.visiting]?.058:.19;target=ui.zoom});
  button('Realm',()=>ui.setZoom(0));button('Follow',()=>{focus=true;target=2.6;az=.19});button('↶',()=>az-=.35);button('↷',()=>az+=.35);
  function clear(){
   for(const {group} of [...blocks.values(),...buildings.values()])remove(group);
@@ -459,7 +477,7 @@ export function createVillage(){
   const seen=new Set();
   for(const b of blds()){
    seen.add(b.id);
-   const inside=sc.inside?.id===b.id,signature=[profile?.key,b.k,B[b.k].kind==='farm'?cropStage(b,S.m):0,b.x,b.y,b.w,b.h,b.l,b.site?Math.floor(b.site.prog*4):'done',inside||['yard','market','nightmkt'].includes(b.k)?JSON.stringify([b.st,b.inv]):''].join('/');
+   const inside=sc.inside?.id===b.id,signature=[profile?.key,b.k,B[b.k].kind==='farm'?cropStage(b,S.m):0,b.x,b.y,b.w,b.h,b.l,b.site?Math.floor(b.site.prog*4):'done',!inside&&['yard','market','nightmkt'].includes(b.k)?JSON.stringify([b.st,b.inv]):''].join('/');
    const old=buildings.get(b.id);if(old?.signature===signature)continue;
    if(old)remove(old.group);
    const group=building(scene,b,inside,profile);
@@ -635,11 +653,6 @@ export function createVillage(){
   }
   const watch=sc.life?.watch;
   if(watch)show(watch,watch.img,13,'Night watch',()=>{if(hall)ui.show({type:'building',id:hall.id})});
-  const room=sc.inside;
-  if(room)for(const [i,[job]] of (INFOLK[room.k]||[]).entries()){
-   const img=sc.vis[room.id]?.['in'+i];
-   if(img)show(img,img,job.includes('soldier')?13:job.includes('singer')?2:5,job,()=>ui.show({type:'inside',id:room.id}),.92,true)
-  }
   const manor=blds().find(b=>b.k==='manor');
   if(manor)for(const p of FAM.members()){
    const img=sc.famS?.[p.id]?.img;
@@ -657,7 +670,8 @@ export function createVillage(){
    const hits=ray.intersectObjects(targets,true);
    for(const hit of hits){
     let o=hit.object;if(!o.visible||o.geometry===shadeGeo)continue;
-    while(o&&!o.userData.hit)o=o.parent;
+    while(o&&o.visible&&!o.userData.hit)o=o.parent;
+    if(o&&!o.visible)continue;
     if(o){
      const b=o.userData.hit.b;
      if(!b&&o.userData.cut)continue;
@@ -686,7 +700,7 @@ export function createVillage(){
  canvas.oncontextmenu=e=>e.preventDefault();
  canvas.onpointerdown=e=>{
   if(!active||ui.modalOpen)return;
-  canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,cx,cz,az,button:e.button};
+  canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,cx,cz,az,tilt:elevation(),button:e.button};
   if(ui.tool&&e.button===0){const {x,y}=pick(e);drag.tile=[x,y];paint(x,y)}
  };
  canvas.onpointermove=e=>{
@@ -703,7 +717,7 @@ export function createVillage(){
    }
    hover(e);return
   }
-  if(drag.button===2||e.shiftKey){az=drag.az-dx*.006;return}
+  if(drag.button===2||e.shiftKey){az=drag.az-dx*.008;tilt=clamp(drag.tilt+dy*.005,.27,1.485);return}
   focus=false;
   const u=dx*cam.right*2/lastW,v=dy*cam.top*2/lastH/Math.sin(elevation());
   cx=clamp(drag.cx-u*Math.cos(az)-v*Math.sin(az),0,W);cz=clamp(drag.cz+u*Math.sin(az)-v*Math.cos(az),0,H)
@@ -715,7 +729,10 @@ export function createVillage(){
   if(ui.tool){if(e.button===2)ui.setTool(null);cursor.visible=false;return}
   const {b,x,y,action}=pick(e);hint.style.display='none';focus=true;
   if(action)return action();
-  if(b){
+  selected=b&&!b.site&&B[b.k].kind!=='farm'&&!['yard','well','road','canal','bridge','clay','lotus','mulberry'].includes(b.k)?b:null;
+  if(b&&sc.inside===b&&at(x,y)?.bi===b.id){
+   sc.interactWorld({x:x*32+16,y:y*32+16},e.button);
+  }else if(b){
    sc.interactWorld({x:(b.x+b.w/2)*32,y:(b.y+b.h/2)*32},e.button,true);
    if(!b.site&&sc.inside!==b&&!sc.hpath?.length){
     const dest=door(b);if(dest){const p=sc.pathTo(...dest);if(p)sc.hpath=p}
@@ -723,7 +740,7 @@ export function createVillage(){
   }else if(at(x,y))sc.interactWorld({x:x*32+16,y:y*32+16},e.button)
  };
  canvas.onwheel=e=>{e.preventDefault();if(!ui.modalOpen)ui.setZoom(ui.zoom*(e.deltaY<0?1.25:.8))};
- const elevation=()=>clamp((profile?1.067-.03*profile.rank:streets[S.visiting]?.913:1.119)-.155*level,.588,1.12);
+ const elevation=()=>tilt??clamp((profile?1.067-.03*profile.rank:streets[S.visiting]?.913:1.119)-.155*level,.588,1.12);
  // Lower foreground roofs that lie between the camera and the player's feet.
  function sightline(){
   const x=sc.hp.x/32,z=(sc.hp.y-7)/32;
@@ -752,7 +769,7 @@ export function createVillage(){
    if(!!group.userData.cut!==cut){
     group.userData.cut=cut;
     if(cut&&group.children.length===1){
-     const open=building(scene,b,true);group.add(open.children[0]);open.removeFromParent()
+     const open=building(scene,b,true,profile,false);group.add(open.children[0]);open.removeFromParent()
     }
     group.children[0].visible=!cut;
     if(group.children[1])group.children[1].visible=cut;
@@ -767,11 +784,16 @@ export function createVillage(){
    lastW=w;lastH=h;
    renderer.setPixelRatio(Math.min(Math.max(1.18,devicePixelRatio),1.65,2880/w));renderer.setSize(w,h)
   }
+  sc.viewYaw=az;
+  if(selected&&S.town.bl[selected.id]!==selected)selected=null;
+  inspectRoom.hidden=!!ui.tool||!(sc.inside||selected);
   frame++;level+=(target-level)*(1-Math.exp(-dt*.012));
   if(!focus&&Object.values(sc.keys||{}).some(k=>k?.isDown))focus=true;
   if(focus){
    cx=sc.hp.x/32;cz=(sc.hp.y-7)/32;
-   if(profile){
+   if(sc.inside){
+    cx=sc.inside.x+sc.inside.w/2;cz=sc.inside.y+sc.inside.h/2
+   }else if(profile){
     const shift=clamp(1.91-level,0,1)*1.55;
     cx-=shift*Math.sin(az);cz-=shift*Math.cos(az)
    }else if(streets[S.visiting]){
@@ -779,7 +801,7 @@ export function createVillage(){
     cx-=offset*Math.sin(az);cz-=offset*Math.cos(az)
    }
   }
-  const delta=elevation(),height=(7.7+(profile ? .46*profile.rank:3.93)*clamp(2-level,0,1))/level;
+  const delta=elevation(),height=sc.inside&&focus?Math.max(sc.inside.h*.81,sc.inside.w*.68*h/w)*clamp(1.6/level,.65,2.4):(7.7+(profile ? .46*profile.rank:3.93)*clamp(2-level,0,1))/level;
   cam.top=height;cam.bottom=-height;cam.right=height*w/h;cam.left=-cam.right;
   cam.position.set(cx+55*Math.sin(az)*Math.cos(delta),.6+55*Math.sin(delta),cz+55*Math.cos(az)*Math.cos(delta));cam.lookAt(cx,.6,cz);cam.updateProjectionMatrix();
   if(lastCheck<0||time-lastCheck>280||stamp!==sc.inside?.id||district?.key!==sc.venues){refresh();lastCheck=time;stamp=sc.inside?.id}
@@ -791,13 +813,18 @@ export function createVillage(){
    sun.position.set(cx-22*Math.cos(a),15+17*Math.sin(a),cz+13);sun.target.position.set(cx,0,cz);renderer.shadowMap.needsUpdate=true;dirty=false
   }
   if(!ui.tool)cursor.visible=false;
-  precipitation(time,weather(),cx,cz,cam.right+5);sightline();cast(time);illuminate(time,cam);present(renderer,scene,cam)
+  if(sc.inside){
+   const activeRoom=buildings.get(sc.inside.id)?.group;
+   activeRoom?.userData.roomTick?.(time,az,ui.modalOpen?0:Math.min(2,ui.speed));
+   renderer.shadowMap.needsUpdate=true
+  }
+  precipitation(time,sc.inside?'clear':weather(),cx,cz,cam.right+5);sightline();cast(time);illuminate(time,cam);present(renderer,scene,cam)
  }
  return {
   renderer,
   start(sceneRef,zoom){
    lastW=0;district&&remove(district.group);district=null;dirty=true;
-   sc=sceneRef;profile=locality();if(town!==S.town){clear();town=S.town;az=streets[S.visiting]?.058:.19}
+   sc=sceneRef;profile=locality();selected=null;if(town!==S.town){tilt=null;clear();town=S.town;az=streets[S.visiting]?.058:.19}
    if(streets[S.visiting]&&!sc.venues)syncCapital(sc);
    active=true;focus=true;drag=null;target=zoom;level=.52;lastCheck=-1;
    visit.hidden=!streets[S.visiting];canvas.style.display='block';guide.style.display='flex';canvas.getAnimations().forEach(a=>a.cancel());
@@ -806,7 +833,7 @@ export function createVillage(){
   },
   hide(realm){
    active=false;drag=null;hint.style.display=guide.style.display='none';
-   if(sc?.cameras?.main)sc.cameras.main.visible=true;
+   if(sc?.cameras?.main){sc.viewYaw=0;sc.cameras.main.visible=true}
    if(realm){
     const a=canvas.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.53)'}],{duration:380,easing:'ease-in-out'});
     a.onfinish=()=>{if(!active)canvas.style.display='none'}

@@ -1,3 +1,4 @@
+import {furnish} from './interiors3d.js';
 import {present} from './brush3d.js';
 import {floodplain} from './landscape3d.js';
 import {goods,carry,cargo} from './goods3d.js';
@@ -50,6 +51,17 @@ function palace(scene,sc){
  }
  box(0,0,4,2.95,.018,12,sc.decline?0x736052:song?0xa5201b:jin?0x852a1b:0x213971);
  for(let j=0;j<10;j++)for(const side of [-1,1])box(side*1.31,.02,j,.11,.01,.56,gold);
+ for(const side of [-1,1])for(let i=0;i<10;i++){
+  const x=side*(1.74+i*.866);
+  box(x,.009,-2.41,.783,.412,.739,lacquer);
+  box(x,.413,-2.41,.829,.076,.783,gold);
+  box(x,.485,-2.41,.819,.047,.76,wood);
+  if(i%3===1){
+   tube([x,.53,-2.41],[x,1.51,-2.41],.064,gold,10);
+   lantern(x,1.74,-2.41,.21)
+  }
+ }
+ finish(scene);
  box(0,0,-3.3,21,5.5,.32,lacquer);
  for(let i=-10;i<=10;i++){
   if(jin){
@@ -71,6 +83,7 @@ function palace(scene,sc){
   for(let j=-1;j<=1;j++)box(i+j*.21,.75,-2.97,.034,3.34,.06,gold);
   if(i%2===0)lantern(i,3.46,-2.61,.19)
  }
+ const backPanel=finish(scene);
  for(let i=0;i<4;i++)box(0,.145*i,-1.1-i*.117,6-i*.5,.15,3.4-i*.41,i%2?gold:lacquer);
  for(const side of [-1,1]){
   const x=side*2.23;
@@ -107,69 +120,15 @@ function palace(scene,sc){
   }
   if(im.input)a.root.userData.click=()=>im.emit('pointerdown')
  }
- return t=>move(player,(sc.hero.x-1152)/100,(sc.hero.y-sc.throne)/100,t,.046)
+ return (t,x,z,r,az)=>{backPanel.visible=Math.cos(az)>0;move(player,(sc.hero.x-1152)/100,(sc.hero.y-sc.throne)/100,t,.046)}
 }
 function shop(scene,sc){
- const x=v=>(v-480)/63,z=v=>(v-480)/63;
- const cloth=S.visiting==='yanjing'?0x254684:S.visiting==='dongjing'?0x654448:red;
- begin(52);
- for(let i=-10;i<10;i++)box(0,-.16,i*.34,10,.16,.332,[0xb98047,0xa76c39,0xb07841][Math.abs(i)%3]);
- box(0,0,-3.18,10,4,.2,wood);
- for(let i=-4;i<=4;i++){
-  if(S.visiting==='dongjing'){
-   for(let j=0;j<13;j++)tube([i-.5,.2+j*.29,-3],[i+.5,.2+j*.29,-3],.156,j%2?0x874a27:0x98562e,8);
-   if(i%2===0)lantern(i,3.22,-2.35,.15);
-   continue
-  }
-  box(i,.26,-3,.87,3.44,.18,S.visiting==='yanjing'?0xffdc9c:i%2?0xcb9148:0xebb666);
-  for(let j=-2;j<=2;j++)box(i+j*.17,.4,-2.9,.035,3.24,.04,wood);
-  if(i%2===0)lantern(i,3.22,-2.35,.15)
- }
- for(const side of [-1,1]){
-  box(side*4.85,0,0,.22,1.3,6.3,wood);
-  box(side*4.85,1.3,0,.26,.13,6.3,cloth);
-  for(const x of [1.3,4.4])box(side*x,0,-2.49,.115,2.75,.44,wood);
-  for(let i=0;i<5;i++)box(side*2.85,.08+i*.59,-2.49,3.18,.092,.65,wood)
- }
- box(0,.01,1.3,2.48,.019,3.7,cloth);
- for(const s of [-1,1])box(s*1.14,.03,1.3,.05,.01,3.7,gold);
- for(const w of sc.team)for(const a of [w.a,w.b]){
-  for(const dx of [-.47,.47])box(x(a)+dx,0,z(w.y)-.15,.08,.27,.46,wood);
-  box(x(a),.235,z(w.y)-.15,1.14,.06,.5,0x925331)
- }
- finish(scene);
- const crate=new T.Group();
- goods(sc.good,0,0,0,1.02);
- finish(crate);
- const inspect=()=>ui.toast((GN[sc.good]||sc.good)+(sc.qty()==null?'':' · '+sc.qty()+' in stock'));
- function item(){
-  const o=crate.clone();o.userData.click=inspect;scene.add(o);return o
- }
- const stack=Array.from({length:40},(_,i)=>{
-  const c=item();c.position.set((i%2?1:-1)*(1.69+Math.floor(i/2)%5*.56),.176+Math.floor(i/10)*.59,-2.42);return c
- });
+ const view=furnish(scene,{w:10,d:6.72,kind:sc.kind,venue:sc,
+  roles:S.visiting==='dongjing'?[21,21]:S.visiting==='yanjing'?[20,20]:undefined});
  const player=actor(scene,heroRole(),1.38);
- const crew=sc.team.map(w=>{
-  const a=actor(scene,S.visiting==='dongjing'?21:S.visiting==='yanjing'?20:w.i?3:11,1.43);
-  a.root.userData.click=()=>w.body.emit('pointerdown');
-  const pads=w.pads.flat().map(im=>{const c=item();c.position.set(x(im.x),(w.y-im.y)/63,z(w.y)-.14);return {im,c}});
-  const load=item();
-  return {a,w,pads,load}
- });
- return t=>{
-  const count=sc.qty()??0;
-  stack.forEach((c,i)=>c.visible=i<count);
-  move(player,x(sc.hero.x),z(sc.hero.y),t,.048);
-  for(const {a,w,pads,load} of crew){
-   move(a,x(w.body.x),z(w.y)+.22,t);
-   a.root.rotation.y=w.body.flipX?Math.PI:0;
-   for(const {im,c} of pads)c.visible=im.visible;
-   load.visible=w.load.visible;
-   const lift=(w.y-w.load.y)/63;
-   load.position.set(x(w.load.x),lift,z(w.y)+.15);
-   a.body.rotation.z=load.visible?-.45+lift*.6:0;
-   if(load.visible)for(const arm of a.arms)arm.rotation.z=.65+lift*1.38
-  }
+ return (t,x,z,r,az)=>{
+  move(player,(sc.hero.x-480)/63,(sc.hero.y-480)/63,t,.052);
+  view(t,az,ui.modalOpen?0:Math.min(ui.speed,2))
  }
 }
 
@@ -395,6 +354,11 @@ export function world(renderer,mode,sc){
  overlay.append(bar);bar.append(label);
  function btn(name,fn){const b=document.createElement('button');b.className='btn';b.textContent=name;b.onclick=fn;bar.append(b)}
  const cm=sc.cameras.main;
+ const initial=realm?.93:court?.57:.68;
+ let yaw=0,pitch=initial;
+ btn('↶',()=>yaw-=Math.PI/6);btn('↷',()=>yaw+=Math.PI/6);
+ btn('Reset view',()=>{yaw=0;pitch=initial;scale=1});
+ bar.title='Right-drag or Shift-drag to rotate and tilt. Scroll to zoom.';
  if(realm){btn('Follow',()=>cm.startFollow(sc.heroC,true,.14,.14));btn('Atlas',()=>ui.setZoom(1))}
  else{if(court&&sc.prompt)btn('Approach emperor',()=>sc.prompt.emit('pointerdown'));btn('Return',()=>sc.leave())}
  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0);
@@ -410,8 +374,8 @@ export function world(renderer,mode,sc){
    }
    // March from the high side of the ray to the visible slope before picking.
    for(let y=2;y>0;y-=.045){
-    const z=p.z+y/Math.tan(.93);
-    if(relief(p.x,z)>=y){p.z=z;break}
+    const u=y/Math.tan(pitch),x=p.x+u*Math.sin(yaw),z=p.z+u*Math.cos(yaw);
+    if(relief(x,z)>=y){p.x=x;p.z=z;break}
    }
   }
   return p
@@ -421,18 +385,23 @@ export function world(renderer,mode,sc){
  overlay.onwheel=e=>{e.preventDefault();if(ui.modalOpen)return;const k=e.deltaY<0?1.25:.8;if(realm)ui.setZoom(ui.zoom*k);else scale=Math.max(.7,Math.min(2.1,scale*k))};
  overlay.onpointerdown=e=>{
   if(ui.modalOpen||e.target!==overlay)return;
-  overlay.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,sx:cm.scrollX,sy:cm.scrollY}
+  overlay.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,sx:cm.scrollX,sy:cm.scrollY,yaw,pitch,orbit:!realm||e.button===2||e.shiftKey}
  };
  overlay.onpointercancel=()=>drag=null;
  overlay.onpointermove=e=>{
-  if(!realm)return;
+  if(!drag&&!realm)return;
   if(!drag){
    const p=ground(e),c=rat(Math.floor(p.x),Math.floor(p.z));
    label.textContent=TOWNS.find(t=>t.id===c?.town)?.n||c?.ecity||'Imperial roads';return
   }
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(Math.hypot(dx,dy)>5||drag.moved){
-   drag.moved=true;cm.stopFollow();cm.setScroll(drag.sx-dx*64*cam.right/w,drag.sy-dy*64*cam.top/h/Math.sin(.93))
+   drag.moved=true;
+   if(drag.orbit){
+    yaw=drag.yaw-dx*.008;pitch=Math.min(1.49,Math.max(realm?.48:.215,drag.pitch+dy*.005));return
+   }
+   const u=dx*64*cam.right/w,v=dy*64*cam.top/h/Math.sin(pitch);
+   cm.stopFollow();cm.setScroll(drag.sx-u*Math.cos(yaw)-v*Math.sin(yaw),drag.sy+u*Math.sin(yaw)-v*Math.cos(yaw))
   }
  };
  overlay.onpointerup=e=>{
@@ -460,17 +429,21 @@ export function world(renderer,mode,sc){
    if(!w||!h)return;
    if(realm)cm.preRender();
    const x=realm?cm.midPoint.x/32:0,z=realm?cm.midPoint.y/32:court?2.2+(sc.hero.y-sc.throne)*.0021:0;
-   const angle=realm?.93:court?.57:.65;
+   const angle=pitch;
+   sc.viewYaw=yaw;
    const half=realm?Math.min(14,Math.max(7,h/64))/ui.zoom:court?Math.max(5.3,10.3*h/w)/scale:Math.max(3.65,5.5*h/w)/scale;
    cam.top=half;cam.bottom=-half;cam.right=half*w/h;cam.left=-cam.right;
    const y=realm?.18:court?1.17:.92;
-   cam.position.set(x,y+54*Math.sin(angle),z+54*Math.cos(angle));cam.lookAt(x,y,z);cam.updateProjectionMatrix();
+   cam.position.set(x+54*Math.sin(yaw)*Math.cos(angle),y+54*Math.sin(angle),z+54*Math.cos(yaw)*Math.cos(angle));cam.lookAt(x,y,z);cam.updateProjectionMatrix();
    if(!realm||Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>2){
     sun.position.set(x-9,17,z+9);sun.target.position.set(x,0,z);renderer.shadowMap.needsUpdate=true
    }
    precipitation?.(time,weather(),x,z,cam.right+5);
-   tick(time,x,z,Math.ceil(Math.max(cam.right,half/Math.sin(angle))+3));
-   if(!realm&&!court)label.textContent=sc.roomName+' · '+(GN[sc.good]||sc.good)+' '+(sc.qty()??'');
+   tick(time,x,z,Math.ceil(Math.hypot(cam.right,half/Math.sin(angle))+2),yaw);
+   if(!realm&&!court){
+    const stock=sc.kind==='warehouse'&&sc.sourceBuilding?.st;
+    label.textContent=sc.roomName+' · '+(stock?Object.values(stock).reduce((n,q)=>n+q,0)+' goods':(GN[sc.good]||sc.good)+' '+(sc.qty()??''))
+   }
    scene.userData.pixelHeight=canvas.height;illuminate(time,cam);present(renderer,scene,cam)
   }
  }

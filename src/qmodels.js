@@ -157,20 +157,36 @@ function house(x,y,z,w,d,h,royal=false,levels=1,hue=null){
 }
 // Small clusters use a continuous surface with a broken fringe of individual
 // leaves. Branches, petals and needles all share the parent terrain batch.
+const crownMesh=new T.IcosahedronGeometry(1,1).attributes.position;
 function bough(x,y,z,R,col,tip,amount=32){
  material=7;
- const start=pos.length;
- for(let i=0;i<gem.count;i+=3){
-  const point=j=>[x+R*gem.getX(j),y+R*.77*gem.getY(j),z+R*gem.getZ(j)];
-  tri(point(i),point(i+1),point(i+2),col,.85+.26*gem.getY(i))
+ const start=pos.length,mesh=amount>11?crownMesh:gem;
+ // Vary the outline continuously across shared vertices, then light it
+ // with a smooth canopy normal and a height gradient instead of face bands.
+ const phase=(x*.715+z*1.312)*3;
+ function point(j){
+  const a=mesh.getX(j),b=mesh.getY(j),c=mesh.getZ(j);
+  const swell=R*(.97+.071*sin(a*4+c*3+phase)*cos(b*4-phase));
+  return [x+swell*a,y+swell*b*.816,z+swell*c]
  }
- soften(start,x,y,z,R,R*.77,R);
+ for(let i=0;i<mesh.count;i+=3){
+  tri(point(i),point(i+1),point(i+2),col);
+  for(let k=0;k<3;k++){
+   const f=.89+.31*mesh.getY(i+k);
+   const offset=cols.length-9+k*3;
+   for(let j=0;j<3;j++)cols[offset+j]*=f
+  }
+ }
+ soften(start,x,y,z,R,R*.816,R);
  for(let i=0;i<amount;i++){
-  const a=i*2.399+r(-.16,.16),v=r(-.81,.98),s=sqrt(1-v*v),q=r(.8,1.18);
-  const X=x+cos(a)*s*R*q,Y=y+R*v*.78,Z=z+sin(a)*s*R*q;
-  const w=R*r(.16,.31),c=i%3===0||v>.6?tip:col;
+  const a=i*2.399+r(-.16,.16),v=r(-.81,.98),s=sqrt(1-v*v),q=r(.94,1.11);
+  const X=x+cos(a)*s*R*q,Y=y+R*v*.788,Z=z+sin(a)*s*R*q;
+  const w=R*r(.106,.227),c=i%4===0||v>.66?tip:col;
   const dx=cos(a)*w,dz=sin(a)*w;
-  quad([X-dz,Y,Z+dx],[X+dx,Y-w*.62,Z+dz],[X+dz,Y,Z-dx],[X-dx,Y+w*.64,Z-dz],c,r(.85,1.28))
+  const leaf=(len,side,h)=>[X+dx*len-dz*side,Y+w*h,Z+dz*len+dx*side];
+  const base=leaf(-.67,0,.02);
+  quad(base,leaf(.02,.585,.39),leaf(1,.25,-.27),leaf(.35,-.29,.11),c,r(.89,1.18));
+  if(amount>=30)quad(base,leaf(.17,-.09,.42),leaf(.82,-.98,-.38),leaf(-.15,-.77,.14),i%2?tip:col,.91)
  }
  material=0
 }
@@ -188,12 +204,31 @@ export function conifer(x,y,z,h,frost=false,small=false){
    const point=(angle,len,H)=>[x+len*cos(angle),H,z+len*sin(angle)];
    const P=[x,top,z],A=point(a-pi/n,.54*u,Y+.052*h),B=point(a,u,Y),C=point(b,.54*u,Y+.052*h);
    const c=pick([0x1e5141,0x295d46,0x426d4b,0x2d6248]);
-   quad(P,A,B,C,c);
+   if(small){
+    const start=pos.length,J=point(a,.61*u,Y+.115*h);
+    quad(P,A,J,C,c);
+    quad(A,B,point(a+.23,.76*u,Y+.041*h),J,c,.94);
+    tri(J,point(b,.864*u,Y+.065*h),C,0x557744);
+    soften(start,x,low-.12*h,z,radius,.38*h,radius)
+   }
    if(!small){
     const D=point(a,.45*u,Y+.14*h),E=point(b,.91*u,Y+.092*h);
-    quad(P,D,E,C,j%2?0x254b39:0x416447);
-    if(frost)quad([x,top+h*.019,z],point(a-pi/n,.484*u,Y+.117*h),point(a,u*.88,Y+.068*h),point(b,.51*u,Y+.115*h),pick([0xe2e9f5,0xf8f7ee,0xf2f6fb]));
-    else tri(D,E,point(b-.16,.94*u,Y+.054*h),0x66864c)
+    // Downward sweeping sprays with curled tips and shorter side shoots.
+    const J=point(a,.68*u,Y+.094*h),base=pos.length;
+    quad(P,A,J,C,c);
+    quad(A,point(a-.11,.83*u,Y+.012*h),B,J,c,.93);
+    quad(J,B,point(a+.142,.82*u,Y+.024*h),C,c);
+    soften(base,x,low-.14*h,z,radius,.43*h,radius);
+    for(const sign of [-1,1]){
+     const needle=point(a+sign*.238,.872*u,Y+.021*h);
+     tri(D,needle,J,j%2?0x38583f:0x48704b)
+    }
+    if(frost){
+     const cap=pick([0xe2e9f5,0xf8f7ee,0xf2f6fb]);
+     const ridge=point(a,u*.69,Y+.127*h);
+     quad([x,top+h*.012,z],point(a-.156,.517*u,Y+.115*h),ridge,point(a+.156,.518*u,Y+.118*h),cap);
+     quad(ridge,point(a-.115,.793*u,Y+.082*h),point(a,.939*u,Y+.041*h),point(a+.107,.778*u,Y+.068*h),cap)
+    }else tri(D,E,point(b-.16,.94*u,Y+.054*h),0x66864c)
    }
   }
  }
