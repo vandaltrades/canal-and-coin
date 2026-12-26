@@ -1,8 +1,12 @@
+import {equip,hitch,drawCart} from './traffic3d.js';
+import {where as convoyPosition} from './convoy.js';
+import {patrols} from './patrols3d.js';
+import {waterways,shorePlants} from './water3d.js';
 import {furnish} from './interiors3d.js';
 import {present} from './brush3d.js';
 import {floodplain} from './landscape3d.js';
 import {goods,carry,cargo} from './goods3d.js';
-import {lighting,waterPaint,painted} from './light3d.js';
+import {lighting,painted} from './light3d.js';
 import {boulder,meadow,conifer,sapling,tree} from './qmodels.js';
 import {landmark} from './regional3d.js';
 import {locality} from './settlements.js';
@@ -230,6 +234,7 @@ function terrain(scene,x0,z0){
   if(!water&&!c.road&&!c.town&&!c.ecity){
    for(const [a,b] of banks){
     if(!'RCLS'.includes(rat(i+a,j+b)?.t))continue;
+    if(n%3!==1)shorePlants(x+a*.49,z+b*.49,a,b,n,.81);
     if(n%7===1)tree(x+a*.159,relief(x+a*.159,z+b*.159)-.012,z+b*.159,.73,3);
     if(n%3===2)for(let k=-1;k<=1;k++){
      const h=.365+.082*Math.cos(k*2+n);
@@ -315,10 +320,12 @@ function terrain(scene,x0,z0){
  finish(g,false);return g
 }
 function road(scene,sc){
- const tiles=new Map(),people=new Map();
+ const tiles=new Map(),people=new Map(),activity=patrols(scene,sc,relief);
  floodplain(scene);
  begin(36);box(RW/2,-.4,RH/2,RW+80,.26,RH+80,0x308c8c);
- const sea=finish(scene,false);sea.material.onBeforeCompile=waterPaint;
+ const sea=finish(scene,false);waterways(scene,sea,RW,RH,(x,z)=>{
+  const c=rat(x,z);return c&&!c.town&&!c.ecity&&'RCLS'.includes(c.t)&&c
+ },-.14)();
  const ring=new T.Mesh(new T.RingGeometry(.33,.393,32),new T.MeshBasicMaterial({color:0xffda49,side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;scene.add(ring);
  const markers=new T.Group();scene.add(markers);
  let pathKey='';
@@ -330,18 +337,26 @@ function road(scene,sc){
    const id=i+j*RW;seen.add(id);if(!tiles.has(id))tiles.set(id,terrain(scene,i,j))
   }
   for(const [id,g] of tiles)if(!seen.has(id)){dispose(g);tiles.delete(id)}
+  scene.userData.beginWater();
   const live=new Set();
+  const cx=x,cz=z;
   function put(key,x,z,id,size=.62){
    if(!Number.isFinite(x+z))return;
    live.add(key);let a=people.get(key);
    if(!a){
     const g=new T.Group();scene.add(g);g.scale.setScalar(size);a={g};people.set(key,a);
     if(typeof id==='number')a.actor=actor(g,id,1.21);
-    else if(id==='cart')cart(g,!key.c);else if(id==='boat')boat(g);else if(id==='horse')horse(g,0);else animal(g,id)
+    else if(id==='cart')Object.assign(a,equip(g,{seed:1}));else if(id==='boat')boat(g);else if(id==='horse')horse(g,0);else animal(g,id)
    }
    const p=a.g.position,d=Math.hypot(p.x-x,p.z-z);
+   if(id==='boat'&&Math.hypot(x-cx,z-cz)<r)scene.userData.wake(x,z,x-p.x,z-p.z);
    if(d>.001)a.g.rotation.y=Math.atan2(p.z-z,x-p.x);
    p.set(x,id==='boat'?-.12:.035+relief(x,z),z);
+   if(a.axle)drawCart(a,d,size,t*.001);
+   if(id==='boat'){
+    p.y+=.013*Math.sin(t*.0028+x);
+    a.g.rotation.x=.046*Math.sin(t*.0025+z)
+   }
    if(a.actor){
     a.actor.root.rotation.y=0;
     const f=d>.001?Math.sin(t*.016):0;
@@ -353,17 +368,23 @@ function road(scene,sc){
   const c=rat(Math.round(u),Math.round(v));
   const lift=c?.town||c?.ecity?2.21:0;
   people.get(sc).g.position.y+=lift;ring.position.y+=lift+relief(u+.5,v+.5);
-  for(const [b,s] of sc.bandSpr||[])put(s,s.x/32,s.y/32-.34,['wolf','bear','tiger','boar'].includes(b.k)?b.k:8);
-  for(const list of [sc.armSpr,sc.hostSpr])for(const [code,q] of list||[])if(q.box){
-   const b=q.box;
-   for(let i=-1;i<=1;i++)put((list===sc.armSpr?'army':'host')+code+':'+i,(b.x+b.w/2)/32+i*.35,(b.y+b.h/2)/32,list===sc.armSpr?13:18,.51)
-  }
+  activity(t,x,z,r);
   for(const [,s] of sc.tmSpr||[])put(s,s.x/32,s.y/32-.25,11);
-  for(const [,s] of sc.cvSpr||[])put(s,s.h.x/32,s.h.y/32-.25,s.m.visible?'cart':'boat');
+  for(const [id,s] of sc.cvSpr||[]){
+   const c=!s.m.visible&&S.convoys?.find(c=>c.id===id);
+   if(!c){put(s,s.h.x/32,s.h.y/32-.25,'cart',.51);continue}
+   const [x,z,dx,dz]=convoyPosition(c);
+   put(s,x+.5,z+.5,'boat');
+   if(dx||dz)people.get(s).g.rotation.y=Math.atan2(-dz,dx)
+  }
   for(const [,s] of sc.tfSpr||[])for(const p of s.ppl)if(p.visible)put(p,p.x/32,p.y/32-.27,3,.43);
   for(const m of sc.train?.mem||[]){
-   if(m.c?.visible){put(m,m.c.x/32,m.c.y/32-.31,'cart');const wagon=people.get(m);if(wagon)carry(wagon,cargo(S.cargo))}
-   if(m.h?.visible)put(m.h,m.h.x/32,m.h.y/32-.31,'horse')
+   const pos=hitch(m);
+   if(pos){
+    put(m,pos.x/32,pos.y/32-.31,'cart',.56);
+    const wagon=people.get(m);wagon.g.rotation.y=pos.yaw;
+    carry(wagon,cargo(S.cargo));wagon.goods?.position.set(-.96,.072,0)
+   }else if(m.h?.visible)put(m.h,m.h.x/32,m.h.y/32-.31,'horse')
   }
   for(const [k,a] of people)if(!live.has(k)){dispose(a.g);people.delete(k)}
   const key=hero.path.length+':'+hero.path.at(-1);
@@ -408,6 +429,14 @@ export function world(renderer,mode,sc){
   ray.setFromCamera({x:(e.clientX-b.left)*2/b.width-1,y:1-(e.clientY-b.top)*2/b.height},cam);
   const p=ray.ray.intersectPlane(plane,new T.Vector3());
   if(realm){
+   const units=scene.children.filter(g=>g.userData.patrol&&Math.hypot(g.position.x-p.x,g.position.z-p.z)<7);
+   for(const hit of ray.intersectObjects(units,true)){
+    let o=hit.object;
+    while(o.visible&&o.parent&&!o.userData.patrol)o=o.parent;
+    if(!o.visible||!o.userData.patrol)continue;
+    const {target,label}=o.userData.patrol;
+    return {...target,label}
+   }
    for(const group of scene.children)if(group.isGroup){
     for(const o of group.children)if(o.userData.mapTown&&Math.abs(o.position.x-p.x)<1.35&&Math.abs(o.position.z-p.z)<3.1&&ray.intersectObject(o,true).length){
      return new T.Vector3(o.position.x-.25,0,o.position.z+.25)
@@ -433,7 +462,7 @@ export function world(renderer,mode,sc){
   if(!drag&&!realm)return;
   if(!drag){
    const p=ground(e),c=rat(Math.floor(p.x),Math.floor(p.z));
-   label.textContent=TOWNS.find(t=>t.id===c?.town)?.n||c?.ecity||'Imperial roads';return
+   label.textContent=p.label||TOWNS.find(t=>t.id===c?.town)?.n||c?.ecity||'Imperial roads';return
   }
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(Math.hypot(dx,dy)>5||drag.moved){
@@ -448,7 +477,7 @@ export function world(renderer,mode,sc){
  overlay.onpointerup=e=>{
   const d=drag;drag=null;if(!d||d.moved||ui.modalOpen)return;
   const p=ground(e);
-  if(realm){sc.travelClick(e,{x:p.x*32,y:p.z*32});return}
+  if(realm){sc.travelClick({button:e.button,event:e},{x:p.x*32,y:p.z*32});return}
   for(const hit of ray.intersectObjects(scene.children,true)){
    let o=hit.object;while(o&&o.visible&&!o.userData.click)o=o.parent;
    if(o&&!o.visible)continue;
@@ -481,11 +510,12 @@ export function world(renderer,mode,sc){
    }
    precipitation?.(time,weather(),x,z,cam.right+5);
    tick(time,x,z,Math.ceil(Math.hypot(cam.right,half/Math.sin(angle))+2),yaw);
+   if(realm)scene.userData.labels(overlay,cam);
    if(!realm&&!court){
     const stock=sc.kind==='warehouse'&&sc.sourceBuilding?.st;
     label.textContent=sc.roomName+' · '+(stock?Object.values(stock).reduce((n,q)=>n+q,0)+' goods':(GN[sc.good]||sc.good)+' '+(sc.qty()??''))
    }
-   scene.userData.pixelHeight=canvas.height;illuminate(time,cam);present(renderer,scene,cam)
+   scene.userData.pixelHeight=canvas.height;illuminate(time,cam);scene.userData.reflect?.(renderer,cam,time);present(renderer,scene,cam)
   }
  }
 }

@@ -4,20 +4,32 @@ const pi=Math.PI,{sin,cos,abs,max,min,pow,sqrt}=Math;
 let seed=1120;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),r=(a,b)=>a+rand()*(b-a),pick=a=>a[Math.floor(rand()*a.length)],clamp=(x,a,b)=>min(b,max(a,x));
 let pos=[],cols=[],tags=[],lamps=[],material=0;const color=new T.Color(),stone=0xada397,tile=0x414252,red=0xad3323,wood=0x67351e,gold=0xf3b53e,ivory=0xf5deb1;
 function tri(a,b,c,col,k=1){const tag=material||surface(col);tags.push(tag,tag,tag);pos.push(...a,...b,...c);color.setHex(col).multiplyScalar(k);for(let i=0;i<3;i++)cols.push(color.r,color.g,color.b)}
+export function reeds(on){material=on?10:0}
 function quad(a,b,c,d,col,k){tri(a,b,c,col,k);tri(a,c,d,col,k)}
 let curved=[];
+const rotations=new Map();
 function soften(first,x,y,z,w,h,d){curved.push(first,pos.length,x,y,z,1/(w*w),1/(h*h),1/(d*d))}
 function roundNormals(geo){
  const n=geo.attributes.normal.array;
  for(let m=0;m<curved.length;m+=8){
-  const end=curved[m+1];
+  const end=curved[m+1],q=rotations.get(curved[m]);
+  if(q){
+   const inv=q.clone().invert(),v=new T.Vector3(),center=new T.Vector3(curved[m+2],curved[m+3],curved[m+4]);
+   const dims=new T.Vector3(curved[m+5],curved[m+6],curved[m+7]);
+   for(let i=curved[m];i<end;i+=3){
+    v.fromArray(pos,i).sub(center).applyQuaternion(inv).multiply(dims).normalize().applyQuaternion(q);
+    if(n[i]*v.x+n[i+1]*v.y+n[i+2]*v.z<0)v.negate();
+    v.toArray(n,i)
+   }
+   continue
+  }
   for(let i=curved[m];i<end;i+=3){
    const x=(pos[i]-curved[m+2])*curved[m+5],y=(pos[i+1]-curved[m+3])*curved[m+6],z=(pos[i+2]-curved[m+4])*curved[m+7];
    const k=(n[i]*x+n[i+1]*y+n[i+2]*z<0?-1:1)/(sqrt(x*x+y*y+z*z)||1);
    n[i]=x*k;n[i+1]=y*k;n[i+2]=z*k
   }
  }
- curved.length=0
+ rotations.clear();curved.length=0
 }
 function flush(parent,sh=true,mat=null){
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(cols,3));geo.setAttribute("finishId",new T.Uint8BufferAttribute(tags,1));geo.userData.lamps=lamps;lamps=[];tags=[];geo.computeVertexNormals();roundNormals(geo);const obj=new T.Mesh(geo,mat||new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));if(!mat)obj.material.onBeforeCompile=painted;parent.add(obj);obj.castShadow=sh;obj.receiveShadow=true;pos=[];cols=[];return obj
@@ -466,9 +478,24 @@ export function finish(parent,sh=true){
  windows.length=0;
  return flush(parent,sh)
 }
+// Project and smooth the surface along the anatomical axis, including
+// tapered sections of the neck, muzzle, fetlocks and tail.
+function muscle(a,b,width,depth,c){
+ const A=new T.Vector3(...a),B=new T.Vector3(...b);
+ const axis=B.clone().sub(A),len=axis.length(),centre=A.lerp(B,.5);
+ const first=pos.length;
+ oval(0,0,0,width,len*.62,depth,c);
+ const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),axis.normalize());
+ const point=new T.Vector3();
+ for(let j=first;j<pos.length;j+=3)point.fromArray(pos,j).applyQuaternion(q).add(centre).toArray(pos,j);
+ // Keep the smooth ellipsoid normals in the same rotated frame.
+ const entry=curved.length-8;
+ curved[entry+2]=centre.x;curved[entry+3]=centre.y;curved[entry+4]=centre.z;
+ rotations.set(first,q)
+}
 function horse(o,i){
  const chest=joint(o,0,.746,0),neck=joint(chest,.39,.078,0),legs=[],coat=[0x99502c,0x78412a,0xb66c39][i],mane=0x3a2524;
- oval(0,0,0,.629,.264,.256,coat);
+ oval(0,0,0,.632,.253,.239,coat);
  oval(-.4,.01,0,.298,.274,.26,coat);oval(.39,.01,0,.244,.286,.237,coat);
  for(const s of [-1,1]){
   box(-.05,.013,s*.237,.57,.225,.044,i?leather:red);
@@ -480,14 +507,16 @@ function horse(o,i){
  oval(-.057,.244,0,.316,.08,.244,leather);
  flush(chest,false);
  const tail=joint(chest,-.62,.082,0);
- tube([0,0,0],[-.168,-.24,0],.08,mane,8,.098);tube([-.168,-.24,0],[-.216,-.578,0],.098,mane,8,.034);flush(tail,false);
- tube([0,-.02,0],[.167,.441,0],.219,coat,10,.141);
- tube([-.119,.064,0],[.062,.523,0],.112,mane,10,.073);
- oval(.241,.462,0,.224,.19,.179,coat);
- tube([.305,.421,0],[.51,.275,0],.171,coat,10,.114);
+ muscle([0,0,0],[-.173,-.31,0],.081,.079,mane);
+ muscle([-.142,-.206,0],[-.236,-.593,0],.069,.061,mane);flush(tail,false);
+ muscle([-.029,-.122,0],[.158,.493,0],.194,.187,coat);
+ muscle([.119,.197,0],[.212,.503,0],.143,.135,coat);
+ muscle([-.13,.079,0],[.078,.541,0],.088,.104,mane);
+ oval(.241,.462,0,.209,.173,.161,coat);
+ muscle([.276,.466,0],[.536,.268,0],.126,.117,coat);
  oval(.514,.275,0,.116,.098,.122,0x4d3027);
  for(const s of [-1,1]){
-  tube([.166,.579,.087*s],[.14,.78,.131*s],.062,coat,6,.01);
+  muscle([.166,.557,.087*s],[.14,.738,.131*s],.042,.036,coat);
   oval(.307,.481,.166*s,.033,.038,.016,ink);
   oval(.318,.496,.178*s,.01,.012,.005,ivory);
   oval(.574,.297,.092*s,.023,.019,.01,ink);
@@ -499,10 +528,12 @@ function horse(o,i){
  flush(neck,false);
  for(const s of [-1,1])for(const d of [-1,1]){
   const leg=joint(o,d*.408,.73,s*.145),shin=joint(leg,.02*d,-.357,0);
-  tube([0,0,0],[.02*d,-.357,0],.114,coat,9,.061);flush(leg,false);
-  tube([0,0,0],[0,-.297,0],.059,coat,8,.048);
-  tube([0,-.222,0],[0,-.308,0],.055,ivory);
-  tube([0,-.298,0],[.02,-.369,0],.059,ink,9,.084);flush(shin,false);
+  muscle([0,.095,0],[.017*d,-.259,0],d<0?.134:.107,.101,coat);
+  muscle([0,-.123,0],[.02*d,-.376,0],.074,.056,coat);
+  oval(.02*d,-.357,0,.065,.073,.059,coat);flush(leg,false);
+  muscle([0,.019,0],[0,-.283,0],.051,.046,coat);
+  oval(0,-.267,0,.055,.065,.049,ivory);
+  oval(.017,-.319,0,.078,.053,.062,ink);flush(shin,false);
   legs.push({leg,shin,s,d})
  }
  return {chest,neck,tail,legs}
@@ -526,29 +557,37 @@ export function boat(g){
   box(0,.23,s*.29,1.97,.07,.045,leather)
  }
  for(let i=0;i<9;i++)tube([-.7+i*.12,.23,0],[-.58+i*.12,.23,0],.33,i%4?0xda9d4a:leather,12);
- flush(g,false);person(g,1,.62,.22,0,.84).root.rotation.y=-.65
+ flush(g,false);const rower=person(g,1,.62,.22,0,.84);rower.root.rotation.y=-.65;return rower
 }
 export function animal(g,k){
  if(['tiger','wolf','bear','boar'].includes(k)){
   const tiger=k==='tiger',bear=k==='bear',wolf=k==='wolf';
   const fur=tiger?0xe08629:bear?0x392625:wolf?0x787b82:0x654133;
+  const legs=[],head=joint(g,.272,.414,0),tail=joint(g,-.31,.342,0);
   for(const side of [-1,1]){
    for(const end of [-1,1]){
-    tube([end*.24,.04,side*.123],[end*.21,.37,side*.123],bear?.085:.053,fur);
-    oval(end*.24,.038,side*.123,.08,.052,.061,leather)
+    const leg=joint(g,end*.217,.328,side*.123);
+    tube([end*.023,-.278,0],[0,.025,0],bear?.085:.053,fur);
+    oval(end*.023,-.29,0,.08,.052,.061,leather);
+    flush(leg,false);legs.push({leg,side,end})
    }
-   oval(.315,.567,side*.115,.072,.106,.064,fur);
-   oval(.461,.478,side*.093,.024,.022,.021,gold);
-   if(k==='boar')tube([.47,.336,side*.067],[.53,.422,side*.1],.029,ivory,6,.005)
   }
+  for(const side of [-1,1]){
+   oval(.044,.153,side*.115,.072,.106,.064,fur);
+   oval(.189,.064,side*.093,.024,.022,.021,gold);
+   if(k==='boar')tube([.198,-.078,side*.067],[.258,.008,side*.1],.029,ivory,6,.005)
+  }
+  oval(.048,.016,0,.176,.167,.161,fur);
+  oval(.198,-.016,0,wolf?.153:.092,.072,.085,tiger?ivory:leather);
+  oval(wolf?.32:.273,.013,0,.047,.034,.047,ink);
+  flush(head,false);
+  tube([0,0,0],[-.28,-.124,0],wolf?.078:.034,fur);
+  if(tiger)tube([-.28,-.124,0],[-.414,-.07,0],.034,ink);
+  flush(tail,false);
   oval(0,.338,0,.39,bear?.274:.192,bear?.236:.181,fur);
-  oval(.32,.43,0,.176,.167,.161,fur);
-  oval(.47,.398,0,wolf?.153:.092,.072,.085,tiger?ivory:leather);
-  oval(wolf?.592:.545,.427,0,.047,.034,.047,ink);
-  tube([-.32,.34,0],[-.62,.206,0],wolf?.078:.034,fur);
   if(tiger)for(let i=-2;i<3;i++)for(const side of [-1,1])
    tube([i*.102,.522-Math.abs(i)*.012,0],[i*.112,.325,side*(.195-.016*Math.abs(i))],.035,ink,5,.011);
-  flush(g,false);return
+  flush(g,false);return {legs,head,tail}
  }
  const hen=k==='hen',dog=k==='dog',c=hen?ivory:dog?0xbe7543:0x875230;
  for(const s of [-1,1])for(const j of [-1,1])box(s*.134,0,j*.08,.063,.27,.075,hen?gold:leather);

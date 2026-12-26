@@ -19,19 +19,21 @@ function flagTex(scene,col){const k='abn_'+col.replace('#','');if(scene.textures
 export class Squad{
  constructor(scene,a,depthTop=9e5,opt={}){this.sc=scene;this.id=a.id;this.kinds=opt.kinds||['soldier'];this.fixedKinds=!!opt.kinds;const n=opt.n||Math.max(3,Math.min(8,Math.ceil(size(a)/8)));
   this.men=[];for(let i=0;i<n;i++)this.men.push(scene.add.image(0,0,'c_'+this.kinds[i%this.kinds.length]+'_down0').setOrigin(.5,1));
-  this.flag=scene.add.image(0,0,flagTex(scene,opt.col||colOf(a))).setOrigin(0,1);
+  this.bannerColor=opt.col||colOf(a);
+  this.flag=scene.add.image(0,0,flagTex(scene,this.bannerColor)).setOrigin(0,1);
   this.ring=scene.add.ellipse(0,0,10,10,0xffd040,.18).setStrokeStyle(1,0xffd040,.8).setVisible(false);
   this.txt=scene.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'10px',fontStyle:'bold',color:'#fff4d8',backgroundColor:opt.bg||'rgba(122,40,24,.92)',padding:{x:3,y:1}}).setOrigin(.5,1).setResolution(3);
   this.top=depthTop;this.box={x:0,y:0,w:0,h:0};this.hover=0}
  // px,py: the feet of the front rank (world pixels); dx,dy: marching direction; mv: walking or standing
  place(a,px,py,dx,dy,mv,time,label){const n=this.men.length,cols=Math.min(4,n),rows=Math.ceil(n/cols);let minx=1e9,maxx=-1e9;
+  this.march={px,py,dx,dy,mv,label};
   const m=a.men||{},cav=(m.cav||0)+(m.lcav||0),ranged=(m.archer||0)+(m.xbow||0)+(m.larcher||0)+(m.lxbow||0),total=Math.max(1,size(a));
   const nc=this.fixedKinds?0:Math.min(2,cav?Math.max(1,Math.round(n*cav/total)):0),nr=this.fixedKinds?0:Math.min(3,ranged?Math.max(1,Math.round(n*ranged/total)):0),nf=n-nc-nr;
   for(let i=0;i<n;i++){const role=i<nf?'front':i<nf+nr?'ranged':'cavalry',j=role=='front'?i:role=='ranged'?i-nf:i-nf-nr;
    const x=Math.round(this.fixedKinds?px+((i%cols)-(cols-1)/2)*11+(Math.floor(i/cols)%2?5:0):role=='cavalry'?px+(j%2?-31:31):role=='ranged'?px+(j-(nr-1)/2)*12:px+((j%4)-1.5)*11+(Math.floor(j/4)%2?5:0));
    const y=Math.round(this.fixedKinds?py-Math.floor(i/cols)*7:role=='ranged'?py-18:role=='cavalry'?py-4:py-Math.floor(j/4)*10);
    const kind=this.fixedKinds?this.kinds[i%this.kinds.length]:role=='cavalry'?'q3_songcavalry':role=='ranged'?'soldier':(m.disc||0)>total*.4?'disciple':'soldier';
-   const man=this.men[i];
+   const man=this.men[i];man.unitKind=kind;man.role=role;
    if(role==='cavalry'||/rider|cavalry/.test(kind))ride(man,kind,x,y,dx,dy,mv,time+i*90);
    else{const fr=face(kind,dx,dy||(mv?0:1),mv,time+i*90);man.setTexture(fr.k).setFlipX(fr.flip).setPosition(x,y).setDepth(y+1)}
    minx=Math.min(minx,x);maxx=Math.max(maxx,x)}

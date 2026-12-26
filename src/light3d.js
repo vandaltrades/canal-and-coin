@@ -46,7 +46,11 @@ const silk=new Set([0xa5201b,0x213971,0x852a1b,0x244a8c,0x324d87,0xffebbd,0xffed
 export const surface=c=>luminous.has(c)?4:wood.has(c)?2:silk.has(c)?3:0;
 export function painted(shader){
  env.grainMap.value=atlas();Object.assign(shader.uniforms,env);
- shader.vertexShader='attribute float finishId; varying float matId; varying vec3 pointLocal,pointWorld,faceLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+ shader.vertexShader='uniform float skyTime; attribute float finishId; varying float matId; varying vec3 pointLocal,pointWorld,faceLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  if(finishId>9.5){
+   float breeze=sin(skyTime*2.3+position.x*1.61+position.z*.9)+.32*sin(skyTime*4.8+position.z*3.);
+   transformed.xz+=vec2(.307,.17)*breeze*pow(max(0.,position.y+.141),2.);
+  }
   matId=finishId;pointLocal=position;pointWorld=(modelMatrix*vec4(position,1.)).xyz;faceLocal=normal;
  `);
  shader.fragmentShader=`uniform sampler2D grainMap, lanternMap;
@@ -71,7 +75,7 @@ export function painted(shader){
  float outside=1.-indoors;
  float top=horizontal*outside*(1.-step(5.5,matId)+step(6.5,matId));
  vec2 soil=pointWorld.xz/units;
- if(matId>8.5){
+ if(matId>9.5){patina*=.55;}else if(matId>8.5){
   // Continuous stone wash and sediment streaks across changes in slope.
   vec3 P=pointWorld/units;
   vec2 rockUV=vec2(P.x+.65*P.z,P.y+.13*P.x-.19*P.z);
@@ -132,21 +136,70 @@ export function painted(shader){
  outgoingLight=mix(outgoingLight,vec3(.69,.76,.79),air.w*outside*(.08+.17*low)*(1.-air.x*.8));
  #include <opaque_fragment>`)
 }
-export function waterPaint(shader){
- Object.assign(shader.uniforms,env);env.grainMap.value=atlas();
- shader.vertexShader='varying vec2 shore;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nshore=(modelMatrix*vec4(position,1.)).xz;');
- shader.fragmentShader='uniform vec4 air; uniform float skyTime; uniform sampler2D grainMap, lanternMap; varying vec2 shore;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
- vec2 uvRiver=shore*vec2(.09,.23);
- float waves=texture2D(grainMap,uvRiver+vec2(skyTime*.016,0.)).r;
- float crest=sin(shore.y*62.+skyTime*2.+waves*15.)+cos(shore.x*11.+skyTime+waves*4.);
+export function waterPaint(shader,params){
+ Object.assign(shader.uniforms,env,params);env.grainMap.value=atlas();
+ shader.vertexShader='varying vec3 riverPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nriverPoint=(modelMatrix*vec4(position,1.)).xyz;');
+ shader.fragmentShader=`uniform vec4 air;
+ uniform float skyTime;
+ uniform sampler2D grainMap,lanternMap,channel,reflection;
+ uniform mat4 reflectVP;
+ uniform vec2 extentWater;
+ uniform vec4 wakes[8];
+ uniform int wakeCount;
+ varying vec3 riverPoint;
+ `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ vec2 shore=riverPoint.xz;
+ vec4 river=texture2D(channel,shore/extentWater);
+ vec2 flow=(river.rg-128./255.)*2.;
+ float depth=smoothstep(.19,.86,river.a);
+ float speed=length(flow);
+ vec2 axis=normalize(flow+vec2(.028,.014));
+ // Two offset advection clocks prevent stretching at turns in the current.
+ float t=skyTime*.153;
+ float u=fract(t),v=fract(t+.5);
+ vec2 drift=flow*1.87;
+ vec2 bend=texture2D(grainMap,shore*.083+skyTime*.002).rg-.5;
+ vec2 p=shore+bend*.096;
+ vec2 wave=mix(texture2D(grainMap,(p-drift*u)*.228).rg,
+               texture2D(grainMap,(p-drift*v)*.228).rg,abs(u*2.-1.));
+ float ripple=texture2D(grainMap,(p+axis*skyTime*.048)*vec2(.17,.47)).r;
+ vec2 streakUV=vec2(shore.x+.31*shore.y,shore.y-.16*shore.x);
+ float swell=texture2D(grainMap,streakUV*.046+vec2(-.012,.007)*skyTime).r;
+ float crest=.62*wave.x+.28*ripple+.1*wave.y;
+ float streak=mix(texture2D(grainMap,(p-drift*u)*vec2(.095,.41)).r,
+                  texture2D(grainMap,(p-drift*v)*vec2(.095,.41)).r,abs(u*2.-1.));
  vec2 drop=fract(shore*2.)-.5;
  float cycle=fract(skyTime*1.82+texture2D(grainMap,floor(shore*2.)/256.).b);
- float splash=(1.-smoothstep(.01,.049,abs(length(drop)-cycle*.43)))*(1.-cycle);
- diffuseColor.rgb=mix(vec3(.017,.139,.156),vec3(.079,.456,.425),smoothstep(.21,.8,waves));
- diffuseColor.rgb+=vec3(.16,.26,.21)*(smoothstep(1.64,2.,crest)+air.y*splash);
+ float splash=(1.-smoothstep(.01,.049,abs(length(drop)-cycle*.43)))*(1.-cycle)*air.y;
+ float edge=1.-smoothstep(.47,.83,river.b+.19*(wave.x-.5));
+ vec3 shallows=mix(vec3(.091,.287,.203),vec3(.239,.407,.221),edge);
+ vec3 deep=mix(vec3(.026,.146,.169),vec3(.035,.235,.216),speed);
+ diffuseColor.rgb=mix(shallows,deep,depth)*(.18+.79*crest+.89*swell);
+ diffuseColor.rgb+=vec3(.39,.48,.39)*(splash+edge*smoothstep(.52,.79,crest));
  `).replace('#include <opaque_fragment>',`
- float glowWater=texture2D(lanternMap,(shore+16.+.18*waves)/128.).r;
- outgoingLight+=glowWater*air.x*vec3(.82,.31,.07)*(.54+.31*crest);
+ vec4 projected=reflectVP*vec4(riverPoint,1.);
+ vec2 coord=projected.xy/projected.w*.5+.5;
+ vec2 distort=vec2(wave.y-.5,crest-.5)*vec2(.012,.038);
+ vec4 imageWater=texture2D(reflection,coord+distort);
+ float fresh=smoothstep(0.,.052,min(min(coord.x,coord.y),min(1.-coord.x,1.-coord.y)));
+ float grazing=1.-abs(viewMatrix[1][2]);
+ vec3 skyWater=mix(vec3(.28,.54,.61),vec3(.043,.076,.149),air.x);
+ vec3 reflected=mix(skyWater,imageWater.rgb,imageWater.a);
+ outgoingLight=mix(outgoingLight,reflected,(.085+.29*grazing+.32*imageWater.a)*fresh);
+ // Two feathered trails open behind each boat along its actual velocity.
+ float foam=0.;
+ for(int i=0;i<8;i++){
+  if(i>=wakeCount)break;
+  vec2 offset=shore-wakes[i].xy,course=wakes[i].zw;
+  float aft=.51-dot(offset,course);
+  float side=abs(dot(offset,vec2(course.y,-course.x)));
+  float delta=abs(side-.063-.177*aft+.133*(wave.r-.5));
+  foam+=smoothstep(.04,.44,aft)*(1.-smoothstep(.55,2.43,aft))*(1.-smoothstep(.006,.072,delta));
+ }
+ outgoingLight+=vec3(.54,.69,.61)*foam*(.18+.61*crest)*(1.-air.x*.74);
+ float glowWater=texture2D(lanternMap,(shore+16.+.22*wave)/128.).r;
+ outgoingLight+=glowWater*air.x*vec3(.82,.31,.07)*(.29+.95*crest);
+ outgoingLight+=vec3(.64,.79,.74)*smoothstep(.551,.71,.42*crest+.58*streak)*(.66-.57*air.x);
  #include <opaque_fragment>`)
 }
 

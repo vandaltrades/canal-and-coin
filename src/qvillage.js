@@ -1,11 +1,12 @@
+import {waterways,shorePlants} from './water3d.js';
 import {locality} from './settlements.js';
 import {residence,tradeFront,streetEdge} from './hamlets3d.js';
-import {equip,routes,travel} from './traffic3d.js';
+import {equip,routes,travel,hitch,drawCart,gait} from './traffic3d.js';
 import {curtain,gatehouse,postern} from './fort3d.js';
 import {present} from './brush3d.js';
 import {DAY_S} from './trade.js';
 import {goods,carry,cargo,deposit} from './goods3d.js';
-import {lighting,waterPaint} from './light3d.js';
+import {lighting} from './light3d.js';
 import {boulder,paving,ground,sapling,sprout,outcrop,meadow} from './qmodels.js';
 import {sync as syncCapital} from './capitalart.js';
 import {streetBuilding,localHouse,wardHouse} from './regional3d.js';
@@ -139,6 +140,7 @@ function block(scene,x0,z0,p){
      boulder(X+t*dx+i*.17*dz,-.091,Z+t*dz+i*.17*dx,.197,.154,.19,i%2?0x90805c:0x7d8957)
     }
    }
+   if(!snowy&&n%3!==0&&!at(x+dx,z+dz).bridge)shorePlants(X+dx*.556,Z+dz*.556,dx,dz,n);
    if(!snowy&&n%3===2){
     for(let k=-1;k<=1;k++){
      const u=X+dx*.53+dz*k*.11,v=Z+dz*.53+dx*k*.11;
@@ -280,12 +282,12 @@ export function createVillage(){
  const water=new T.Mesh(new T.PlaneGeometry(160,140),new T.MeshStandardMaterial({color:0x298a89,roughness:.57}));
  water.rotation.x=-Math.PI/2;water.position.set(W/2,-.18,H/2);scene.add(water);
  const precipitation=skyEffects(scene),illuminate=lighting(scene,sun,sky,'town');
- water.material.onBeforeCompile=waterPaint;
+ const updateWater=waterways(scene,water,W,H,(x,z)=>isW(at(x,z))&&at(x,z),-.18);
  const hint=document.createElement('div');hint.style.cssText='position:absolute;bottom:12px;left:50%;transform:translateX(-50%);padding:6px 11px;background:#291913ed;border:1px solid #c8995c;color:#ffe8b3;border-radius:5px;pointer-events:none;display:none;z-index:2';el.append(hint);
  const guide=document.createElement('div');guide.style.cssText='position:absolute;right:48px;bottom:14px;display:none;gap:5px;z-index:2';el.append(guide);
  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0);
  const cursor=new T.Mesh(new T.BoxGeometry(1,.065,1),new T.MeshBasicMaterial({color:0xffbe46,transparent:true,opacity:.46,depthWrite:false}));
- cursor.visible=false;scene.add(cursor);
+ cursor.visible=false;cursor.userData.noMirror=true;scene.add(cursor);
  const halo=new T.Mesh(new T.RingGeometry(.34,.394,36),new T.MeshBasicMaterial({color:0xffdd50,side:T.DoubleSide}));
  halo.rotation.x=-Math.PI/2;scene.add(halo);
  const shadeGeo=new T.CircleGeometry(.45,24),shadeMat=new T.ShaderMaterial({
@@ -489,6 +491,7 @@ export function createVillage(){
    group.userData.hit={b};buildings.set(b.id,{group,signature});dirty=true
   }
   for(const [id,v] of buildings)if(!seen.has(id)){remove(v.group);buildings.delete(id);dirty=true}
+  let terrainChanged=false;
   for(let z=0;z<H;z+=8)for(let x=0;x<W;x+=8){
    const id=z*W+x,old=blocks.get(id);let sig=profile?.key||'';
    for(let y=z;y<Math.min(z+8,H);y++)for(let i=x;i<Math.min(x+8,W);i++){
@@ -496,8 +499,9 @@ export function createVillage(){
    }
    if(old?.sig===sig)continue;
    if(old)remove(old.group);
-   blocks.set(id,{sig,group:block(scene,x,z,profile)});dirty=true
+   blocks.set(id,{sig,group:block(scene,x,z,profile)});dirty=true;terrainChanged=true
   }
+  if(terrainChanged)updateWater()
  }
 
  function vehicle(key,pos,kind,label,action,scale=1){
@@ -508,22 +512,33 @@ export function createVillage(){
    const g=new T.Group();scene.add(g);
    a={g,x,z,phase:0,vehicle:true};
    if(kind==='freight')Object.assign(a,equip(g,key));
-   else if(kind==='boat')boat(g);else if(kind==='horse')a.rig=horse(g,1);else if(kind==='cart')cart(g,false);else animal(g,kind);
+   else if(kind==='boat')boat(g);else if(kind==='horse')a.rig=horse(g,1);else if(kind==='cart')Object.assign(a,equip(g,{seed:1}));else a.beast=animal(g,kind);
    actors.set(key,a)
   }
   a.seen=frame;a.g.userData.hit={label,action};
+  if((kind==='boat'||kind==='freight'&&key.water)&&Math.hypot(x-cx,z-cz)<cam.right+cam.top+2)
+   scene.userData.wake(x,z,x-a.x,z-a.z);
   const dist=Math.hypot(z-a.z,x-a.x);
   if(dist>.003){a.g.rotation.y=Math.atan2(a.z-z,x-a.x);a.phase+=dist*5}
-  if(a.rig)for(const {leg,shin,s,d} of a.rig.legs){
-   const f=a.phase+(s*d<0?Math.PI:0);
-   leg.rotation.z=dist>.003?.34*Math.sin(f):0;shin.rotation.z=dist>.003?-.42*Math.max(0,Math.cos(f)):0
+  const seconds=sc.time.now*.001;
+  if(a.axle)drawCart(a,dist,scale,seconds);
+  else if(a.rig)gait(a.rig,a.phase*1.9,dist>.003?1:0,seconds);
+  if(a.beast){
+   for(const {leg,side,end} of a.beast.legs)leg.rotation.z=dist>.001?.48*Math.sin(a.phase*2)*side*end:0;
+   a.beast.head.rotation.y=.19*Math.sin(seconds*1.8);
+   a.beast.tail.rotation.y=.4*Math.cos(seconds*3)
   }
+  if(kind==='cart')a.g.rotation.y=pos.yaw;
   if(kind==='freight'){
    const t=sc.time.now*.001;
    a.g.rotation.y=pos.yaw;
-   if(a.axle)a.axle.rotation.z=-a.phase/(5*scale*.322);
    if(a.oar){
-    a.oar.rotation.z=.51*Math.sin(t*2.7);a.g.rotation.x=.033*Math.sin(t*2.4);
+    const stroke=Math.sin(t*2.7),recovery=Math.max(0,-Math.cos(t*2.7));
+    a.oar.rotation.z=.51*stroke;a.oar.rotation.x=-.42*recovery;
+    a.rower.body.rotation.z=-.18*stroke;
+    a.rower.arms[1].rotation.z=.96+.34*stroke;
+    a.rower.arms[0].rotation.z=1.12+.22*stroke;
+    a.g.rotation.x=.033*Math.sin(t*2.4);
     a.g.rotation.z=.017*Math.sin(t*1.93)
    }
   }
@@ -644,9 +659,14 @@ export function createVillage(){
   }
   for(const b of sc.life?.boats||[])vehicle(b,b.img,'boat','Canal boat',stores,.76);
   for(const c of [...(sc.train?.mem||[]),...(sc.supS?.values()||[])]){
-   vehicle(c.h,c.h,'horse','Draft horse',stores,.82);vehicle(c.c,c.c,'cart','Cargo cart',stores,.9);
+   const pos=hitch(c);
+   if(pos)vehicle(c.c,pos,'cart','Horse cart',stores,.71);
+   else vehicle(c.h,c.h,'horse','Draft horse',stores,.82);
    const wagon=actors.get(c.c),good=c.i?.texture?.key?.slice(2);
-   if(wagon)carry(wagon,good?[good,good]:cargo(S.cargo))
+   if(wagon){
+    carry(wagon,good?[good,good]:cargo(S.cargo));
+    wagon.goods?.position.set(-.96,.072,0)
+   }
   }
   for(const f of sc.life?.extra||[])if(['hen','dog','beast'].includes(f.k)){
    const label=f.sp||f.k;vehicle(f,f.img,f.k,label,()=>ui.toast(label),f.k==='hen'?.66:1)
@@ -818,7 +838,7 @@ export function createVillage(){
    activeRoom?.userData.roomTick?.(time,az,ui.modalOpen?0:Math.min(2,ui.speed));
    renderer.shadowMap.needsUpdate=true
   }
-  precipitation(time,sc.inside?'clear':weather(),cx,cz,cam.right+5);sightline();cast(time);illuminate(time,cam);present(renderer,scene,cam)
+  precipitation(time,sc.inside?'clear':weather(),cx,cz,cam.right+5);sightline();scene.userData.beginWater();cast(time);illuminate(time,cam);scene.userData.reflect?.(renderer,cam,time);present(renderer,scene,cam)
  }
  return {
   renderer,

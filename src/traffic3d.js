@@ -11,7 +11,7 @@ export function equip(g,route){
  begin(route.seed);
  const {water,d}=route;
  if(water){
-  boat(g);
+  const rower=boat(g);
   const oar=new T.Group();g.add(oar);oar.position.set(.64,.6,.26);
   tube([0,.42,0],[0,-.68,.26],.024,0x60301d,6);
   box(0,-.76,.27,.119,.31,.054,0x975029);finish(oar,false);
@@ -19,25 +19,30 @@ export function equip(g,route){
   tube([-.83,.25,-.22],[-.83,1.25,-.22],.019,0x73371f,6);
   lantern(-.83,1.07,-.22,.109);
   finish(g,false);
-  return {oar}
+  return {oar,rower}
  }
  const mount=new T.Group();mount.position.x=.554;g.add(mount);
  const rig=horse(mount,route.seed%3);
  const bed=new T.Group();bed.position.x=-.811;g.add(bed);
  box(0,.305,0,1.08,.141,.716,0x6a391e);
  for(const s of sides){
-  box(.6,.376,s*.292,1.98,.069,.068,0x95542e);
+  // One shaft on each side runs from the cart bed to a harness ring.
+  tube([.21,.388,s*.332],[1.69,.617,s*.315],.036,0x95542e,10);
+  tube([1.69,.617,s*.315],[1.73,.76,s*.244],.026,0x47271a,9);
+  tube([1.38,.573,s*.319],[1.38,.89,s*.241],.027,0x492817,9);
+  clump(1.69,.617,s*.315,.053,.055,.052,0xd79748);
   for(let i=0;i<3;i++)box(0,.46+i*.084,s*.351,1.06,.078,.048,0xaf743f);
   for(const x of [-.446,.446])box(x,.447,s*.379,.053,.315,.047,0x542b19);
   tube([.46,.406,s*.291],[1.393,.845,s*.246],.023,0x5b3424,6);
-  tube([.26,.917,s*.13],[1.93,1.192,s*.21],.012,0x4f3120,5)
+  tube([.49,.846,s*.147],[2.14,1.119,s*.147],.012,0x4f3120,6)
  }
- for(let j=-1;j<1;j++)for(const s of sides)goods(d.g,j*.328-.084,.62,s*.146,.82);
+ if(d)for(let j=-1;j<1;j++)for(const s of sides)goods(d.g,j*.328-.084,.62,s*.146,.82);
  finish(bed,false);
  const driver=person(bed,1,.299,.487,0,.84);
  driver.arms.forEach(a=>a.rotation.z=1.14);driver.legs.forEach(a=>a.rotation.z=1.31);
  driver.root.rotation.y=0;
  const axle=new T.Group();bed.add(axle);axle.position.y=.322;
+ tube([0,0,-.45],[0,0,.45],.05,0x583520,10);
  for(const s of sides){
   const point=j=>[.303*Math.cos(j*Math.PI/7),.303*Math.sin(j*Math.PI/7),s*.414];
   for(let j=0;j<14;j++){
@@ -46,7 +51,42 @@ export function equip(g,route){
   }
   clump(0,0,s*.438,.084,.084,.059,0xe0a74e)
  }
- finish(axle,false);return {rig,axle}
+ finish(axle,false);return {rig,axle,driver,bed}
+}
+
+// A stance foot moves back at ground speed. During recovery it arcs forward.
+// Solve the two leg segments to keep the hoof on the ground through stance.
+export function gait(rig,phase,walk,time){
+ const bob=.018*walk*Math.sin(2*phase);
+ rig.chest.position.y=.746+bob;
+ rig.neck.rotation.z=.038*Math.sin(time*1.9)+.071*walk*Math.sin(phase);
+ rig.tail.rotation.y=.29*Math.sin(time*2.7)+.13*walk*Math.cos(phase);
+ for(const {leg,shin,s,d} of rig.legs){
+  const t=(phase/(2*Math.PI)+(s<0?.5:0)+(d<0?.25:0))%1;
+  const u=t<.5?t*2:(t-.5)*2;
+  const x=walk*.176*(t<.5?1-2*u:-Math.cos(Math.PI*u));
+  const lift=t<.5?0:.127*Math.sin(Math.PI*u)**2*walk;
+  const y=.671-lift,L=.357,M=.319;
+  const bend=-d*Math.acos(Math.min(1,(x*x+y*y-L*L-M*M)/(2*L*M)));
+  leg.rotation.z=Math.atan2(x,y)-Math.atan2(M*Math.sin(bend),L+M*Math.cos(bend));
+  shin.rotation.z=bend
+ }
+ return bob
+}
+
+export function drawCart(a,dist,scale,time){
+ const travel=dist<1.35?dist/scale:0;
+ a.roll=(a.roll||0)+travel;
+ const bob=gait(a.rig,a.roll*Math.PI/.352,travel>.0001?1:0,time);
+ a.axle.rotation.z=-a.roll/.322;
+ a.driver.body.rotation.z=.042*Math.sin(time*2.3)+bob;
+ a.driver.head.rotation.y=.18*Math.sin(time*1.7)
+}
+
+export function hitch(m){
+ if(!m.c?.visible)return null;
+ const yaw=m.dir?(m.axis?-m.dir*Math.PI/2:m.dir<0?Math.PI:0):m.h?Math.atan2(m.c.y-m.h.y,m.h.x-m.c.x):0;
+ return {x:m.c.x+17*Math.cos(yaw),y:m.c.y-17*Math.sin(yaw),yaw}
 }
 
 export function routes(venues,profile){
