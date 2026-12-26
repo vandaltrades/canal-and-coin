@@ -1,6 +1,8 @@
+import {present} from './brush3d.js';
+import {floodplain} from './landscape3d.js';
 import {goods,carry,cargo} from './goods3d.js';
 import {lighting,waterPaint,painted} from './light3d.js';
-import {ground,meadow,conifer,sapling} from './qmodels.js';
+import {meadow,conifer,sapling,tree} from './qmodels.js';
 import {landmark} from './regional3d.js';
 import {CITIES} from './city.js';
 import * as T from 'three';
@@ -10,7 +12,7 @@ import {GN,TOWNS,RW,RH} from './data.js';
 import {rat,heroPos,hero} from './realm.js';
 
 import {now as weather} from './weather.js';
-import {skyEffects,dispose,person,begin,finish,clump,box,tube,lantern,house,animal,cart,boat,horse} from './qmodels.js';
+import {skyEffects,dispose,person,begin,finish,clump,quad,box,tube,lantern,house,animal,cart,boat,horse} from './qmodels.js';
 
 const gold=0xe6af48,wood=0x743b22,red=0xa63223,stone=0xb9a889;
 const heroRole=()=>S.path==='wen'?6:S.path==='wu'?13:12;
@@ -228,20 +230,29 @@ function terrain(scene,x0,z0){
   const c=rat(i,j);if(!c)continue;
   const x=i+.5,z=j+.5,n=(i*17+j*37+i*j*11)%101;
   const water='RCLS'.includes(c.t);
-  if(!water)ground(x,-.29,z,1,.29,1,c.t==='T'||c.ecity?0xc1aa70:c.realm==='xia'?0xcbb078:[0x97ae58,0x99b35b,0x91a953,0x99af59][n%4]);
-
-  if(!water&&!c.road)for(const [a,b] of [[0,1],[1,0],[-1,0],[0,-1]]){
-   if(!'RCLS'.includes(rat(i+a,j+b)?.t))continue;
-   for(let k=-2;k<=2;k++){
-    const l=.48+.05*Math.cos(k+n);
-    clump(x+a*l+k*b*.201,-.055,z+b*l+k*a*.201,.19,.114,.185,(k+n)%3?0xb1a86f:0x788b4f)
+  const banks=[[0,1],[1,0],[-1,0],[0,-1]];
+  if(!water&&!c.road&&!c.town&&!c.ecity){
+   for(const [a,b] of banks){
+    if(!'RCLS'.includes(rat(i+a,j+b)?.t))continue;
+    if(n%7===1)tree(x+a*.159,0,z+b*.159,.73,3);
+    if(n%3===2)for(let k=-1;k<=1;k++){
+     const h=.365+.082*Math.cos(k*2+n);
+     clump(x+a*h+k*b*.165,-.018,z+b*h+k*a*.165,.127,.094,.128,(k+n)%3?0xa4a36b:0x788052)
+    }
+    for(let k=0;k<3;k++){
+     const u=x+a*.33+b*k*.101,v=z+b*.33+a*k*.101;
+     tube([u,-.092,v],[u+.04,.093+.056*Math.sin(i+k),v],.025,0x829738,4,.009)
+    }
    }
   }
   if(c.road||c.trail){
-   const w=c.trail?.14:.31,color=water?0x935129:c.trail?0xb18a51:0xe2c08a;
-   box(x,-.09,z,w,.11,w,color);
-   for(const [a,b] of [[0,1],[1,0],[-1,0],[0,-1]]){
-    const q=rat(i+a,j+b);if(q?.road||q?.trail||q?.town)box(x+a*.31,-.07,z+b*.31,a?.4:w,.084,b?.4:w,color)
+   if(water){
+    const across=rat(i-1,j)?.road||rat(i+1,j)?.road;
+    for(let k=-5;k<=5;k++){
+     const y=.024+.052*Math.cos(k*.276),d=k*.101;
+     box(x+(across?d:0),y-.069,z+(across?0:d),across?.099:.384,.081,across?.384:.099,k%2?0x9b5b29:0xc28849);
+     if(k%2===0)for(const side of [-1,1])box(x+(across?d:.172*side),y,z+(across?.172*side:d),.031,.113,.031,0x694326)
+    }
    }
   }else if(!water&&!c.ecity&&!c.town&&!c.lair){
    if('HmM'.includes(c.t))continue;
@@ -251,16 +262,28 @@ function terrain(scene,x0,z0){
      if((i+j+a)%3===0)sapling(u,0,v,.58+n*.002,n%8===0);
      else conifer(u,0,v,.62+n*.002,false,true)
     }
-   }else if(n%3===0){
-    for(let a=0;a<5;a++)box(x-.38+a*.19,.001,z,.128,.036,.79,n%2?0xc7b857:0x799641)
-   }else meadow(x,z,c.realm==='xia',8)
+   }else if(c.t==='f'||n%5===0){
+    const a=.35*Math.sin(i*.64+j*.34),dx=Math.cos(a),dz=Math.sin(a);
+    const corner=(u,v)=>[x+u*dx+v*dz,.013,z+v*dx-u*dz];
+    for(let k=-3;k<=3;k++){
+     const u=k*.092,L=.262+.04*Math.sin(k*.6+n);
+     quad(corner(u,-L),corner(u+.072,-L),corner(u+.072,L),corner(u,L),n%2?0xdab64b:0x769b30)
+    }
+   }else meadow(x,z,c.realm==='xia',14)
   }
   const tw=TOWNS.find(t=>t.x===i&&t.y===j);
   if(tw||c.ecity&&rat(i-1,j)?.ecity!==c.ecity&&rat(i,j-1)?.ecity!==c.ecity){
    const id=tw?.id||c.ecity,big=tw?.cap||!!c.ecity;
-   const town=new T.Group();g.add(town);town.position.set(i+1,.04,j+1);town.scale.setScalar(big?.38:.226+.039*(CITIES[id]?.size||1));
+   const town=new T.Group();g.add(town);town.position.set(i+1,.04,j+1);town.scale.setScalar(big?.38:.226+.039*(CITIES[id]?.size||1));town.scale.y*=big?1.19:1.13;town.userData.mapTown=true;
    finish(g,false);begin(i+j*37);
-   box(0,0,0,5,.14,5,stone);
+   tube([0,-.12,0],[0,.125,0],2.97,0x9f966b,12,2.61);
+   for(let j=0;j<16;j++){
+    const a=(j+.5)*Math.PI/8;
+    if(j===0||j===15)continue;
+    const u=Math.sin(a),v=Math.cos(a);
+    if(j%4===1)sapling(2.53*u,.018,2.53*v,1.73,j%8===1);
+    tube([u*2.5,.068,v*2.5],[u*2.5,.55,v*2.5],.202,0x867962,7,.157)
+   }
    if(['kaifeng','dongjing','yanjing'].includes(id)){
     landmark(id);finish(town);continue
    }
@@ -287,6 +310,7 @@ function terrain(scene,x0,z0){
 }
 function road(scene,sc){
  const tiles=new Map(),people=new Map();
+ floodplain(scene);
  begin(36);box(RW/2,-.4,RH/2,RW+80,.26,RH+80,0x308c8c);
  const sea=finish(scene,false);sea.material.onBeforeCompile=waterPaint;
  const ring=new T.Mesh(new T.RingGeometry(.33,.393,32),new T.MeshBasicMaterial({color:0xffda49,side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;scene.add(ring);
@@ -321,7 +345,7 @@ function road(scene,sc){
   const [u,v]=heroPos();put(sc,u+.5,v+.5,heroRole(),.9);ring.position.set(u+.5,.052,v+.5);
   // A traveller on a city tile must stay visible above its roofs.
   const c=rat(Math.round(u),Math.round(v));
-  const lift=c?.town||c?.ecity?1.77:0;
+  const lift=c?.town||c?.ecity?2.21:0;
   people.get(sc).g.position.y+=lift;ring.position.y+=lift+relief(u+.5,v+.5);
   for(const [b,s] of sc.bandSpr||[])put(s,s.x/32,s.y/32-.34,['wolf','bear','tiger','boar'].includes(b.k)?b.k:8);
   for(const list of [sc.armSpr,sc.hostSpr])for(const [code,q] of list||[])if(q.box){
@@ -350,7 +374,7 @@ export function world(renderer,mode,sc){
  const realm=mode==='realm',court=mode==='court';
  const amb=new T.HemisphereLight(0xfff6de,0xb2a6bd,1.66),sun=new T.DirectionalLight(0xffebc4,2);
  scene.add(amb,sun,sun.target);scene.background=new T.Color(realm?0x399892:0x321e1b);
- sun.castShadow=!realm;Object.assign(sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:.1,far:70});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(1536,1536);sun.shadow.normalBias=.018;
+ sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:.1,far:70});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(1536,1536);sun.shadow.normalBias=.018;
  if(realm)cmInit();
  function cmInit(){
   const [x,y]=heroPos();
@@ -371,7 +395,20 @@ export function world(renderer,mode,sc){
  function ground(e){
   const b=overlay.getBoundingClientRect();
   ray.setFromCamera({x:(e.clientX-b.left)*2/b.width-1,y:1-(e.clientY-b.top)*2/b.height},cam);
-  return ray.ray.intersectPlane(plane,new T.Vector3())
+  const p=ray.ray.intersectPlane(plane,new T.Vector3());
+  if(realm){
+   for(const group of scene.children)if(group.isGroup){
+    for(const o of group.children)if(o.userData.mapTown&&Math.abs(o.position.x-p.x)<1.35&&Math.abs(o.position.z-p.z)<3.1&&ray.intersectObject(o,true).length){
+     return new T.Vector3(o.position.x-.25,0,o.position.z+.25)
+    }
+   }
+   // March from the high side of the ray to the visible slope before picking.
+   for(let y=2;y>0;y-=.045){
+    const z=p.z+y/Math.tan(.93);
+    if(relief(p.x,z)>=y){p.z=z;break}
+   }
+  }
+  return p
  }
  let drag,scale=1,w=0,h=0;
  overlay.oncontextmenu=e=>e.preventDefault();
@@ -412,7 +449,7 @@ export function world(renderer,mode,sc){
   render(time){
    if(w!==el.clientWidth||h!==el.clientHeight){
     w=el.clientWidth;h=el.clientHeight;if(!w||!h)return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,2560/w));renderer.setSize(w,h)
+    renderer.setPixelRatio(Math.min(Math.max(1.18,devicePixelRatio),1.65,2880/w));renderer.setSize(w,h)
    }
    if(!w||!h)return;
    if(realm)cm.preRender();
@@ -422,11 +459,13 @@ export function world(renderer,mode,sc){
    cam.top=half;cam.bottom=-half;cam.right=half*w/h;cam.left=-cam.right;
    const y=realm?.18:court?1.17:.92;
    cam.position.set(x,y+54*Math.sin(angle),z+54*Math.cos(angle));cam.lookAt(x,y,z);cam.updateProjectionMatrix();
-   sun.position.set(x-9,17,z+9);sun.target.position.set(x,0,z);
+   if(!realm||Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>2){
+    sun.position.set(x-9,17,z+9);sun.target.position.set(x,0,z);renderer.shadowMap.needsUpdate=true
+   }
    precipitation?.(time,weather(),x,z,cam.right+5);
    tick(time,x,z,Math.ceil(Math.max(cam.right,half/Math.sin(angle))+3));
    if(!realm&&!court)label.textContent=sc.roomName+' · '+(GN[sc.good]||sc.good)+' '+(sc.qty()??'');
-   scene.userData.pixelHeight=canvas.height;illuminate(time,cam);renderer.render(scene,cam)
+   scene.userData.pixelHeight=canvas.height;illuminate(time,cam);present(renderer,scene,cam)
   }
  }
 }

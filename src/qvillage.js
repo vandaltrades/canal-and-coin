@@ -1,3 +1,4 @@
+import {present} from './brush3d.js';
 import {DAY_S} from './trade.js';
 import {goods,carry,cargo,deposit} from './goods3d.js';
 import {lighting,waterPaint} from './light3d.js';
@@ -264,7 +265,12 @@ export function createVillage(){
    obj.userData.hit={label:d.name,action:()=>VEN.enter(sc,d)};
    begin(Math.floor(x*337+z*31));
    streetBuilding(S.visiting,d,plan?.[0]||'',w,h,lot?.n??-1);
-   finish(obj)
+   const mesh=finish(obj);
+   const rise=d.room<0?1.205:plan?1.17:1.13;
+   mesh.scale.y=rise;
+   mesh.geometry.computeBoundingBox();
+   const bb=mesh.geometry.boundingBox;
+   obj.userData.lot={w,h,height:bb.max.y*rise}
   }
  }
  function refresh(){
@@ -276,6 +282,10 @@ export function createVillage(){
    const old=buildings.get(b.id);if(old?.signature===signature)continue;
    if(old)remove(old.group);
    const group=building(scene,b,inside);
+   if(!inside&&!b.site&&!['farm','road'].includes(B[b.k].kind)&&!['yard','well','bridge','canal'].includes(b.k)){
+    const mesh=group.children[0];
+    mesh.scale.y=streets[S.visiting]?1.16:1.105
+   }
    group.userData.hit={b};buildings.set(b.id,{group,signature});dirty=true
   }
   for(const [id,v] of buildings)if(!seen.has(id)){remove(v.group);buildings.delete(id);dirty=true}
@@ -434,6 +444,7 @@ export function createVillage(){
     while(o&&!o.userData.hit)o=o.parent;
     if(o){
      const b=o.userData.hit.b;
+     if(!b&&o.userData.cut)continue;
      if(b&&o.userData.cut&&at(x,y)?.bi!==b.id)continue;
      return {x,y,...o.userData.hit}
     }
@@ -500,12 +511,26 @@ export function createVillage(){
  // Lower foreground roofs that lie between the camera and the player's feet.
  function sightline(){
   const x=sc.hp.x/32,z=(sc.hp.y-7)/32;
+  const sx=Math.sin(az)/Math.tan(elevation()),sz=Math.cos(az)/Math.tan(elevation());
+  for(const obj of district.group.children){
+   const lot=obj.userData.lot,dx=x-obj.position.x,dz=z-obj.position.z;
+   let cut=false;
+   if(Math.abs(dx)<lot.w/2+9&&Math.abs(dz)<lot.h/2+9){
+    for(let t=.26;t<lot.height;t+=.17){
+     if(Math.abs(dx+t*sx)<lot.w/2&&Math.abs(dz+t*sz)<lot.h/2){cut=true;break}
+    }
+   }
+   if(!!obj.userData.cut===cut)continue;
+   const mat=obj.children[0].material;
+   mat.transparent=cut;mat.opacity=cut?.225:1;mat.depthWrite=!cut;
+   mat.needsUpdate=true;obj.userData.cut=cut
+  }
   for(const {group} of buildings.values()){
    const b=group.userData.hit.b;
    let cut=false;
-   for(let t=.18;t<3.4;t+=.22){
+   for(let t=.18;t<4.6;t+=.22){
     const d=t/Math.tan(elevation()),dx=x+Math.sin(az)*d,dz=z+Math.cos(az)*d;
-    if(dx>=b.x&&dx<=b.x+b.w&&dz>=b.y&&dz<=b.y+b.h&&t<(b.k==='yamen'||b.k==='manor'?3.3:1.92)){cut=true;break}
+    if(dx>=b.x&&dx<=b.x+b.w&&dz>=b.y&&dz<=b.y+b.h&&t<(['yamen','manor','pagoda','temple','academy','inn'].includes(b.k)||b.l>=2?4.55:2.42)){cut=true;break}
    }
    if(sc.inside?.id===b.id||b.site||B[b.k].kind==='farm'||['market','nightmkt','yard'].includes(b.k))cut=false;
    if(!!group.userData.cut!==cut){
@@ -524,14 +549,14 @@ export function createVillage(){
   const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;
   if(w!==lastW||h!==lastH){
    lastW=w;lastH=h;
-   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,2560/w));renderer.setSize(w,h)
+   renderer.setPixelRatio(Math.min(Math.max(1.18,devicePixelRatio),1.65,2880/w));renderer.setSize(w,h)
   }
   frame++;level+=(target-level)*(1-Math.exp(-dt*.012));
   if(!focus&&Object.values(sc.keys||{}).some(k=>k?.isDown))focus=true;
   if(focus){
    cx=sc.hp.x/32;cz=(sc.hp.y-7)/32;
    if(streets[S.visiting]){
-    const offset=clamp(2.12-level,0,1)*clamp((22-cz)*.2,0,1)*2.94;
+    const offset=clamp(2.12-level,0,1)*clamp((22-cz)*.2,0,1)*3.29;
     cx-=offset*Math.sin(az);cz-=offset*Math.cos(az)
    }
   }
@@ -547,7 +572,7 @@ export function createVillage(){
    sun.position.set(cx-22*Math.cos(a),15+17*Math.sin(a),cz+13);sun.target.position.set(cx,0,cz);renderer.shadowMap.needsUpdate=true;dirty=false
   }
   if(!ui.tool)cursor.visible=false;
-  precipitation(time,weather(),cx,cz,cam.right+5);sightline();cast(time);illuminate(time,cam);renderer.render(scene,cam)
+  precipitation(time,weather(),cx,cz,cam.right+5);sightline();cast(time);illuminate(time,cam);present(renderer,scene,cam)
  }
  return {
   renderer,

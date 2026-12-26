@@ -44,6 +44,20 @@ function song(w,d,royal,tower){
  for(let l=0;l<2;l++){
   const a=W*(l?.79:1),b=D*(l?.8:1),base=y+l*(tower?1.23:1.71),h=tower?.91:l?1.14:1.38;
   box(0,base,z,a*.91,h,b*.78,red);
+  for(const side of sides){
+   const end=a*.456*side;
+   box(end,base+.087,z,.126,.162,b*.823,0x692817);
+   for(let j=-2;j<=2;j++){
+    box(end,base+.16,z+j*b*.17,.091,h-.16,.086,timber);
+    if(j<2)box(end,base+.37,z+(j+.5)*b*.17,.057,h*.39,b*.112,0xffc466)
+   }
+   box(end,base+h-.162,z,.24,.084,b*.886,0x23675b);
+   box(end,base+h-.072,z,.28,.05,b*.933,gold)
+  }
+  for(let j=-3;j<=3;j++){
+   box(a*j*.139,base+.08,z-b*.402,.077,h,.065,ink);
+   box(a*j*.139,base+h-.187,z-b*.45,.168,.151,.241,0x257469)
+  }
   const front=z+b*.41,count=royal?7:5;
   for(let j=0;j<count;j++){
    const x=a*.89*((j+.5)/count-.5),size=a*.89/count;
@@ -68,6 +82,18 @@ function song(w,d,royal,tower){
     box(x+span*.5,base+.19,front+.327,span,.036,.034,gold)
    }
    if(l||tower)box(x,base+.05,front+.32,.059,.29,.068,cream)
+  }
+  if(!l&&royal){
+   // Recessed semicircular gate surround and paired studded doors.
+   for(let j=0;j<15;j++){
+    const pt=t=>[Math.cos(t*Math.PI/15)*.598,base+.59+Math.sin(t*Math.PI/15)*.54,front+.226];
+    tube(pt(j),pt(j+1),.069,j%2?0xe9c488:gold,8)
+   }
+   for(const s of sides){
+    box(s*.587,base+.028,front+.226,.11,.587,.13,cream);
+    box(s*.251,base+.027,front+.146,.47,.756,.076,0x7b2214);
+    for(let a=0;a<3;a++)for(let b=0;b<4;b++)clump(s*(.1+a*.153),base+.173+b*.155,front+.196,.027,.032,.026,gold)
+   }
   }
   if(l||tower)box(0,base+.308,front+.32,a,.056,.07,red);
   for(const s of sides){
@@ -125,6 +151,11 @@ function tent(w,d,royal){
  for(const s of sides){
   tube([s*gate*.42,.04,b+.125],[s*gate*.19,r,b+.125],gate*.137,red,7,.246*gate);
   box(s*gate*.52,.04,b+.08,.069,r,.126,gold);
+  if(royal)for(let j=0;j<5;j++){
+   const v=.26+j*.253;
+   tube([s*gate*.53,v,b+.091],[s*gate*.53,v+.048,b+.091],.088,blue,8);
+   clump(s*gate*.53,v+.102,b+.156,.056,.048,.04,cream)
+  }
   lantern(s*gate*.55,r*.74,b+.14,.082)
  }
  box(0,r-.08,b+.06,gate*1.27,.15,.26,blue);
@@ -161,7 +192,12 @@ function lodge(w,d,royal,forge=false){
   lantern(s*gate*.64,h*.71,f+.239,.083)
  }
  for(const s of sides){
-  if(royal)banner(s*gate*.735,.14,f+.207,red,h*.681);
+  if(royal){
+   banner(s*gate*.735,.14,f+.207,red,h*.681);
+   tube([s*a*.431,.028,f+.174],[s*a*.431,h+.138,f+.174],.078,timber,9);
+   for(const t of [.062,h*.33,h*.91])tube([s*a*.431,t,f+.174],[s*a*.431,t+.068,f+.174],.084,gold,9);
+   lantern(s*a*.431,h*.69,f+.296,.119)
+  }
   if(!forge){
    for(let i=0;i<3;i++)box(s*gate*.272,.27+.217*i,f+.213,gate*.258,.035,.046,ink);
    clump(s*.078,.496,f+.23,.049,.049,.038,gold)

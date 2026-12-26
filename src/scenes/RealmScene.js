@@ -52,17 +52,6 @@ export default class RealmScene extends Phaser.Scene{
  create(){this.dead=0;this.armSpr=null;this.cvSpr=null;this.tfSpr=null;this.sqTxt=null;this.events.once('shutdown',()=>{this.dead=1});this.ground=realmStart(this.textures);realmStep(3,{x:S.hero.rx??64,y:S.hero.ry??51,r:24});realmFlush(1);this.wf=0;this.season=-1;this.over={};this.bandSpr=new Map();// v1.17: a pulsing ring marks the lair you are headed for, or the soldier's lead lair
  this.ring=this.add.circle(0,0,26).setStrokeStyle(3,0xffd040).setFillStyle(0xffd040,.12).setDepth(9e5-1).setVisible(false);this.tweens.add({targets:this.ring,scale:{from:.8,to:1.25},alpha:{from:1,to:.45},duration:900,yoyo:true,repeat:-1});this.time.addEvent({delay:400,loop:true,callback:()=>this.markLair()});
   this.waterL=waterLayer(this);
-  // Seed the entire view with one texel per tile while worker tiles stream in.
-  if(!this.textures.exists('realm-underlay')){
-   const base=this.textures.createCanvas('realm-underlay',RW,RH),ctx=base.getContext();
-   for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){
-    const c=rat(x,y);if(this.isWater(c)||c.t==='S')continue;
-    ctx.fillStyle=c.road?'#ddba7f':c.t==='M'||c.t==='m'?'#6f785d':c.t==='F'?'#5c863c':'#8da555';
-    ctx.fillRect(x,y,1,1)
-   }
-   base.refresh()
-  }
-  this.add.image(0,0,'realm-underlay').setOrigin(0).setDisplaySize(RW*T,RH*T).setDepth(-1);
   for(const t of realmTiles(this.textures))this.add.image(t.x,t.y,t.k).setOrigin(0).setDepth(0);this.cameras.main.setBounds(0,0,RW*T,RH*T);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
   this.realmNight=this.add.rectangle(0,0,1,1,0x355179,0).setOrigin(0).setScrollFactor(0).setDepth(8e5).setBlendMode(Phaser.BlendModes.MULTIPLY);
   this.realmWeather=Array.from({length:48},(_,i)=>{const im=this.add.image(0,0,'sp_wx_rain').setScrollFactor(0).setDepth(8e5+1).setVisible(false);return{im,x:Math.random(),y:Math.random(),phase:i*.73}});

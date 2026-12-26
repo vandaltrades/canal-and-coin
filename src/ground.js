@@ -38,7 +38,11 @@ export function paint(ctx,W,H,T,classOf,season,x0=0,y0=0,x1=W,y1=H,wildAt,height
     const a=classOf(i,j),b=classOf(i+1,j),c=classOf(i,j+1),e=classOf(i+1,j+1);
     const wa=a<=1,wb=b<=1,wc=c<=1,we=e<=1;
     if((wa||wb||wc||we)&&!(wa&&wb&&wc&&we)){
-     const wet=(wa*(1-fx)+wb*fx)*(1-fy)+(wc*(1-fx)+we*fx)*fy;
+     // Match the bends in the 3D coast in absolute map coordinates.
+     const x=u+.5,y=v+.5;
+     const sx=Math.min(1,Math.max(0,fx+.091*(Math.sin(y*2.8+x*.94)+.57*Math.sin(y*6.9))));
+     const sy=Math.min(1,Math.max(0,fy+.091*(Math.cos(x*2.37+y*.86)+.49*Math.cos(x*5.7))));
+     const wet=(wa*(1-sx)+wb*sx)*(1-sy)+(wc*(1-sx)+we*sx)*sy;
      if(wet>.48+(vn(px,py,8,23)-.5)*.14+(vn(px,py,3,17)-.5)*.055)
       return c0<=1?c0:wa?a:wb?b:wc?c:e;
      return c0>1?c0:!wa?a:!wb?b:!wc?c:e
@@ -101,7 +105,7 @@ export function paint(ctx,W,H,T,classOf,season,x0=0,y0=0,x1=W,y1=H,wildAt,height
    if(wildAt){const wx=gx+(vn(gx,gy,15,21)-.5)*34,wy=gy+(vn(gx,gy,15,22)-.5)*34;if(wildAt(Math.max(0,Math.min(W-1,Math.floor(wx/T))),Math.max(0,Math.min(H-1,Math.floor(wy/T)))))col=lerp(col,[30,30,45],.42)}}
   if(!TOWN){
    // A shared relief palette for both worker and direct realm painting.
-   const fleck=(mid-.5)*19+(h-.5)*8;
+   const fleck=(mid-.5)*22+(h-.5)*7;
    if(c===K.sea||c===K.water||c===K.canal){
     if(!a||c===K.sea&&a===90){
      const wave=(gy+Math.floor(lo*16))%11===0&&mid>.51;
@@ -111,7 +115,7 @@ export function paint(ctx,W,H,T,classOf,season,x0=0,y0=0,x1=W,y1=H,wildAt,height
     const rut=mid<.37?-10:0;
     col=lerp(col,[227+fleck+rut,184+fleck+rut,119+fleck],.78)
    }else if(c===K.grass||c===K.north||c===K.hill||c===K.farm){
-    const slope=lo*45+fleck;
+    const slope=lo*53-5+fleck;
     const dye=c===K.north?[158+slope,142+slope,76+fleck]:c===K.farm?[159+slope,156+slope,57+fleck]:[95+slope,144+slope,65+fleck];
     col=lerp(col,dye,s===3?.12:s===2?.31:.55)
    }else if(c===K.rock||c===K.mtn){

@@ -106,7 +106,7 @@ function roof(x,y,z,w,d,h,imperial=false,hue=null){
 function house(x,y,z,w,d,h,royal=false,levels=1,hue=null){
  box(x,y,z,w+.2,.19,d+.2,stone);y+=.19;
  for(let l=0;l<levels;l++){
- const f=z+d/2;
+ const f=z+d/2,back=z-d/2;
  box(x,y,z,w,h,d,royal?0x973023:pick([0xefe0c9,0xeac8a3,0xe6b582]));
  box(x,y+h-.14,z,w+.26,.13,d+.22,red);
  box(x,y+h*.62,f+.084,w,.034,.034,wood);
@@ -125,11 +125,25 @@ function house(x,y,z,w,d,h,royal=false,levels=1,hue=null){
  const n=max(3,Math.round(w/.81));
  for(let i=0;i<=n;i++){
  const a=x-w/2+i*w/n;
+ // Continue the frame around the back so a camera orbit reveals real joinery.
+ box(a,y,back-.024,.081,h,.092,royal?red:wood);
  tube([a,y,f+.03],[a,y+h,f+.03],.062,royal?red:wood,9);
  box(a,y,f+.03,.159,.107,.163,stone);
  for(let t=0;t<3;t++)box(a,y+h-.248+t*.069,f+.086,.122+t*.109,.061,.137+t*.074,t===1?0x2b665d:royal?gold:red);
  if(i===n)break;
  const m=a+w/n/2;
+ const panel=w/n;
+ box(m,y+.131,back-.048,panel*.92,.081,.038,wood);
+ if(panel>.391){
+  box(m,y+h*.42,back-.027,panel*.62,h*.331,.071,wood);
+  for(const d of [-1,0,1])box(m+d*panel*.18,y+h*.47,back-.072,panel*.135,h*.217,.024,0xfac063);
+  box(m,y+h*.566,back-.092,panel*.608,.028,.04,wood)
+ }
+ if(l>0){
+  box(m,y+.021,f+.19,panel,.083,.46,0x6c3723);
+  for(let j=-1;j<=1;j++)box(m+panel*.32*j,y+.089,f+.387,.035,.283,.035,red);
+  box(m,y+.32,f+.387,panel,.057,.064,royal?gold:wood)
+ }
  if(l===0)lamps.push([m,y+.5,f+.36,46]);
  box(m,y+.12,f+.015,w/n*.8,h*.74,.055,wood);
  for(const high of [.39,.56,.743])box(m,y+h*high,f+.086,w/n*.795,.023,.031,0x51271c);

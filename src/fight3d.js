@@ -1,3 +1,4 @@
+import {present} from './brush3d.js';
 import {lighting} from './light3d.js';
 import {skyEffects} from './qmodels.js';
 import {now as weather} from './weather.js';
@@ -84,7 +85,7 @@ function arena(cv,duel){
    if(mount)for(const {leg,shin,s,d} of mount.legs){leg.rotation.z=step*s*d*.49;shin.rotation.z=-Math.max(0,step*s*d)*.53}
   }
   illuminate(now,cam,duel?42:24);particles(now,weather(),0,0,duel?151:305,duel?13:19);
-  renderer.render(scene,cam)
+  present(renderer,scene,cam)
  }}
 }
 export function paintFight(ctx,units,now,scale=1,duel=false){
