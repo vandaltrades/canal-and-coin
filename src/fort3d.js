@@ -90,3 +90,20 @@ export function gatehouse(city,w,royal=false){
   clump(x,h+1.93,0,.064,.094,.064,gold)
  }
 }
+
+// Through-arches span one lane without putting a pillar in its centre.
+export function postern(city,inner,water){
+ const jin=city==='dongjing',liao=city==='yanjing';
+ const frame=inner?(liao?0x693b28:red):jin?0x67351c:0x645c54;
+ const top=jin?0xf0f1e9:inner?gold:0xa39b8e;
+ const h=water?1.14:1.41;
+ for(const s of sides){
+  box(s*.456,water?-.27:0,0,.086,h+(water?.27:0),.83,frame);
+  for(let i=0;i<3;i++)box(s*(.411-.044*i),h-.27+.091*i,0,.087,.096,.864,top);
+  if(!water)lantern(s*.36,h-.12,.468,.079)
+ }
+ box(0,h,0,1,.33,.92,frame);
+ box(0,h+.33,0,1.02,.097,1,top);
+ if(inner)roof(0,h+.43,0,1.1,1.24,.335,!jin&&!liao,jin?0x894a28:liao?0x393641:null);
+ else for(const s of sides)for(const x of [-.25,.25])box(x,h+.42,s*.379,.32,.214,.19,frame)
+}

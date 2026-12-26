@@ -57,5 +57,60 @@ export function fortify(){
    span(3,8,x,true);span(11,11,x,true);span(15,17,x,true)
   }
  }
+ // These are the inner palace precincts. Retain the side lanes as
+ // covered posterns. The original gate buildings are separate venues.
+ for(const p of segments){
+  if(!p.gate){p.name='Palace wall';p.inner=true}
+ }
+ for(const x of [l,r]){
+  const gaps=k?[9,13,16]:y?[6,9,13,14,18]:[9,10,13,14,18];
+  for(const z of gaps){
+   const c=at(x,z);if(!c||c.capb||blocked(x,z))continue;
+   segments.push({x:x+.5,z:z+.5,w:1,h:1,vertical:true,arch:true,inner:true,name:'Palace passage',to:[x,z]})
+  }
+ }
+ // Separate outer enceinte around the canal, markets and homes. North
+ // follows the far lip of the map so the existing buildings keep their lots.
+ const south=k?43:41,west=k?24:22;
+ function edge(from,last,f,vertical,gateAt,label){
+  const X=i=>vertical?f:i,Z=i=>vertical?i:f;
+  function kind(i){
+   if(f<0)return 'stone';
+   const c=at(X(i),Z(i));
+   if(!c||c.bi>=0||c.rare||c.ore||c.deco||c.lair||c.stump)return 'skip';
+   if(c.t==='R'||c.t==='C'||c.t==='S')return 'sluice';
+   if(c.road&&!c.outerStone)return 'arch';
+   return 'stone'
+  }
+  for(let i=from;i<=last;){
+   const a=i,gate=i===gateAt-2;
+   let type=kind(i);
+   if(gate&&[0,1,2,3,4].every(j=>['stone','arch'].includes(kind(a+j)))){
+    type='gate';i+=5
+   }else{
+    i++;
+    if(type==='stone')while(i<=last&&i-a<6&&i!==gateAt-2&&kind(i)===type)i++
+   }
+   if(type==='skip')continue;
+   const len=i-a,mid=a+(len-1)/2,door=type==='gate'||type==='arch';
+   for(let j=a;j<i&&f>=0;j++){
+    const c=at(X(j),Z(j));
+    if(type==='sluice')continue;
+    c.capw=1;
+    if(door&&Math.abs(j-mid)<=(len===5?1:0)){
+     c.road=1;c.t='G';c.wild=0
+    }else{c.outerStone=1;c.capb=1}
+   }
+   const tower=type==='stone'&&(!vertical&&(a===from||i>last)||len>=4&&a%3===1);
+   segments.push({x:X(mid)+.5,z:Z(mid)+.5,w:vertical?1:len,h:vertical?len:1,vertical,
+    outer:true,tower,end:i>last,gate:type==='gate',arch:type==='arch'||type==='sluice',
+    name:type==='gate'?label:type==='sluice'?'Water gate':door?'City passage':'Outer city wall',
+    to:door?[X(mid),Z(mid)]:null})
+  }
+ }
+ edge(4,61,-1,false,-50);
+ edge(4,61,south,false,y?28:26,'South city gate');
+ edge(0,south-1,4,true,west,'West market gate');
+ edge(0,south-1,61,true,14,'East wharf gate');
  town.ramparts=segments
 }

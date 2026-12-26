@@ -369,3 +369,81 @@ export function landmark(city){
  else if(city==='dongjing')lodge(4.6,4.2,true);
  else song(4.8,4.1,true,false)
 }
+
+// Repeated courtyard plans share geometry in the district renderer. Each
+// household still has its own front gate, approach and interior.
+export function wardHouse(city,lot){
+ const {w,h,n,g}=lot,liao=city==='yanjing',jin=city==='dongjing';
+ const plaster=jin?0xc9a581:liao?0xd6b68b:0xe4d2b1;
+ const tile=jin?0x914726:liao?0x434051:[0x31424a,0x444955,0x594a46][n%3];
+ const trim=jin?snow:liao?0xa28c7d:0x888575;
+ const f=h/2;
+ box(0,.004,0,w-.012,.048,h-.012,jin?0xd0bd9e:liao?0xc8aa7d:0xb29b84);
+ if(h===1){
+  box(0,.057,0,w-.16,.908,.71,plaster);
+  for(let j=-2;j<=2;j++)box(j*.446,.047,.36,.066,.959,.074,timber);
+  for(const x of [-.671,-.22]){
+   box(x,.351,.371,.341,.446,.066,ink);
+   for(let j=-1;j<=1;j++)box(x+j*.094,.399,.412,.069,.338,.033,0xe9ad67)
+  }
+  box(.484,.073,.372,.509,.792,.064,ink);
+  lantern(.786,.726,.476,.08);
+  if(n%2){
+   box(0,.912,0,w-.204,.582,.749,timber);
+   for(let j=-3;j<=3;j++)box(j*.227,1.02,.379,.151,.313,.048,0xd39e66);
+   box(0,.93,.439,w,.076,.167,trim)
+  }
+  roof(0,n%2?1.47:.941,0,w-.015,1.113,.433,false,tile);
+  return
+ }
+ if(n>=6){
+  const dye=({fish:0x176276,tea:0x286147,silk:0x963053,logs:0x9c5e25,
+   iron:0x414762,hide:0x8d471e,porcelain:0x31588a})[g]||[red,blue,0x9c6426][n-6];
+  if(n===6)house(0,.05,-.392,1.068,.481,.891,false,2,tile);
+  else{
+   box(0,.046,-.804,1.9,1.2,.22,plaster);
+   roof(0,1.234,-.6,2.015,.99,.448,false,tile);
+   for(let i=-2;i<=2;i++)box(i*.39,.074,-.655,.058,1.17,.063,timber);
+   for(let i=-1;i<=1;i++)box(0,.591+i*.33,-.522,1.76,.053,.28,timber);
+   for(let i=-2;i<=2;i++)goods(g,i*.302,.656,-.51,.57)
+  }
+  for(const s of sides){
+   box(s*.821,.052,.568,.067,1.35,.075,timber);
+   lantern(s*.812,1.027,.717,.102)
+  }
+  // Sloping dyed sailcloth, scalloped valance and a full counter.
+  for(let j=0;j<9;j++){
+   const x=j*.209-.94,c=j%2===0?dye:cream;
+   quad([x,1.51,-.24],[x+.21,1.51,-.24],[x+.21,1.197,.842],[x,1.197,.842],c,1);
+   box(x+.105,1.056,.84,.21,.145,.037,c);
+   quad([x,1.062,.854],[x+.105,.97,.871],[x+.21,1.062,.854],[x+.105,1.092,.854],c,1)
+  }
+  box(-.17,.062,.751,1.349,.368,.37,timber);
+  for(let j=0;j<4;j++){
+   const x=-.684+j*.339;
+   box(x,.398,.751,.312,.087,.345,0xb57b46);goods(g,x,.475,.751,.762)
+  }
+  box(.618,.056,.733,.398,.203,.37,ink);goods(g,.62,.273,.733,.86);
+  return
+ }
+ const floors=n===3?3:n===1||n===4?2:1;
+ house(0,.05,-.55,w-.97,h-1.88,.911,false,floors,tile);
+ for(const s of sides){
+  box(s*(w*.5-.084),.055,.566,.147,.624,h-.99,plaster);
+  box(s*(w*.5-.084),.652,.566,.174,.087,h-.96,trim);
+  const x=s*(w*.25+.179);
+  box(x,.055,f-.142,w*.5-.36,.578,.183,plaster);
+  box(x,.594,f-.142,w*.5-.32,.091,.226,trim);
+  box(s*.368,.076,f-.164,.107,1.053,.114,timber);
+  lantern(s*.354,.883,f-.023,.077)
+ }
+ roof(0,1.126,f-.173,1.237,.537,.312,false,tile);
+ for(let j=0;j<4;j++)box(0,.058,.214+j*.317,.584,.041,.293,stone);
+ if(n%2)tree(-.79,.067,.649,1.22,jin?2:liao?4:1);
+ else{
+  box(-.838,.076,.608,.674,.35,.561,timber);
+  goods(g,-.851,.439,.62,.94)
+ }
+ box(.861,.079,.611,.594,.217,.459,stone);
+ for(let j=0;j<3;j++)clump(.685+j*.16,.357,.613,.145,.196,.142,jin?0xdfe1d7:0x65853a)
+}

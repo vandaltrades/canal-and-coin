@@ -1,0 +1,103 @@
+import * as T from 'three';
+import {at,isW} from './town.js';
+import {S} from './state.js';
+import {box,clump,lantern,horse,person,tube,boat,begin,finish} from './qmodels.js';
+import {goods} from './goods3d.js';
+
+const sides=[-1,1];
+// Keep the drawbars, horse and wagon on a single local axis. Each wheel
+// and each articulated leg follows distance travelled, even at low FPS.
+export function equip(g,route){
+ begin(route.seed);
+ const {water,d}=route;
+ if(water){
+  boat(g);
+  const oar=new T.Group();g.add(oar);oar.position.set(.64,.6,.26);
+  tube([0,.42,0],[0,-.68,.26],.024,0x60301d,6);
+  box(0,-.76,.27,.119,.31,.054,0x975029);finish(oar,false);
+  for(const x of [-.83,-.55])goods(d.g,x,.26,0,.72);
+  tube([-.83,.25,-.22],[-.83,1.25,-.22],.019,0x73371f,6);
+  lantern(-.83,1.07,-.22,.109);
+  finish(g,false);
+  return {oar}
+ }
+ const mount=new T.Group();mount.position.x=.554;g.add(mount);
+ const rig=horse(mount,route.seed%3);
+ const bed=new T.Group();bed.position.x=-.811;g.add(bed);
+ box(0,.305,0,1.08,.141,.716,0x6a391e);
+ for(const s of sides){
+  box(.6,.376,s*.292,1.98,.069,.068,0x95542e);
+  for(let i=0;i<3;i++)box(0,.46+i*.084,s*.351,1.06,.078,.048,0xaf743f);
+  for(const x of [-.446,.446])box(x,.447,s*.379,.053,.315,.047,0x542b19);
+  tube([.46,.406,s*.291],[1.393,.845,s*.246],.023,0x5b3424,6);
+  tube([.26,.917,s*.13],[1.93,1.192,s*.21],.012,0x4f3120,5)
+ }
+ for(let j=-1;j<1;j++)for(const s of sides)goods(d.g,j*.328-.084,.62,s*.146,.82);
+ finish(bed,false);
+ const driver=person(bed,1,.299,.487,0,.84);
+ driver.arms.forEach(a=>a.rotation.z=1.14);driver.legs.forEach(a=>a.rotation.z=1.31);
+ driver.root.rotation.y=0;
+ const axle=new T.Group();bed.add(axle);axle.position.y=.322;
+ for(const s of sides){
+  const point=j=>[.303*Math.cos(j*Math.PI/7),.303*Math.sin(j*Math.PI/7),s*.414];
+  for(let j=0;j<14;j++){
+   tube(point(j),point(j+1),.042,0x543423,6);
+   tube([0,0,s*.414],point(j),.019,0xcd904c,5)
+  }
+  clump(0,0,s*.438,.084,.084,.059,0xe0a74e)
+ }
+ finish(axle,false);return {rig,axle}
+}
+
+export function routes(venues){
+ const lines=[],k=S.visiting==='kaifeng',j=S.visiting==='dongjing';
+ const dealers=venues.filter(v=>v.domestic&&v.room===3);
+ if(!dealers.length)return lines;
+ function scan(f,vertical,water,lo,hi){
+  const X=i=>vertical?f:i,Y=i=>vertical?i:f;
+  const free=i=>{
+   const c=at(X(i),Y(i));
+   return c&&!c.capb&&c.bi<0&&(water?isW(c)&&!c.road&&!c.bridge:c.road&&(!isW(c)||c.wharfCanal&&c.stoneBr&&f!==20))
+  };
+  for(let a=lo;a<=hi;){
+   if(!free(a)){a++;continue}
+   let b=a;while(b<hi&&free(b+1))b++;
+   if(b-a>=(water?4:7)){
+    const center=(a+b)/2,x=X(center),y=Y(center);
+    const distance=d=>Math.hypot(d.px/32-x,d.py/32-y);
+    const d=dealers.reduce((p,q)=>distance(p)<distance(q)?p:q);
+    const seed=lines.length+1;
+    // Turn wagons only at open junctions. Stop short of canal edges.
+    const turnAt=i=>[-1,1].every(dz=>{
+     const c=at(i,f+dz);return c&&c.bi<0&&!c.capb&&!isW(c)&&c.road
+    });
+    let start=a+1,end=b-1;
+    if(!water){
+     while(start<end&&!turnAt(start))start++;
+     while(end>start&&!turnAt(end))end--;
+    }
+    if(water||end-start>=4)lines.push({d,water,f,vertical,lo:water?a+1.09:start+.5,hi:water?b-.09:end+.5,seed})
+   }
+   a=b+1
+  }
+ }
+ for(const z of [14,19,k?24:22,k?28:j?26:27,k?33:31,k?38:36,k?42:40])
+  scan(z,false,false,z<20?39:5,60);
+ for(const x of [54,k?15:j?17:18])scan(x,true,true,1,40);
+ if(k)scan(18,false,true,11,42);
+ if(j)scan(34,true,true,2,19);
+ return lines
+}
+
+export function travel(route,now){
+ const {lo,hi,seed,water,vertical,f}=route;
+ const speed=(water?.62:.89)+seed%5*.062;
+ const duration=(hi-lo)/speed,stop=water?1.55:2.2;
+ const t=(now*.001+seed*4.71)%(2*(duration+stop));
+ const back=t>=duration+stop,u=back?t-duration-stop:t;
+ const atEnd=u>=duration,turn=Math.max(0,(u-duration)/stop);
+ const axis=back?Math.max(lo,hi-u*speed):Math.min(hi,lo+u*speed);
+ // Double-ended skiffs scull astern rather than swinging into a narrow quay.
+ const yaw=(vertical?-Math.PI/2:0)+(water?0:(back?Math.PI:0)+Math.PI*turn*turn*(3-2*turn));
+ return {x:vertical?f+.5:axis,z:vertical?axis:f+.5,yaw,moving:!atEnd}
+}

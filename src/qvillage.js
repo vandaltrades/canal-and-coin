@@ -1,11 +1,12 @@
-import {curtain,gatehouse} from './fort3d.js';
+import {equip,routes,travel} from './traffic3d.js';
+import {curtain,gatehouse,postern} from './fort3d.js';
 import {present} from './brush3d.js';
 import {DAY_S} from './trade.js';
 import {goods,carry,cargo,deposit} from './goods3d.js';
 import {lighting,waterPaint} from './light3d.js';
 import {paving,ground,sapling,sprout,outcrop,meadow} from './qmodels.js';
 import {sync as syncCapital} from './capitalart.js';
-import {streetBuilding,localHouse} from './regional3d.js';
+import {streetBuilding,localHouse,wardHouse} from './regional3d.js';
 import {skyEffects} from './qmodels.js';
 import {now as weather} from './weather.js';
 import {cropStage} from './q3/crops.js';
@@ -43,8 +44,27 @@ function block(scene,x0,z0){
  for(let z=z0;z<Math.min(z0+8,H);z++)for(let x=x0;x<Math.min(x0+8,W);x++){
   const snowy=S.visiting==='dongjing',c=at(x,z),X=x+.5,Z=z+.5,n=((x+1)*731+z*347+x*z*57)%97;
   if(isW(c)){
+   if(c.wharfCanal){
+    // Masonry revetments, short timber landings and paired lantern posts.
+    for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+     const bank=at(x+dx,z+dz);if(!bank||isW(bank))continue;
+     const u=X+dx*.478,v=Z+dz*.478,dxw=Math.abs(dx);
+     box(u,-.255,v,dxw?.081:1,.279,dxw?1:.081,0x776c60);
+     for(const a of [-.25,.25])box(u+a*dz,.022,v+a*dx,dxw?.108:.48,.063,dxw?.48:.108,snowy?0xdce1e5:0xb7a690);
+     if(c.road)continue;
+     if(z%4===0&&dx){
+      for(let i=-3;i<=3;i++)box(u,-.087,v+i*.129,.33,.066,.119,0x94603b);
+      for(const i of [-1,1])tube([u-dx*.099,-.22,v+.375*i],[u-dx*.099,.154,v+.375*i],.049,wood,7)
+     }
+     if(dx&&z%5===2){
+      tube([u,0,v],[u,1.41,v],.044,wood);
+      box(u,1.36,v,.116,.061,.483,wood);
+      for(const i of [-1,1])lantern(u,1.127,v+i*.163,.094)
+     }
+    }
+   }
    if(c.road||c.bridge){
-    const across=at(x-1,z)?.road||at(x+1,z)?.road;
+    const across=c.wharfCanal?x===54:at(x-1,z)?.road||at(x+1,z)?.road;
     for(let i=-2;i<=2;i++)box(X+(across?i*.2:0),-.06,Z+(across?0:i*.2),across?.19:1,.105,across?1:.19,song?0xbab3a2:0xc0905b);
     for(let s of [-1,1]){
     const u=X+(across?0:s*.48),v=Z+(across?s*.48:0);
@@ -255,6 +275,19 @@ export function createVillage(){
  function button(text,fn){
   const btn=document.createElement('button');btn.textContent=text;btn.style.cssText='background:#482917eb;color:#ffe5b4;border:1px solid #d5a85c;border-radius:5px;padding:6px 10px;font-size:13px';btn.onclick=()=>{if(!ui.modalOpen)fn()};guide.append(btn);return btn
  }
+ // Use the normal walking path for district shortcuts so passing through
+ // the gates, local encounters and player control all remain intact.
+ const visit=document.createElement('select');visit.setAttribute('aria-label','Walk to district');
+ visit.style.cssText='background:#482917ed;color:#ffe5b4;border:1px solid #d5a85c;border-radius:5px;padding:5px;font-size:13px;max-width:155px';
+ guide.append(visit);
+ visit.onchange=()=>{
+  const value=visit.value;visit.selectedIndex=0;visit.blur();
+  if(!value||ui.modalOpen)return;
+  const [x,y]=value.split(',').map(Number),path=sc.pathTo(x,y);
+  if(!path){ui.toast('No open route to that district');return}
+  sc.hpath=path;sc.onArrive=null;sc.cameras.main.startFollow(sc.heroC,true,.15,.15);
+  focus=true;ui.setZoom(1)
+ };
  button('Realm',()=>ui.setZoom(0));button('Follow',()=>{focus=true;target=2.6;az=.19});button('↶',()=>az-=.35);button('↷',()=>az+=.35);
  function clear(){
   for(const {group} of [...blocks.values(),...buildings.values()])remove(group);
@@ -266,25 +299,36 @@ export function createVillage(){
   if(district&&district.key===sc.venues)return;
   if(district)remove(district.group);
   const group=new T.Group();scene.add(group);
-  district={group,key:sc.venues,traffic:[]};dirty=true;
+  district={group,key:sc.venues,traffic:[],vendors:[],freight:[]};
+  const models=new Map();dirty=true;
   if(streets[S.visiting]){
    const walls=S.town.ramparts||[];
+   district.freight=routes(sc.venues||[]);
+   visit.replaceChildren(new Option('Walk to…',''));
+   const dest=(name,x,y)=>visit.add(new Option(name,x+','+y));
+   dest('Palace square',...S.town.heart);
+   dest('Canal market',53,14);
+   const home=S.town.wards?.find(b=>b.outer&&b.n<6&&b.y>=26&&b.x>=49);
+   if(home)dest('Courtyard lane',home.door,home.y);
+   for(const p of walls)if(p.outer&&p.gate)dest(p.name,...p.to);
    for(const part of walls){
     const {x,z,w,h,palace,vertical,gate,tower,end,name}=part;
     const obj=new T.Group();group.add(obj);obj.position.set(x,0,z);
     begin(Math.floor(x*137+z*71));
-    if(gate)gatehouse(S.visiting,w,palace);
-    else curtain(S.visiting,vertical?h:w,palace,tower,end);
+    if(part.arch)postern(S.visiting,part.inner,name==='Water gate');
+    else if(gate)gatehouse(S.visiting,vertical?h:w,palace);
+    else curtain(S.visiting,vertical?h:w,palace||part.inner&&S.visiting==='kaifeng',tower,end);
     const mesh=finish(obj);if(vertical)mesh.rotation.y=Math.PI/2;
     mesh.geometry.computeBoundingBox();
+    if(part.outer&&!part.arch&&!gate)mesh.scale.y=1.18;
     const top=mesh.geometry.boundingBox.max.y;
     // Keep the gate below the sightline from the Imperial Way to the court.
     if(gate&&palace)mesh.scale.y=Math.min(1,4.34/top);
     obj.userData.lot={w,h,height:top*mesh.scale.y};
     obj.userData.hit={label:name,action:()=>{
      // Walk to the nearest reachable arch, including the staffed gates.
-     const exits=walls.filter(p=>p.to).map(p=>p.to);
-     for(const d of sc.venues)if(/Northern Gate|Palisade guardhouse/.test(d.name))
+     const exits=walls.filter(p=>p.to&&!!part.outer===!!p.outer).map(p=>p.to);
+     for(const d of sc.venues)if(!part.outer&&/Northern Gate|Palisade guardhouse/.test(d.name))
       exits.push([Math.floor(d.px/32),Math.floor(d.py/32)]);
      exits.sort(([a,b],[c,d])=>Math.hypot(a-x,b-z)-Math.hypot(c-x,d-z));
      for(const [a,b] of exits){
@@ -318,8 +362,8 @@ export function createVillage(){
    const lanes=new Set();
    for(const [i,d] of (sc.venues||[]).entries()){
     const x=Math.floor(d.px/32),y=Math.floor(d.py/32);
-    if(y>21||d.room<0||!at(x,y)?.capw)continue;
-    const free=a=>at(a,y)?.capw&&sc.walkable(a,y,x,y);
+    if(d.room<0||!at(x,y)?.capw&&!d.domestic)continue;
+    const free=a=>(at(a,y)?.capw||at(a,y)?.road)&&sc.walkable(a,y,x,y);
     let l=x,r=x;while(l>x-5&&free(l-1))l--;while(r<x+5&&free(r+1))r++;
     const key=y+'-'+Math.floor(x/6);
     if(r-l<2||lanes.has(key))continue;
@@ -337,8 +381,17 @@ export function createVillage(){
    const obj=new T.Group();group.add(obj);obj.position.set(x,0,z);
    obj.userData.hit={label:d.name,action:()=>VEN.enter(sc,d)};
    begin(Math.floor(x*337+z*31));
-   streetBuilding(S.visiting,d,plan?.[0]||'',w,h,lot?.n??-1);
-   const mesh=finish(obj);
+   const signature=(lot?.outer||lot&&w===3&&h===3&&lot.n<5&&lot.n!==1)?[w,h,lot.n,lot.g].join('/'):null;
+   let mesh;
+   if(signature&&models.has(signature)){
+    mesh=models.get(signature).clone();mesh.material=mesh.material.clone();obj.add(mesh)
+   }else{
+    if(signature)wardHouse(S.visiting,lot);
+    else streetBuilding(S.visiting,d,plan?.[0]||'',w,h,lot?.n??-1);
+    mesh=finish(obj);
+    if(signature)models.set(signature,mesh)
+   }
+   if(lot?.outer&&lot.n>=6)district.vendors.push({d,x:(x-.15)*32,y:(lot.y-.76)*32+7});
    const rise=d.room<0?1.205:plan?1.17:1.13;
    mesh.scale.y=rise;
    mesh.geometry.computeBoundingBox();
@@ -380,7 +433,8 @@ export function createVillage(){
   if(!a){
    const g=new T.Group();scene.add(g);
    a={g,x,z,phase:0,vehicle:true};
-   if(kind==='boat')boat(g);else if(kind==='horse')a.rig=horse(g,1);else if(kind==='cart')cart(g,false);else animal(g,kind);
+   if(kind==='freight')Object.assign(a,equip(g,key));
+   else if(kind==='boat')boat(g);else if(kind==='horse')a.rig=horse(g,1);else if(kind==='cart')cart(g,false);else animal(g,kind);
    actors.set(key,a)
   }
   a.seen=frame;a.g.userData.hit={label,action};
@@ -390,7 +444,16 @@ export function createVillage(){
    const f=a.phase+(s*d<0?Math.PI:0);
    leg.rotation.z=dist>.003?.34*Math.sin(f):0;shin.rotation.z=dist>.003?-.42*Math.max(0,Math.cos(f)):0
   }
-  a.g.scale.setScalar(scale);a.g.position.set(x,kind==='boat'?-.16:.06,z);a.x=x;a.z=z
+  if(kind==='freight'){
+   const t=sc.time.now*.001;
+   a.g.rotation.y=pos.yaw;
+   if(a.axle)a.axle.rotation.z=-a.phase/(5*scale*.322);
+   if(a.oar){
+    a.oar.rotation.z=.51*Math.sin(t*2.7);a.g.rotation.x=.033*Math.sin(t*2.4);
+    a.g.rotation.z=.017*Math.sin(t*1.93)
+   }
+  }
+  a.g.scale.setScalar(scale);a.g.position.set(x,kind==='freight'&&key.water?-.165+.019*Math.sin(sc.time.now*.0025):kind==='boat'?-.16:.06,z);a.x=x;a.z=z
  }
  function cast(time){
   const hero=sc.hp;
@@ -447,6 +510,21 @@ export function createVillage(){
    for(const man of sc.musterUnits?.children?.entries||[]){
     show(man,man,S.visiting==='kaifeng'?13:S.visiting==='dongjing'?19:18,'Palace guard',()=>ui.toast('On duty at the palace'));
     const a=actors.get(man);if(a)a.g.rotation.y=Math.PI/2
+   }
+   const sparse=sc.capKey?.endsWith(':true');
+   for(const route of district.freight){
+    if(sparse&&route.seed%3)continue;
+    const {x,z,yaw}=travel(route,sc.time.now);
+    if(Math.abs(x-cx)>cam.right+cam.top+3||Math.abs(z-cz)>cam.right+cam.top*2+3)continue;
+    const {d,water}=route;
+    vehicle(route,{x:x*32,y:z*32+5,yaw},'freight',
+     (water?'Canal boat':'Horse cart')+' · '+(GN[d.g]||d.g)+' · '+d.name,
+     ()=>VEN.enter(sc,d),water?.784:.786)
+   }
+   for(const vendor of district.vendors){
+    const d=vendor.d;
+    if(sparse&&d.px%3)continue;
+    show(vendor,vendor,11,d.name,()=>VEN.enter(sc,d),.873,true)
    }
    for(const walker of district.traffic){
     const {d,l,r,y,i,carry}=walker;
@@ -663,7 +741,7 @@ export function createVillage(){
    sc=sceneRef;if(town!==S.town){clear();town=S.town;az=streets[S.visiting]?.058:.19}
    if(streets[S.visiting]&&!sc.venues)syncCapital(sc);
    active=true;focus=true;drag=null;target=zoom;level=.52;lastCheck=-1;
-   canvas.style.display='block';guide.style.display='flex';canvas.getAnimations().forEach(a=>a.cancel());
+   visit.hidden=!streets[S.visiting];canvas.style.display='block';guide.style.display='flex';canvas.getAnimations().forEach(a=>a.cancel());
    canvas.animate([{opacity:0,transform:'scale(.66)'},{opacity:1,transform:'scale(1)'}],{duration:430,easing:'ease-out'});
    sc.cameras.main.visible=false;render(performance.now(),16);lastCheck=-1
   },
