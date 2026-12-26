@@ -71,7 +71,19 @@ export function painted(shader){
  float outside=1.-indoors;
  float top=horizontal*outside*(1.-step(5.5,matId)+step(6.5,matId));
  vec2 soil=pointWorld.xz/units;
- if(matId>7.5){
+ if(matId>8.5){
+  // Continuous stone wash and sediment streaks across changes in slope.
+  vec3 P=pointWorld/units;
+  vec2 rockUV=vec2(P.x+.65*P.z,P.y+.13*P.x-.19*P.z);
+  vec4 wash=texture2D(grainMap,rockUV*.138);
+  vec4 grit=texture2D(grainMap,vec2(P.z-.47*P.x,P.y)*.52);
+  float strata=rockUV.y*5.7+wash.r*1.7+grit.r*.42;
+  float line=smoothstep(.69,.99,cos(strata*6.283));
+  float face=1.-smoothstep(.55,.96,N.y);
+  patina=(wash.r-.5)*.68+(grit.r-.5)*.38+(grit.b-.5)*.19;
+  patina-=face*line*.145*(1.-smoothstep(.14,.53,fwidth(strata)));
+  diffuseColor.rgb*=mix(vec3(.81,.93,.97),vec3(1.13,1.04,.89),wash.r);
+ }else if(matId>7.5){
   vec2 cobble=soil*vec2(1.82,3.06);
   cobble.x+=mod(floor(cobble.y),2.)*.5;
   vec2 tile=floor(cobble);

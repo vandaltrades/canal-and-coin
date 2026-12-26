@@ -1,4 +1,4 @@
-import {box,tube,clump,finish,dispose} from './qmodels.js';
+import {boulder,box,tube,clump,finish,dispose} from './qmodels.js';
 import * as T from 'three';
 
 const wood=0x854422,rope=0xd2a85d,ink=0x442b23,ruby=0xa5201b,ivory=0xffebbd,blue=0x2a4990;
@@ -116,7 +116,7 @@ export function deposit(c,x,z){
    clump(x+i*.142,.4-Math.abs(i)*.052,z+i*.05,.065,.075,.064,0xff9fc0)
   }
  }else{
-  clump(x,.015,z,.506,.238,.41,0x736d62);
+  boulder(x,.015,z,.506,.238,.41,0x736d62);
   for(let i=0;i<Math.min(6,h+1);i++){
    const a=i*2.4,u=Math.sin(a),v=Math.cos(a);
    tube([x+u*.14,.11,z+v*.14],[x+u*.289,.36+.115*(i%3),z+v*.276],.126,ore[kind]||0x97764e,5,.062);

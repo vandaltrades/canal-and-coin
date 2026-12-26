@@ -6,7 +6,7 @@ import {present} from './brush3d.js';
 import {DAY_S} from './trade.js';
 import {goods,carry,cargo,deposit} from './goods3d.js';
 import {lighting,waterPaint} from './light3d.js';
-import {paving,ground,sapling,sprout,outcrop,meadow} from './qmodels.js';
+import {boulder,paving,ground,sapling,sprout,outcrop,meadow} from './qmodels.js';
 import {sync as syncCapital} from './capitalart.js';
 import {streetBuilding,localHouse,wardHouse} from './regional3d.js';
 import {skyEffects} from './qmodels.js';
@@ -37,7 +37,7 @@ function block(scene,x0,z0,p){
   const winter=S.visiting==='dongjing';
   for(let i=x0;i<x0+8;i++){
    const z=-3.6+.58*Math.sin(i*.49)+.31*Math.sin(i*1.73);
-   clump(i+.5,-.32,z,1.95,.69,1.81,winter?0xe2e5e2:liao?0x989247:0x73903e);
+   boulder(i+.5,-.32,z,1.95,.69,1.81,winter?0xe2e5e2:liao?0x989247:0x73903e);
    if(i%2===0)tree(i+.42,.18,z,1.81+.81*Math.sin(i*2)**2,winter?2:liao?4:i%6?3:1);
    else sapling(i+.41,.23,z+.56,1.34,song&&i%3===0);
    if(i%2===1)tree(i+.16,.04,z-1.36,2.4+.65*Math.sin(i*.57),winter?2:liao?4:0)
@@ -98,8 +98,8 @@ function block(scene,x0,z0,p){
    if(n%7===2)for(let i=0;i<4;i++)clump(x+.114+.18*i,.021,z+.14+.09*Math.cos(n*i),.047,.013,.021,song?0xe99599:0xaa9049);
    continue
   }
-  const turf=p?.north?[0xa59e58,0xb5a453,0xab9d55,0xb9a058]:liao?[0xb4a051,0xb9a856,0xaf9e4f,0xbba85a]:[0x95aa52,0x9ab454,0x96ae56,0x97ab51];
-  ground(X,-.36,Z,1,.36,1,snowy?0xdce8ec:c.bi>=0?0xb59e6b:turf[n%4]);
+  const turf=p?.north?0xb5a453:liao?0xb9a856:0x9ab454;
+  ground(X,-.36,Z,1,.36,1,snowy?0xdce8ec:c.bi>=0?0xb59e6b:turf);
   if(c.bi>=0)continue;
   if(c.stump){
    tube([X,0,Z],[X,.21,Z],.19,wood,8,.145);
@@ -122,7 +122,7 @@ function block(scene,x0,z0,p){
    if(n<21)tree(X,0,Z,1.35+n*.039,n%9===0?1:0);
    else if(n<68)sapling(X,.01,Z,1.04+n*.006,n%11===0)
   }else if(c.t==='H'||c.t==='K'||c.t==='M'){
-   outcrop(X,Z,.76+n*.012,c.t==='M',true)
+   outcrop(X,Z,.76+n*.012,c.t==='M')
   }else if(n<16){
    clump(X,.054,Z,.23,.145,.23,0x738e30);
    for(let j=-1;j<=1;j++)clump(X+j*.1,.18,Z,.044,.04,.047,n%2?0xffec99:0xffbfc2)
@@ -136,7 +136,7 @@ function block(scene,x0,z0,p){
    }else{
     for(let i=-2;i<=2;i++){
      const t=.51+.06*Math.sin(n+i*4);
-     clump(X+t*dx+i*.17*dz,-.091,Z+t*dz+i*.17*dx,.197,.154,.19,i%2?0x90805c:0x7d8957)
+     boulder(X+t*dx+i*.17*dz,-.091,Z+t*dz+i*.17*dx,.197,.154,.19,i%2?0x90805c:0x7d8957)
     }
    }
    if(!snowy&&n%3===2){

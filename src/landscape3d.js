@@ -60,10 +60,10 @@ export function floodplain(scene){
    vec4 noiseA=texture2D(grainMap,land*.058);
    vec4 noiseB=texture2D(grainMap,land*.18);
    vec2 curve=vec2(sin(land.y*2.8+land.x*.94)+.57*sin(land.y*6.9),cos(land.x*2.37+land.y*.86)+.49*cos(land.x*5.7));
-   vec2 domain=land+curve*.091+(noiseB.rg-.5)*.093;
+   vec2 domain=land+curve*.106+(noiseB.rg-.5)*.093+(noiseA.rb-.5)*.13;
    vec2 atMap=domain/extent;
    vec4 c=texture2D(field,atMap);
-   vec2 stepMap=.34/extent;
+   vec2 stepMap=.42/extent;
    float coast=c.r*.36+.16*(texture2D(field,atMap+vec2(stepMap.x,0.)).r+texture2D(field,atMap-vec2(stepMap.x,0.)).r+texture2D(field,atMap+vec2(0.,stepMap.y)).r+texture2D(field,atMap-vec2(0.,stepMap.y)).r);
    coast+=.105*(brush.r-.5)+.031*(brush.b-.5);
    if(coast<.49)discard;
@@ -77,6 +77,9 @@ export function floodplain(scene){
    float road=texture2D(routes,(land+.045*(noiseB.rg-.5))/extent).r;
    float earth=smoothstep(.494,.711,coast);
    vec3 sand=mix(vec3(.93,.87,.588),vec3(.53,.398,.182),smoothstep(.49,.547,coast));
+   // Narrow ribbons of reeds and damp alluvium soften the grass/sand join.
+   float bank=smoothstep(.53,.66,coast)*(1.-smoothstep(.66,.89,coast));
+   loam=mix(loam,vec3(.12,.237,.086),bank*(.32+.56*noiseB.r)*(1.-c.b));
    loam=mix(sand,loam,earth);
    loam=mix(loam,vec3(.281,.158,.057),smoothstep(.028,.339,road));
    loam=mix(loam,vec3(.815,.549,.241),smoothstep(.26,.927,road));

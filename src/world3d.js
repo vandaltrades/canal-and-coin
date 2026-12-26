@@ -3,7 +3,7 @@ import {present} from './brush3d.js';
 import {floodplain} from './landscape3d.js';
 import {goods,carry,cargo} from './goods3d.js';
 import {lighting,waterPaint,painted} from './light3d.js';
-import {meadow,conifer,sapling,tree} from './qmodels.js';
+import {boulder,meadow,conifer,sapling,tree} from './qmodels.js';
 import {landmark} from './regional3d.js';
 import {locality} from './settlements.js';
 import * as T from 'three';
@@ -132,43 +132,80 @@ function shop(scene,sc){
  }
 }
 
-// Sum the neighbouring elevation samples before adding erosion. Coordinates
-// are global, so adjacent chunks meet even when generated in different frames.
-function relief(x,z){
- const i=Math.floor(x),j=Math.floor(z),c=rat(i,j);
- if(!c||c.road||c.trail||c.lair||c.ecity||c.town||!'HmM'.includes(c.t))return 0;
- let total=0,weight=0,shore=1;
- for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
-  const q=rat(a,b),dx=Math.abs(x-a-.5),dz=Math.abs(z-b-.5);
-  const h=!q||q.road||q.trail||q.lair||q.town||q.ecity?0:q.t==='H'?.38:q.t==='m'?.91:q.t==='M'?1.48:0;
-  if(!h)shore=Math.min(shore,Math.max(dx-.5,dz-.5)*2.12);
-  const w=Math.max(0,1-(dx*dx+dz*dz)*.69)**2;
-  total+=h*w;weight+=w
+// A compact, smooth kernel joins adjacent ridges across map cells. Use this
+// same surface for travellers, waypoints and pointer intersections.
+function heightOf(c){
+ if(!c||c.road||c.trail||c.lair||c.ecity||c.town)return 0;
+ return c.t==='H'?.39:c.t==='m'?.94:c.t==='M'?1.47:0
+}
+export function relief(x,z){
+ const i=Math.floor(x),j=Math.floor(z);
+ const {sin,cos}=Math,smooth=T.MathUtils.smoothstep;
+ const u=x+.108*sin(z*2.63+x*.74)+.044*cos(z*5.2-x*3.1);
+ const v=z+.105*cos(x*2.42-z*.92)+.047*sin(x*5.7+z*3.2);
+ let sum=0,weight=0,clear=1;
+ const a=Math.floor(u),b=Math.floor(v);
+ for(let m=a-1;m<=a+1;m++)for(let n=b-1;n<=b+1;n++){
+  const dx=u-m-.5,dz=v-n-.5;
+  const f=Math.max(0,1-(dx*dx+dz*dz)*.54),w=f*f*f;
+  sum+=heightOf(rat(m,n))*w;weight+=w
  }
- const fold=.78+.19*Math.sin(3.2*x+1.7*z+Math.sin(z*3.1))+.12*Math.sin(5*z-4.1*x)+.072*Math.sin(x*13+z*7)+.033*Math.cos(z*23-x*17);
- return T.MathUtils.smoothstep(shore,0,.99)*fold*total/weight
+ if(!sum)return 0;
+ for(let m=i-1;m<=i+1;m++)for(let n=j-1;n<=j+1;n++){
+  const c=rat(m,n);
+  if(c&&!(c.road||c.trail||c.town||c.ecity||c.lair||'RCLS'.includes(c.t)))continue;
+  const dx=Math.max(0,Math.abs(x-m-.5)-.31),dz=Math.max(0,Math.abs(z-n-.5)-.31);
+  clear=Math.min(clear,smooth(dx*dx+dz*dz,.016,.37))
+ }
+ const h=sum/weight;
+ // Cross-cut the spine with a second family of folds. Broad changes in
+ // direction and prominence keep long ranges from repeating every cell.
+ const bend=1.56*sin(.81*u+.46*v)+1.23*cos(.93*v-.38*u);
+ const axis=2.37*u+1.29*v+bend+.77*sin(v*2.5)+.34*sin(u*4-v*3);
+ const cross=2.76*v-1.8*u-.68*bend+.57*sin(3.3*u);
+ const ridge=t=>1-Math.sqrt(.032+sin(t)**2);
+ const mix=.48+.31*sin(u*1.12+v*.64);
+ const folds=.76+.44*(mix*ridge(axis)+(1-mix)*ridge(cross))
+  +.109*sin(1.78*v-.93*u)+.066*cos(6.4*u+4*v)+.022*sin(13*v-10*u);
+ return h*folds*clear
 }
 function hills(group,x0,z0){
- const verts=[],colors=[],ids=[],lookup=new Map(),color=new T.Color(),res=8;
- const plain=new T.Color(0x99b35b),greens=new T.Color(0x638642),scree=new T.Color(0x73756a),snow=new T.Color(0xe9ebdd);
- function sample(x,z){
-  const key=z*res*(RW*res+1)+x*res;
-  if(lookup.has(key))return lookup.get(key);
-  const h=relief(x,z),index=verts.length/3;
-  verts.push(x,h-.017,z);
-  const band=h+.075*Math.cos(x*5+z*11);
-  color.copy(greens).lerp(scree,T.MathUtils.smoothstep(band,.34,.92)).lerp(snow,T.MathUtils.smoothstep(band,1.09,1.37));
-  color.multiplyScalar(.91+.19*Math.sin(8*x-3*z)+.16*Math.sin(17*z+4*x));
-  color.lerp(plain,1-T.MathUtils.smoothstep(h,.015,.32));
-  colors.push(color.r,color.g,color.b);lookup.set(key,index);return index
+ const verts=[],colors=[],normals=[],ids=[],color=new T.Color(),res=12;
+ const plain=new T.Color(0x91a953),greens=new T.Color(0x4e7640),scree=new T.Color(0x87816f),snow=new T.Color(0xe9ecdf);
+ // One extra sample on each side gives chunks identical border normals.
+ const width=res*8+3,heights=new Float32Array(width*width).fill(-1),indices=new Int32Array(width*width).fill(-1);
+ function height(i,j){
+  const k=(j+1)*width+i+1;
+  if(heights[k]<0)heights[k]=relief(x0+i/res,z0+j/res);
+  return heights[k]
+ }
+ function sample(i,j){
+  const k=(j+1)*width+i+1;
+  if(indices[k]>=0)return indices[k];
+  const x=x0+i/res,z=z0+j/res,h=height(i,j),index=verts.length/3;
+  const dx=(height(i-1,j)-height(i+1,j))*res*.5,dz=(height(i,j-1)-height(i,j+1))*res*.5;
+  const ny=1/Math.sqrt(dx*dx+dz*dz+1);
+  normals.push(dx*ny,ny,dz*ny);verts.push(x,h-.009,z);
+  const band=h+.048*Math.cos(5*x+8*z)+.034*Math.sin(12*x-7*z);
+  color.copy(plain).lerp(greens,T.MathUtils.smoothstep(h,0,.38));
+  color.lerp(scree,T.MathUtils.smoothstep(band+.62*(1-ny),.35,1.05));
+  color.lerp(snow,T.MathUtils.smoothstep(band+.31*ny,1.23,1.58));
+  const bowl=(height(i+1,j)+height(i-1,j)+height(i,j+1)+height(i,j-1)-4*h)*res;
+  color.multiplyScalar(1-T.MathUtils.clamp(bowl*.24,-.12,.27));
+  colors.push(color.r,color.g,color.b);indices[k]=index;return index
  }
  for(let z=z0;z<z0+8;z++)for(let x=x0;x<x0+8;x++){
-  if(!relief(x+.5,z+.5))continue;
-  for(let j=0;j<res;j++)for(let i=0;i<res;i++){
-   const u=x+i/res,v=z+j/res,d=1/res;
-   const a=sample(u,v),b=sample(u+d,v),c=sample(u,v+d),e=sample(u+d,v+d);
-   ids.push(a,c,b,b,c,e)
+  let nearby=false;
+  for(let m=x-1;m<=x+1&&!nearby;m++)for(let n=z-1;n<=z+1;n++)if(heightOf(rat(m,n))){nearby=true;break}
+  if(!nearby)continue;
+  for(let j=(z-z0)*res;j<(z-z0+1)*res;j++)for(let i=(x-x0)*res;i<(x-x0+1)*res;i++){
+   const A=height(i,j),B=height(i+1,j),C=height(i,j+1),D=height(i+1,j+1);
+   if(Math.max(A,B,C,D)<.009)continue;
+   const a=sample(i,j),b=sample(i+1,j),c=sample(i,j+1),d=sample(i+1,j+1);
+   if(Math.abs(A-D)<Math.abs(B-C))ids.push(a,c,d,a,d,b);
+   else ids.push(a,c,b,b,c,d)
   }
+  if(!heightOf(rat(x,z)))continue;
   for(let i=0;i<3;i++){
    const u=x+.5+.34*Math.sin(i*2.2+x+z),v=z+.5+.39*Math.cos(i*2.2+x+z),h=relief(u,v);
    if(h<.72)conifer(u,h-.026,v,.36+i*.058,false,true)
@@ -177,11 +214,11 @@ function hills(group,x0,z0){
  if(!ids.length)return;
  const geo=new T.BufferGeometry();
  geo.setIndex(ids);geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+ geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
- geo.setAttribute('finishId',new T.Uint8BufferAttribute(new Uint8Array(verts.length/3),1));
- geo.computeVertexNormals();
+ geo.setAttribute('finishId',new T.Uint8BufferAttribute(new Uint8Array(verts.length/3).fill(9),1));
  const mat=new T.MeshLambertMaterial({vertexColors:true});mat.onBeforeCompile=painted;
- group.add(new T.Mesh(geo,mat))
+ const mesh=new T.Mesh(geo,mat);mesh.receiveShadow=true;group.add(mesh)
 }
 function terrain(scene,x0,z0){
  const g=new T.Group();scene.add(g);begin(1+x0+z0*RW);hills(g,x0,z0);
@@ -193,10 +230,10 @@ function terrain(scene,x0,z0){
   if(!water&&!c.road&&!c.town&&!c.ecity){
    for(const [a,b] of banks){
     if(!'RCLS'.includes(rat(i+a,j+b)?.t))continue;
-    if(n%7===1)tree(x+a*.159,0,z+b*.159,.73,3);
+    if(n%7===1)tree(x+a*.159,relief(x+a*.159,z+b*.159)-.012,z+b*.159,.73,3);
     if(n%3===2)for(let k=-1;k<=1;k++){
      const h=.365+.082*Math.cos(k*2+n);
-     clump(x+a*h+k*b*.165,-.018,z+b*h+k*a*.165,.127,.094,.128,(k+n)%3?0xa4a36b:0x788052)
+     boulder(x+a*h+k*b*.165,-.018,z+b*h+k*a*.165,.127,.094,.128,(k+n)%3?0xa4a36b:0x788052)
     }
     for(let k=0;k<3;k++){
      const u=x+a*.33+b*k*.101,v=z+b*.33+a*k*.101;
@@ -218,17 +255,21 @@ function terrain(scene,x0,z0){
    if(c.t==='F'||n%17===0){
     for(let a=0;a<(c.t==='F'?3:1);a++){
      const u=x+(a-1)*.268,v=z+(a%2?-.22:.17);
-     if((i+j+a)%3===0)sapling(u,0,v,.58+n*.002,n%8===0);
-     else conifer(u,0,v,.62+n*.002,false,true)
+     const y=relief(u,v)-.011;
+     if((i+j+a)%3===0)sapling(u,y,v,.58+n*.002,n%8===0);
+     else conifer(u,y,v,.62+n*.002,false,true)
     }
    }else if(c.t==='f'||n%5===0){
     const a=.35*Math.sin(i*.64+j*.34),dx=Math.cos(a),dz=Math.sin(a);
-    const corner=(u,v)=>[x+u*dx+v*dz,.013,z+v*dx-u*dz];
+    const corner=(u,v)=>{
+     const X=x+u*dx+v*dz,Z=z+v*dx-u*dz;
+     return [X,.013+relief(X,Z),Z]
+    };
     for(let k=-3;k<=3;k++){
      const u=k*.092,L=.262+.04*Math.sin(k*.6+n);
      quad(corner(u,-L),corner(u+.072,-L),corner(u+.072,L),corner(u,L),n%2?0xdab64b:0x769b30)
     }
-   }else meadow(x,z,c.realm==='xia',14)
+   }else if(relief(x,z)<.025)meadow(x,z,c.realm==='xia',14)
   }
   const tw=TOWNS.find(t=>t.x===i&&t.y===j);
   if(tw||c.ecity&&rat(i-1,j)?.ecity!==c.ecity&&rat(i,j-1)?.ecity!==c.ecity){
@@ -373,7 +414,7 @@ export function world(renderer,mode,sc){
     }
    }
    // March from the high side of the ray to the visible slope before picking.
-   for(let y=2;y>0;y-=.045){
+   for(let y=2.2;y>0;y-=.026){
     const u=y/Math.tan(pitch),x=p.x+u*Math.sin(yaw),z=p.z+u*Math.cos(yaw);
     if(relief(x,z)>=y){p.x=x;p.z=z;break}
    }

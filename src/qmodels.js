@@ -599,33 +599,38 @@ export function skyEffects(scene){
 
 // Continuous bands of scree and vegetation share vertices along each ring.
 // The smaller travel map uses fewer rings than a walkable mountain tile.
-export function outcrop(x,z,h,alpine=false,near=false){
- const n=near?18:11,levels=near?8:5,phase=rand()*6,lean=r(-.19,.19);
- let prev;
- for(let j=0;j<=levels;j++){
-  const t=j/levels,ring=[];
-  for(let i=0;i<n;i++){
-   const a=i*2*pi/n,fold=sin(3*a+phase)+.4*sin(7*a-phase);
-   const radius=(.68*pow(1-t,.73)+.025)*(1+.13*fold+.063*sin(j*3.2+phase));
-   const y=t*h+(j===0?-.13:j===levels?0:h*.073*fold);
-   ring.push([x+radius*cos(a)+lean*t,y,z+radius*sin(a)-t*.109])
-  }
-  if(prev)for(let i=0;i<n;i++){
-   const k=(i+1)%n,slope=sin(i*6*pi/n+phase);
-   const top=alpine&&t+slope*.121>.76;
-   const c=top?0xe3e7d9:t<.36?0x547441:slope>.38?0x768459:slope<-.56?0x596259:0x948c79;
-   quad(prev[i],ring[i],ring[k],prev[k],c,.76+.28*t);
-   if(j===levels)tri(ring[i],ring[k],[x+lean,h+.046,z-.109],c)
-  }
-  prev=ring
+const cragMesh=new T.IcosahedronGeometry(1,2).attributes.position;
+export function boulder(x,y,z,w,h,d,tint){
+ const first=pos.length,mesh=h>.35?cragMesh:crownMesh,phase=x*3.19+z*5.23;
+ material=9;
+ // Warp shared vertices continuously. Each ledge leans with the strata.
+ function vertex(i){
+  const a=mesh.getX(i),b=mesh.getY(i),c=mesh.getZ(i);
+  const bulge=1+.112*sin(3*a+4*c+phase)*cos(3*b-phase)+.045*sin(6*b-3*c);
+  return [x+w*(a*bulge+b*.135),y+h*(b*(1.13-.13*b*b)*bulge-.12*a),z+d*(c*bulge+b*.072)]
  }
- if(near){
-  for(let k=0;k<6;k++){
-   const a=k*2.4;
-   bough(x+cos(a)*.45,h*.267,z+.45*sin(a),r(.12,.23),0x425a2e,0x819445,14)
+ for(let i=0;i<mesh.count;i+=3){
+  tri(vertex(i),vertex(i+1),vertex(i+2),tint);
+  for(let k=0;k<3;k++){
+   const light=.85+.29*mesh.getY(i+k),j=cols.length-9+k*3;
+   cols[j]*=light;cols[j+1]*=light;cols[j+2]*=light
   }
-  conifer(x+.251,h*.34,z-.183,.72,false,true)
  }
+ soften(first,x,y,z,w,h,d);material=0
+}
+export function outcrop(x,z,h,alpine=false){
+ const phase=rand()*6,lean=r(-.12,.12);
+ const stone=alpine?0x89918c:pick([0x868276,0x77796a,0x938b79]);
+ boulder(x,h*.11,z,.55,h*.49,.54,0x697050);
+ boulder(x+lean,h*.39,z-.045,.358,h*.58,.398,stone);
+ for(let k=0;k<5;k++){
+  const a=phase+k*2.4,u=cos(a),v=sin(a),s=r(.17,.288);
+  const rise=h*(.19+.105*(1+v));
+  boulder(x+u*.307,rise*.49,z+v*.32,s,rise,s*1.14,k%2?stone:0x767964);
+  if(k%2===0)bough(x+.442*u,rise*.44,z+.442*v,.154,0x425a2e,0x819445,14)
+ }
+ if(alpine)boulder(x+lean+.052,h*.854,z-.026,.243,h*.145,.247,0xe3e7da);
+ if(sin(phase)>.26)conifer(x-.328,h*.365,z+.151,.68,alpine,true)
 }
 export function meadow(x,z,autumn=false,count=11){
  const green=autumn?[0x87612d,0xb58037,0xe1b74b]:[0x507c31,0x638836,0xb5c855];
