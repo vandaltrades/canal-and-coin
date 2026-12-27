@@ -1,0 +1,61 @@
+// Fixed-step command simulation, independent of the camera and render rate.
+const clamp=n=>Math.min(1,Math.max(0,n));
+export function commandState(stats){
+ if(!Number.isFinite(stats.you)||!Number.isFinite(stats.str))throw Error('Invalid army strength');
+ const strength=Math.max(.03,Math.min(3,stats.you/Math.max(1,stats.str)));
+ const wings=['Left','Ram','Right'].map((name,i)=>({name,order:'Hold',advance:0,progress:0,damage:0,weight:i===1?.36:.32}));
+ const state={wings,elapsed:0,inside:0,started:false,loss:0,gate:0,pressure:0,result:null};
+ function finish(win,reason){
+  if(!state.result)state.result={win,reason,loss:Math.min(.9,state.loss),elapsed:state.elapsed}
+ }
+ state.issue=(i,order)=>{
+  if(state.result)return;
+  if(order==='Withdraw'){finish(false,'Withdrew from the field');return}
+  state.started=true;
+  for(const [j,w] of wings.entries())if(i===3||j===i)w.order=order
+ };
+ state.step=dt=>{
+  if(!state.started||state.result)return;
+  state.elapsed+=dt;
+  const ram=wings[1];
+  const suppress=Math.min(.74,wings.filter(w=>w.order==='Volley').length*(.23+Math.min(.2,(stats.arch||0)/stats.men)));
+  const secured=wings.filter((w,i)=>i!==1&&w.progress>=1).length;
+  const pressure=(1-suppress)*Math.pow(.69,secured);
+  const power=Math.pow(strength,.76)*(1-state.loss*.8);
+  for(const [i,w] of wings.entries()){
+   const assault=w.order==='Assault',moving=assault||w.order==='Advance';
+   const target=w.order==='Regroup'?0:w.order==='Advance'?Math.max(.72,w.advance):assault?1:w.advance;
+   w.advance+=Math.sign(target-w.advance)*Math.min(Math.abs(target-w.advance),dt/(i===1?7:5));
+   const cover=w.order==='Hold'?.26:w.order==='Regroup'?.43:w.order==='Volley'?.65:1;
+   const risk=(.0016+.015*w.advance)*cover*(w.progress>=1?.24:1);
+   w.damage+=dt*risk*pressure/Math.max(.27,Math.sqrt(strength))*(stats.lossMul||1);
+   if(assault&&w.advance>=.999){
+    const rate=i===1?.086*(1+secured*.62):.112*(1+suppress);
+    w.progress=clamp(w.progress+dt*rate*power)
+   }
+  }
+  state.loss=wings.reduce((n,w)=>n+w.damage*w.weight,0);
+  state.gate=ram.progress;
+  state.pressure=1-pressure;
+  if(ram.progress>=1&&ram.order==='Assault')state.inside=clamp(state.inside+dt*(.12+secured*.07)*Math.sqrt(power));
+  if(state.loss>=.62)finish(false,'The assault broke under fire');
+  else if(state.inside>=1)finish(true,'The gate and inner street are secured');
+  else if(state.elapsed>=110)finish(false,'The defenders held until relief arrived')
+ };
+ return state
+}
+
+// Allocate whole casualties once across the real contingents in the fight.
+export function apportion(groups,frac){
+ let count=0,total=0;
+ return groups.map(group=>{
+  const losses={};
+  for(const [k,n] of Object.entries(group)){
+   count+=n;
+   const removed=Math.round(count*frac)-total;
+   total+=removed;
+   if(removed)losses[k]=removed
+  }
+  return losses
+ })
+}

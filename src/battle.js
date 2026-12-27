@@ -78,23 +78,42 @@ export function html(title){return `<section class="war-view"><style>
 export function playSiege(stats,result,onEnd){
  const cv=document.getElementById('btlcv'),host=cv.closest('.war-view');
  let done=false;
- const finish=()=>{
+ const finish=outcome=>{
   if(done||!host.isConnected)return;
   done=true;
-  const report=host.querySelector('#btlres');report.innerHTML=result;report.style.display='block';onEnd?.()
+  const report=host.querySelector('#btlres');report.innerHTML=typeof result==='function'?result(outcome):result;report.style.display='block';onEnd?.()
  };
  host.querySelector('.war-phase').textContent='Assembling armies';
- host.querySelector('#btl-skip').onclick=finish;
- import('./siege3d.js').then(({siege})=>{
-  if(!done&&cv.isConnected)siege(cv,host,stats,finish)
- }).catch(error=>{console.error('Siege rendering',error);finish()});
+ const skip=host.querySelector('#btl-skip');
+ skip.hidden=!!stats.live;
+ if(!stats.live)skip.onclick=()=>finish();
+ Promise.all([import('./siege3d.js'),import('./siegeSite.js'),import('./siegeGround.js')]).then(([{siege},{surveyCity},{fronts}])=>{
+  if(done||!cv.isConnected)return;
+  const site=surveyCity(stats.city||'yanjing');
+  const gates=fronts(site);
+  const select=document.createElement('div');
+  select.className='gate-choice';
+  select.style.cssText='position:absolute;display:flex;gap:12px;flex-wrap:wrap;justify-content:center;padding:20px;background:#281f16;border:1px solid #ac8552';
+  const deploy=i=>{
+   select.remove();
+   host.querySelector('.war-top b').textContent+=' · '+gates[i].name;
+   try{siege(cv,host,{...stats,site,gate:i},finish)}catch(error){console.error(error);finish(stats.live?{error:true}:undefined)}
+  };
+  if(!stats.live||gates.length===1)return deploy(gates[stats.gate]?stats.gate:0);
+  host.querySelector('.war-phase').textContent='Choose your approach';
+  gates.forEach((g,i)=>{
+   const b=document.createElement('button');b.textContent=g.name;b.onclick=()=>{stats.gate=i;deploy(i)};select.append(b)
+  });
+  const quit=document.createElement('button');quit.textContent='Withdraw';
+  quit.onclick=()=>{select.remove();finish({win:false,loss:0,reason:'Withdrew before battle'})};select.append(quit);host.append(select)
+ }).catch(error=>{console.error('Siege rendering',error);finish(stats.live?{error:true}:undefined)});
  return {finish}
 }
 
 // stage the fight r (from game.fight) between your snapshot and enemy en, then show resHTML
 export function play(en,sn,r,resHTML,onEnd){const cv=document.getElementById('btlcv');if(!cv){onEnd&&onEnd();return}const ys=sideYou(sn,r.lost),fs=sideFoe(en,r.win);
  if(en.capture!=null||en.k==='garrison'){
-  return playSiege({men:ys.men+1,lost:Math.min(ys.men,sumL(r.lost)),cavalry:sn.cav||0,foe:fs.men,str:en.str,win:r.win},resHTML,onEnd)
+  return playSiege({city:en.capture||en.city,men:ys.men+1,lost:Math.min(ys.men,sumL(r.lost)),cavalry:sn.cav||0,foe:fs.men,str:en.str,win:r.win},resHTML,onEnd)
  }
  cv.height=Math.round(2*clamp(W*innerHeight/innerWidth,H,570));
  const x=cv.getContext('2d');x.imageSmoothingEnabled=true;

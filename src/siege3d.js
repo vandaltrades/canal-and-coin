@@ -1,11 +1,13 @@
+import {commandState} from './siegeOrders.js';
+import {buildFront} from './siegeGround.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import * as Q from './qmodels.js';
 import {gait,reins} from './traffic3d.js';
 
-// A visual replay only. The campaign has already settled losses and ownership.
+// Chronicle playback and live command share the surveyed city and unit rigs.
 export function siege(canvas,host,stats,complete){
-const {box,tube,quad,roof}=Q;
+const {box,tube,quad}=Q;
 const {abs,sin,cos,max,min,PI}=Math;
 let seed=72;
 const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -16,6 +18,7 @@ function n(x,z){
  return mix(mix(at(i,j),at(i+1,j),u),mix(at(i,j+1),at(i+1,j+1),u),v)
 }
 function height(x,z){
+ if(z<0&&Math.abs(x)<134&&z>-151)return -.065;
  const d=smooth(sat((max(abs(x)-33,z-39,-z-40))/21));
  const hills=2+7*n(x*.068,z*.054)+2.3*n(x*.14,z*.099)+.65*n(x*.32,z*.26);
  return -.065+d*hills+smooth(sat((Math.hypot(x,z)-65)/55))*(38*n(x*.036,z*.04)+8*n(x*.11,z*.088)+3*n(x*.26,z*.197))+smooth(sat((z-8)/15))*(n(x*.096,z*.124)-.5)*.69
@@ -24,7 +27,7 @@ const scene=new T.Scene(),cam=new T.PerspectiveCamera(39,1,.16,350),r=new T.WebG
 r.setPixelRatio(min(devicePixelRatio,1.25));
 function size(){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();r.setSize(innerWidth,innerHeight)}
 size();window.addEventListener("resize",size);
-const orbit=new OrbitControls(cam,r.domElement);orbit.maxPolarAngle=1.50;orbit.minDistance=4;orbit.maxDistance=99;orbit.enableDamping=true;
+const orbit=new OrbitControls(cam,r.domElement);orbit.maxPolarAngle=1.50;orbit.minDistance=4;orbit.maxDistance=155;orbit.enableDamping=true;
 scene.background=new T.Color(0xefe0c2);scene.fog=new T.Fog(0xe6cfac,30,111);
 const sun=new T.DirectionalLight(0xffdfac,2.35),sky=new T.HemisphereLight(0xe1edff,0xe5c198,1.35);
 scene.add(sun,sky);sun.position.set(-42,41,35);
@@ -74,85 +77,23 @@ for(let k=0;k<6;k++){
  const model=batch(tmp);scene.remove(tmp);const poses=[];
  for(let i=0;i<(k<4?116:36);i++){
   const x=(rnd()-.5)*175,z=-78+170*rnd();
-  if(abs(x)<36&&z<40&&z>-44||n(x*.073,z*.076)<.47)continue;
+  if(z<0||abs(x)<36&&z<40||n(x*.073,z*.076)<.47)continue;
   poses.push([x,height(x,z)-.18,z,1.5+rnd()*3.48,rnd()*6])
  }
  instances(model,poses)
 }
 const red=0x98382a,deep=0x56201b,tile=0x255d71,gold=0xeeb653,timber=0x5d3221;
 const block=box;
-function tower(x,y,z,w,d,levels){
- for(let i=0;i<levels;i++){
-  const W=w-i*1.68,D=d-i*.76,H=i?1.93:2.34;
-  block(x,y,z,W+.66,.23,D+.68,deep);
-  block(x,y+.2,z,W-.66,H-.24,D-.64,red);
-  for(let s of [-1,1]){
-   const f=z+s*(D/2-.286);
-   block(x,y+.6,f,W-.89,H-1,.082,0x332621);
-   for(let b=-W/2+.4;b<W/2-.28;b+=.275)block(x+b,y+.61,f+.06*s,.047,H-.96,.069,0xb47238);
-   for(let b=-W/2;b<=W/2+.05;b+=W/8){
-    block(x+b,y+.2,z+s*D/2,.181,H,.18,red);
-    block(x+b,y+H-.32,z+s*D/2,.338,.14,.42,gold);
-    block(x+b,y+H-.2,z+s*D/2,.59,.18,.82,0x29534c)
-   }
-   block(x,y+.81,z+s*(D/2+.19),W+.38,.082,.084,red);
-   for(let b=-W/2;b<W/2;b+=.35)block(x+b,y+.21,z+s*(D/2+.19),.053,.63,.053,red);
-   block(x+s*W/2,y+.81,z,.08,.08,D+.4,red)
-  }
-  block(x,y+H,z,W+.65,.17,D+.7,deep);
-  roof(x,y+H+.19,z,W+2.49,D+2.17,1.52,false,tile);
-  y+=H+1.16
- }
-}
-for(const side of [-1,1]){
- const W=44;block(side*(W/2+2.15),-.21,0,W,5.36,3.38,0xb58e60);
- for(let row=0;row<13;row++){
-  for(let f of [-1,1])for(let x=2.16;x<46;){
-   const w=min(46-x,.68+rnd()*.81);
-   block((x+w*.5)*side,row*.39,f*(1.69+.027*rnd()),w-.013,.379,.082,row<4?[0x626769,0x76746b,0x747576][row%3]:[0xb6996e,0xc6a274,0xc29d72,0xbd976e][Math.floor(rnd()*4)]);
-   x+=w
-  }
- }
- for(const x of [4,13,25,37]){block(side*x,0,0,1.81,5.17,4.09,0xb39169);block(side*x,0,0,2.03,1.59,4.29,0x696766)}
- for(const x of [13,25,37])tower(x*side,5.15,0,3.56,3.23,1);
- for(const f of [-1,1]){
-  block(side*23,5.12,1.56*f,46,.51,.44,0xab8a64);
-  for(let x=.47;x<46;x+=1.08){
-   block(x*side,5.61,f*1.56,.69,.42,.43,0xb89b75);
-   block(x*side,6.03,f*1.56,.77,.096,.52,tile)
-  }
- }
-}
-block(0,3.51,0,4.33,1.64,3.46,0x90502d);
-for(const f of [-1,1]){
- for(let x=-4;x<=4;x+=2)if(x)block(x,0,2.19*f,.29,5.17,.28,red);
- for(let y of [3.42,4.94])block(0,y,2.19*f,8.43,.22,.32,red);
- for(let j=-1;j<=1;j+=2)tube([j*2.12,1.1,f*2.17],[j*4,2.8,f*2.17],.12,timber,8);
- block(0,3.79,f*2.26,4.73,.89,.11,gold);block(0,3.85,f*2.33,4.59,.77,.11,0x1b2730);
- for(let j=-2;j<=2;j++)for(let a of [-1,1])for(let b of [-1,1])tube([j*.74,.0+4.24+a*.274,f*2.405],[j*.74+b*.285,4.24,f*2.405],.033,gold,5)
-}
-tower(0,5.16,0,8.06,4.14,2);batch();
+const site=buildFront(stats.site,stats.gate||0,group,batch);
+const {gap,deck}=site;
 const doors=[];
 for(let s of [-1,1]){
- const door=group();door.position.set(2.15*s,0,1.5);
- block(-1.07*s,0,0,2.14,3.5,.19,red);
- for(let y=.27;y<3.51;y+=.59)for(let x=.19;x<2.14;x+=.435)block(-x*s,y,.111,.067,.067,.061,gold);
- for(let y of [.22,1.74,3.28])block(-1.07*s,y,0,2.14,.14,.24,deep);
+ const door=group();door.position.set(gap*s,0,1.59);
+ block(-gap*.5*s,0,0,gap,3.5,.19,red);
+ for(let y=.27;y<3.51;y+=.59)for(let x=.19;x<gap;x+=.435)block(-x*s,y,.111,.067,.067,.061,gold);
+ for(let y of [.22,1.74,3.28])block(-gap*.5*s,y,0,gap,.14,.24,deep);
  batch(door);doors.push(door)
 }
-for(let i=0;i<4;i++){
- const g=group();scene.remove(g);Q.begin(100+i);Q.house(0,0,0,3.62+i*.33,3.42,1.92,false,i===3?2:1,[0x414249,0x4a545e,0x494841,0x345164][i]);
- const proto=batch(g),poses=[];
- for(let j=0;j<4;j++)for(let col=-5;col<=5;col++){
-  if(!col||((col*7+j*13+64)%4)!==i)continue;
-  poses.push([col*6.09+.21*rnd(),0,-7-j*5.77,.81+rnd()*.125,j%3?0:PI])
- }
- instances(proto,poses)
-}
-for(const s of [-1,1])for(const x of [5,16.35,26]){
- for(let j=0;j<5;j++)Q.conifer(x*s,0,-4.18-j*5.77,2.15+rnd()*1.44,false,true)
-}
-batch();
 function canvasTex(w,h,paint){
  const el=document.createElement('canvas');el.width=w;el.height=h;paint(el.getContext('2d'),w,h);
  const t=new T.CanvasTexture(el);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t
@@ -176,12 +117,14 @@ function standard(x,y,z,size,style=0,wall=false){
  else tube([x,y-.11,z-.74],[x,y+.11,z],.078,timber);
  selectable(m,wall?'Gate standard':'Unit standard')
 }
-for(const s of [-1,1])for(const x of [3.28,9.5,16.7,23])standard(x*s,5.65,2.58,x<4?1.19:.95,1,true);
+for(const s of [-1,1])standard((gap+1.39)*s,4.57,2.18,.94,1,true);
+for(const x of site.lanes)standard(x+1.15,deck+.48,1.72,.77,1,true);
 
 // Finish the banner supports before starting the instanced troops.
 batch();
 
 // Shared meshes keep a large formation down to a few draw calls per side.
+const positions=site.lanes.length?site.lanes:[-5,5];
 const ranks=[],dummy=new T.Object3D();
 function soldiers(side,total,loss){
  const g=group();scene.remove(g);
@@ -213,19 +156,19 @@ function soldiers(side,total,loss){
   tube([0,-.38,0],[0,0,0],.064,0x35242a,6,.079);
   block(0,-.424,.027,.126,.085,.184,0x201b1b);feet.push(part())
  }
- const lanes=[-5.8,5.8,-9.8,9.8,-18.6,18.6].slice(0,count>100?6:count>36?4:2);
+ const lanes=positions.slice(0,count>100?6:count>36?4:2);
  const victims=Math.round(count*loss/total);
  for(let i=0;i<count;i++){
   const lane=i%lanes.length,row=Math.floor(i/lanes.length),x=lanes[lane],file=row%5-2,line=Math.floor(row/5);
   const inGate=lane<2&&row%3===0&&file!==0;
   const order=Math.floor(row/3);
   const hit=Math.floor((i+1)*victims/count)>Math.floor(i*victims/count);
-  const fall=hit?9+6*rnd():99;
-  ranks.push({body,spear,feet,i,side,fall,inGate,x,line,file,order,row,lane,phase:rnd()*6})
+  const fall=stats.live?Infinity:hit?9+6*rnd():99;
+  ranks.push({cohort:inGate?1:x<0?0:2,threshold:(i*.618033989+.34)%1,body,spear,feet,i,side,fall,inGate,x,line,file,order,row,lane,phase:rnd()*6})
  }
 }
 const riders=[];
-const cavalry=min(stats.cavalry,stats.men-stats.lost,8);
+const cavalry=min(stats.cavalry,Math.max(0,stats.men-(stats.lost||0)-1),8);
 soldiers(0,stats.men-cavalry,stats.lost);
 soldiers(1,stats.foe,Math.round(stats.foe*(stats.win?.68:.16)));
 for(let i=0;i<cavalry;i++){
@@ -241,14 +184,14 @@ for(let i=-3;i<=3;i++){
  tube([x,y+1.18,z],[x,y+1.31,z],1.59,0x552f28,12);
  block(x,y,z-1.47,.74,1.13,.15,0x473027)
 }
-const lanes=[-5.8,5.8,-9.8,9.8,-18.6,18.6].slice(0,stats.men>100?6:stats.men>36?4:2);
+const lanes=positions.slice(0,stats.men>100?6:stats.men>36?4:2);
 for(const x of lanes)standard(x,height(x,22)+3.55,22,1.26,0);
 batch();
 const ladders=lanes.map(x=>{
  const g=group();
  for(const s of [-1,1])tube([s*.414,0,0],[s*.414,6.65,0],.068,0x7c421d,7);
  for(let i=0;i<18;i++)tube([-.44,.22+i*.36,0],[.44,.22+i*.36,0],.045,0xbb7735,6);
- selectable(batch(g),'Scaling ladder');g.position.x=x;
+ selectable(batch(g),'Scaling ladder');g.position.x=x;g.scale.y=(deck+1.07)/6.05;
  return g
 });
 const ram=group();
@@ -285,16 +228,59 @@ for(let i=0;i<94;i++){
 // Dust thrown up by the ram, with a short shower of timber chips.
 const chips=new T.InstancedMesh(new T.BoxGeometry(.061,.074,.125),new T.MeshLambertMaterial({color:0x93582b}),40);
 scene.add(chips);chips.frustumCulled=false;
-const views=[[[15,11,29],[0,4.3,3]],[[16,35,-39],[0,1,10]],[[25,11,35],[0,2,16]],[[5,4.6,13],[0,3.4,2]]];
+const views=[[[15,11,29],[0,4.3,3]],[[34,66,45],[0,0,-29]],[[25,11,35],[0,2,16]],[[5,4.6,13],[0,3.4,2]]];
 const controls=host.querySelector('.war-tools'),status=host.querySelector('.war-phase');
+const live=stats.live?commandState(stats):null;
+let selected=3;
+const panel=document.createElement('div');
+if(live){
+ panel.className='orders';
+ panel.innerHTML=`<style>
+ .war-view .orders{position:absolute;left:14px;top:66px;background:#241a13ed;padding:13px;color:#fff1cf;border:1px solid #bb9556;width:213px;box-shadow:0 6px 28px #180c0859;font:14px/1.34 Georgia,serif}
+ .orders strong{color:#ecc37c;letter-spacing:1.4px;font-size:11px}
+ .orders .companies{display:grid;gap:4px;margin:8px 0}
+ .war-view .orders button{padding:7px;font-size:13px}
+ .orders .commands{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+ .orders .companies button{display:flex;justify-content:space-between}
+ .orders .companies small{font:12px Georgia;color:#fff1cf}
+ .orders .orders-help{margin:10px 0;color:#e1caab;font-size:13px}
+ .orders progress{width:100%;height:8px;accent-color:#dca14d}
+ .orders .readout{margin-top:10px}
+ @media(max-height:640px),(max-width:790px){.war-view .orders{transform:scale(.78);transform-origin:top left;left:3px;top:44px}.orders .orders-help{display:none}}
+ </style><strong>FIELD COMMAND</strong>
+ <div class="companies">${['Left wing','Battering ram','Right wing','All troops'].map((v,i)=>'<button data-group="'+i+'">'+v+'<small></small></button>').join('')}</div>
+ <div class="commands">${['Advance','Hold','Volley','Regroup','Assault','Withdraw'].map(v=>'<button data-order="'+v+'">'+v+'</button>').join('')}</div>
+ <div class="readout"></div><progress max="1" value="0"></progress>
+ <div class="orders-help">Assault sends the wings up ladders and the ram to the gate. Volley suppresses defenders. Keep the ram attacking to take the street.</div>`;
+ host.append(panel);
+ host.querySelector('#btl-skip').hidden=true;
+ panel.onclick=e=>{
+  const b=e.target.closest('button');if(!b||live.result)return;
+  if(b.dataset.group!=null)selected=Number(b.dataset.group);
+  if(b.dataset.order)live.issue(selected,b.dataset.order);
+  updateOrders()
+ };
+}
+function updateOrders(){
+ const w=live.wings;
+ panel.querySelectorAll('[data-group]').forEach((b,i)=>{
+  b.classList.toggle('chosen',i===selected);
+  b.querySelector('small').textContent=i===3?'':w[i].order+' · '+Math.floor(w[i].progress*100)+'%'
+ });
+ const inside=live.gate>=1;
+ panel.querySelector('progress').value=inside?live.inside:live.gate;
+ panel.querySelector('.readout').textContent=(inside?'Street control':'Gate damage')+' '+Math.floor(100*(inside?live.inside:live.gate))+'% · '+Math.ceil(110-live.elapsed)+'s';
+ status.textContent=live.result?.reason||(!live.started?'Choose an order':inside?'Press through the gate':live.pressure>.15?'Defenders suppressed':'Under fire')
+}
 controls.innerHTML=['Gate','City','Valley','Breach','Pause','1×'].map(v=>'<button type="button">'+v+'</button>').join('');
 const buttons=Array.from(controls.children);
-let paused=false,time=0,speed=1,start=performance.now(),auto=true,frameId,ended=false;
+let paused=false,time=0,speed=1,start=performance.now(),auto=!live,frameId,ended=false;
 function view(i){
  cam.position.fromArray(views[i][0]);orbit.target.fromArray(views[i][1]);orbit.update();
- scene.fog.near=[32,62,25,17][i];scene.fog.far=scene.fog.near+82;buttons.forEach((b,j)=>b.classList.toggle('chosen',j===i))
+ scene.fog.near=[32,98,25,17][i];scene.fog.far=scene.fog.near+82;buttons.forEach((b,j)=>b.classList.toggle('chosen',j===i))
 }
 view(0);
+if(live){cam.position.set(11,15,37);orbit.target.set(0,3.5,6);orbit.update()}
 buttons.forEach((b,i)=>b.onclick=()=>{
  if(i<4){auto=false;view(i)}
  if(i===4){paused=!paused;b.textContent=paused?'Resume':'Pause'}
@@ -307,7 +293,7 @@ canvas.onpointerdown=e=>down=[e.clientX,e.clientY];
 canvas.onpointerup=e=>{
  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
  ray.setFromCamera(new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),cam);
- const pick=ray.intersectObjects(pickables,false)[0];if(pick){mark.textContent=pick.object.userData.label;marked=performance.now()+1800}
+ const pick=ray.intersectObjects(pickables,false)[0];if(pick){if(live&&pick.instanceId!=null&&pick.object===ranks[0].body){selected=ranks[pick.instanceId].cohort;updateOrders()}mark.textContent=pick.object.userData.label;marked=performance.now()+1800}
 };
 const child=new T.Object3D(),mat=new T.Matrix4();
 function put(mesh,i,x,y,z,angle){
@@ -315,27 +301,53 @@ function put(mesh,i,x,y,z,angle){
  mesh.setMatrixAt(i,mat.multiplyMatrices(dummy.matrix,child.matrix));mesh.instanceMatrix.needsUpdate=true
 }
 function animate(t){
- const advance=smooth(sat((t-1)/6)),breach=stats.win?smooth(sat((t-14)/1.4)):0,retreat=smooth(sat((t-15)/5));
+ const advance=live?live.wings[1].advance:smooth(sat((t-1)/6));
+ const breach=live?smooth(sat(live.inside*5)):stats.win?smooth(sat((t-14)/1.4)):0;
+ const retreat=live?live.inside:smooth(sat((t-15)/5));
+ const striking=live?live.wings[1].order==='Assault'&&advance>=.999&&live.gate<1:t>7&&t<14;
  for(const d of doors)d.rotation.y=-Math.sign(d.position.x)*1.52*breach;
- ram.position.z=18-13.14*advance+(stats.win?-retreat*7:retreat*4);
- log.position.z=t<7||t>14?.16:.07+.68*cos((t-7)*PI*1.6);
+ ram.position.z=18-13.14*advance+((live||stats.win)?-retreat*7:retreat*4);
+ log.position.z=!striking?.16:.07+.68*cos((t-7)*PI*1.6);
  for(const [i,g] of ladders.entries()){
-  const raised=smooth(sat((t-5.2-.17*i)/2.18));
-  g.position.set(lanes[i],.05+(1-raised)*.61,mix(19,4.32,advance));
-  g.rotation.x=mix(1.52,-.385,raised)
+  const flank=live?.wings[g.position.x<0?0:2];
+  const raised=live?smooth(sat((flank.advance-.74)/.26)):smooth(sat((t-5.2-.17*i)/2.18));
+  g.position.set(lanes[i],.05+(1-raised)*.61,mix(19,4.32,flank?.advance??advance));
+  g.rotation.x=mix(1.52,-Math.atan2(2.49,deck+.8),raised)
  }
  for(const u of ranks){
+  if(live&&u.threshold<(u.side?live.pressure*.32+live.inside*.42:live.wings[u.cohort].damage)&&!Number.isFinite(u.fall))u.fall=t;
   const {body,spear,feet,i,side,fall,inGate,x,line,file,order,row,lane,phase}=u;
   const dead=smooth(sat((t-fall)*2.9));
   const time=min(t,fall),a=smooth(sat((time-1-.16*line)/6));
   let X=x+file*.64,Z=15+line*.896,Y=0,angle=PI,moving=false,climb=0;
   if(side){
-   const wall=row%3!==2;
+   const wall=row<36&&row%3!==2;
    X=x+(Math.floor(row/3)%6-2.5)*.608+(row%3===1?.13:0);
    Z=wall?(row%3===0?1.045:.324)-Math.floor(row/18)*1.24:-3.8-Math.floor(order/6)*.83;
-   Y=wall?5.37:0;angle=0;
-   if(!wall&&stats.win){X*=1-retreat*.54;Z-=retreat*6}
+   Y=wall?deck+.04:0;angle=0;
+   if(!wall){u.dry??=site.reserve(X,Z);[X,Z]=u.dry}
    if(wall&&stats.win&&fall===99){X+=Math.sign(x)*retreat*3;angle=Math.sign(x)*retreat*PI/2;moving=retreat>0}
+  }else if(live){
+   const wing=live.wings[u.cohort],f=wing.advance;
+   moving=f>0&&f<1&&wing.order!=='Hold'&&wing.order!=='Volley';
+   const fileX=inGate?Math.sign(x)*(1.34+.64*(order%3)):x+file*.58;
+   X=mix(X,fileX,f);Z=mix(Z,4.54+line*.79,f);
+   if(!inGate&&file===0){
+    const waiting=sat(wing.progress*4.7-line*.86);
+    climb=waiting*sat((f-.93)/.07);
+    Z-=sat(climb*4)*line*.79+climb*2.49;
+    Y=climb*(deck+.85);
+    const over=sat((climb-.85)/.15);
+    Z-=over*1.13;Y-=over*.84;X+=over*((line%4)-1.5)*.54;
+    moving=moving||climb>0&&climb<1&&wing.order==='Assault';
+    if(dead){Z+=1.55*dead;Y*=1-dead}
+   }
+   if(inGate&&live.inside>0){
+    const rush=smooth(sat((live.inside-.07-order*.016)*1.55));
+    X=mix(X,Math.sign(x)*Math.min(gap-.42,.69+.47*(order%3)),rush);
+    Z=mix(Z,-5.2-order*.66,rush);moving=rush>0&&rush<1
+   }
+   if(dead>=1&&u.rest){[X,Y,Z]=u.rest}else if(dead>=1)u.rest=[X,Y,Z]
   }else{
    const lead=row%5===2;
    const climbTime=stats.win?time:min(time,14.5);
@@ -345,7 +357,7 @@ function animate(t){
    X=mix(X,aim,a);Z=mix(Z,4.54+line*.79,a);
    if(lead){
     Z-=min(1,waiting)*line*.79+climb*2.49;
-    Y=climb*6.17;
+    Y=climb*(deck+.85);
     if(climb===1&&stats.win){const over=smooth(sat((waiting-3.65)/.9));Z-=over*.97;Y-=over*.96;X+=over*((line%3)-1)*.61}
    }
    if(stats.win&&inGate&&!lead){
@@ -364,7 +376,7 @@ function animate(t){
    moving=a>0&&a<1||waiting>0&&waiting<4.55||retreat>0&&(!stats.win||inGate)
   }
   const swing=moving?sin(time*12+phase):0;
-  const thrust=t>8&&t<16?max(0,sin(t*5+phase))**5:0;
+  const thrust=(live?side?live.started:live.wings[u.cohort].order==='Assault'&&live.wings[u.cohort].advance>=.99:t>8&&t<16)?max(0,sin(t*5+phase))**5:0;
   const tumble=dead*1.52;
   dummy.position.set(X,Y+(Y===0?height(X,Z):0)+.034*abs(swing)+.09*dead,Z);
   dummy.rotation.set(tumble+.14*thrust,angle,.032*sin(time*2+phase),'YXZ');
@@ -373,15 +385,15 @@ function animate(t){
   put(feet[0],i,-.088,.419,0,swing*.64);put(feet[1],i,.088,.419,0,-swing*.64)
  }
  for(const {g,rig,a,i} of riders){
-  const z=20+Math.floor(i/2)*1.77-advance*12+(!stats.win?retreat*10:0);
-  g.position.set((i%2?1:-1)*3.86,height(3.86,z),z);g.rotation.y=PI/2+(!stats.win?PI*sat(retreat*6):0);
-  const walk=sin(advance*PI)+(!stats.win?sin(PI*retreat):0);
+  const z=20+Math.floor(i/2)*1.77-advance*12+(!live&&!stats.win?retreat*10:0);
+  g.position.set((i%2?1:-1)*3.86,height(3.86,z),z);g.rotation.y=PI/2+(!live&&!stats.win?PI*sat(retreat*6):0);
+  const walk=sin(advance*PI)+(!live&&!stats.win?sin(PI*retreat):0);
   a.root.position.y=.759+gait(rig,Q.travelPhase(rig,(20-z)/.9)+i,walk,t);
   a.head.rotation.y=.15*sin(t+i*3);reins(rig,a)
  }
- chips.visible=t>7.625&&t<14.48;
+ chips.visible=striking;
  if(chips.visible){
-  const age=((t-7.625)%1.25);
+  const age=((t+7.375)%1.25);
   for(let i=0;i<chips.count;i++){
    const h=1.1+age*(1+i%7)-9*age*age;
    dummy.position.set(sin(i*4.2)*age*2.7,max(.02,h),1.86+age*(1+i%5));
@@ -391,8 +403,12 @@ function animate(t){
  }
  for(const [g,f,x,h] of arrows){
   const k=(t*.79+f)%1;
-  g.visible=t>1&&t<14;
-  g.position.set(x+f*2-1,6.23*(1-k)+(3+h)*4*k*(1-k),1.7+(15-10*advance+h)*k);
+  g.visible=live?live.started&&live.inside<.7:t>1&&t<14;
+  const wing=live?.wings[x<0?0:2];
+  const outgoing=live&&(wing.order==='Volley'||live.wings[1].order==='Volley')&&f<.7;
+  const v=outgoing?1-k:k;
+  g.position.set(x+f*2-1,(deck+1)*(1-v)+(3+h)*4*v*(1-v),1.7+(15-10*(wing?.advance??advance)+h)*v);
+  g.rotation.y=outgoing?PI:0;
   g.rotation.x=-Math.atan2(-6.23+4*(3+h)*(1-2*k),15-10*advance+h)
  }
  for(const [m,x,size] of flags){
@@ -410,8 +426,12 @@ function stop(){
 const observer=new MutationObserver(()=>{if(!canvas.isConnected)stop()});
 observer.observe(document.body,{childList:true,subtree:true});
 function tick(now){
- if(!canvas.isConnected)return stop();
- if(!paused)time+=min(.25,max(0,now-start)*.001)*speed;
+ if(!canvas.isConnected||host.closest("#modal")?.style.display==="none")return stop();
+ if(!paused){
+  let delta=min(.25,max(0,now-start)*.001)*speed;
+  time+=delta;
+  if(live)while(delta>0){const d=min(.04,delta);live.step(d);delta-=d}
+ }
  start=now;orbit.update();
  if(auto){
   const f=smooth(sat(time/10));
@@ -419,12 +439,12 @@ function tick(now){
   orbit.target.set(0,3.9,8-6*f);orbit.update()
  }
  animate(time);
- status.textContent=time<1?'Form ranks':time<6?'Arrow volleys':time<9?'Raise ladders':time<14?'Storm the walls':stats.win?'Gate breached':'Assault repulsed';
+ if(live)updateOrders();else status.textContent=time<1?'Form ranks':time<6?'Arrow volleys':time<9?'Raise ladders':time<14?'Storm the walls':stats.win?'Gate breached':'Assault repulsed';
  mark.textContent=now<marked?mark.textContent:'Drag to orbit · Scroll to zoom';
- host.querySelector('#btl-you').textContent='Attackers  '+(stats.men-Math.round(stats.lost*smooth(sat((time-9)/7))));
+ host.querySelector('#btl-you').textContent='Attackers  '+(stats.men-Math.round(live?stats.men*live.loss:stats.lost*smooth(sat((time-9)/7))));
  host.querySelector('#btl-foe').textContent='Defending force  '+stats.str;
  r.render(scene,cam);
- if(time>=21&&!ended){ended=true;complete()}
+ if((live?live.result:time>=21)&&!ended){ended=true;panel.remove();complete(live?.result)}
  if(!ended)frameId=requestAnimationFrame(tick)
 }
 host.querySelector('#btl-skip').onclick=()=>{time=21;paused=false};

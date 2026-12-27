@@ -1,3 +1,4 @@
+import {apportion} from './siegeOrders.js';
 import {eqPow} from './crafts.js';
 import {facStr} from './factions.js';
 import {famStr,famMil} from './family.js';
@@ -78,7 +79,9 @@ export function battleCtx(en){const c={};let tile=null;try{if(S.hero&&S.hero.mod
  const vet=((S.wuguan&&S.wuguan.grads)||[]).filter(g=>g.role=='follow').length+(P.priv||0)+Math.round((P.army||0)*.5);c.vets=vet;c.vetsAtRisk=vet>=3;
  let due=null;const d=S.deal;if(d&&!d.done&&d.due){const left=(d.due-tnow())*30-Math.round((S.mt||0)/MONTH_S*30);if(left<=40)due={what:'your order for '+((TOWNS.find(t=>t.id==d.to)||{}).n||'a broker'),days:Math.max(0,left)}}
  if(!due&&S.camp)due={what:'the campaign',days:30};if(!due&&S.jinMarch)due={what:'the Jin march on your town',days:20};c.due=due;return c}
-export function planStats(en,plan='fast'){const P=S.party;const base=strength();const ctx=battleCtx(en);let cavE=cavalryEdge(en);
+export function planStats(en,plan='fast'){
+ if(en.capture!=null){S.troops??={};for(const key of ['archer','spear','cav','xbow'])S.troops[key]??=0}
+ const P=S.party;const base=strength();const ctx=battleCtx(en);let cavE=cavalryEdge(en);
  const freeScout=P.biaoju>0||S.path=='wu';let you=base,lossMul=1,lootMul=1,cost=0,days=0;const good=[],bad=[];
  if(en.k=='bandit')you+=P.biaoju*.4;if(en.k=='jin'||en.k=='xia'||en.k=='liao')you+=P.army*.5;you+=TRP.edge(en,plan);
  if(plan=='scout'){you*=1.08;lossMul=.75;days=7;cost=freeScout?0:40;
@@ -99,16 +102,24 @@ export function planStats(en,plan='fast'){const P=S.party;const base=strength();
  you=Math.round(you);const p=Math.max(.05,Math.min(.95,.5+(you-es)/(2*Math.max(you,es))));
  const lossFrac=Math.min(.5,es/(you*3))*lossMul;const men=P.yamen+P.biaoju+P.merc+P.army+(P.priv||0);
  return{you,es,p,lossMul,lootMul,cost,days,lossEst:Math.round(men*lossFrac),loot:Math.round((en.loot||30+en.str)*lootMul*(P.merc?.8:1)),freeScout,good,bad,ctx}}
-export function fight(en,plan='fast'){const st=planStats(en,plan);if(st.cost){if(S.coin<st.cost)return{win:false,text:'You cannot pay for that plan.',why:'',noop:1};S.coin-=st.cost}
+export function fight(en,plan='fast',command=null){const st=planStats(en,plan);if(st.cost){if(S.coin<st.cost)return{win:false,text:'You cannot pay for that plan.',why:'',noop:1};S.coin-=st.cost}
  if(st.days)S.mt=(S.mt||0)+MONTH_S*st.days/30;
- const{you,es,p}=st;const roll=Math.random();const win=roll<p;const P=S.party;
+ const{you,es,p}=st;const roll=command?0:Math.random();const win=command?command.win:roll<p;const P=S.party;
  const lossFrac=win?Math.min(.5,es/(you*3))*st.lossMul:.45*Math.min(1,st.lossMul+.3);const L={};let lost=0;const NM={yamen:'yamen soldiers',biaoju:'biaoju escorts',merc:'mercenaries',army:'soldiers of the army',archer:'archers',spear:'spearmen',xbow:'crossbowmen',cav:'cavalry',priv:'household retainers'};
+ if(command){
+  const party=Object.fromEntries(['biaoju','merc','army','yamen','priv'].map(k=>[k,P[k]||0]));
+  const groups=[party,S.troops||{}];
+  apportion(groups,command.loss).forEach((loss,i)=>{
+   for(const [k,n] of Object.entries(loss)){(i?S.troops:P)[k]-=n;L[k]=(L[k]||0)+n;lost+=n}
+  })
+ }else{
  for(const k of['biaoju','merc','army','yamen','priv']){if(!P[k])continue;const role=k=='yamen'?.75:k=='merc'&&!win?1.6:1;let l=Math.min(P[k],Math.round(P[k]*lossFrac*role*(.6+Math.random()*.6)));if(k=='merc'&&!win)l=Math.max(l,Math.floor(P[k]/2));P[k]-=l;if(l)L[k]=l;lost+=l}
  {const TL=TRP.losses(lossFrac);for(const k in TL){L[k]=TL[k];lost+=TL[k]}}
+ }
  let text,loot=0;if(win){S.wins++;VET.partyWin(en.k=='jin'?2:1);loot=st.loot;S.coin+=loot;text=`Victory. Your ${you} against their ${es}${es>en.str?' (horsemen)':''}. ${lost?`You lost ${lost} men.`:'You lost no one.'} You took ${loot} cash in spoils${P.merc?' after paying the mercenaries their share':''}.`;if(en.k=='jin'){S.jinBeaten++;S.jin=Math.max(0,S.jin-8)}if(en.k=='bandit')S.rep.outlaw-=4;const BS={wolf:{game:2,hide:2,f:2},tiger:{game:4,hide:3,f:4},boar:{game:3,hide:1,f:1},bear:{game:5,hide:2,f:3}}[en.k];if(BS){const room=Math.max(0,cargoCap()-cargoUsed());const gm=Math.min(BS.game,room),hd=Math.min(BS.hide,room-gm);if(gm)S.cargo.game=(S.cargo.game||0)+gm;if(hd)S.cargo.hide=(S.cargo.hide||0)+hd;S.qfame=(S.qfame||0)+BS.f;S.rep.people=Math.min(100,(S.rep.people||50)+BS.f);text+=` You butcher the kill: ${gm} meat and ${hd} hides onto your carts${gm+hd<BS.game+BS.hide?' (the rest would not fit)':''}, and +${BS.f} renown.`}}
  else{bus.emit('heroDown');const c=Math.round(Math.max(0,S.coin)*.1);S.coin-=c;for(const g in S.cargo)S.cargo[g]=Math.floor(S.cargo[g]/2);text=`Defeat. Your ${you} against their ${es}. You lost ${lost} men, ${c} cash and half your cargo, and fled.${L.merc?' Half the mercenaries deserted.':''}`}
  const lossT=Object.keys(L).length?`<table class="loss"><tr><th>Fallen</th><th></th></tr>${Object.entries(L).map(([k,n])=>`<tr><td>${NM[k]}</td><td>${n}</td></tr>`).join('')}</table>`:'';
- ranks();return{win,text,why:lossT+explain(en,you,es,p,roll,win)+(st.days?`<p class="hint">Scouting took about a week.</p>`:''),loot,lost:L,you,es}}
+ ranks();return{win,text,why:lossT+(command?'<p>'+command.reason+'</p>':explain(en,you,es,p,roll,win))+(st.days?`<p class="hint">Scouting took about a week.</p>`:''),loot,lost:L,you,es}}
 // what the soldier should do next, and how far the next rank is
 export function nextTarget(){const z=ZONES.find(z=>!(S.zones||{})[z.id]);if(z&&z.k=='tiger')return{t:`Clear the ${z.n.toLowerCase()}`,d:'The beasts in the hills behind town attack woodcutters. Build a mountain path in and hunt them with your yamen soldiers.'};
  // v1.18 (playtest): the same lair the career card's lead names, the nearest one still standing, not the weakest one across the realm

@@ -322,7 +322,7 @@ function jkBox(){const m=JK.monthsLeft(),seen=JK.EVENTS.filter(e=>S.jk&&S.jk[e.i
  h+=row('Your readiness',JK.readiness()+' / 100',JK.readiness()<50?'bad':'ok');if(seen.length)h+='<p class="hint">'+seen.map(e=>esc(e.t)).join('<br>')+'</p>';
  return h+(m>0?'<p class="hint">Readiness rises with defence against the Jin army, walls, influence, cash reserves, towns you hold and allies.</p>':'')}
 function powersFold(id){const o=ui.powersOpen;return`<button class="fold" data-act="fold" data-f="powers">${o?'&#9662;':'&#9656;'} Local powers: guilds, clans and gangs</button>`+(o?FA.html(id,esc,bar).replace(/<h3>Local powers<\/h3>/,''):'')}
-function realmP(){const pv=RL.summary();let h='<h2>The realm, '+S.y+'</h2>'+`<p><button class="btn red" data-ec="open">Economy, stock and trade teams</button></p>`+(pv.length?'<h3>Your patron villages</h3>'+pv.map(p=>row(esc(p.n),GN[p.g]+' monthly'+((S.rpl[p.id]||{}).threat?' <b class="bad">bandits!</b>':''))).join(''):'<p class="hint">Hamlets, nomad camps and landmarks dot the map. Become a hamlet\'s patron and it sends food or materials home every month.</p>')+ARM.listHTML(esc)+GA.listHTML(esc)+JHU.listHTML(esc)+OP.legendHTML()+jkBox()+row('Jin threat',Math.round(S.jin)+'%',S.jin>75?'bad':'')+row('Next Jin army',jinPower())+row('Your defence',defense(),defense()<jinPower()?'bad':'ok');h+=`<button class="fold" data-act="fold" data-f="envoys">${ui.envoysOpen?'&#9662;':'&#9656;'} Envoy missions abroad${EN.missions().length?' ('+EN.missions().length+' under way)':''}</button>`+(ui.envoysOpen?EN.html(esc):'');
+function realmP(){const pv=RL.summary();let h='<h2>The realm, '+S.y+'</h2>'+drills()+`<p><button class="btn red" data-ec="open">Economy, stock and trade teams</button></p>`+(pv.length?'<h3>Your patron villages</h3>'+pv.map(p=>row(esc(p.n),GN[p.g]+' monthly'+((S.rpl[p.id]||{}).threat?' <b class="bad">bandits!</b>':''))).join(''):'<p class="hint">Hamlets, nomad camps and landmarks dot the map. Become a hamlet\'s patron and it sends food or materials home every month.</p>')+ARM.listHTML(esc)+GA.listHTML(esc)+JHU.listHTML(esc)+OP.legendHTML()+jkBox()+row('Jin threat',Math.round(S.jin)+'%',S.jin>75?'bad':'')+row('Next Jin army',jinPower())+row('Your defence',defense(),defense()<jinPower()?'bad':'ok');h+=`<button class="fold" data-act="fold" data-f="envoys">${ui.envoysOpen?'&#9662;':'&#9656;'} Envoy missions abroad${EN.missions().length?' ('+EN.missions().length+' under way)':''}</button>`+(ui.envoysOpen?EN.html(esc):'');
  const P=S.party;h+='<h3>Your party</h3>'+row('Hero',S.path=='wu'?25:10)+(S.hero.bonus?row('Companions',S.hero.bonus):'')+row('Yamen soldiers (x1)',P.yamen)+row('Biaoju escorts (x2)',P.biaoju)+row('Mercenaries (x3)',P.merc)+row('Army (x2)',P.army)+row('<b>Strength</b>','<b>'+strength()+'</b>');
  h+=SUP.realmHTML(esc,row)+'<h3>Towns</h3><p class="hint">Every Song town but Kaifeng can be bought outright: open it on the map.</p>'+TOWNS.filter(t=>!t.home).map(t=>{const own=S.towns.includes(TOWNS.indexOf(t));return`<div class="row"><span>${esc(t.n)} ${own?'<small class="ok">yours</small>':t.own&&!t.jin?'<small>'+fmt(priceOf(t.c,'cash'))+' to buy</small>':t.jin?'<small class="bad">Jin</small>':''}</span><span><button class="mini" data-act="goto" data-x="${t.x}" data-y="${t.y+1}">Travel</button></span></div>`}).join('');
  h+=marketNews();h+='<h3>Your caravans</h3>'+CV.convoys().map(c=>c.sup?row('Porters from '+esc((TOWNS.find(t=>t.id==c.from)||{n:'?'}).n),esc(c.lbl||'')+', '+CV.daysLeft(c)+' days'):row(esc(TOWNS.find(t=>t.id==c.to).n),(c.st=='out'?'going, ':'coming home, ')+CV.daysLeft(c)+' days')).join('')+TMS.teams().map(t=>row(esc(t.n),esc(TMS.status(t)))).join('')+`<p><button class="btn" data-act="cvform" ${S.visiting?'disabled':''}>Send a caravan from Qingshui</button> <button class="btn" data-ec="tab:teams">Trade teams</button></p>`;h+='<h3>Rumours you follow</h3>'+leadsList();{const M=TR.maps();h+='<h3>Treasure maps</h3>'+(M.length?M.map(id=>{const r=TR.RUINS.find(x=>x.id==id);return`<div class="row"><span>${esc(r.n)}</span><span><button class="mini" data-act="goto" data-x="${r.x}" data-y="${r.y}">Go</button></span></div>`}).join(''):'<p class="hint">Clear lairs and wild hills to find maps to old tombs and forts.</p>')}h+='<h3>Lairs</h3>'+LAIRS.map(L=>row(esc(L.n),S.lairs[L.id]?'<span class="ok">cleared</span>':'strength '+L.str)).join('');return h}
@@ -335,12 +335,44 @@ function ledger(){const pa=PATHS[S.path];let h=`<h2>Ledger</h2><h3>${pa.n}: ${pa
 
 // ---------- events ----------
 function ctxLine(en){const c=battleCtx(en);const t=[c.rough?'<b>Broken ground</b> (hills, forest or mountain)':'<b>Open ground</b>'];if(c.foeHorse)t.push('<b>enemy horsemen</b>');if(c.cav)t.push(`your cavalry: ${c.cav}${c.cavHeavy?' (cavalry-heavy)':''}`);if(c.vets)t.push(`veterans with you: ${c.vets}`);if(c.due)t.push(`<b>deadline:</b> ${esc(c.due.what)} in ${c.due.days} days`);return`<p class="hint">Circumstances: ${t.join(' · ')}</p>`}
+const drillCities={kaifeng:'Kaifeng',yanjing:'Yanjing',dongjing:'Dongjing'};
+const drills=()=>'<h3>Siege exercises</h3><p class="hint">Practise command without spending men or changing ownership.</p>'+Object.entries(drillCities).map(([id,n])=>'<button class="btn" data-act="exercise" data-id="'+id+'">'+n+'</button>').join(' ');
+const leaveBattle='<button class="btn red" data-close>Continue</button>';
+function command(title,stats,resolve){
+ ui.modal(BT.html(esc(title)));
+ stats.live=true;
+ BT.playSiege(stats,result=>{
+  if(result.error)return '<p>Cannot load the battlefield. No battle was resolved.</p>'+leaveBattle;
+  return resolve(result)
+ })
+}
+bus.on('commandSiege',order=>{
+ order.accepted=true;
+ if(ui.modalOpen)return; // try again next tick without overwriting another decision
+ command('The siege of '+order.name,order.stats,result=>{
+  order.resolve(result);
+  return '<h3>'+esc(result.reason)+'</h3><p>See the Chronicle for the army report.</p>'+leaveBattle
+ })
+});
 function battleModal(title,en,onWin,extra='',report=null){const P=S.party;
  const plans=Object.entries(PLANS).map(([k,pl])=>{const st=planStats(en,k);const can=S.coin>=st.cost;
-  return`<div class="plan"><div><b>${pl.n}</b> <span class="odds ${st.p>=.6?'ok':st.p<.4?'bad':''}">${Math.round(st.p*100)}% to win</span><br><small>${esc(pl.d)}</small><br><small>Your strength counts as ${st.you} against ${st.es} · ${(S.party.yamen+S.party.biaoju+S.party.merc+S.party.army+(S.party.priv||0))?`likely losses: about ${st.lossEst} men`:'you go alone: a loss costs cash and cargo, not men'} · spoils about ${st.loot}${st.cost?` · costs ${st.cost}`:''}${st.days?` · about ${st.days} days`:''}${k=='scout'&&!st.cost?' · your escorts scout for free':''}</small>${(st.good||[]).map(t=>`<br><small class="ok">+ ${esc(t)}</small>`).join('')}${(st.bad||[]).map(t=>`<br><small class="bad">- ${esc(t)}</small>`).join('')}</div><button class="btn red" data-b="fight:${k}" ${can?'':'disabled'}>Go</button></div>`}).join('');
+  return`<div class="plan"><div><b>${pl.n}</b> <span class="odds ${st.p>=.6?'ok':st.p<.4?'bad':''}">${en.capture!=null?"Live command":Math.round(st.p*100)+"% to win"}</span><br><small>${esc(pl.d)}</small><br><small>Your strength counts as ${st.you} against ${st.es} · ${en.capture!=null?"Losses depend on orders":(S.party.yamen+S.party.biaoju+S.party.merc+S.party.army+(S.party.priv||0))?`likely losses: about ${st.lossEst} men`:'you go alone: a loss costs cash and cargo, not men'} · spoils about ${st.loot}${st.cost?` · costs ${st.cost}`:''}${st.days?` · about ${st.days} days`:''}${k=='scout'&&!st.cost?' · your escorts scout for free':''}</small>${(st.good||[]).map(t=>`<br><small class="ok">+ ${esc(t)}</small>`).join('')}${(st.bad||[]).map(t=>`<br><small class="bad">- ${esc(t)}</small>`).join('')}</div><button class="btn red" data-b="fight:${k}" ${can?'':'disabled'}>Go</button></div>`}).join('');
  const troops=[['Yamen soldiers',P.yamen,'hold the line: fewer losses'],['Biaoju escorts',P.biaoju,'scout and know the roads; strong against bandits'],['Mercenaries',P.merc,'shock troops for a quick strike; take a share of spoils, desert if beaten'],['Army',P.army,'stands up to cavalry']].filter(t=>t[1]>0);
  ui.modal(`<h2>${esc(title)}</h2>`+row('Their strength',en.str+(cavalryEdge(en)>1?' (horsemen: counts as '+Math.round(en.str*cavalryEdge(en))+')':''))+row('Your strength',strength(),strength()<en.str?'bad':'ok')+(troops.length?`<p class="hint">${troops.map(t=>`<b>${t[0]}</b> (${t[1]}): ${t[2]}`).join('<br>')}</p>`:'<p class="hint">You go alone. Recruit yamen soldiers at the yamen, escorts at an escort agency, or mercenaries in the cities.</p>')+`<p>${extra}</p>${ctxLine(en)}<h3>How do you go in?</h3>${plans}<div class="btns">${en.k=='bandit'?`<button class="btn" data-b="pay">Pay them off (${60+en.str})</button>`:''}<button class="btn" data-b="flee">${en.k=='jin'?'Flee (drop half your cargo)':'Back away'}</button></div>`);
- ui.onBattle=(c)=>{if(c.startsWith('fight')){const sn=BT.snap();const r=fight(en,c.split(':')[1]||'fast');if(r.noop){ui.toast(r.text);return}if(r.win&&onWin)onWin();const rep=report?report(r):'';const nx=S.path=='wu'&&!report&&!en.capture?nextTarget():null;
+ ui.onBattle=(c)=>{if(c.startsWith('fight')){const sn=BT.snap(),plan=c.split(':')[1]||'fast';
+  if(en.capture!=null){
+   const st=planStats(en,plan);
+   if(S.coin<st.cost){ui.toast('Not enough cash');return}
+   const men=Object.values(sn).reduce((a,n)=>a+n,0);
+   command(title,{city:en.capture,men:men+1,cavalry:sn.cav,arch:sn.arch,foe:Math.max(3,Math.round(en.str/3)),you:st.you,str:st.es,lossMul:st.lossMul},decision=>{
+    if(!decision.elapsed)return '<p>Withdrew before battle.</p>'+leaveBattle;
+    const r=fight(en,plan,decision);
+    if(r.win&&onWin)onWin();
+    if(!r.win&&ui.mode==='realm')bus.emit('sendHome');
+    return '<h3>'+(r.win?'Victory':'Defeat')+'</h3><p>'+esc(r.text)+'</p>'+(r.why||'')+(r.win?'<button class="btn red" data-wx="ecap:'+esc(en.capture)+'">Into the city</button>':leaveBattle)
+   });return
+  }
+  const r=fight(en,plan);if(r.noop){ui.toast(r.text);return}if(r.win&&onWin)onWin();const rep=report?report(r):'';const nx=S.path=='wu'&&!report&&!en.capture?nextTarget():null;
    const cn=r.win&&en.k=='bandit'&&S.path=='wu'?Math.max(2,Math.round(en.str/5*(.3+Math.random()*.3))):0;S._consc=cn;
    {const res=`<h3 class="${r.win?'ok':'bad'}">${r.win?'Victory':'Defeat'}</h3><p>${esc(r.text)}</p>${cn?`<div class="ownbox"><b>${cn} beaten bandits kneel in the dust.</b> As an officer you may press them into your ranks. <p><button class="btn red" data-consc="1">Conscript ${cn} into your army</button> <button class="btn" data-consc="0">Let them go</button></p></div>`:''}${rep?`<p class="ok"><b>${esc(rep)}</b></p>`:''}${r.win&&en.after?`<p class="ok"><b>What changes:</b> ${esc(en.after)}</p>`:''}${r.why||''}${nx?`<p class="hint"><b>Next:</b> ${esc(nx.t)}. ${esc(nx.d)}</p>`:''}${r.win&&en.capture?`<button class="btn red" data-wx="ecap:${en.capture}">Into the city</button>`:'<button class="btn red" data-close>Continue</button>'}`;ui.modal(BT.html(esc(title)));$('#modal .card').classList.add('wide');BT.play(en,sn,r,res)};if(!r.win&&ui.mode=='realm'&&!report)bus.emit('sendHome')}
   else if(c=='pay'){const p=60+en.str;if(S.coin<p){ui.toast('Not enough cash');return}S.coin-=p;S.rep.outlaw+=4;onWin&&en.band&&removeBand(en.band);ui.close()}else{if(en.k=='jin')for(const g in S.cargo)S.cargo[g]=Math.floor(S.cargo[g]/2);ui.close()}}}
@@ -389,6 +421,10 @@ export function initUI(start){
   else if(a=='gift2'){msg=ADM.giveGift(+b.dataset.i)}
   else if(a=='trib2'){msg=ADM.tribute(b.dataset.id)}
   else if(a=='spy'){msg=ADM.spy(+b.dataset.i)}
+  else if(a=='exercise'&&drillCities[b.dataset.id]){
+   const city=b.dataset.id;
+   command(drillCities[city]+' · Exercise',{city,men:204,cavalry:8,arch:36,foe:152,you:495,str:480},d=>'<h3>'+esc(d.reason)+'</h3><p>Exercise complete. No campaign losses.</p>'+leaveBattle);return
+  }
   else if(a=='war'){const w=b.dataset.w,cid=b.dataset.c;
    if(w=='visit'){bus.emit('enterCity',cid);return}
    if(w=='banner'){msg=ARM.form(b.dataset.n)}else
