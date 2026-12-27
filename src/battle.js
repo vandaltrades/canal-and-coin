@@ -2,7 +2,7 @@ import {paintFight} from './combatView.js';
 import {riderKey} from './roadart.js';
 // battle.js (v1.07, Alvin: "realm encounters should resolve via a popup screen with actual battle instead of text.
 // the 2 sides should fight and be animated"). Every fight that goes through the battle card (road bandits, Jin and
-// Xia riders, beasts, lairs, sieges, campaigns, outposts) now plays out on a small battlefield before the result.
+// Xia riders, beasts, lairs, sieges, campaigns, outposts) now plays out on a full-screen battlefield before the result.
 // The outcome is still decided by game.fight() (odds, plans, troop roles); this screen stages that outcome: the
 // same number of your men fall as the ledger says, the losing side breaks and runs, the winners cheer.
 import {S} from './state.js';
@@ -57,11 +57,48 @@ function unitsFor(side,sd,hero,sc){const U=[],dir=side==0?-1:1,span=BOT-TOP-22,d
   if(f==0&&hero){mk(hero,x,TOP+18+span/2);x+=dir*dx}}
  const cand=U.filter(u=>!u.hero).sort(()=>Math.random()-.5);for(let i=0;i<Math.min(sd.doom,cand.length);i++)cand[i].doom=1;return U}
 
-export function html(title){return`<h2>${title}</h2><canvas id="btlcv" width="${W}" height="${H}"></canvas><div class="btl-bar"><span id="btl-you"></span><button class="mini" id="btl-skip">Skip</button><span id="btl-foe"></span></div><div id="btlres" style="display:none"></div>`}
+export function html(title){return `<section class="war-view"><style>
+#modal:has(.war-view),#modal .card:has(.war-view){padding:0!important;max-height:none!important;max-width:none!important;width:100%;height:100%;overflow:hidden!important;border:none!important;border-radius:0!important;box-shadow:none!important;background:#27261e!important}
+.war-view{position:absolute;inset:0;color:#fff1cd;background:#29271f;display:flex;align-items:center;justify-content:center}
+#modal .war-view #btlcv{display:block;width:100%;height:100%;max-width:none;object-fit:fill;image-rendering:auto;touch-action:none;border:none;border-radius:0;margin:0;background:#34291e}
+.war-view .war-top,.war-view .war-bar,.war-view .war-unit{position:absolute;display:flex;align-items:center;justify-content:center;gap:16px;padding:9px 15px;background:#211b15e8;border:1px solid #ac8552;box-shadow:0 3px 14px #20170b55;font:15px Georgia,serif}
+.war-view .war-top{top:14px;pointer-events:none}.war-view .war-phase{color:#f7c36c}
+.war-view .war-bar{bottom:13px;max-width:96%;flex-wrap:wrap;gap:12px}
+.war-view .war-unit{bottom:80px;font-size:13px;pointer-events:none}
+.war-view .war-unit:empty,.war-view .war-tools:empty,.war-view .war-phase:empty{display:none}
+.war-view button{padding:7px 10px;background:#46382a;color:#ffebb9;border:1px solid #af8950;cursor:pointer;font:bold 14px Georgia,serif}
+.war-view button:hover,.war-view button.chosen{background:#944327}
+.war-view #btlres{position:absolute;max-width:min(540px,86vw);max-height:76vh;overflow:auto;padding:22px;background:#f9ebc8;color:#3c2817;box-shadow:0 10px 55px #19120bbb;border:4px double #895936}
+.war-view:has(#btlres[style*="block"]) .war-bar,.war-view:has(#btlres[style*="block"]) .war-unit{display:none}
+@media(max-width:760px){.war-view .war-bar{gap:4px;font-size:12px}.war-view .war-unit{display:none}.war-view button{font-size:12px;padding:6px}.war-view .btl-hp{display:none}}
+</style><canvas id="btlcv" width="${2*W}" height="${2*H}"></canvas>
+<div class="war-top"><b>${title}</b><span class="war-phase"></span></div><div class="war-unit"></div>
+<div class="war-bar"><span id="btl-you"></span><span class="war-tools"></span><button id="btl-skip">Skip</button><span id="btl-foe"></span></div><div id="btlres" style="display:none"></div></section>`}
+
+export function playSiege(stats,result,onEnd){
+ const cv=document.getElementById('btlcv'),host=cv.closest('.war-view');
+ let done=false;
+ const finish=()=>{
+  if(done||!host.isConnected)return;
+  done=true;
+  const report=host.querySelector('#btlres');report.innerHTML=result;report.style.display='block';onEnd?.()
+ };
+ host.querySelector('.war-phase').textContent='Assembling armies';
+ host.querySelector('#btl-skip').onclick=finish;
+ import('./siege3d.js').then(({siege})=>{
+  if(!done&&cv.isConnected)siege(cv,host,stats,finish)
+ }).catch(error=>{console.error('Siege rendering',error);finish()});
+ return {finish}
+}
 
 // stage the fight r (from game.fight) between your snapshot and enemy en, then show resHTML
-export function play(en,sn,r,resHTML,onEnd){const cv=document.getElementById('btlcv');if(!cv){onEnd&&onEnd();return}const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
- const bg=field();const ys=sideYou(sn,r.lost),fs=sideFoe(en,r.win);
+export function play(en,sn,r,resHTML,onEnd){const cv=document.getElementById('btlcv');if(!cv){onEnd&&onEnd();return}const ys=sideYou(sn,r.lost),fs=sideFoe(en,r.win);
+ if(en.capture!=null||en.k==='garrison'){
+  return playSiege({men:ys.men+1,lost:Math.min(ys.men,sumL(r.lost)),cavalry:sn.cav||0,foe:fs.men,str:en.str,win:r.win},resHTML,onEnd)
+ }
+ cv.height=Math.round(2*clamp(W*innerHeight/innerWidth,H,570));
+ const x=cv.getContext('2d');x.imageSmoothingEnabled=true;
+ const bg=field();
  const nF=ys.G.reduce((a,g)=>a+g.n,0)+fs.G.reduce((a,g)=>a+g.n,0)+1,SC=nF>150?.5:nF>80?.6:nF>36?.75:nF>16?.88:1;
  const U=[...unitsFor(0,ys,{k:heroKey(S),hero:1,horse:S.path=='wu'&&(S.rank||0)>=2},SC),...unitsFor(1,fs,null,SC)];
  if(!r.win&&!U.some(u=>u.side==0&&u.doom)){const c=U.find(u=>u.side==0&&!u.hero);if(c)c.doom=1}
@@ -107,7 +144,7 @@ export function play(en,sn,r,resHTML,onEnd){const cv=document.getElementById('bt
   if(u.st=='atk')return img(n+'a'+Math.min(3,Math.floor(u.t/.125)))||img(n+'sidei');
   if(u.st=='hit')return img(n+'h')||img(n+'sidei');if(u.st=='block')return img(n+'k')||img(n+'sidei');
   if(u.st=='walk'||u.st=='flee')return img(n+'side'+(Math.floor(now/110+u.ph)%4));return img(n+'sidei')}
- function draw(now){x.setTransform(1,0,0,1,0,0);const sh=shook>0?(Math.random()-.5)*3:0;x.translate(sh,0);if(!paintFight(x,U,now,SC)){x.drawImage(bg,0,0);
+ function draw(now){x.setTransform(2,0,0,2,0,cv.height/2-H);const sh=shook>0?(Math.random()-.5)*3:0;x.translate(sh,0);if(!paintFight(x,U,now,SC)){x.drawImage(bg,0,0);
   if(phase=='form'){x.globalAlpha=Math.min(1,t*2);for(const[s,col]of[[0,'#a8352a'],[1,en.k=='jin'?'#2a2a30':en.k=='xia'?'#e4dccb':'#3a3a3a']]){if(BEAST[en.k]&&s==1)continue;const fx=s?W-22:22;x.fillStyle='#5a3a20';x.fillRect(fx,TOP-6,2,40);x.fillStyle=col;x.fillRect(s?fx-14:fx+2,TOP-6,14,18);x.fillStyle='#e0a63a';x.fillRect(s?fx-14:fx+2,TOP+11,14,2)}x.globalAlpha=1}
   const L=[...U].filter(u=>u.st!='gone').sort((a,b)=>(a.st=='dead'?-1:0)-(b.st=='dead'?-1:0)||a.y-b.y);
   for(const u of L){
@@ -134,8 +171,10 @@ export function play(en,sn,r,resHTML,onEnd){const cv=document.getElementById('bt
    x.strokeStyle='#3a2a1a';x.lineWidth=1;x.beginPath();x.moveTo(px,py);x.lineTo(px+(qx-px)*3,py+(qy-py)*3);x.stroke()}
   for(const f of FX){if(f.k=='spark'){x.fillStyle=`rgba(255,240,180,${1-f.t*2})`;const s=2+f.t*14;for(let i=0;i<4;i++){const a=i*Math.PI/2+.6;x.fillRect(f.x+Math.cos(a)*s,f.y+Math.sin(a)*s,2,2)}x.fillStyle='#fff';if(f.t<.12)x.fillRect(f.x-1,f.y-1,3,3)}
    else{x.fillStyle=`rgba(210,190,150,${.6-f.t})`;for(let i=0;i<5;i++)x.fillRect(f.x-10+i*5,f.y-2-f.t*10-(i%2)*3,4,3)}}
-  if(phase=='form'){x.fillStyle='rgba(30,18,10,.6)';x.fillRect(W/2-46,8,92,18);x.fillStyle='#ffe8b0';x.font='bold 11px Nunito, sans-serif';x.textAlign='center';x.fillText(BEAST[en.k]?'The beast charges!':'Charge!',W/2,21)}
-  if(phase=='end'){x.fillStyle='rgba(30,18,10,.6)';x.fillRect(W/2-50,8,100,18);x.fillStyle=r.win?'#b8f0a0':'#ffb0a0';x.font='bold 11px Nunito, sans-serif';x.textAlign='center';x.fillText(r.win?'Victory':'Defeat',W/2,21)}}
+  const status=cv.parentElement.querySelector('.war-phase');
+  const stage=phase==='end'?(r.win?'Victory':'Defeat'):phase==='form'?'Form ranks':phase==='arrows'&&ARR.length?'Volley':BEAST[en.k]?'Hunt':'Charge';
+  if(status&&status.textContent!==stage)status.textContent=stage
+ }
  function loop(now){if(!document.body.contains(cv))return;let dt=Math.min(.25,(now-last)/1000);last=now;const t0=performance.now();while(dt>0){const d=Math.min(.04,dt);step(d);dt-=d}draw(now);label();PERF.n++;PERF.ms+=performance.now()-t0;requestAnimationFrame(loop)}
  label();requestAnimationFrame(loop);const PERF={n:0,ms:0};window.__btl={U,PERF,get phase(){return phase},get t(){return t}};
  return{U,finish}}

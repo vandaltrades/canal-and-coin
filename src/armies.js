@@ -109,16 +109,18 @@ export function raid(a){const k=a.order.k,id=a.order.id;let en,nm,beasts=false;
  S.armies=list().filter(b=>size(b)>=1);bus.emit('realmChanged');return 'won'}
 const esc0=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function assault(a){const e=WAR.ec(a.order.id),en=WAR.siegeEnemy(e),grp=besiegers(a.order.id);if(!grp.includes(a))grp.push(a);for(const b of grp)b._b=size(b);const you=grp.reduce((t,b)=>t+str(b),0),r=you/Math.max(1,en.str),p=r*r/(1+r*r),win=Math.random()<p;
+ const siege={men:grp.reduce((n,b)=>n+b._b,0),cavalry:grp.reduce((n,b)=>n+(b.men.cav||0),0),foe:Math.max(3,Math.round(en.str/3)),str:en.str,win};
  const lossF=win?Math.max(.05,.35-.2*r):Math.min(.7,.3+.15/r);let lost=0;for(const b of grp){for(const k in b.men){const l=Math.round(b.men[k]*lossF);b.men[k]-=l;lost+=l}b.order={k:'idle'};b.days=0}
+ siege.lost=lost;
  S.kills=(S.kills||0)+Math.round(en.str*(win?.6:.25));const odds=`${Math.round(p*100)}% odds (your ${you} against about ${en.str} behind the walls)`;
  const allN=grp.length>1?grp.map(b=>b.n).join(', ')+' storm together. ':'';
  if(grp.length>1){// the garrison and the spoils come from the whole host: pool the men into the leading banner for the code below, then share them back
   grp.forEach(trimDisc);for(const b of grp)if(b!==a){for(const k in b.men){a.men[k]=(a.men[k]||0)+b.men[k];b.men[k]=0}a.discs=(a.discs||[]).concat(b.discs||[]);b.discs=[];b._pool=1}}
- if(!win){share(a,grp);grp.forEach(trimDisc);ST.post(`${a.n} repulsed`,`<h2>The ${a.n} is thrown back from ${e.n}</h2><p>${allN}After ten days of siege Commander ${a.cmd} stormed the walls at ${odds} and failed. ${lost} men fell. The army camps outside, waiting for orders.</p><button class="btn" data-close>Close</button>`);
+ if(!win){share(a,grp);grp.forEach(trimDisc);ST.post(`${a.n} repulsed`,`<h2>The ${a.n} is thrown back from ${e.n}</h2><p>${allN}After ten days of siege Commander ${a.cmd} stormed the walls at ${odds} and failed. ${lost} men fell. The army camps outside, waiting for orders.</p><button class="btn" data-close>Close</button>`).siege=siege;
   if(size(a)<5){S.armies=list().filter(x=>x!==a);log(`The ${a.n} is broken.`)}bus.emit('realmChanged');return}
  let txt;if(a.pol=='hold'){const gar=Math.min(size(a),Math.max(10,Math.round(size(a)*.3)));let need=gar;for(const k of Object.keys(a.men).sort((x,y)=>(x=='disc')-(y=='disc'))){const t=Math.min(need,a.men[k]);a.men[k]-=t;need-=t;if(k=='disc'&&t)MA.fromBanner((a.discs||[]).splice(0,t))}txt=WAR.armyTakes(e.id,gar,'hold')}
  else txt=WAR.armyTakes(e.id,0,'sack');
- share(a,grp);grp.forEach(trimDisc);for(const b of grp)if(size(b)>0)VET.bannerWin(b,2);S.merit=(S.merit||0)+3;ST.post(`${e.n} falls`,`<h2>The ${a.n} takes ${e.n}</h2><p>${allN}After ten days of siege Commander ${a.cmd} stormed the walls at ${odds}. ${lost} men fell. ${txt}</p><button class="btn" data-close>Good</button>`);
+ share(a,grp);grp.forEach(trimDisc);for(const b of grp)if(size(b)>0)VET.bannerWin(b,2);S.merit=(S.merit||0)+3;ST.post(`${e.n} falls`,`<h2>The ${a.n} takes ${e.n}</h2><p>${allN}After ten days of siege Commander ${a.cmd} stormed the walls at ${odds}. ${lost} men fell. ${txt}</p><button class="btn" data-close>Good</button>`).siege=siege;
  log(`The ${a.n} took ${e.n}.`);if(size(a)<1)S.armies=list().filter(x=>x!==a);bus.emit('realmChanged')}
 // hand the pooled men back to each banner in proportion to what it brought (before losses)
 function share(a,grp){const others=grp.filter(b=>b!==a&&b._pool);const sum=grp.reduce((t,b)=>t+(b._b||0),0)||1;

@@ -464,7 +464,7 @@ export function initUI(start){
   else if(a=='exam'){const e=EX.start();if(e)msg=e;else{ui.modal(EX.html(esc));return}}
   else if(a=='fold'){ui[b.dataset.f+'Open']=!ui[b.dataset.f+'Open'];ui.refresh();return}
   else if(a=='sub'){ui.sub=b.dataset.s;ui.refresh();return}
-  else if(a=='story'){const en=ST.open(b.dataset.id);if(en){ui.storyId=en.id;ui.modal(en.html)}ui.refresh();return}
+  else if(a=='story'){const en=ST.open(b.dataset.id);if(en){ui.storyId=en.id;if(en.siege){ui.modal(BT.html('City siege'));BT.playSiege(en.siege,en.html)}else ui.modal(en.html)}ui.refresh();return}
   else if(a=='cgift')msg=CO.gift(b.dataset.f);
   else if(a=='follow')msg=R.follow(TOWNS.find(t=>t.id==b.dataset.t));
   else if(a=='qboard'){const q=boardFor(tw);if(q){takeBoard(tw,q);msg='Task taken: '+q.ask}}

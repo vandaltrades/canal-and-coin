@@ -7,11 +7,12 @@ import * as T from 'three';
 import {begin,finish,tree,box,tube,person,animal,stride,horse,lantern} from './qmodels.js';
 import {dispose} from './qmodels.js';
 
-// Render into the existing battle card. Combat timing, damage, missiles,
+// Fit the full battlefield around the original simulation coordinates. Combat timing, damage, missiles,
 // camera shake, modal buttons and victory text stay with the simulation.
 let renderer,active,failed=false;
 const rad=Math.PI/180;
-function arena(cv,duel){
+function arena(canvas,duel){
+ const cv=duel?canvas:{width:canvas.width/2,height:canvas.height/2};
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-cv.width/2,cv.width/2,cv.height/2,-cv.height/2,.1,1800);
  renderer.setSize(cv.width*2,cv.height*2,false);
  const light=new T.DirectionalLight(0xffedd0,2.1);
@@ -69,7 +70,7 @@ function arena(cv,duel){
   }
   const m={g,pivot,a,weapon,mount,beast};models.set(u,m);return m
  }
- return {cv,scene,draw(units,now,scale){
+ return {cv:canvas,scene,draw(units,now,scale){
   for(const u of units){
    const {g,pivot,a,weapon,mount,beast}=models.get(u)||unit(u);
    g.visible=u.st!=='gone';if(!g.visible)continue;
@@ -77,7 +78,7 @@ function arena(cv,duel){
    const attack=u.st==='atk'?Math.sin(Math.min(1,u.t/.48)*Math.PI):0;
    const win=u.st==='win'?Math.abs(Math.sin(now/170+u.ph)):0;
    const sz=duel?42:24*scale;
-   g.position.set(u.x-cv.width/2,.42+win*4+(p?.air||0),(u.y-cv.height/2)/sin);
+   g.position.set(u.x-cv.width/2,.42+win*4+(p?.air||0),(u.y-(duel?cv.height/2:130))/sin);
    g.scale.setScalar(sz);g.rotation.y=u.face<0?Math.PI-.16:-.16;
    pivot.rotation.z=u.st==='dead'?Math.min(1,u.t*3)*1.55:mount||beast?0:u.st==='hit'?.28:-attack*.25;
    const rig=mount||beast;
@@ -123,6 +124,6 @@ export function paintFight(ctx,units,now,scale=1,duel=false){
    observer.observe(document.body,{childList:true,subtree:true})
   }
   active.draw(units,now,scale);
-  ctx.drawImage(renderer.domElement,0,0,cv.width,cv.height);return true
+  ctx.drawImage(renderer.domElement,0,duel?0:130-cv.height/4,cv.width/(duel?1:2),cv.height/(duel?1:2));return true
  }catch(e){failed=true;console.error('Battle renderer',e);return false}
 }

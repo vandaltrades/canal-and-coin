@@ -341,7 +341,7 @@ function oval(x,y,z,w,h,d,c){
 function person(o,id,x,y,z,h,bow=false){
  material=6;
  const root=joint(o,x,y,z),body=joint(root,0,.28,0),head=joint(body,0,.48,0),arms=[],legs=[];
- head.scale.setScalar(.915);head.position.y-=.014;
+ head.scale.setScalar(.85);head.position.y-=.025;
  root.scale.setScalar(h/1.23);
  const north=id>=18,fur=id===19||id===21||id===23,prince=id===22||id===23;
  const guard=id===13||id===18||id===19,rider=id===12,straw=id===0||id===1,hat=(id>=14&&id<=17)||id===6||rider||id===11,lady=[2,9].includes(id);
