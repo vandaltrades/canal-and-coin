@@ -1,3 +1,4 @@
+import {waystation} from './wayside3d.js';
 import {equip,hitch,drawCart} from './traffic3d.js';
 import {where as convoyPosition} from './convoy.js';
 import {patrols} from './patrols3d.js';
@@ -11,7 +12,7 @@ import {boulder,meadow,conifer,sapling,tree} from './qmodels.js';
 import {landmark} from './regional3d.js';
 import {locality} from './settlements.js';
 import * as T from 'three';
-import {S} from './state.js';
+import {S,bus} from './state.js';
 import {ui} from './ui.js';
 import {GN,TOWNS,RW,RH} from './data.js';
 import {rat,heroPos,hero} from './realm.js';
@@ -225,7 +226,7 @@ function hills(group,x0,z0){
  const mesh=new T.Mesh(geo,mat);mesh.receiveShadow=true;group.add(mesh)
 }
 function terrain(scene,x0,z0){
- const g=new T.Group();scene.add(g);begin(1+x0+z0*RW);hills(g,x0,z0);
+ const g=new T.Group(),stops=[];scene.add(g);begin(1+x0+z0*RW);hills(g,x0,z0);
  for(let j=z0;j<z0+8;j++)for(let i=x0;i<x0+8;i++){
   const c=rat(i,j);if(!c)continue;
   const x=i+.5,z=j+.5,n=(i*17+j*37+i*j*11)%101;
@@ -257,6 +258,9 @@ function terrain(scene,x0,z0){
    }
   }else if(!water&&!c.ecity&&!c.town&&!c.lair){
    if('HmM'.includes(c.t))continue;
+   if(n%9===1&&'PfNB'.includes(c.t)&&!c.fort&&!c.ruin&&!c.site&&banks.some(([a,b])=>rat(i+a,j+b)?.road)&&relief(x,z)<.04){
+    stops.push([i,j,n]);continue
+   }
    if(c.t==='F'||n%17===0){
     for(let a=0;a<(c.t==='F'?3:1);a++){
      const u=x+(a-1)*.268,v=z+(a%2?-.22:.17);
@@ -317,7 +321,9 @@ function terrain(scene,x0,z0){
    box(x,0,z,.043,1.28,.04,wood);box(x+.18,.98,z,.35,.23,.05,0x41252a)
   }
  }
- finish(g,false);return g
+ finish(g,false);
+ for(const [i,j,n] of stops)waystation(g,i,j,n,relief(i+.5,j+.5));
+ return g
 }
 function road(scene,sc){
  const tiles=new Map(),people=new Map(),activity=patrols(scene,sc,relief);
@@ -329,7 +335,7 @@ function road(scene,sc){
  const ring=new T.Mesh(new T.RingGeometry(.33,.393,32),new T.MeshBasicMaterial({color:0xffda49,side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;scene.add(ring);
  const markers=new T.Group();scene.add(markers);
  let pathKey='';
- return (t,x,z,r)=>{
+ return (t,x,z,r,az)=>{
 
   const seen=new Set();
   for(let j=Math.floor((z-r)/8)*8;j<=z+r;j+=8)for(let i=Math.floor((x-r)/8)*8;i<=x+r;i+=8){
@@ -337,11 +343,12 @@ function road(scene,sc){
    const id=i+j*RW;seen.add(id);if(!tiles.has(id))tiles.set(id,terrain(scene,i,j))
   }
   for(const [id,g] of tiles)if(!seen.has(id)){dispose(g);tiles.delete(id)}
+  for(const tile of tiles.values())for(const o of tile.children)if(o.userData.update&&ui.speed&&!ui.modalOpen)o.userData.update(t);
   scene.userData.beginWater();
   const live=new Set();
   const cx=x,cz=z;
   function put(key,x,z,id,size=.62){
-   if(!Number.isFinite(x+z))return;
+   if(!Number.isFinite(x+z)||key!==sc&&Math.hypot(x-cx,z-cz)>r+3)return;
    live.add(key);let a=people.get(key);
    if(!a){
     const g=new T.Group();scene.add(g);g.scale.setScalar(size);a={g};people.set(key,a);
@@ -375,18 +382,40 @@ function road(scene,sc){
    if(!c){put(s,s.h.x/32,s.h.y/32-.25,'cart',.51);continue}
    const [x,z,dx,dz]=convoyPosition(c);
    put(s,x+.5,z+.5,'boat');
-   if(dx||dz)people.get(s).g.rotation.y=Math.atan2(-dz,dx)
+   if((dx||dz)&&people.has(s))people.get(s).g.rotation.y=Math.atan2(-dz,dx)
   }
   for(const [,s] of sc.tfSpr||[])for(const p of s.ppl)if(p.visible)put(p,p.x/32,p.y/32-.27,3,.43);
   for(const m of sc.train?.mem||[]){
-   const pos=hitch(m);
+   const pos=hitch(m,(u+.5)*32,(v+.81)*32,az,(i,j)=>{
+    const tile=rat(i,j);return tile&&(tile.road||!('RCLSM'.includes(tile.t)||tile.town||tile.ecity))
+   });
    if(pos){
-    put(m,pos.x/32,pos.y/32-.31,'cart',.56);
-    const wagon=people.get(m);wagon.g.rotation.y=pos.yaw;
+    put(m,pos.x/32,pos.y/32-.31,'cart',.625);
+    const wagon=people.get(m);if(!wagon)continue;
+    wagon.g.rotation.y=pos.yaw;
+    wagon.g.userData.patrol={label:'Horse cart · Cargo',target:{x:pos.x/32,z:pos.y/32-.31,cart:true}};
     carry(wagon,cargo(S.cargo));wagon.goods?.position.set(-.96,.072,0)
    }else if(m.h?.visible)put(m.h,m.h.x/32,m.h.y/32-.31,'horse')
   }
   for(const [k,a] of people)if(!live.has(k)){dispose(a.g);people.delete(k)}
+  // Fade map landmarks in front of the travelling party at oblique angles.
+  const party=[people.get(sc),...(sc.train?.mem||[]).map(m=>people.get(m))];
+  const sin=Math.sin(az),cos=Math.cos(az);
+  for(const tile of tiles.values())for(const town of tile.children)if(town.userData.mapTown){
+   const cut=party.some(a=>{
+    if(!a)return false;
+    const X=town.position.x-a.g.position.x,Z=town.position.z-a.g.position.z;
+    const front=X*sin+Z*cos;
+    return front>-.35&&front<2.45&&Math.abs(X*cos-Z*sin)<1.29
+   });
+   if(!!town.userData.cut!==cut){
+    town.userData.cut=cut;
+    for(const o of town.children){
+     const mat=o.material;if(!mat)continue;
+     mat.transparent=cut;mat.opacity=cut?.19:1;mat.depthWrite=!cut;mat.needsUpdate=true
+    }
+   }
+  }
   const key=hero.path.length+':'+hero.path.at(-1);
   if(pathKey!==key){
    pathKey=key;while(markers.children.length)dispose(markers.children[0]);
@@ -438,6 +467,9 @@ export function world(renderer,mode,sc){
     return {...target,label}
    }
    for(const group of scene.children)if(group.isGroup){
+    for(const o of group.children)if(o.userData.patrol&&Math.hypot(o.position.x-p.x,o.position.z-p.z)<3&&ray.intersectObject(o,true).length){
+     const {target,label}=o.userData.patrol;return {...target,label}
+    }
     for(const o of group.children)if(o.userData.mapTown&&Math.abs(o.position.x-p.x)<1.35&&Math.abs(o.position.z-p.z)<3.1&&ray.intersectObject(o,true).length){
      return new T.Vector3(o.position.x-.25,0,o.position.z+.25)
     }
@@ -477,6 +509,7 @@ export function world(renderer,mode,sc){
  overlay.onpointerup=e=>{
   const d=drag;drag=null;if(!d||d.moved||ui.modalOpen)return;
   const p=ground(e);
+  if(realm&&p.cart&&e.button===0){bus.emit("cartClick");return}
   if(realm){sc.travelClick({button:e.button,event:e},{x:p.x*32,y:p.z*32});return}
   for(const hit of ray.intersectObjects(scene.children,true)){
    let o=hit.object;while(o&&o.visible&&!o.userData.click)o=o.parent;
@@ -494,7 +527,7 @@ export function world(renderer,mode,sc){
   render(time){
    if(w!==el.clientWidth||h!==el.clientHeight){
     w=el.clientWidth;h=el.clientHeight;if(!w||!h)return;
-    renderer.setPixelRatio(Math.min(Math.max(1.18,devicePixelRatio),1.65,2880/w));renderer.setSize(w,h)
+    renderer.setPixelRatio(Math.min(Math.max(1,devicePixelRatio),1.5,2560/w));renderer.setSize(w,h)
    }
    if(!w||!h)return;
    if(realm)cm.preRender();

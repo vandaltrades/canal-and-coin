@@ -8,10 +8,13 @@ export function waterways(scene,mesh,w,h,cell,level){
  const data=new Uint8Array(w*h*4),field=new T.DataTexture(data,w,h);
  field.minFilter=field.magFilter=T.LinearFilter;
  const wet=(x,z)=>x>=0&&z>=0&&x<w&&z<h&&cell(x,z);
+ const wetCells=[],project=new T.Matrix4();
  function rebuild(){
+  wetCells.length=0;
   for(let z=0;z<h;z++)for(let x=0;x<w;x++){
    const c=wet(x,z),k=4*(z*w+x);
    if(!c){data.set([128,128,0,0],k);continue}
+   wetCells.push(x+.5,z+.5);
    const l=+!!wet(x-1,z),r=+!!wet(x+1,z),n=+!!wet(x,z-1),s=+!!wet(x,z+1);
    const dx=l+r,dz=n+s;
    const cross=(r-l)*(n-s);
@@ -42,9 +45,19 @@ export function waterways(scene,mesh,w,h,cell,level){
  // Keep the last view-projection matrix for stable reprojection between passes.
  const clip=[new T.Plane(new T.Vector3(0,1,0),-level)];
  scene.userData.reflect=(renderer,cam,time)=>{
-  if(time>=last&&time-last<100)return;
+  const scale=renderer.userDataScale||1;
+  if(time>=last&&time-last<(scale<.9?220:100))return;
+  cam.updateMatrixWorld();project.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+  const p=project.elements;
+  let visible=false;
+  for(let i=0;i<wetCells.length;i+=2){
+   const x=wetCells[i],z=wetCells[i+1];
+   if(Math.abs(x*p[0]+level*p[4]+z*p[8]+p[12])<1+1/cam.right&&
+      Math.abs(x*p[1]+level*p[5]+z*p[9]+p[13])<1+1/cam.top){visible=true;break}
+  }
+  if(!visible)return;
   last=time;
-  const width=Math.min(640,Math.ceil(renderer.domElement.width*.38));
+  const width=Math.min(640,Math.ceil(renderer.domElement.width*.38*scale));
   target.setSize(width,Math.max(1,Math.round(width*cam.top/cam.right)));
   mirror.copy(cam);mirror.position.y=2*level-cam.position.y;
   cam.getWorldDirection(look);look.y*=-1;
