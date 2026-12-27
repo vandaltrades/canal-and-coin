@@ -5,7 +5,7 @@ const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};const errs=[];
 const p=await b.newPage({viewport:{width:1280,height:800}});p.on('pageerror',e=>errs.push(e.message));
 const U='http://localhost:4173/';await p.goto(U);await p.waitForTimeout(1000);await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1500);
-await p.evaluate(()=>document.querySelector('[data-path="wu"]').click());await p.waitForTimeout(2000);
+await p.evaluate(()=>document.querySelector('[data-path="wu"]').click());await p.waitForTimeout(2000);await p.evaluate(()=>{/* v2.00: a new life starts in town, so answer its opening scene */if(S.open&&!S.open.how)S.open.how='self';if(S.wo)S.wo.back=1;if(ui.modalOpen)ui.close()});
 await p.evaluate(()=>{if(S.open&&!S.open.how)S.open.how='self';try{ui.close()}catch(e){}});
 for(let i=0;i<30;i++){await p.waitForTimeout(500);if(await p.evaluate(()=>{const s=game.scene.getScene('town');return !s.paintQ&&!s.wq}))break}
 // step the game by hand and time each frame's update (the realm pre-paint used to cost 12-100 ms every third frame)

@@ -5,7 +5,7 @@ const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1280,height:800}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
 let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
 await p.goto('http://localhost:4173/');await p.waitForTimeout(1200);await p.evaluate(()=>localStorage.clear());await p.goto('http://localhost:4173/');await p.waitForTimeout(1500);
-await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForTimeout(2500);await p.evaluate(()=>ui.close());
+await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForTimeout(2500);await p.evaluate(()=>{/* v2.00: a new life starts in town, so answer its opening scene */if(S.open&&!S.open.how)S.open.how='self';if(S.wo)S.wo.back=1;if(ui.modalOpen)ui.close()});await p.evaluate(()=>ui.close());
 const r=await p.evaluate(()=>{const out={};const st=dbg.blds().filter(b=>['yamen','warehouse','yard'].includes(b.k)&&dbg.doors(b).length);out.stores=st.map(s=>s.k);
  // an isolated store: a stockpile on its own road stub, stuffed with logs, placed nearer than the real stores
  const ya=st[0];let spot=null;for(let r=3;r<20&&!spot;r++)for(let y=ya.y-r;y<=ya.y+r&&!spot;y++)for(let x=ya.x-r;x<=ya.x+r;x++){let free=true;for(let j=y-1;j<y+4;j++)for(let i=x-1;i<x+4;i++){const c=dbg.at(i,j);if(!c||c.road||c.b||c.bi>=0||c.t!='G')free=false}if(free){spot=[x,y];break}}

@@ -168,9 +168,11 @@ export function waterPaint(shader,params){
  float crest=.62*wave.x+.28*ripple+.1*wave.y;
  float streak=mix(texture2D(grainMap,(p-drift*u)*vec2(.095,.41)).r,
                   texture2D(grainMap,(p-drift*v)*vec2(.095,.41)).r,abs(u*2.-1.));
- vec2 drop=fract(shore*2.)-.5;
- float cycle=fract(skyTime*1.82+texture2D(grainMap,floor(shore*2.)/256.).b);
- float splash=(1.-smoothstep(.01,.049,abs(length(drop)-cycle*.43)))*(1.-cycle)*air.y;
+ // Scatter the raindrops inside their cells so the rings do not line up in rows.
+ vec2 cell=floor(shore*2.),scatter=texture2D(grainMap,cell*vec2(.137,.291)).rb-.5;
+ vec2 drop=fract(shore*2.)-.5-scatter*.46;
+ float cycle=fract(skyTime*1.82+texture2D(grainMap,cell/256.).b);
+ float splash=(1.-smoothstep(.01,.049,abs(length(drop)-cycle*.26)))*(1.-cycle)*air.y;
  float edge=1.-smoothstep(.47,.83,river.b+.19*(wave.x-.5));
  vec3 shallows=mix(vec3(.091,.287,.203),vec3(.239,.407,.221),edge);
  vec3 deep=mix(vec3(.026,.146,.169),vec3(.035,.235,.216),speed);

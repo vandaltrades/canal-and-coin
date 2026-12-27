@@ -12,8 +12,11 @@ import {landmark} from './regional3d.js';
 import {locality} from './settlements.js';
 import * as T from 'three';
 import {S} from './state.js';
+import * as GFX from './gfx.js';
+import {places} from './places3d.js';
 import {ui} from './ui.js';
-import {GN,TOWNS,RW,RH} from './data.js';
+import {GN,TOWNS,LAIRS,RW,RH} from './data.js';
+import * as WAR from './war.js';
 import {rat,heroPos,hero} from './realm.js';
 
 import {now as weather} from './weather.js';
@@ -331,10 +334,15 @@ function road(scene,sc){
  let pathKey='';
  return (t,x,z,r)=>{
 
-  const seen=new Set();
+  const seen=new Set(),missing=[];
   for(let j=Math.floor((z-r)/8)*8;j<=z+r;j+=8)for(let i=Math.floor((x-r)/8)*8;i<=x+r;i+=8){
    if(i<0||j<0||i>=RW||j>=RH)continue;
-   const id=i+j*RW;seen.add(id);if(!tiles.has(id))tiles.set(id,terrain(scene,i,j))
+   const id=i+j*RW;seen.add(id);if(!tiles.has(id))missing.push([Math.hypot(i+4-x,j+4-z),id,i,j])
+  }
+  // Model new land nearest first, a few milliseconds a frame, so setting out and long marches do not stall.
+  if(missing.length){
+   missing.sort((a,b)=>a[0]-b[0]);const start=performance.now();
+   for(const [,id,i,j] of missing){tiles.set(id,terrain(scene,i,j));if(performance.now()-start>18)break}
   }
   for(const [id,g] of tiles)if(!seen.has(id)){dispose(g);tiles.delete(id)}
   scene.userData.beginWater();
@@ -409,6 +417,7 @@ export function world(renderer,mode,sc){
  }
  const illuminate=lighting(scene,sun,amb,mode);
  const precipitation=realm?skyEffects(scene):null;
+ const tags=realm?places(sc):null;
  const tick=realm?road(scene,sc):court?palace(scene,sc):shop(scene,sc);
  const overlay=document.createElement('div'),bar=document.createElement('div'),label=document.createElement('span');
  overlay.style.cssText='position:absolute;inset:0;touch-action:none;z-index:1;cursor:pointer';
@@ -421,7 +430,7 @@ export function world(renderer,mode,sc){
  btn('↶',()=>yaw-=Math.PI/6);btn('↷',()=>yaw+=Math.PI/6);
  btn('Reset view',()=>{yaw=0;pitch=initial;scale=1});
  bar.title='Right-drag or Shift-drag to rotate and tilt. Scroll to zoom.';
- if(realm){btn('Follow',()=>cm.startFollow(sc.heroC,true,.14,.14));btn('Atlas',()=>ui.setZoom(1))}
+ if(realm){btn('Follow',()=>cm.startFollow(sc.heroC,true,.14,.14));btn('Atlas',()=>ui.atlas())}
  else{if(court&&sc.prompt)btn('Approach emperor',()=>sc.prompt.emit('pointerdown'));btn('Return',()=>sc.leave())}
  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0);
  function ground(e){
@@ -450,7 +459,7 @@ export function world(renderer,mode,sc){
   }
   return p
  }
- let drag,scale=1,w=0,h=0;
+ let drag,scale=1,w=0,h=0,lowGfx=null;
  overlay.oncontextmenu=e=>e.preventDefault();
  overlay.onwheel=e=>{e.preventDefault();if(ui.modalOpen)return;const k=e.deltaY<0?1.25:.8;if(realm)ui.setZoom(ui.zoom*k);else scale=Math.max(.7,Math.min(2.1,scale*k))};
  overlay.onpointerdown=e=>{
@@ -462,7 +471,7 @@ export function world(renderer,mode,sc){
   if(!drag&&!realm)return;
   if(!drag){
    const p=ground(e),c=rat(Math.floor(p.x),Math.floor(p.z));
-   label.textContent=p.label||TOWNS.find(t=>t.id===c?.town)?.n||c?.ecity||'Imperial roads';return
+   label.textContent=p.label||TOWNS.find(t=>t.id===c?.town)?.n||(c?.ecity&&WAR.ec(c.ecity)?.n)||LAIRS.find(l=>l.id===c?.lair)?.n||'Imperial roads';return
   }
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(Math.hypot(dx,dy)>5||drag.moved){
@@ -492,9 +501,10 @@ export function world(renderer,mode,sc){
  return {
   hide(){overlay.remove();canvas.style.display='none';cm.visible=true;dispose(scene)},
   render(time){
-   if(w!==el.clientWidth||h!==el.clientHeight){
+   if(w!==el.clientWidth||h!==el.clientHeight||lowGfx!==GFX.fast()){
+    lowGfx=GFX.fast();sun.castShadow=!lowGfx;renderer.shadowMap.needsUpdate=true;
     w=el.clientWidth;h=el.clientHeight;if(!w||!h)return;
-    renderer.setPixelRatio(Math.min(Math.max(1.18,devicePixelRatio),1.65,2880/w));renderer.setSize(w,h)
+    renderer.setPixelRatio(GFX.ratio(w));renderer.setSize(w,h)
    }
    if(!w||!h)return;
    if(realm)cm.preRender();
@@ -510,12 +520,12 @@ export function world(renderer,mode,sc){
    }
    precipitation?.(time,weather(),x,z,cam.right+5);
    tick(time,x,z,Math.ceil(Math.hypot(cam.right,half/Math.sin(angle))+2),yaw);
-   if(realm)scene.userData.labels(overlay,cam);
+   if(realm){scene.userData.labels(overlay,cam);tags(overlay,cam,x,z)}
    if(!realm&&!court){
     const stock=sc.kind==='warehouse'&&sc.sourceBuilding?.st;
     label.textContent=sc.roomName+' · '+(stock?Object.values(stock).reduce((n,q)=>n+q,0)+' goods':(GN[sc.good]||sc.good)+' '+(sc.qty()??''))
    }
-   scene.userData.pixelHeight=canvas.height;illuminate(time,cam);scene.userData.reflect?.(renderer,cam,time);present(renderer,scene,cam)
+   scene.userData.pixelHeight=canvas.height;illuminate(time,cam);if(!lowGfx)scene.userData.reflect?.(renderer,cam,time);present(renderer,scene,cam)
   }
  }
 }

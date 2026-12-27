@@ -61,7 +61,9 @@ export function wenLeads(){const L=[];const kf=TOWNS.find(t=>t.id=='kaifeng');if
  if(!(S.exam&&S.exam.passed))L.push(['Sit the palace examination in Kaifeng in spring for the jinshi degree','influence +10, court +8','kaifeng']);const lec=near(TOWNS.filter(t=>t.act&&t.act.includes('lecture')&&!cdLeft('lec_'+t.id)))[0];if(lec)L.push([`Lecture at ${lec.n}`,'influence',lec.id]);
  if((atHome(()=>totals()).books||0)<15&&!atHome(()=>count('printer')))L.push(['Build a paper mill and a printing house at home for books','books',null]);return L}
 // v1.17: the nearest uncleared lair is the soldier's standing lead; it has a Road button and a marker on the realm map
-export const nearLair=()=>near(LAIRS.filter(l=>!(S.lairs||{})[l.id]))[0]||null;
+// While the soldier's opening runs, its tiger den is the target, whichever lair is nearest.
+const opening=()=>S.wo&&!S.wo.back&&!(S.lairs||{}).tiger1?LAIRS.find(l=>l.id=='tiger1'):null;
+export const nearLair=()=>opening()||near(LAIRS.filter(l=>!(S.lairs||{})[l.id]))[0]||null;
 export function wuLeads(){const L=[];const lair=nearLair();if(lair)L.push([`Clear ${lair.n} <small>(strength ${lair.str}, spoils ${lair.loot})</small>`,'a win, a lair cleared',null,lair.id]);
  L.push(['Campaigns from the court earn merit: watch the Chronicle','merit',null]);return L}
 export const leadsList=L=>`<ul class="leads">${L.map(l=>R(...l)).join('')}</ul>`;

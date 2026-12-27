@@ -63,6 +63,7 @@ import * as ST from './story.js';
 import * as CO from './court.js';
 import * as HN from './hints.js';
 import * as OPN from './opening.js';
+import * as GFX from './gfx.js';
 import * as SH from './shipping.js';
 import * as EX from './exam.js';
 import * as FT from './fortress.js';
@@ -102,7 +103,7 @@ export const ui={zoom:2,tool:null,plan:false,modalOpen:false,ctx:null,tab:'here'
    if(a=='qin'){const q=questOf(p);const line=q&&handIn(q,p);draw([line||'Not quite yet, I think.']);this.refresh();return}if(a=='qdrop'){const q=questOf(p);if(q)drop(q);draw(['Oh. I see. I will manage somehow.']);this.refresh();return}
    if(a=='bye'){this.onTalk=null;this.close();onEnd&&onEnd();return}if(a=='news')draw([newsLine(p,ctx)]);if(a=='gift'&&S.coin>=10){S.coin-=10;p.mood=Math.min(100,p.mood+12);S.happy=Math.min(100,S.happy+.3);draw(['You are generous, prefect. I will remember this.'])}
    if(a=='hire'){p.hired='builder';draw(['A builder? I can carry, saw and lay tiles. When do I start?'])}if(a=='hirew'){p.hired='worker';TN.staffNow();draw(['The workshops? Steady pay. I will be there at first light.'])}if(a=='fire'){p.hired=null;p.mood=Math.max(0,p.mood-8);draw(['Very well. I will find other work.'])}this.refresh()}},
- gameMenu(){if(!S.town)return;save();this.modal(`<h2>Menu</h2><p>Your progress is also saved automatically every 20 seconds, whenever you travel and when you close the page. <b>Last saved: ${ago(S.savedAt)}</b>.</p>${slotsHTML(true)}<div class="btns"><button class="btn" data-close>Back to the game</button><button class="btn" data-quit>Save and quit to title</button></div>`)},
+ gameMenu(){if(!S.town)return;save();this.modal(`<h2>Menu</h2><p>Your progress is also saved automatically every 20 seconds, whenever you travel and when you close the page. <b>Last saved: ${ago(S.savedAt)}</b>.</p>${slotsHTML(true)}<div class="btns"><button class="btn" data-close>Back to the game</button><button class="btn" data-quit>Save and quit to title</button></div>${GFX.html()}`)},
  title(save){this.modal(titleHTML(save));$('#modal').classList.add('full');startTitle()}};
 
 // ---------- clock and purse panel ----------
@@ -191,7 +192,7 @@ ui.goHomeTown=goHomeTown;ui.nearHome=nearHome;
 function routeLair(id){const L=LAIRS.find(l=>l.id==id);if(!L)return;if(S.lairs[id]){ui.toast(L.n+' is already cleared.');return}if(ui.mode!='realm')bus.emit('leaveTown');
  setTimeout(()=>{const r=travelTo(L.x,L.y,'lair',L.n);if(r.err){ui.toast(r.err);return}if(!ui.speed){ui.speed=1;ui.refresh()}const st=strength();ui.toast(`On the road to ${L.n}: about ${pathDays(r.path)} days. Your party ${st} against about ${L.str}${st<L.str?': hire men first, or choose a careful approach':''}.`);bus.emit('routeSet',r);bus.emit('lairTarget',id)},400)}
 ui.routeLair=routeLair;
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-lair]');if(b){e.stopPropagation();routeLair(b.dataset.lair)}const h=e.target.closest&&e.target.closest('[data-gohome]');if(h)goHomeTown();const dk=e.target.closest&&e.target.closest('[data-desk]');if(dk)openDesk()},true);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-lair]');if(b){e.stopPropagation();if(ui.modalOpen)ui.close();routeLair(b.dataset.lair)}const h=e.target.closest&&e.target.closest('[data-gohome]');if(h)goHomeTown();const dk=e.target.closest&&e.target.closest('[data-desk]');if(dk)openDesk()},true);
 // v1.18: the governor opens the yamen desk from the career card without walking into the hall
 function openDesk(){if(ui.mode=='realm'||S.visiting){ui.toast('Your yamen desk is in Qingshui. Go home to hear cases and order duties.');return}const y=Object.values(S.town.bl).find(b=>b&&b.k=='yamen');if(!y){ui.toast('Qingshui has no yamen.');return}ui.tab='here';ui.show({type:'inside',id:y.id})}
 document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('hirefold'))ui.hireOpen=e.target.open},true);
@@ -200,7 +201,7 @@ function goalsHTML(){const open=GOALS.map((g,i)=>[g,i]).filter(([,i])=>!S.goals[
  return`<b>Town goals</b>`+open.map(([[t,,rw]])=>`<div class="cr">&#9675; ${t}${rw?` <span class="ok">(+${rw})</span>`:''}</div>`).join('')}
 export function objectives(){const L=[];const add=(k,h)=>{if(h)L.push([k,h])};
  if(S.path=='fu'){const ur=OPN.urgent();if(ur)add('open',OPN.cardHTML(esc));add('order',VE.orderLine(esc));if(!ur)add('open',OPN.cardHTML(esc));add('opp',VE.oppOnly(esc));add('career',LD.merchHTML(esc))}
- else add('career',CAR.html(esc));
+ else{if(S.path=='wu')add('wo',OPN.wuCard(esc));add('career',CAR.html(esc))}
  add('goals',goalsHTML());return L}
 const titleOf=h=>{const m=/<b>([^<]*)<\/b>/.exec(h);return m?m[1]:''};
 let oppLast='';function opp(){const el=$('#opp');if(!el||!S.town)return;let h='';
@@ -353,7 +354,7 @@ document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest
 bus.on('encounter',b=>ENC.peaceful(b)||b.k=='jinp'||b.k=='xiap'?(ENC.peaceful(b)?ui.modal(ENC.html(ENC.patrolMet(b))):battleModal((b.k=='jinp'?'Jin riders':'Western Xia riders')+' block your way',{k:b.k=='jinp'?'jin':'xia',str:b.str+40,band:b},()=>removeBand(b))):battleModal(ENEMY[b.k]+' block your way',{k:b.k,str:b.str,band:b},()=>removeBand(b)));
 bus.on('raid',en=>{if(ui.mode=='town'&&!S.visiting&&!ui.modalOpen){bus.emit('raidTown',en);return}battleModal(en.n,en,()=>{},'If you do not fight, they will loot your stores.')});
 bus.on('lairByBanner',L=>{TR.gainMap('at the '+L.n);ranks()});// v1.46: a banner army cleared it
-bus.on('lair',L=>{if(S.lairs[L.id])return;ui.show({type:'lair',L});battleModal(L.n,{k:L.k,str:L.str,loot:L.loot,after:`The highlands around the ${L.n.toLowerCase()} are safe to cross. Caravans and envoys on nearby roads are no longer robbed, and the treasure maps of the area open up.`},()=>{S.lairs[L.id]=1;S.cleared++;S.rep.people+=4;log('You cleared the '+L.n+'. The highlands around it are safe to cross.');TR.gainMap('at the '+L.n);ranks();bus.emit('lairCleared')})});
+bus.on('lair',L=>{if(S.lairs[L.id])return;ui.show({type:'lair',L});battleModal(L.n,{lair:L.id,k:L.k,str:L.str,loot:L.loot,after:`The highlands around the ${L.n.toLowerCase()} are safe to cross. Caravans and envoys on nearby roads are no longer robbed, and the treasure maps of the area open up.`},()=>{S.lairs[L.id]=1;S.cleared++;S.rep.people+=4;log('You cleared the '+L.n+'. The highlands around it are safe to cross.');TR.gainMap('at the '+L.n);ranks();bus.emit('lairCleared')})});
 bus.on('rpl',id=>{ui.modal(RL.html(id,esc))});
 bus.on('site',id=>{ui.show({type:'site',id});const st=OP.get(id);if(st&&st.occ){const K=OP.KINDS[st.k];ui.toast(K.n+': '+(st.occ.k=='jin'?'Jin riders hold it':st.occ.k=='bandit'?'bandits hold it':'a beast prowls here'))}});bus.on('fort',()=>{ui.show({type:'fort'});ui.toast('You reach the reed marshes')});
 bus.on('ecity',id=>{ui.show({type:'ecity',id});ui.toast('Before the walls of '+WAR.ec(id).n)});bus.on('arrive',tw=>{if(tw.home){bus.emit('enterTown');return}ui.show({type:'town',tw});ui.toast('You arrive at '+tw.n)});
@@ -495,11 +496,12 @@ export function initUI(start){
   if(e.target.closest('[data-export]')){const blob=new Blob([exportSave()],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=exportName();document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);ui.toast('Save downloaded: '+exportName());return}
   if(e.target.closest('[data-import]')){const f=document.getElementById('importFile');if(f){f.value='';f.onchange=()=>{const file=f.files&&f.files[0];if(!file)return;file.text().then(t=>{const err=importSave(t);if(err){ui.toast(err);return}resetRuntime();ui.close();start(false);ui.toast('Save loaded from '+file.name)})};f.click()}return}
   if(e.target.closest('[data-restorebak]')){if(!restoreBackup()){ui.toast('The backup could not be read');return}resetRuntime();ui.close();start(false);ui.toast('Backup restored. The game you left is now the backup.');return}
+  {const g=e.target.closest('[data-gfx]');if(g){GFX.choose(g.dataset.gfx);ui.gameMenu();return}}
   if(e.target.closest('[data-quit]')){save();ui.title({path:S.path,y:S.y})}});
  setInterval(()=>{if(!ui.modalOpen){top();if(ui.tab!='stores')pane();const oh=OPN.due();if(oh)ui.modal(oh)}},700)
  // v1.31: a retaken Song city: give it back to the court or keep it
  $('#modal').addEventListener('click',e=>{const fx=e.target.closest('[data-fx]');if(!fx)return;const v=fx.dataset.fx;if(!v.startsWith('rt_'))return;const[k,id]=v.split(':');const t=JHU.decide(id,k=='rt_keep');ui.close();if(t)ui.modal(`<p>${esc(t)}</p><button class="btn" data-close>Good</button>`);ui.refresh()});
- $('#modal').addEventListener('click',e=>{const fx=e.target.closest('[data-fx]');if(!fx)return;const v=fx.dataset.fx;if(!v.startsWith('mo:')&&!v.startsWith('ms:'))return;const r=v.startsWith('mo:')?OPN.choose(v.slice(3)):OPN.shen(v.slice(3));if(r)ui.modal(r);else ui.close();ui.refresh()})}
+ $('#modal').addEventListener('click',e=>{const fx=e.target.closest('[data-fx]');if(!fx)return;const v=fx.dataset.fx;if(!/^m[osw]:/.test(v))return;const r=v.startsWith('mw:')?OPN.wuPick(v.slice(3)):v.startsWith('mo:')?OPN.choose(v.slice(3)):OPN.shen(v.slice(3));if(r)ui.modal(r);else ui.close();ui.refresh()})}
 export function chooseHTML(){return`<h2>Who are you?</h2><p>It is 1120. Emperor Huizong rules from Kaifeng, and beyond the Liao frontier the Jurchen Jin are rising. You are the new prefect of Qingshui, a river town by the sea. Pick the life you begin with. Each leads up its own ladder of ranks, and any of them can end on the Dragon Throne.</p><div class="pick">${Object.entries(PATHS).map(([k,v])=>`<button class="pc" data-path="${k}"><img src="${SP['pc_'+k].toDataURL()}" alt=""><b>${v.n}</b><span>${v.p}</span><small>${v.bonus}</small></button>`).join('')}</div>`}
 
 // v1.07, Alvin: on the soldier path beaten bandits can be conscripted

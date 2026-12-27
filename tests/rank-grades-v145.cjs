@@ -4,7 +4,7 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1400,height:900}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
 const U='http://localhost:4173/';let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
-const start=async pa=>{await p.goto(U);await p.waitForTimeout(1000);await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1500);await p.evaluate(pa=>document.querySelector(`[data-path="${pa}"]`).click(),pa);await p.waitForTimeout(3500);await p.evaluate(()=>{if(S.open&&!S.open.how)S.open.how='self';ui.close()});await p.waitForTimeout(500)};
+const start=async pa=>{await p.goto(U);await p.waitForTimeout(1000);await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1500);await p.evaluate(pa=>document.querySelector(`[data-path="${pa}"]`).click(),pa);await p.waitForTimeout(3500);await p.evaluate(()=>{/* v2.00: a new life starts in town, so answer its opening scene */if(S.open&&!S.open.how)S.open.how='self';if(S.wo)S.wo.back=1;if(ui.modalOpen)ui.close()});await p.evaluate(()=>{if(S.open&&!S.open.how)S.open.how='self';ui.close()});await p.waitForTimeout(500)};
 await start('wen');
 let r=await p.evaluate(()=>({g:GRADE.grade(),d:GRADE.dress(),fig:GRADE.figure(),key:document.querySelector('#hud')&&1}));
 ok(r.g==9&&r.d=='green'&&r.fig==0,'new Governor: grade 9, green robe ('+JSON.stringify(r)+')');

@@ -5,6 +5,18 @@ import {bands,rat} from './realm.js';
 import {ui} from './ui.js';
 
 const beasts=new Set(['wolf','tiger','boar','bear']);
+// A red headband marks an outlaw on the road and in battle. Archers carry their bow instead of the broad sabre.
+export function outlawGear(actor,sabre){
+ begin(501);
+ tube([0,.083,0],[0,.153,0],.268,0x802424,16,.249);
+ for(const s of [-1,1])tube([-.224,.1,0],[-.42,.047,.093*s],.038,0x972727,6,.013);
+ finish(actor.head,false);
+ if(!sabre)return;
+ box(.084,-.24,.052,.044,.17,.039,0x532c21);
+ box(.081,-.156,.052,.162,.032,.052,0xb69754);
+ tube([.08,-.14,.052],[.157,.248,.052],.049,0xd6d7c8,5,.012);
+ finish(actor.arms[1],false)
+}
 function figure(group,kind,index){
  const root=new T.Group();group.add(root);
  if(beasts.has(kind)){
@@ -17,14 +29,7 @@ function figure(group,kind,index){
  const role=outlaw?8:kind.startsWith('jin')?19:kind.startsWith('xia')?18:kind==='disciple'?10:13;
  const actor=person(root,role,mounted?-.084:0,mounted?.71:0,0,1.23,kind==='ranged');
  if(outlaw){
-  begin(501);
-  tube([0,.083,0],[0,.153,0],.268,0x802424,16,.249);
-  for(const s of [-1,1])tube([-.224,.1,0],[-.42,.047,.093*s],.038,0x972727,6,.013);
-  finish(actor.head,false);
-  box(.084,-.24,.052,.044,.17,.039,0x532c21);
-  box(.081,-.156,.052,.162,.032,.052,0xb69754);
-  tube([.08,-.14,.052],[.157,.248,.052],.049,0xd6d7c8,5,.012);
-  finish(actor.arms[1],false)
+  outlawGear(actor,true)
  }
  return {root,actor,mount}
 }

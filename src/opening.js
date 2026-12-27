@@ -6,7 +6,8 @@
 // 4. In Mingzhou you meet Shen Wen, the Shen clan's factor; how you answer him sets the clan's mood.
 // 5. Back home, Gu settles the debt and opens a door, and the Shen answer your success with competition.
 import {S,log} from './state.js';
-import {TOWNS,GN,qty} from './data.js';
+import {TOWNS,LAIRS,GN,qty} from './data.js';
+import {strength} from './game.js';
 import {priceAt,heroTown,hero} from './realm.js';
 import * as VE from './venture.js';
 import * as RV from './rival.js';
@@ -76,10 +77,43 @@ export function cardHTML(esc){const o=S.open;if(!active())return'';const to=T(o.
 function debt(){const o=S.open;return o.debt>0?`<p class="hint">You owe Gu Wenhui <b>${o.debt} cash</b> by the ${MON[o.due%12]} month of ${Math.floor(o.due/12)}.</p>`:''}
 
 // checked every moment the UI is idle: which scene, if any, should open now
-export function due(){const o=S.open;if(!active()||!S.town)return null;const h=here();
+export function due(){if(S.path=='wu')return wuDue();const o=S.open;if(!active()||!S.town)return null;const h=here();
  if(!o.how&&h=='home')return chooseHTML();
  // wait until the carts have stopped, so the meeting never breaks a route
  if(!o.shen&&h=='mingzhou'&&!(S.hero.mode=='realm'&&(hero.path.length||hero.goal)))return shenHTML();
  // a lapsed first order still sends you home to Gu
  if(S.deal&&S.deal.first&&S.deal.lapsed&&!o.sold){o.sold=1;o.lapsed=1}
  if(o.sold&&h=='home'&&(o.shen||o.how!='self'||o.lapsed)&&!(o.gu&&now()<o.at))return backHTML();return null}
+
+// ---------- the soldier's opening (v2.00) ----------
+// 1. A charcoal burner reaches the yamen: a tiger holds the Tianmu hills and the road to Hangzhou is empty.
+// 2. You choose: march at once (a bounty if you are quick), hire hunters who know the hills, or take volunteers.
+// 3. The den is marked on the realm map and leads the objective card, with a button that sets the route.
+// 4. Back home the village pays its thanks, and the next enemy is named.
+const DEN='tiger1',NEXT='band1',BOUNTY=120;
+const lair=id=>LAIRS.find(l=>l.id==id)||{n:'the den',str:40};
+export function startWu(){if(S.path=='wu'&&!S.wo)S.wo={how:null,back:0}}
+export const wuActive=()=>S.path=='wu'&&!!S.wo&&!S.wo.back;
+const cleared=()=>!!(S.lairs||{})[DEN];
+function wuChoose(){const L=lair(DEN);
+ return`<h2>The beast of the Tianmu hills</h2><p>Your first morning as captain. A charcoal burner named <b>Old Fang</b> is on his knees at the yamen gate, one sleeve black with blood. "A tiger, captain. It took my brother at the kiln, then two carters on the Hangzhou road. Nobody will walk the hills now, and Qingshui will burn its doors for fuel by winter."</p>
+ <p>The clerks look at their shoes. The last captain sent a report. You have <b>${S.party.yamen} yamen soldiers</b> and a strength of <b>${strength()}</b>. The tiger counts as <b>${L.str}</b>.</p><p>What do you do?</p>
+ <div class="ochoice"><button class="btn red" data-fx="mw:march"><b>March today</b><small>Go before it kills again. Bring the news home by next month and the carters' guild pays a ${BOUNTY} cash bounty.</small></button>
+ <button class="btn" data-fx="mw:hunters" ${S.coin<60?'disabled':''}><b>Hire four hunters (60 cash)</b><small>Tianmu men who know every den. They join you as mercenaries: strength about +12, the surest way to win.</small></button>
+ <button class="btn" data-fx="mw:levy"><b>Call for volunteers</b><small>Six young men step up as yamen soldiers, free of charge. Their mothers will not thank you: people's favour -3.</small></button></div>`}
+export function wuPick(k){const o=S.wo;if(!o||o.how)return'';o.how=k;let t='';
+ if(k=='march'){o.by=now()+1;t='<p>You take the spear down from the wall yourself. By the time the drum sounds, your men are already in line.</p>'}
+ if(k=='hunters'){S.coin-=60;S.party.merc=(S.party.merc||0)+4;t='<p>Four lean men in goatskin arrive before noon. The eldest looks at your armour and says only, "Leave the bells off. It hears better than you do."</p>'}
+ if(k=='levy'){S.party.yamen+=6;S.rep.people=Math.max(0,(S.rep.people||50)-3);t='<p>Six volunteers, none of them over twenty. You put the steadiest in front and tell the rest to hold their spears level and not to run.</p>'}
+ log('You set out to hunt the tiger of the Tianmu hills.');
+ return`<h2>To the hills</h2>${t}<p>The den is marked in gold on the realm map. When you get there, <b>Scout first</b> suits broken ground like this. Your strength is now <b>${strength()}</b> against its ${lair(DEN).str}.</p><div class="btns"><button class="btn red" data-lair="${DEN}">Take the road now</button><button class="btn" data-close>First, look around Qingshui</button></div>`}
+function wuBack(){const o=S.wo,quick=o.how=='march'&&now()<=o.by,N=lair(NEXT);o.back=1;S.rep.people=Math.min(100,(S.rep.people||50)+5);if(quick)S.coin+=BOUNTY;
+ log('The Tianmu hills are safe. Old Fang hangs the tiger skin at the yamen gate.');
+ return`<h2>The skin at the gate</h2><p>Half of Qingshui is waiting at the bridge. Old Fang walks the length of the skin twice, then nails it up beside the yamen gate himself. Nobody says much. By evening there is charcoal at every door. <b>People's favour +5</b>.</p>
+ ${quick?`<p>The carters' guild keeps its word: <b>${BOUNTY} cash</b>, counted out in front of everyone.</p>`:''}
+ <h3>The next road</h3><p>One of the carters stays behind. "The tiger was honest, captain. At <b>Black Pine Pass</b> the bandits have built a fort, and they take one cart in three." That is a strength of <b>${N.str}</b>. You will want more men: hire soldiers at the yamen, or escorts at an escort agency, and let each win season them.</p><button class="btn red" data-close>Hold the drill at dawn</button>`}
+export function wuCard(esc){if(!wuActive())return'';const o=S.wo,L=lair(DEN),line=t=>`<div class="cr">&#9675; ${t}</div>`,h='<b>The beast of the Tianmu hills</b>';
+ if(!o.how)return h+line('Hear Old Fang at the yamen gate in Qingshui');
+ if(cleared())return h+line('Return to Qingshui with the skin');
+ return h+line('Kill the tiger in the Tianmu hills')+`<ul class="leads"><li>${esc(L.n)} <small>(strength ${L.str}, yours ${strength()})</small> <button class="mini" data-lair="${DEN}">Road there</button></li></ul>${o.by&&now()<=o.by?`<p class="hint">Bounty of ${BOUNTY} cash if you are home by the ${MON[o.by%12]} month.</p>`:''}`}
+function wuDue(){if(!wuActive()||!S.town||here()!='home')return null;if(!S.wo.how)return cleared()?(S.wo.back=1,null):wuChoose();return cleared()?wuBack():null}

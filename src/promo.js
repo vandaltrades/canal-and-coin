@@ -26,7 +26,7 @@ function merchant(r){const out=[];
 function soldier(r){const out=[];const P=S.party;const men={1:10,2:20,3:40,4:80}[r]||10;
  if(r==1){P.yamen=(P.yamen||0)+men;out.push(`<b>A commission:</b> ${men} yamen soldiers are posted to you as your own command.`)}
  else{P.army=(P.army||0)+men;out.push(`<b>${men} men of the regular army</b> march under your banner${r==2?'. From now on you may levy an army of your own':''}.`)}
- const L=near(LAIRS.filter(l=>!(S.lairs||{})[l.id]))[0];if(L){const cash=150+r*150;S.commission={lair:L.id,cash,y:S.y};out.push(`<b>Your first command:</b> the court orders you to clear <b>${L.n}</b>. Bounty on success: <b>${cash} cash</b> and merit.`)}
+ const open=LAIRS.filter(l=>!(S.lairs||{})[l.id]),fair=open.filter(l=>l.str<=60+r*60);const L=near(fair.length?fair:open)[0];/* v2.00: a command you can carry out, not simply the nearest */if(L){const cash=150+r*150;S.commission={lair:L.id,cash,y:S.y};out.push(`<b>Your first command:</b> the court orders you to clear <b>${L.n}</b>. Bounty on success: <b>${cash} cash</b> and merit.`)}
  return out}
 function scholar(r){const out=[];
 

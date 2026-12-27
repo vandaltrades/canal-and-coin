@@ -4,7 +4,7 @@ Run `npm ci` and `npm run dev`. The production build uses `npm run build`. A Web
 
 ## Trying the branch
 
-- Choose a new career. Fresh games open the 2D realm at the home gate. Saved games keep their existing scene.
+- Choose a new career. Fresh games open in 3D Qingshui at the yamen door (v2.00). Saved games keep their existing scene.
 - Keep Qingshui in view with the hero at the gate. Zoom in with the wheel or the plus button. Resolve the opening quest when it appears. Zoom out past the village overview to return to the realm.
 - Drag to pan, right-drag to orbit, and use Follow to centre on the hero. Click a street or use the usual movement keys. Hover to identify a person or building.
 - Click a resident to approach and talk. Select workers to inspect their job, and a hall to open its game panel and walk inside. Foreground buildings open up for visibility.
@@ -18,3 +18,12 @@ The shared architectural kit covers building categories. Several trades use the 
 
 The graphics target is a desktop RTX 5060 Ti. The canvas is capped at 2560 physical pixels wide with a 2048-square cached directional shadow. Town terrain is batched into 8 by 8 tile sections. Measure a mature save, zoom transitions and frame times on the target hardware before setting an FPS guarantee.
 
+## v2.00: the 3D version is the game
+
+- `src/gfx.js`: Full or Fast graphics. Fast skips shadows, reflections and the painted pass. The game switches once by itself after several slow seconds; a choice in the menu is kept.
+- `src/glguard.js`: every WebGL canvas saves and reloads if the graphics card resets.
+- `src/places3d.js`: name tags on the 3D realm map. Zooming out stops at the widest 3D view; the flat map opens from the Atlas button (`ui.atlas()`).
+- `src/battle.js` simulates on a 900 x 400 field and moves a camera (`VIEW`) over it; `src/fight3d.js` draws the same view, so arrows and sparks line up with the figures.
+- `src/opening.js`: the soldier's opening (`S.wo`), beside the merchant's (`S.open`).
+- `src/heroes3d.js`: hero cards on the title screen, drawn from the game's own models.
+- `tests/play-3d-v200.cjs` covers all of this. It needs the preview server on port 4173.

@@ -426,6 +426,10 @@ function person(o,id,x,y,z,h,bow=false){
   if(id===14){
    box(0,.404,0,.49,.048,.57,gold);
    for(let i=-3;i<=3;i++)tube([.24,.42,i*.078],[.24,.25,i*.078],.01,gold,5)
+  }else if(rider)for(const s of [-1,1]){
+   // The merchant's cap has two soft tails that hang down the back.
+   tube([-.2,.262,.07*s],[-.292,.12,.098*s],.043,ink,7,.05);
+   tube([-.292,.12,.098*s],[-.3,-.075,.128*s],.05,0x403239,7,.033)
   }else if(id!==11)for(const s of [-1,1])box(-.089,.203,.315*s,.108,.044,.31,ink)
  }else if(straw){
   tube([0,.215,0],[0,.39,0],.39,0xc68b39,16,.057);

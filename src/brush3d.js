@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {fast} from './gfx.js';
 
 // Reuse one multisampled target per WebGL context. This pass never touches
 // pointer coordinates, the depth of the world, or the DOM and battle HUD.
@@ -49,6 +50,8 @@ function make(renderer){
 }
 export function present(renderer,world,cam){
  let paint=passes.get(renderer);
+ // Fast graphics skip the painted pass and its multisampled target.
+ if(fast()){renderer.setRenderTarget(null);renderer.render(world,cam);return}
  if(!paint){paint=make(renderer);passes.set(renderer,paint)}
  paint(world,cam)
 }

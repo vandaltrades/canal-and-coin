@@ -1,3 +1,4 @@
+import * as GFX from './gfx.js';
 import {waterways,shorePlants} from './water3d.js';
 import {locality} from './settlements.js';
 import {residence,tradeFront,streetEdge} from './hamlets3d.js';
@@ -7,7 +8,7 @@ import {present} from './brush3d.js';
 import {DAY_S} from './trade.js';
 import {goods,carry,cargo,deposit} from './goods3d.js';
 import {lighting} from './light3d.js';
-import {boulder,paving,ground,sapling,sprout,outcrop,meadow} from './qmodels.js';
+import {conifer,boulder,paving,ground,sapling,sprout,outcrop,meadow} from './qmodels.js';
 import {sync as syncCapital} from './capitalart.js';
 import {streetBuilding,localHouse,wardHouse} from './regional3d.js';
 import {skyEffects} from './qmodels.js';
@@ -123,7 +124,21 @@ function block(scene,x0,z0,p){
    if(n<21)tree(X,0,Z,1.35+n*.039,n%9===0?1:0);
    else if(n<68)sapling(X,.01,Z,1.04+n*.006,n%11===0)
   }else if(c.t==='H'||c.t==='K'||c.t==='M'){
-   outcrop(X,Z,.76+n*.012,c.t==='M')
+   // Hills rise toward the heart of each range. A few broad peaks stand over the crags, only where nothing lies
+   // close behind them to be hidden.
+   const high=(i,j)=>{const o=at(i,j);return !o||'HKM'.includes(o.t)};
+   let depth=1;
+   while(depth<4&&high(x-depth,z)&&high(x+depth,z)&&high(x,z-depth)&&high(x,z+depth))depth++;
+   const swell=.5+.5*Math.sin(x*.61+1.3*Math.sin(z*.43))*Math.cos(z*.57-x*.22);
+   const open=[1,2,3,4,5].every(k=>high(x,z-k)&&high(x-1,z-k)&&high(x+1,z-k));
+   if(open&&depth>2&&n%9===2){
+    const h=1.7+1.5*swell+n*.006;
+    boulder(X,h*.2,Z,1.46,h*.55,1.27,0x6c7657);
+    boulder(X+.22,h*.52,Z-.16,.93,h*.55,.86,0x7d8272);
+    boulder(X-.4,h*.38,Z+.34,.6,h*.43,.61,0x868a74);
+    boulder(X+.3,h*.9,Z-.2,.47,h*.24,.45,c.t==='M'?0xb9beb0:0x8e937d)
+   }else if(depth>1&&n%4===1)conifer(X,.02,Z,1.25+.7*swell,false,true);
+   else outcrop(X,Z,(.5+.17*depth+.62*swell*(depth-1)/3)*(open?1.12:.86)+n*.003,c.t==='M')
   }else if(n<16){
    clump(X,.054,Z,.23,.145,.23,0x738e30);
    for(let j=-1;j<=1;j++)clump(X+j*.1,.18,Z,.044,.04,.047,n%2?0xffec99:0xffbfc2)
@@ -268,6 +283,24 @@ function actorTemplate(id){
  a.head.name='head';a.body.name='body';a.arms.forEach((v,i)=>v.name='arm'+i);a.legs.forEach((v,i)=>v.name='leg'+i);
  return g
 }
+// Where a stall, tree or crowd stands in front of the hero, draw the covered part of the figure as a striped gold
+// outline. The hero is drawn after everything solid, and the stripes just before the hero.
+const heroPaint=new Map(),stripes=new T.ShaderMaterial({
+ transparent:true,depthWrite:false,depthFunc:T.GreaterDepth,
+ vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'void main(){if(mod(gl_FragCoord.x+gl_FragCoord.y,5.)<2.)discard;gl_FragColor=vec4(1.,.84,.32,1.);}'
+});
+function throughWalls(g,id){
+ const parts=[];g.traverse(o=>{if(o.isMesh&&o.geometry.attributes.finishId)parts.push(o)});
+ for(const o of parts){
+  const key=id+':'+o.material.uuid;
+  if(!heroPaint.has(key)){
+   const m=o.material.clone();m.onBeforeCompile=o.material.onBeforeCompile;m.transparent=true;heroPaint.set(key,m)
+  }
+  o.material=heroPaint.get(key);o.renderOrder=11;
+  const veil=new T.Mesh(o.geometry,stripes);veil.renderOrder=10;veil.raycast=()=>{};o.add(veil)
+ }
+}
 function describe(b){return B[b.k].n+(b.site?' · '+Math.round(b.site.prog*100)+'%':'')}
 export function createVillage(){
  const el=document.getElementById('view'),canvas=document.createElement('canvas');
@@ -283,10 +316,10 @@ export function createVillage(){
  water.rotation.x=-Math.PI/2;water.position.set(W/2,-.18,H/2);scene.add(water);
  const precipitation=skyEffects(scene),illuminate=lighting(scene,sun,sky,'town');
  const updateWater=waterways(scene,water,W,H,(x,z)=>isW(at(x,z))&&at(x,z),-.18);
- const hint=document.createElement('div');hint.style.cssText='position:absolute;bottom:12px;left:50%;transform:translateX(-50%);padding:6px 11px;background:#291913ed;border:1px solid #c8995c;color:#ffe8b3;border-radius:5px;pointer-events:none;display:none;z-index:2';el.append(hint);
+ const hint=document.createElement('div');hint.style.cssText='position:absolute;bottom:62px;left:50%;transform:translateX(-50%);padding:6px 11px;background:#291913ed;border:1px solid #c8995c;color:#ffe8b3;border-radius:5px;pointer-events:none;display:none;z-index:2';el.append(hint);
  const guide=document.createElement('div');guide.style.cssText='position:absolute;right:48px;bottom:14px;display:none;gap:5px;z-index:2';el.append(guide);
  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0);
- const cursor=new T.Mesh(new T.BoxGeometry(1,.065,1),new T.MeshBasicMaterial({color:0xffbe46,transparent:true,opacity:.46,depthWrite:false}));
+ const cursor=new T.Mesh(new T.BoxGeometry(1,.065,1),new T.MeshBasicMaterial({color:0xffbe46,transparent:true,opacity:.46,depthWrite:false,depthTest:false}));cursor.renderOrder=20;
  cursor.visible=false;cursor.userData.noMirror=true;scene.add(cursor);
  const halo=new T.Mesh(new T.RingGeometry(.34,.394,36),new T.MeshBasicMaterial({color:0xffdd50,side:T.DoubleSide}));
  halo.rotation.x=-Math.PI/2;scene.add(halo);
@@ -299,7 +332,7 @@ export function createVillage(){
  const px=new T.Vector3();
  let tilt=null,selected=null;
  let sc=null,town=null,active=false,focus=true,cx=0,cz=0,az=.19,level=2.4,target=2.4;
- let lastW=0,lastH=0,lastCheck=-1,stamp=0,drag=null,dirty=true,frame=0;
+ let lowGfx=null,ghostTool=null,ghost=null,lastW=0,lastH=0,lastCheck=-1,stamp=0,drag=null,dirty=true,frame=0;
  function button(text,fn){
   const btn=document.createElement('button');btn.textContent=text;btn.style.cssText='background:#482917eb;color:#ffe5b4;border:1px solid #d5a85c;border-radius:5px;padding:6px 10px;font-size:13px';btn.onclick=()=>{if(!ui.modalOpen)fn()};guide.append(btn);return btn
  }
@@ -479,7 +512,7 @@ export function createVillage(){
   const seen=new Set();
   for(const b of blds()){
    seen.add(b.id);
-   const inside=sc.inside?.id===b.id,signature=[profile?.key,b.k,B[b.k].kind==='farm'?cropStage(b,S.m):0,b.x,b.y,b.w,b.h,b.l,b.site?Math.floor(b.site.prog*4):'done',!inside&&['yard','market','nightmkt'].includes(b.k)?JSON.stringify([b.st,b.inv]):''].join('/');
+   const inside=sc.inside?.id===b.id,signature=[inside?'open':'',profile?.key,b.k,B[b.k].kind==='farm'?cropStage(b,S.m):0,b.x,b.y,b.w,b.h,b.l,b.site?Math.floor(b.site.prog*4):'done',!inside&&['yard','market','nightmkt'].includes(b.k)?JSON.stringify([b.st,b.inv]):''].join('/');
    const old=buildings.get(b.id);if(old?.signature===signature)continue;
    if(old)remove(old.group);
    const group=building(scene,b,inside,profile);
@@ -558,6 +591,7 @@ export function createVillage(){
     const shade=new T.Mesh(shadeGeo,shadeMat);shade.rotation.x=-Math.PI/2;shade.position.y=.022;g.add(shade);
     const limb=n=>g.getObjectByName(n);
     a={g,id,x,z,arms:[limb('arm0'),limb('arm1')],legs:[limb('leg0'),limb('leg1')],body:limb('body'),phase:0};
+    if(key===sc)throughWalls(g,id);
     g.rotation.y=-Math.PI/2;actors.set(key,a)
    }
    a.seen=frame;a.g.userData.hit={label,action};
@@ -702,15 +736,28 @@ export function createVillage(){
   }
   return {x,y}
  }
+ // A see-through model of the chosen building follows the pointer, tinted red where it cannot stand.
+ const ghostPaint=new T.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:.62,depthWrite:false});
+ function preview(tool){
+  if(tool===ghostTool)return;
+  if(ghost){remove(ghost);ghost=null}
+  ghostTool=tool;
+  if(!tool||['road','canal','bridge','bull','mpath'].includes(tool))return;
+  const [w,h]=B[tool].sz||[1,1];
+  ghost=building(scene,{k:tool,id:1,x:0,y:0,w,h,l:1,st:{},inv:{}},false,profile,false);
+  ghost.userData.noMirror=true;
+  ghost.traverse(o=>{if(o.isMesh){o.material=ghostPaint;o.castShadow=false;o.renderOrder=19}})
+ }
  function hover(e){
   const {b,x,y,label}=pick(e),tool=ui.tool;
   const cell=at(x,y),ore=cell?.rare?.g||cell?.ore;
   const title=tool?why(tool,x,y)||B[tool].n:b?describe(b):label||(ore?GN[ore]+(cell.rare?' · '+cell.rare.n+' remaining':''):'');
   hint.textContent=title||'';hint.style.display=title?'block':'none';
   canvas.style.cursor=title?'pointer':'grab';
-  cursor.visible=!!tool&&!!at(x,y);
+  cursor.visible=!!tool&&!!at(x,y);preview(cursor.visible?tool:null);
   if(cursor.visible){
-   const [w,d]=B[tool].sz||[1,1];cursor.scale.set(w,1,d);cursor.position.set(x+w/2,.1,y+d/2);cursor.material.color.set(why(tool,x,y)?0xdb4630:0x49ed7a)
+   const [w,d]=B[tool].sz||[1,1];if(ghost){ghost.position.set(x+w/2,.03,y+d/2);ghostPaint.color.setHex(why(tool,x,y)?0xff8a70:0xffffff)}
+   cursor.scale.set(w,1,d);cursor.position.set(x+w/2,.1,y+d/2);cursor.material.color.set(why(tool,x,y)?0xdb4630:0x49ed7a)
   }
  }
  function paint(x,y){
@@ -743,7 +790,7 @@ export function createVillage(){
   cx=clamp(drag.cx-u*Math.cos(az)-v*Math.sin(az),0,W);cz=clamp(drag.cz+u*Math.sin(az)-v*Math.cos(az),0,H)
  };
  canvas.onpointercancel=()=>drag=null;
- canvas.onpointerleave=()=>{hint.style.display='none';cursor.visible=false};
+ canvas.onpointerleave=()=>{hint.style.display='none';cursor.visible=false;preview(null)};
  canvas.onpointerup=e=>{
   const d=drag;drag=null;if(!d||d.moved||ui.modalOpen||!active)return;
   if(ui.tool){if(e.button===2)ui.setTool(null);cursor.visible=false;return}
@@ -800,9 +847,9 @@ export function createVillage(){
  function render(time,dt){
   if(!active||!sc.hp)return;
   const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;
-  if(w!==lastW||h!==lastH){
-   lastW=w;lastH=h;
-   renderer.setPixelRatio(Math.min(Math.max(1.18,devicePixelRatio),1.65,2880/w));renderer.setSize(w,h)
+  if(w!==lastW||h!==lastH||lowGfx!==GFX.fast()){
+   lastW=w;lastH=h;lowGfx=GFX.fast();sun.castShadow=!lowGfx;dirty=true;
+   renderer.setPixelRatio(GFX.ratio(w));renderer.setSize(w,h)
   }
   sc.viewYaw=az;
   if(selected&&S.town.bl[selected.id]!==selected)selected=null;
@@ -832,13 +879,13 @@ export function createVillage(){
    const a=Math.min(1,hour/29)*Math.PI;
    sun.position.set(cx-22*Math.cos(a),15+17*Math.sin(a),cz+13);sun.target.position.set(cx,0,cz);renderer.shadowMap.needsUpdate=true;dirty=false
   }
-  if(!ui.tool)cursor.visible=false;
+  if(!ui.tool){cursor.visible=false;preview(null)}
   if(sc.inside){
    const activeRoom=buildings.get(sc.inside.id)?.group;
    activeRoom?.userData.roomTick?.(time,az,ui.modalOpen?0:Math.min(2,ui.speed));
    renderer.shadowMap.needsUpdate=true
   }
-  precipitation(time,sc.inside?'clear':weather(),cx,cz,cam.right+5);sightline();scene.userData.beginWater();cast(time);illuminate(time,cam);scene.userData.reflect?.(renderer,cam,time);present(renderer,scene,cam)
+  precipitation(time,sc.inside?'clear':weather(),cx,cz,cam.right+5);sightline();scene.userData.beginWater();cast(time);illuminate(time,cam);if(!lowGfx)scene.userData.reflect?.(renderer,cam,time);present(renderer,scene,cam)
  }
  return {
   renderer,
