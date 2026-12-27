@@ -5,7 +5,7 @@ import {now as weather} from './weather.js';
 import * as T from 'three';
 import {outlawGear} from './patrols3d.js';
 import {S} from './state.js';
-import {begin,finish,tree,conifer,boulder,box,tube,person,animal,horse,lantern} from './qmodels.js';
+import {begin,finish,tree,conifer,boulder,box,tube,person,animal,stride,horse,lantern} from './qmodels.js';
 import {dispose} from './qmodels.js';
 
 // Render into the existing battle card. Combat timing, damage, missiles,
@@ -99,8 +99,11 @@ function arena(cv,duel,field){
   shade.rotation.x=-Math.PI/2;shade.position.y=.018;g.add(shade);
   const pivot=new T.Group();g.add(pivot);
   const mount=u.horse?horse(pivot,u.side):null;
-  let a,weapon;
-  if(u.beast){animal(pivot,u.k);pivot.scale.setScalar(1.7)}
+  let a,weapon,beast;
+  if(u.beast){
+   beast=animal(pivot,u.k);
+   pivot.scale.setScalar(u.k==='bear'?1.74:u.k==='tiger'?1.57:u.k==='boar'?1.42:1.28)
+  }
   else{
    a=person(pivot,duel?(u.side?3:10):role(u),0,u.horse?.78:0,0,1.22,u.bow);
    if(duel&&['staff','sabre','spear'].includes(u.weapon)){
@@ -113,7 +116,7 @@ function arena(cv,duel,field){
    if(!duel&&/bandit/.test(u.k))outlawGear(a,!u.bow);
    if(u.hero){tube([0,1.66,0],[0,1.42,0],.13,0xffcd20,8,.004);finish(a.root)}
   }
-  const m={g,pivot,a,weapon,mount};models.set(u,m);return m
+  const m={g,pivot,a,weapon,mount,beast};models.set(u,m);return m
  }
  return {cv,scene,draw(units,now,scale,view){
   // view is the part of the field on screen: left edge, top edge and width in field units
@@ -121,7 +124,7 @@ function arena(cv,duel,field){
   Object.assign(cam,{left:-vw/2,right:vw/2,top:vh/2,bottom:-vh/2});
   cam.position.set(cx,1100*sin,cz+1100*Math.sqrt(1-sin*sin));cam.lookAt(cx,0,cz);cam.updateProjectionMatrix();
   for(const u of units){
-   const {g,pivot,a,weapon,mount}=models.get(u)||unit(u);
+   const {g,pivot,a,weapon,mount,beast}=models.get(u)||unit(u);
    // the fallen sink out of the way of those still fighting
    const sunk=!duel&&u.st==='dead'?Math.max(0,u.t-1.6)*7:0;
    g.visible=u.st!=='gone'&&sunk<16;if(!g.visible)continue;
@@ -133,6 +136,10 @@ function arena(cv,duel,field){
    if(g.userData.base)g.userData.base.visible=u.st!=='dead'&&!win;
    g.scale.setScalar(sz);g.rotation.y=u.face<0?Math.PI-.16:-.16;
    pivot.rotation.z=u.st==='dead'?Math.min(1,u.t*3)*1.55:u.st==='hit'?.28:-attack*.25;
+   if(beast){
+    stride(beast,now*.001,now*.019+(u.ph||0),walk?1:0);
+    beast.head.rotation.z+=attack*.26
+   }
    if(!a)continue;
    a.body.rotation.z=p?-p.lean*rad:0;
    for(let i=0;i<2;i++){

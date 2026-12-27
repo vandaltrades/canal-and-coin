@@ -711,7 +711,7 @@ export function createVillage(){
    }
   }
   for(const f of sc.life?.extra||[])if(['hen','dog','beast'].includes(f.k)){
-   const label=f.sp||f.k;vehicle(f,f.img,['tiger','boar','bear','wolf'].includes(f.sp)?f.sp:f.k,label,()=>ui.toast(label),f.k==='hen'?.66:1)
+   const label=f.sp||f.k;vehicle(f,f.img,label,label,()=>ui.toast(label),f.k==='hen'?.66:f.sp==='ox'?1.16:1)
   }
   const watch=sc.life?.watch;
   if(watch)show(watch,watch.img,13,'Night watch',()=>{if(hall)ui.show({type:'building',id:hall.id})});
