@@ -1,4 +1,5 @@
 import * as GFX from './gfx.js';
+import {travelPhase} from './qmodels.js';
 import {waterways,shorePlants} from './water3d.js';
 import {locality} from './settlements.js';
 import {residence,tradeFront,streetEdge} from './hamlets3d.js';
@@ -581,11 +582,14 @@ export function createVillage(){
   if((kind==='boat'||kind==='freight'&&key.water)&&Math.hypot(x-cx,z-cz)<cam.right+cam.top+2)
    scene.userData.wake(x,z,x-a.x,z-a.z);
   const dist=Math.hypot(z-a.z,x-a.x);
-  if(dist>.003){a.g.rotation.y=Math.atan2(a.z-z,x-a.x);a.phase+=dist*5}
+  if(dist>0){
+   a.g.rotation.y=Math.atan2(a.z-z,x-a.x);
+   if(!a.axle&&(a.rig||a.beast))a.phase+=travelPhase(a.rig||a.beast,dist/scale)
+  }
   const seconds=sc.time.now*.001;
   if(a.axle)drawCart(a,dist,scale,seconds);
-  else if(a.rig)gait(a.rig,a.phase*1.9,dist>.003?1:0,seconds);
-  if(a.beast)stride(a.beast,seconds+a.x*.027,a.phase*2.62/scale,dist>.001?1:0);
+  else if(a.rig)gait(a.rig,a.phase,dist>0?1:0,seconds);
+  if(a.beast)stride(a.beast,seconds+a.x*.027,a.phase,dist>0?1:0);
   if(kind==='cart')a.g.rotation.y=pos.yaw;
   if(kind==='freight'){
    const t=sc.time.now*.001;
@@ -600,7 +604,7 @@ export function createVillage(){
     a.g.rotation.z=.017*Math.sin(t*1.93)
    }
   }
-  a.g.scale.setScalar(scale);a.g.position.set(x,kind==='freight'&&key.water?-.165+.019*Math.sin(sc.time.now*.0025):kind==='boat'?-.16:.06,z);a.x=x;a.z=z
+  a.g.scale.setScalar(scale);a.g.position.set(x,kind==='freight'&&key.water?-.165+.019*Math.sin(sc.time.now*.0025):kind==='boat'?-.16:.009,z);a.x=x;a.z=z
  }
  function cast(time){
   const hero=sc.hp;

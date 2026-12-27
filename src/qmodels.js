@@ -364,6 +364,7 @@ function oval(x,y,z,w,h,d,c){
 function person(o,id,x,y,z,h,bow=false){
  material=6;
  const root=joint(o,x,y,z),body=joint(root,0,.28,0),head=joint(body,0,.48,0),arms=[],legs=[];
+ head.scale.setScalar(.915);head.position.y-=.014;
  root.scale.setScalar(h/1.23);
  const north=id>=18,fur=id===19||id===21||id===23,prince=id===22||id===23;
  const guard=id===13||id===18||id===19,rider=id===12,straw=id===0||id===1,hat=(id>=14&&id<=17)||id===6||rider||id===11,lady=[2,9].includes(id);
@@ -558,20 +559,105 @@ function muscle(a,b,width,depth,c){
  curved[entry+2]=centre.x;curved[entry+3]=centre.y;curved[entry+4]=centre.z;
  rotations.set(first,q)
 }
-function horse(o,i){
+// All quadrupeds face +X. Elbow/stifle, carpus/hock and foot have
+// independent pivots so that the sole stays level throughout support.
+function limbs(parent,k,height,length,track,thick,coat,foot){
+ const legs=[],horse=k==='horse',deer=k==='deer',bear=k==='bear';
+ const split=['ox','deer','sheep','boar'].includes(k);
+ const radius=horse?.054:bear?.046:Math.min(.035,height*.087);
+ const reach=height*(horse?.226:bear?.235:k==='ox'?.259:.317);
+ const A=.315*height,C=.375*height;
+ // Allow full extension at the ends of stance, with extra bend behind.
+ const span=Math.hypot(height-radius,reach);
+ material=11;
+ for(const side of [-1,1])for(const end of [-1,1]){
+  const front=end>0,B=span+height*(front?.016:.052)-A-C;
+  const hip=joint(parent,end*length,height,side*track);
+  const knee=joint(hip,0,-A,0),hock=joint(knee,0,-B,0),paw=joint(hock,0,-C,0);
+  const broad=thick*(deer?.34:front?.433:.526),narrow=thick*(deer?.132:horse?.153:split?.176:.235);
+  muscle([0,A*.36,0],[0,-A,0],broad,broad*.82,coat);
+  oval(0,-A,0,broad*.64,broad*.63,broad*.58,coat);
+  flush(hip,false);
+  tube([0,0,0],[0,-B,0],broad*.55,coat,12,narrow*.87);
+  muscle([0,0,0],[0,-B*.8,0],broad*.59,broad*.52,coat);
+  oval(0,-B,0,narrow*1.33,narrow*1.44,narrow*1.17,coat);
+  flush(knee,false);
+  tube([0,0,0],[-radius*.38,-C+radius,0],narrow,coat,12,narrow*.81);
+  oval(-radius*.38,-C+radius,0,narrow*1.2,narrow*1.45,narrow*1.14,coat);
+  tube([-radius*.38,-C+radius,0],[0,-C,0],narrow*.86,horse&&side===end?ivory:coat,10,narrow);
+  flush(hock,false);
+  material=0;
+  if(horse||split){
+   for(const j of horse?[0]:[-1,1]){
+    const z=j*radius*.52;
+    tube([radius*.26,radius*.62,z],[radius*.26,-radius,z],radius*(horse?.92:.51),foot,12,radius*(horse?1.21:.635))
+   }
+  }else{
+   oval(0,0,0,radius*1.62,radius,radius*1.38,foot);
+   for(let j=-1;j<=1;j++)oval(radius*(1.38-.16*j*j),-.28*radius,.75*j*radius,.82*radius,.72*radius,.6*radius,foot)
+  }
+  flush(paw,false);material=11;
+  legs.push({hip,knee,hock,paw,side,end,A,B,C,radius,height,reach})
+ }
+ material=0;
+ stepLimbs(legs,0,0);
+ return legs
+}
+export function travelPhase(rig,distance,trot=false){
+ return distance*pi*(trot?.52:.62)/rig.legs[0].reach
+}
+export function stepLimbs(legs,phase,motion,trot=false){
+ const duty=trot?.52:.62;
+ for(const {hip,knee,hock,paw,side,end,A,B,C,radius,height,reach} of legs){
+  const cycle=phase/(2*pi)+(side<0?.5:0)+(end<0?(trot?.5:.25):0);
+  const t=cycle-Math.floor(cycle),u=max(0,(t-duty)/(1-duty));
+  // Match the backward velocity at both ends of the recovery arc.
+  const sweep=t<duty?1-2*t/duty:2*u*u*(3-2*u)-1-2*(1-duty)/duty*u*(1-u)*(1-2*u);
+  const rise=motion*sin(pi*u)**2,x=reach*motion*sweep;
+  const ankle=x/height*.97+(end>0?-.107-.74*rise:.231+.37*rise);
+  const X=x-C*sin(ankle),Y=height-radius-height*(trot?.205:.157)*rise-C*cos(ankle);
+  const bend=end*Math.acos(clamp((X*X+Y*Y-A*A-B*B)/(2*A*B),-1,1));
+  hip.rotation.z=Math.atan2(X,Y)-Math.atan2(B*sin(bend),A+B*cos(bend));
+  knee.rotation.z=bend;
+  hock.rotation.z=ankle-hip.rotation.z-bend;
+  paw.rotation.z=-ankle+rise*(u-.67)*1.28
+ }
+}
+
+export function seatRider(a){
+ a.root.position.set(-.07,.759,0);
+ for(const leg of a.legs)leg.visible=false;
+ for(const s of [-1,1]){
+  muscle([0,.317,s*.085],[.148,.187,s*.277],.089,.074,0x463732);
+  muscle([.148,.193,s*.277],[.081,.006,s*.298],.059,.053,ink);
+  oval(.118,.008,s*.298,.096,.045,.056,ink);
+  tube([-.035,.235,.255*s],[.097,-.035,.354*s],.013,leather);
+  box(.123,-.036,s*.299,.096,.017,.127,gold)
+ }
+ flush(a.root,false);
+ a.arms[0].rotation.z=1.12
+}
+
+function horse(o,i,draft=false){
  material=18;
- const chest=joint(o,0,.746,0),neck=joint(chest,.39,.078,0),legs=[],coat=[0x99502c,0x78412a,0xb66c39][i],mane=0x3a2524;
- oval(0,0,0,.632,.253,.239,coat);
- oval(-.4,.01,0,.298,.274,.26,coat);oval(.39,.01,0,.244,.286,.237,coat);
+ const chest=joint(o,0,.746,0),neck=joint(chest,.39,.078,0),coat=[0x99502c,0x78412a,0xb66c39][i],mane=0x3a2524;
+ pelt([[-.696,.017,.012,.008],[-.637,.017,.192,.18],[-.486,.017,.272,.255],
+  [-.323,.009,.263,.239],[-.129,-.026,.263,.224],[.124,-.023,.282,.249],
+  [.328,.011,.296,.241],[.526,.027,.243,.19],[.635,.049,.102,.096],[.65,.052,.008,.006]],coat);
  material=0;
  for(const s of [-1,1]){
-  box(-.05,.013,s*.237,.57,.225,.044,i?leather:red);
-  box(-.05,.02,s*.265,.56,.026,.017,gold);
+  if(!draft)box(-.05,.013,s*.237,.57,.225,.044,i?leather:red);
+  if(!draft)box(-.05,.02,s*.265,.56,.026,.017,gold);
+  else{
+   tube([.06,-.07,s*.246],[.06,.23,s*.209],.034,leather);
+   tube([.06,.23,s*.209],[.06,.315,s*.257],.019,leather);
+   oval(.06,.315,s*.257,.031,.032,.028,gold)
+  }
   box(.06,-.162,s*.246,.064,.24,.022,ink);
   tube([.365,.19,s*.173],[.37,-.157,.235*s],.037,leather);
   oval(.35,.018,s*.251,.054,.052,.026,gold)
  }
- oval(-.057,.244,0,.316,.08,.244,leather);
+ if(!draft)oval(-.057,.244,0,.316,.08,.244,leather);
  flush(chest,false);
  material=18;
  const tail=joint(chest,-.62,.082,0);
@@ -595,18 +681,8 @@ function horse(o,i){
   
  }
  flush(neck,false);
- for(const s of [-1,1])for(const d of [-1,1]){
-  material=11;
-  const leg=joint(o,d*.408,.73,s*.145),shin=joint(leg,.02*d,-.357,0);
-  muscle([0,.095,0],[.017*d,-.259,0],d<0?.134:.107,.101,coat);
-  muscle([0,-.123,0],[.02*d,-.376,0],.074,.056,coat);
-  oval(.02*d,-.357,0,.065,.073,.059,coat);flush(leg,false);
-  muscle([0,.019,0],[0,-.283,0],.051,.046,coat);
-  oval(0,-.267,0,.055,.065,.049,ivory);
-  oval(.017,-.319,0,.078,.053,.062,ink);flush(shin,false);
-  legs.push({leg,shin,s,d})
- }
- material=0;return {chest,neck,tail,legs}
+ const legs=limbs(o,'horse',.79,.414,.142,.249,coat,ink);
+ return {chest,neck,tail,legs}
 }
 function cart(o,loaded=true){
  box(0,.29,0,1,.17,.65,wood);
@@ -667,7 +743,7 @@ function wildBody(g,k){
  const bear=k==='bear',cat=k==='tiger',pig=k==='boar',dog=k==='dog',canine=k==='wolf'||dog;
  const deer=k==='deer',ox=k==='ox',sheep=k==='sheep',hoof=deer||ox||sheep;
  const body=joint(g,0,height,0),head=joint(body,length+(ox?.171:bear||deer?.117:pig?.094:.076),deer?.274:ox?.095:pig?.018:cat?.077:bear?.078:.114,0);
- const tail=joint(body,-length-thick*.48,.035,0),legs=[],ears=[];
+ const tail=joint(body,-length-thick*.48,.035,0),ears=[];
  const width=thick*(bear?.91:canine?.76:.82);
  const l=length,h=thick,w=width;
  material=tag;
@@ -760,43 +836,16 @@ function wildBody(g,k){
   if(!dog)tube([-.15,-.055,0],[-.239,cat?.012:-.097,0],cat?.023:.037,dark,9,.013);
   flush(tip,false)
  }
- material=11;
- for(const side of [-1,1])for(const end of [-1,1]){
-  const hip=joint(g,end*length,height,side*width*.692);
-  const L=height*.495,M=height*.475;
-  const knee=joint(hip,0,-L,0),paw=joint(knee,0,-M,0);
-  const breadth=thick*(deer?.305:ox?.328:end<0?.499:.398);
-  muscle([0,.059,0],[0,-L,0],breadth,thick*.35,coat);
-  oval(0,-L,0,breadth*.618,breadth*.692,breadth*.56,coat);
-  flush(hip,false);
-  muscle([0,.024,0],[0,-M+.006,0],thick*(deer?.139:.218),thick*(deer?.14:.209),sheep||pig?dark:coat);
-  if(canine)muscle([0,-M*.59,0],[0,-M,0],.031,.029,light);
-  flush(knee,false);
-  const foot=hoof||pig?ink:cat||canine?light:dark;
-  oval(.016,0,0,pig||deer||sheep?.044:bear?.082:.061,.034,bear?.064:.042,foot);
-  if(!pig&&!hoof)for(let j=-1;j<=1;j++)oval(bear?.076:.057,-.009,.023*j,.026,.022,.018,foot);
-  flush(paw,false);legs.push({hip,knee,paw,side,end,L,M})
- }
- material=0;
+ const legs=limbs(g,k,height,length,width*.692,thick,coat,hoof||pig?ink:cat||canine?light:dark);
  return {body,legs,head,tail,tip,ears,height,k}
 }
 export function stride(rig,time,phase,motion){
  const {body,legs,head,tail,tip,ears,height,k}=rig;
  const cat=k==='tiger',bear=k==='bear',pig=k==='boar';
- const stride=(bear?.116:pig?.107:cat?.152:.143)*motion;
  const bob=.009*Math.sin(time*2.21)+.016*motion*Math.cos(phase*2);
  body.position.y=height+bob;body.rotation.x=.044*motion*Math.sin(phase);
  body.rotation.y=.059*motion*Math.sin(phase);
- for(const {hip,knee,paw,side,end,L,M} of legs){
-  // Offset the rear pair. During stance the paws counter the body's travel.
-  const t=(phase/(Math.PI*2)+(side<0?.5:0)+(end<0?(bear?.21:cat?.3:.46):0))%1;
-  const stance=t<.58,u=stance?t/.58:(t-.58)/.42;
-  const x=stride*(stance?1-2*u:-Math.cos(Math.PI*u));
-  const y=height-.034-(stance?0:.077*motion*Math.sin(Math.PI*u)**2);
-  const bend=-end*Math.acos(clamp((x*x+y*y-L*L-M*M)/(2*L*M),-1,1));
-  hip.rotation.z=Math.atan2(x,y)-Math.atan2(M*Math.sin(bend),L+M*Math.cos(bend));
-  knee.rotation.z=bend;paw.rotation.z=-hip.rotation.z-bend
- }
+ stepLimbs(legs,phase,motion);
  const sniff=Math.pow(max(0,sin(time*1.4)),3)*(1-motion);
  head.rotation.z=(pig?-.32:k==='ox'?-.44:k==='deer'?-.24:k==='sheep'?-.29:cat?-.18:-.055)-sniff*.53+.068*motion*Math.sin(phase*2+.76);
  head.rotation.y=.31*Math.sin(time*1.37)*(1-.65*motion);
