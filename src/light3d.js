@@ -3,6 +3,17 @@ import {S} from './state.js';
 import {DAY_S,nightF} from './trade.js';
 import {now,mist} from './weather.js';
 
+// Soft shadow edges from four weighted samples. The stock filter takes seventeen for every pixel on the screen, which
+// was about a third of the drawing time in a city.
+{
+ const chunk=T.ShaderChunk.shadowmap_pars_fragment,from=chunk.indexOf('#if defined( SHADOWMAP_TYPE_PCF )'),to=chunk.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )');
+ if(from>0&&to>from)T.ShaderChunk.shadowmap_pars_fragment=chunk.slice(0,from)+`#if defined( SHADOWMAP_TYPE_PCF )
+   vec2 texel=1./shadowMapSize,spot=shadowCoord.xy*shadowMapSize-.5,part=fract(spot),base=(floor(spot)+.5)*texel;
+   shadow=mix(
+    mix(texture2DCompare(shadowMap,base,shadowCoord.z),texture2DCompare(shadowMap,base+vec2(texel.x,0.),shadowCoord.z),part.x),
+    mix(texture2DCompare(shadowMap,base+vec2(0.,texel.y),shadowCoord.z),texture2DCompare(shadowMap,base+texel,shadowCoord.z),part.x),part.y);
+  `+chunk.slice(to)
+}
 // A tileable, mipmapped set of value noise, timber fibres, stipple and weave.
 // All batches sample the same small atlas in object space.
 let grain;
@@ -75,7 +86,13 @@ export function painted(shader){
    float breeze=sin(skyTime*2.3+position.x*1.61+position.z*.9)+.32*sin(skyTime*4.8+position.z*3.);
    transformed.xz+=vec2(.307,.17)*breeze*pow(max(0.,position.y+.141),2.);
   }
-  matId=finishId;pointLocal=position;pointWorld=(modelMatrix*vec4(position,1.)).xyz;faceLocal=normal;
+  matId=finishId;pointLocal=position;
+  #ifdef USE_INSTANCING
+  pointWorld=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+  #else
+  pointWorld=(modelMatrix*vec4(position,1.)).xyz;
+  #endif
+  faceLocal=normal;
  `);
  shader.fragmentShader=`uniform sampler2D grainMap, lanternMap, coatMap;
  uniform float skyTime,indoors,units;

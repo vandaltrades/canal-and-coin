@@ -460,7 +460,7 @@ export function world(renderer,mode,sc){
  btn('Reset view',()=>{yaw=0;pitch=initial;scale=1});
  bar.title='Right-drag or Shift-drag to rotate and tilt. Scroll to zoom.';
  if(realm){btn('Follow',()=>cm.startFollow(sc.heroC,true,.14,.14));btn('Atlas',()=>ui.atlas())}
- else{if(court&&sc.prompt)btn('Approach emperor',()=>sc.prompt.emit('pointerdown'));btn('Return',()=>sc.leave())}
+ else{if(court&&!sc.decline)btn(sc.court.key==='kaifeng'?'Approach the emperor':'Approach the throne',()=>sc.approach());btn('Return',()=>sc.leave())}
  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0);
  function ground(e){
   const b=overlay.getBoundingClientRect();
@@ -525,7 +525,7 @@ export function world(renderer,mode,sc){
    if(o&&!o.visible)continue;
    if(o)return o.userData.click()
   }
-  if(court){if(p.z<1.37&&sc.prompt)sc.prompt.emit('pointerdown');else if(p.z>=(sc.entryY-sc.throne)/100)sc.leave()}
+  if(court){if(p.z<1.37)sc.approach();else if(p.z>=(sc.entryY-sc.throne)/100)sc.leave()}
   else sc.target={x:p.x*63+480,y:p.z*63+480}
  };
  canvas.getAnimations().forEach(a=>a.cancel());canvas.style.display='block';

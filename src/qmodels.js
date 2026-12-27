@@ -1,11 +1,20 @@
 import {painted,surface} from './light3d.js';
+import {Part,pack,HIDDEN} from './lod.js';
 import * as T from 'three';
 const pi=Math.PI,{sin,cos,abs,max,min,pow,sqrt}=Math;
 let seed=1120;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),r=(a,b)=>a+rand()*(b-a),pick=a=>a[Math.floor(rand()*a.length)],clamp=(x,a,b)=>min(b,max(a,x));
 let pos=[],cols=[],tags=[],lamps=[],material=0;const color=new T.Color(),stone=0xada397,tile=0x414252,red=0xad3323,wood=0x67351e,gold=0xf3b53e,ivory=0xf5deb1;
-function tri(a,b,c,col,k=1){const tag=material||surface(col);tags.push(tag,tag,tag);pos.push(...a,...b,...c);color.setHex(col).multiplyScalar(k);for(let i=0;i<3;i++)cols.push(color.r,color.g,color.b)}
+function tri(a,b,c,col,k=1){
+ const tag=material||surface(col);tags.push(tag,tag,tag);
+ pos.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);
+ color.setHex(col).multiplyScalar(k);const {r,g,b:blue}=color;cols.push(r,g,blue,r,g,blue,r,g,blue)
+}
 export function reeds(on){material=on?10:0}
 function quad(a,b,c,d,col,k){tri(a,b,c,col,k);tri(a,c,d,col,k)}
+// Note how small a finished part is, so that it can be left out when it would cover less than a pixel.
+let marks=[];
+const mark=(from,size)=>marks.push(from,tags.length,size);
+const middle=(a,b,c)=>max(min(a,b),min(max(a,b),c));
 let curved=[];
 const profiles=[];
 const rotations=new Map();
@@ -34,28 +43,38 @@ function roundNormals(geo){
  profiles.length=0;rotations.clear();curved.length=0
 }
 function flush(parent,sh=true,mat=null){
- const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(cols,3));geo.setAttribute("finishId",new T.Uint8BufferAttribute(tags,1));geo.userData.lamps=lamps;lamps=[];tags=[];geo.computeVertexNormals();roundNormals(geo);const obj=new T.Mesh(geo,mat||new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));if(!mat)obj.material.onBeforeCompile=painted;parent.add(obj);obj.castShadow=sh;obj.receiveShadow=true;pos=[];cols=[];return obj
+ const raw=new T.BufferGeometry();raw.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ raw.computeVertexNormals();roundNormals(raw);
+ // Undersides are left out of anything that stands on the ground. Limbs and animals turn over, so they keep theirs.
+ const geo=pack(raw.attributes.position.array,raw.attributes.normal.array,cols,tags,marks,!sh);
+ geo.userData.lamps=lamps;lamps=[];
+ const obj=new Part(geo,mat||new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
+ if(!mat)obj.material.onBeforeCompile=painted;
+ parent.add(obj);obj.castShadow=sh;obj.receiveShadow=true;pos=[];cols=[];tags=[];marks=[];return obj
 }
 export function paving(x,z,col){material=8;box(x,-.35,z,1,.365,1,col);material=0}
 export function ground(x,y,z,w,h,d,col){material=5;box(x,y,z,w,h,d,col);material=0}
 function box(x,y,z,w,h,d,col){
- const inherited=material;
+ const inherited=material,from=tags.length;
  if(!material&&h>max(w,d)*1.4&&surface(col)===2)material=21;
  const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2,t=y+h;
  const l=[a,y,c],m=[b,y,c],n=[b,y,e],o=[a,y,e],L=[a,t,c],M=[b,t,c],N=[b,t,e],O=[a,t,e];
- quad(L,O,N,M,col);quad(o,n,N,O,col,.92);quad(m,l,L,M,col,.93);quad(l,o,O,L,col);quad(n,m,M,N,col);quad(l,m,n,o,col,.6);material=inherited
+ quad(L,O,N,M,col);quad(o,n,N,O,col,.92);quad(m,l,L,M,col,.93);quad(l,o,O,L,col);quad(n,m,M,N,col);mark(from,middle(w,h,d));
+ const under=tags.length;quad(l,m,n,o,col,.6);mark(under,HIDDEN);material=inherited
 }
 function tube(a,b,R,col,n=7,R2=R){
+ const from=tags.length;
  if(material===6&&R>.12)n=max(20,n);
  const A=new T.Vector3(...a),B=new T.Vector3(...b),v=B.clone().sub(A).normalize(),u=new T.Vector3(0,0,1);
  if(abs(v.z)>.93)u.set(1,0,0);u.cross(v).normalize();const w=v.clone().cross(u);
  let p,q;for(let i=0;i<=n;i++){const t=i*2*pi/n,f=u.clone().multiplyScalar(cos(t)).addScaledVector(w,sin(t)),m=A.clone().addScaledVector(f,R).toArray(),l=B.clone().addScaledVector(f,R2).toArray();if(i){quad(p,m,l,q,col);tri(b,q,l,col)}p=m;q=l}
+ mark(from,2*max(R,R2))
 }
 const gem=new T.IcosahedronGeometry(1,0).attributes.position;
 function clump(x,y,z,a,b,d,col,noise=.09){
  if(max(a,b,d)>.118&&max(a,b,d)<.34&&noise<.15&&material===6){oval(x,y,z,a,b,d,col);return}
- const start=pos.length;let arr=[];for(let i=0;i<gem.count;i++){arr.push([x+gem.getX(i)*a,y+gem.getY(i)*b,z+gem.getZ(i)*d]);if(arr.length===3){tri(...arr,col,r(1-noise*.35,1+noise*.35));arr=[]}}
- soften(start,x,y,z,a,b,d)
+ const start=pos.length,from=tags.length;let arr=[];for(let i=0;i<gem.count;i++){arr.push([x+gem.getX(i)*a,y+gem.getY(i)*b,z+gem.getZ(i)*d]);if(arr.length===3){tri(...arr,col,r(1-noise*.35,1+noise*.35));arr=[]}}
+ mark(from,2*middle(a,b,d));soften(start,x,y,z,a,b,d)
 }
 const windows=[];
 function lantern(x,y,z,size=.14){
@@ -86,6 +105,7 @@ function roof(x,y,z,w,d,h,imperial=false,hue=null){
   const fire=.969+.088*sin(31*i+27*j+x*.43);
   material=thatch?22:1;quad(lift(a),lift(b),p,m,c,fire*k*(.76+.31*v));material=0;
   quad(a,b,lift(b),lift(a),imperial?0x97471a:0x292936);
+  const ribs=tags.length;
   if(side>=2&&!thatch&&i>0){
    const radius=.022*(1-v);
    const crest=q=>[q[0],q[1]+.046,q[2]];
@@ -98,6 +118,7 @@ function roof(x,y,z,w,d,h,imperial=false,hue=null){
    quad(offset(a),ridge(a),ridge(m),offset(m),imperial?0xffbf47:0x777683,fire*(.7+.42*v));
    quad([a[0]-.027,a[1],a[2]],ridge(a),ridge(m),[m[0]-.027,m[1],m[2]],imperial?0xc77919:0x4b4c5a,fire*(.77+.35*v))
   }
+  if(tags.length>ribs)mark(ribs,.032)
  }
  const a=P(side,u,0),b=P(side,U,0);
  if(thatch){
@@ -229,14 +250,16 @@ function bough(x,y,z,R,col,tip,amount=32){
  }
  soften(start,x,y,z,R,R*.816,R);
  for(let i=0;i<amount;i++){
-  const a=i*2.399+r(-.16,.16),v=r(-.81,.98),s=sqrt(1-v*v),q=r(.94,1.11);
+  const from=tags.length,a=i*2.399+r(-.16,.16),v=r(-.81,.98),s=sqrt(1-v*v),q=r(.94,1.11);
   const X=x+cos(a)*s*R*q,Y=y+R*v*.788,Z=z+sin(a)*s*R*q;
   const w=R*r(.106,.227),c=i%4===0||v>.66?tip:col;
   const dx=cos(a)*w,dz=sin(a)*w;
   const leaf=(len,side,h)=>[X+dx*len-dz*side,Y+w*h,Z+dz*len+dx*side];
   const base=leaf(-.67,0,.02);
   quad(base,leaf(.02,.585,.39),leaf(1,.25,-.27),leaf(.35,-.29,.11),c,r(.89,1.18));
-  if(amount>=30)quad(base,leaf(.17,-.09,.42),leaf(.82,-.98,-.38),leaf(-.15,-.77,.14),i%2?tip:col,.91)
+  if(amount>=30)quad(base,leaf(.17,-.09,.42),leaf(.82,-.98,-.38),leaf(-.15,-.77,.14),i%2?tip:col,.91);
+  // the crown thins out leaf by leaf with distance
+  mark(from,w*(i%2?.4:.9))
  }
  material=0
 }
@@ -329,14 +352,14 @@ export function sapling(x,y,z,h,pink=false){
 const ink=0x2b1d20,skin=0xffbd83,hair=0x342429,leather=0x733a23;
 function joint(o,x,y,z){const p=new T.Group();o.add(p);p.position.set(x,y,z);return p}
 function oval(x,y,z,w,h,d,c){
- const start=pos.length,R=max(w,h,d),cols=R>.176?20:R>.068?12:8,rows=cols/2;
+ const from=tags.length,start=pos.length,R=max(w,h,d),cols=R>.176?14:R>.068?10:6,rows=cols/2;
  const pt=(i,j)=>{const a=i*2*pi/cols,b=j*pi/rows;return [x+w*sin(b)*cos(a),y+h*cos(b),z+d*sin(b)*sin(a)]};
  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
   const a=pt(i,j),b=pt(i+1,j+1);
   if(j)tri(a,pt(i+1,j),b,c);
   if(j<rows-1)tri(a,b,pt(i,j+1),c)
  }
- soften(start,x,y,z,w,h,d)
+ mark(from,2*middle(w,h,d));soften(start,x,y,z,w,h,d)
 }
 function person(o,id,x,y,z,h,bow=false){
  material=6;
@@ -878,11 +901,12 @@ export function outcrop(x,z,h,alpine=false){
 }
 export function meadow(x,z,autumn=false,count=11){
  const green=autumn?[0x87612d,0xb58037,0xe1b74b]:[0x507c31,0x638836,0xb5c855];
- const u=x+r(-.21,.21),v=z+r(-.21,.21);
+ const u=x+r(-.21,.21),v=z+r(-.21,.21),from=tags.length;
  for(let i=0;i<count;i++){
   const a=i*2.4,L=r(.052,.166),X=u+r(-.226,.226),Z=v+r(-.23,.23);
   tri([X-.026,.004,Z-.013],[X+.026,.004,Z+.013],[X+.063*cos(a),L,Z+.052*sin(a)],pick(green))
  }
+ mark(from,.034)
 }
 export function sprout(x,z,h,k,ripe){
  const stalk=k==='wheat'||k==='paddy',color=stalk&&ripe?0xeeb940:k==='tea'?0x396f38:0x7aab39;

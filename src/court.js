@@ -169,6 +169,22 @@ export const ACTS={
  emperor:{b:'Request an audience',t:4,n:'Seek an audience with the emperor',inf:50,wait:12,d:'Ask Huizong for one boon.',do:()=>{const e=ST.post('An audience with the emperor',boonHTML(),{kind:'court'});court().boon=e.id;bus.emit('imperialAudience');return'You are summoned to the Hall of Literary Virtue. Approach the emperor or return to the Chronicle.'}}};
 export function canAct(k){const A=ACTS[k];if(!A)return'';if(k==='emperor'&&court().boon)return'Your audience is waiting in the Chronicle';if(k==='emperor'&&(S.fallen||[]).includes('kaifeng'))return'The court has dispersed';if(tier()<A.t)return`Needs ${TIERS[A.t][0]} influence (${TIERS[A.t][1].toLowerCase()})`;if((S.inf||0)<A.inf)return`Costs ${A.inf} influence`;const w=cd()[k];if(w&&now()<w)return`Again in ${w-now()} month${w-now()>1?'s':''}`;if(S.visiting&&k=='relief')return'Only from your own town';return''}
 export function act(k,f){const A=ACTS[k];const e=canAct(k);if(e)return e;if(A.pick&&!f)return'Choose a faction';S.inf-=A.inf;cd()[k]=now()+A.wait;const r=A.do(f);news(r);bus.emit('rival');return r}
+// What happens at the foot of the throne when you come without an audience.
+const BOW=12;
+export function bow(){
+ const c=court();if(c.bow!=null&&now()-c.bow<BOW)return'The court has already seen you bow this year';
+ c.bow=now();S.inf=(S.inf||0)+3;S.rep.court=Math.min(100,(S.rep.court||0)+2);
+ log('You bow before the throne in Kaifeng. The clerks write down your name.');
+ return'The clerks write down your name. Influence +3, court favour +2'
+}
+export function throneHTML(key){
+ const back='<button class="btn" data-close>Step back</button>';
+ if(key!=='kaifeng')return`<h2>Before the throne</h2><p>${key==='liao'?'The Liao emperor looks past you. An interpreter leans in: "The Great Khitan hears envoys, not travellers."':'The Jin lord keeps carving his meat. A chief grunts: "Song man. Come back with an army or a treaty."'}</p><div class="btns">${back}</div>`;
+ const have=Math.round(S.inf||0),need=TIERS[ACTS.emperor.t][0],stop=canAct('emperor'),c=court(),bowed=c.bow!=null&&now()-c.bow<BOW;
+ const say=!stop?'"His Majesty will hear you, if you ask."':have<need?'"Bow if you wish, but do not speak. The Son of Heaven hears only the grandees of the realm."':'"Not today. His Majesty has heard enough petitions."';
+ const left=have<need?`<p>An audience needs <b>${need} influence</b> and spends ${ACTS.emperor.inf} of it. You have <b>${have}</b>. Influence comes from your town, your offices, your wives' families and your children's posts. In an audience you may ask the emperor for silver, guardsmen, a noble title or his calligraphy.</p>`:stop?`<p>${stop}.</p>`:`<p>An audience spends ${ACTS.emperor.inf} influence. You have ${have}. You may ask for one boon.</p>`;
+ return`<h2>Before the Dragon Throne</h2><p>Emperor ${(S.jk||{}).abdicate?'Qinzong':'Huizong'} sits above you in yellow silk. A chamberlain raises his fly whisk. ${say}</p>${left}<div class="btns">${stop?'':'<button class="btn red" data-throne="ask">Request an audience</button>'}${bowed?'':`<button class="btn ${stop?'red':''}" data-throne="bow">Bow to the emperor</button>`}${back}</div>`
+}
 function licMonthly(){const l=court().lic;if(!l)return;if(now()>=l.until){court().lic=null;log('Your salt and tea licence has run out.');return}S.coin+=l.pay}
 const BOONS=[['Silver from the privy purse: 2,000 cash',()=>{S.coin+=2000;return'Eunuchs carry in chests of silver. 2,000 cash.'}],
  ['A command: 60 men of the Imperial Guard',()=>{S.party.army=(S.party.army||0)+60;S.merit=(S.merit||0)+10;return'Sixty guardsmen in red coats march to your town. Merit +10.'}],

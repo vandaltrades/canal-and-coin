@@ -15,7 +15,7 @@ export function sample(dt){
  if(chosen||fast()||dt>400||document.hidden)return false;
  sum+=dt;n++;
  if(sum<2500)return false;
- slow=sum/n>42?slow+1:0;sum=n=0;
+ slow=sum/n>33?slow+1:0;sum=n=0;
  if(slow<3)return false;
  mode='fast';return true
 }

@@ -27,3 +27,10 @@ The graphics target is a desktop RTX 5060 Ti. The canvas is capped at 2560 physi
 - `src/opening.js`: the soldier's opening (`S.wo`), beside the merchant's (`S.open`).
 - `src/heroes3d.js`: hero cards on the title screen, drawn from the game's own models.
 - `tests/play-3d-v200.cjs` covers all of this. It needs the preview server on port 4173.
+
+## v2.01: drawing cost
+
+- `src/lod.js`: `flush()` in `qmodels.js` packs every model. Parts are sorted by size and those under about a pixel are left out at the current zoom, corners are shared and attributes are compact. A new shape should call `mark(from, size)` so it can be left out too. Undersides of boxes are dropped for anything that casts a shadow.
+- `src/crowd3d.js`: people of the same kind are drawn as instances. The original meshes stay in the scene on layer 1 for the pointer only.
+- Opaque objects draw nearest first, with the ground and water last. Shadows use four samples. Both graphics modes lower the 3D resolution when frames take over 21 ms.
+- `tests/palace-v201.cjs` checks that Kaifeng stays under 330 draws and 1.3 million triangles a frame.
