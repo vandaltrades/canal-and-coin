@@ -110,18 +110,18 @@ export function raid(a){const k=a.order.k,id=a.order.id;let en,nm,beasts=false;
  S.armies=list().filter(b=>size(b)>=1);bus.emit('realmChanged');return 'won'}
 const esc0=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function assault(a,decision=null){const e=WAR.ec(a.order.id),en=WAR.siegeEnemy(e),grp=besiegers(a.order.id);if(!grp.includes(a))grp.push(a);for(const b of grp)b._b=size(b);const you=grp.reduce((t,b)=>t+str(b),0),r=you/Math.max(1,en.str),p=r*r/(1+r*r);
- const siege={city:e.id,you,arch:grp.reduce((n,b)=>n+(b.men.archer||0)+(b.men.xbow||0)+(b.men.lxbow||0),0),men:grp.reduce((n,b)=>n+b._b,0),cavalry:grp.reduce((n,b)=>n+(b.men.cav||0),0),foe:Math.max(3,Math.round(en.str/3)),str:en.str};
+ const siege={city:e.id,you,arch:grp.reduce((n,b)=>n+(b.men.archer||0)+(b.men.xbow||0)+(b.men.lxbow||0),0),men:grp.reduce((n,b)=>n+b._b,0),cavalry:grp.reduce((n,b)=>n+(b.men.cav||0)+(b.men.lcav||0),0),foe:WAR.cityStr(e),str:en.str};
  if(!decision){
-  const order={name:e.n,stats:siege,resolve:outcome=>{
+  const order={name:e.n,stats:{...siege,roster:grp.map(b=>({...b.men}))},resolve:outcome=>{
    if(a.order.k!=='siege'||a.order.id!==e.id)return;
-   assault(a,{...outcome,gate:siege.gate})
+   assault(a,{...outcome,gate:order.stats.gate})
   }};
   bus.emit('commandSiege',order);
   if(order.accepted)return
  }
  const win=decision?decision.win:Math.random()<p;
  siege.win=win;siege.gate=decision?.gate||0;
- const casualties=decision?apportion(grp.map(b=>b.men),decision.loss):null;
+ const casualties=decision?(decision.casualties||apportion(grp.map(b=>b.men),decision.loss)):null;
  const lossF=win?Math.max(.05,.35-.2*r):Math.min(.7,.3+.15/r);let lost=0;for(const b of grp){for(const k in b.men){const l=casualties?(casualties[grp.indexOf(b)][k]||0):Math.round(b.men[k]*lossF);b.men[k]-=l;lost+=l}b.order={k:'idle'};b.days=0}
  siege.lost=lost;
  S.kills=(S.kills||0)+Math.round(en.str*(win?.6:decision&&!decision.elapsed?0:.25));const odds=decision?'your command ('+you+' against '+en.str+')':`${Math.round(p*100)}% odds (your ${you} against about ${en.str} behind the walls)`;

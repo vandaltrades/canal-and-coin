@@ -109,7 +109,7 @@ export function fight(en,plan='fast',command=null){const st=planStats(en,plan);i
  if(command){
   const party=Object.fromEntries(['biaoju','merc','army','yamen','priv'].map(k=>[k,P[k]||0]));
   const groups=[party,S.troops||{}];
-  apportion(groups,command.loss).forEach((loss,i)=>{
+  (command.casualties||apportion(groups,command.loss)).forEach((loss,i)=>{
    for(const [k,n] of Object.entries(loss)){(i?S.troops:P)[k]-=n;L[k]=(L[k]||0)+n;lost+=n}
   })
  }else{

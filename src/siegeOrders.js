@@ -63,3 +63,29 @@ export function apportion(groups,frac){
   return losses
  })
 }
+
+// Bind every deployed model to the contingent and troop class it came from.
+// The player travels with the party but is never deducted as a regular.
+export function bindRoster(ranks,groups){
+ if(!groups)return null;
+ const foot=[],horse=[];
+ for(const u of ranks)if(!u.side&&!u.hero)(u.mounted?horse:foot).push(u);
+ for(const [index,group] of groups.entries()){
+  for(const [kind,n] of Object.entries(group)){
+   const pool=kind==='cav'||kind==='lcav'?horse:foot;
+   for(let j=0;j<n;j++){
+    const u=pool.pop();
+    if(!u)throw Error('Invalid siege roster for '+kind);
+    u.contingent=index;u.kind=kind
+   }
+  }
+ }
+ if(foot.length||horse.length)throw Error('Incomplete siege roster');
+ return ()=>{
+  const casualties=groups.map(()=>({}));
+  for(const u of ranks)if(u.kind&&Number.isFinite(u.fall)){
+   const row=casualties[u.contingent];row[u.kind]=(row[u.kind]||0)+1
+  }
+  return casualties
+ }
+}

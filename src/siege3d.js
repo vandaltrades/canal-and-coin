@@ -1,10 +1,10 @@
 import {streetBattle} from './streetFight.js';
-import {commandState} from './siegeOrders.js';
+import {commandState,bindRoster} from './siegeOrders.js';
 import {buildFront} from './siegeGround.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import * as Q from './qmodels.js';
-import {gait,reins} from './traffic3d.js';
+import {mounts} from './siegeCavalry.js';
 
 // Chronicle playback and live command share the surveyed city and unit rigs.
 export function siege(canvas,host,stats,complete){
@@ -18,7 +18,10 @@ function n(x,z){
  const i=Math.floor(x),j=Math.floor(z),u=smooth(x-i),v=smooth(z-j);
  return mix(mix(at(i,j),at(i+1,j),u),mix(at(i,j+1),at(i+1,j+1),u),v)
 }
+const cavalry=Math.min(stats.men,stats.cavalry||0),foot=stats.men-cavalry;
+const depth=Math.max(39,31+Math.ceil(foot/60)*.91,22+Math.ceil(cavalry/32)*2);
 function height(x,z){
+ if(z>0&&z<depth+4&&abs(x)<54)return -.065;
  if(z<0&&Math.abs(x)<165&&z>-172)return -.065;
  const d=smooth(sat((max(abs(x)-33,z-39,-z-40))/21));
  const hills=2+7*n(x*.068,z*.054)+2.3*n(x*.14,z*.099)+.65*n(x*.32,z*.26);
@@ -49,7 +52,7 @@ function instances(model,poses,shadow=true){
  poses.forEach(([x,y,z,scale=1,yaw=0],i)=>{dummy.position.set(x,y,z);dummy.rotation.y=yaw;dummy.scale.setScalar(scale);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix)});
  m.castShadow=shadow;m.receiveShadow=true;scene.add(m);return m
 }
-const land=new T.PlaneGeometry(352,352,222,222);land.rotateX(-PI/2);
+const land=new T.PlaneGeometry(352,Math.max(352,depth*2+40),222,Math.max(222,Math.ceil(depth*1.3)));land.rotateX(-PI/2);
 const position=land.attributes.position,colors=[];
 for(let i=0;i<position.count;i++){
  const x=position.getX(i),z=position.getZ(i),y=height(x,z);position.setY(i,y);
@@ -78,7 +81,7 @@ for(let k=0;k<6;k++){
  const model=batch(tmp);scene.remove(tmp);const poses=[];
  for(let i=0;i<(k<4?116:36);i++){
   const x=(rnd()-.5)*175,z=-78+170*rnd();
-  if(z<0||abs(x)<36&&z<40||n(x*.073,z*.076)<.47)continue;
+  if(z<0||abs(x)<54&&z<depth+4||n(x*.073,z*.076)<.47)continue;
   poses.push([x,height(x,z)-.18,z,1.5+rnd()*3.48,rnd()*6])
  }
  instances(model,poses)
@@ -126,13 +129,17 @@ batch();
 
 // Shared meshes keep a large formation down to a few draw calls per side.
 const positions=site.lanes.length?site.lanes:[-5,5];
-const ranks=[],dummy=new T.Object3D();
+const ranks=[],formations=[],dummy=new T.Object3D();
 function soldiers(side,total,loss){
  const g=group();scene.remove(g);
  const coat=side?0x24466d:0xb62115;
- const count=min(224,total);
+ const count=total;
  if(!count)return;
- function part(){const m=instances(batch(g),Array.from({length:count},()=>[0,0,0]));m.frustumCulled=false;return m}
+ function part(){
+  const src=batch(g),m=new T.InstancedMesh(src.geometry,src.material,count);
+  m.frustumCulled=false;m.castShadow=m.receiveShadow=true;
+  m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m);return m
+ }
  tube([0,.305,0],[0,.63,0],.21,coat,10,.143);
  tube([0,.59,0],[0,.855,0],.158,0x34323b,10,.195);
  tube([0,.553,0],[0,.61,0],.176,0xa67437,9);
@@ -157,6 +164,14 @@ function soldiers(side,total,loss){
   tube([0,-.38,0],[0,0,0],.064,0x35242a,6,.079);
   block(0,-.424,.027,.126,.085,.184,0x201b1b);feet.push(part())
  }
+ body.units=[];formations.push([body,spear,...feet]);
+ // At formation scale one silhouette replaces four joint draws.
+ tube([0,.13,0],[0,.84,0],.18,coat,6,.21);
+ tube([0,.84,0],[0,1.04,0],.16,0xd59a66,6);
+ tube([0,1.04,0],[0,1.22,0],.21,0x29303c,6,.08);
+ tube([.19,.21,.14],[.19,1.86,.26],.022,timber,4);
+ const far=part();far.units=[];far.castShadow=false;formations.push([far]);
+ selectable(far,body.userData.label);
  const lanes=positions.slice(0,count>100?6:count>36?4:2);
  const victims=Math.round(count*loss/total);
  for(let i=0;i<count;i++){
@@ -165,21 +180,25 @@ function soldiers(side,total,loss){
   const order=Math.floor(row/3);
   const hit=Math.floor((i+1)*victims/count)>Math.floor(i*victims/count);
   const fall=stats.live?Infinity:hit?9+6*rnd():99;
-  ranks.push({cohort:inGate?1:x<0?0:2,threshold:(i*.618033989+.34)%1,body,spear,feet,i,side,fall,inGate,x,line,file,order,row,lane,phase:rnd()*6})
+  const rear=!side&&i>=lanes.length*50;
+  const j=i-lanes.length*50;
+  const startX=rear?(j%60-29.5)*.8:x+file*.64;
+  const startZ=rear?24+Math.floor(j/60)*.9:15+line*.896;
+  ranks.push({far,rear,startX,startZ,hero:!side&&stats.hero&&i===0,cohort:rear?(startX<-4?0:startX>4?2:1):inGate?1:x<0?0:2,threshold:(i*.618033989+.34)%1,body,spear,feet,i,side,fall,inGate,x,line,file,order,row,lane,phase:rnd()*6})
  }
 }
-const riders=[];
-const cavalry=min(stats.cavalry,Math.max(0,stats.men-(stats.lost||0)-1),8);
-soldiers(0,stats.men-cavalry,stats.lost);
-soldiers(1,stats.foe,Math.round(stats.foe*(stats.win?.68:.16)));
+const horses=mounts(scene,cavalry,selectable);
+soldiers(0,foot,stats.lost);
 for(let i=0;i<cavalry;i++){
- const g=group(),rig=Q.horse(g,i%3),a=Q.person(g,13,0,0,0,1.23);
- Q.seatRider(a);g.scale.setScalar(.9);a.arms[1].rotation.z=.17;
- g.traverse(m=>{if(m.isMesh){m.material.onBeforeCompile=()=>{};m.castShadow=true;selectable(m,'Mounted escort')}});
- riders.push({g,rig,a,i})
+ const sign=i%2?1:-1,row=Math.floor(i/32),x=sign*(26+(Math.floor(i/2)%16)*1.38);
+ ranks.push({mounted:true,i,side:0,cohort:sign<0?0:2,x,row,phase:rnd()*6,stride:rnd()*6,
+  threshold:(i*.618033989+.58)%1,fall:stats.live?Infinity:99})
 }
+soldiers(1,stats.foe,Math.round(stats.foe*(stats.win?.68:.16)));
+const casualties=bindRoster(ranks,stats.roster);
+site.depth=depth;
 for(let i=-3;i<=3;i++){
- const x=i*3.8,z=40+abs(i)*.9,y=height(x,z);
+ const x=i*3.8,z=depth+2+abs(i)*.9,y=height(x,z);
  tube([x,y,z],[x,y+1.26,z],1.58,0xddd2ad,12,1.48);
  tube([x,y+1.26,z],[x,y+2.32,z],1.78,0xd2b680,12,.12);
  tube([x,y+1.18,z],[x,y+1.31,z],1.59,0x552f28,12);
@@ -278,14 +297,15 @@ if(live){
  <div class="companies">${['Left wing','Battering ram','Right wing','All troops'].map((v,i)=>'<button data-group="'+i+'">'+v+'<small></small></button>').join('')}</div>
  <div class="commands">${['Advance','Hold','Volley','Regroup','Assault','Withdraw'].map(v=>'<button data-order="'+v+'">'+v+'</button>').join('')}</div>
  <div class="commands"><button data-look="follow">Follow</button><button data-look="court">Court</button></div>
- <button type="button" data-cycle style="width:100%;margin-top:5px">Next soldier · Q</button>
+ <div class="commands"><button data-cycle>Foot · Q</button><button data-mount ${cavalry?'':'disabled'}>Ride · C</button></div>
  <div class="readout"></div><progress max="1" value="0"></progress>
- <div class="orders-help">Assault sends the wings up ladders and the ram to the gate. Volley suppresses defenders. Click infantry or press Q. Move with WASD or click a destination.</div>`;
+ <div class="orders-help">Assault sends the wings up ladders and the ram to the gate. Volley suppresses defenders. Q selects infantry. C selects cavalry. Move with WASD or click a destination.</div>`;
  host.append(panel);
  host.querySelector('#btl-skip').hidden=true;
  panel.onclick=e=>{
   const b=e.target.closest('button');if(!b||live.result)return;
-  if(b.hasAttribute('data-cycle'))cycle();
+  if(b.hasAttribute('data-cycle'))cycle(false);
+  if(b.hasAttribute('data-mount'))cycle(true);
   if(b.dataset.group!=null){single=null;selected=Number(b.dataset.group)}
   if(b.dataset.look==='court'){follow=false;aim(...field.nav.objective.p,39)}
   if(b.dataset.look==='follow'){
@@ -303,7 +323,7 @@ function updateOrders(){
  });
  const inside=live.gate>=1;
  panel.querySelector('progress').value=inside?live.inside:live.gate;
- const subject=single?'Infantry '+(single.i+1)+' · '+(single.drive?'Moving':single.command)+' · '+Math.ceil(single.hp*100)+'% HP · WASD':'';
+ const subject=single?(single.mounted?'Cavalry ':'Infantry ')+(single.i+1)+' · '+(single.drive?'Moving':single.command)+' · '+Math.ceil(single.hp*100/(single.mounted?1.4:1))+'% HP · WASD':'';
  panel.querySelector('.readout').textContent=subject||((inside?field.nav.court.name:'Gate damage')+' '+Math.floor(100*(inside?live.inside:live.gate))+'% · '+Math.ceil((inside?360:110)-live.elapsed)+'s');
  status.textContent=live.result?.reason||(!live.started?'Choose an order':inside?(field.control?'Holding court '+Math.floor(field.control)+'/4s':'Street battle'):live.pressure>.15?'Defenders suppressed':'Under fire')
 }
@@ -327,8 +347,8 @@ let driven=null;
 function release(){
  if(driven){driven.drive=null;driven.walk=false;driven=null}
 }
-function cycle(){
- const pool=ranks.filter(u=>!u.side&&u.fall===Infinity&&u.hp>0&&u.py<.2);
+function cycle(mounted=foot===0){
+ const pool=ranks.filter(u=>!!u.mounted===mounted&&!u.side&&u.fall===Infinity&&u.hp>0&&u.py<.2);
  if(!pool.length)return;
  single=pool[(pool.indexOf(single)+1)%pool.length];
  single.command??=live.wings[single.cohort].order;
@@ -336,10 +356,10 @@ function cycle(){
 }
 function keyboard(e){
  if(ended||!canvas.isConnected||e.ctrlKey||e.altKey||e.metaKey)return;
- if(!['KeyQ','KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))return;
+ if(!['KeyC','KeyQ','KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))return;
  e.preventDefault();e.stopImmediatePropagation();
  if(e.type==='keyup'){keys.delete(e.code);return}
- if(e.code==='KeyQ'){if(!e.repeat)cycle();return}
+ if(e.code==='KeyQ'||e.code==='KeyC'){if(!e.repeat)cycle(e.code==='KeyC');return}
  if(!single)cycle();
  keys.add(e.code)
 }
@@ -370,12 +390,13 @@ canvas.onpointerdown=e=>down=[e.clientX,e.clientY];
 canvas.onpointerup=e=>{
  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
  ray.setFromCamera(new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),cam);
- const pick=ray.intersectObjects(pickables,false).find(hit=>hit.object.material.opacity>.5&&hit.object.visible);
+ const pick=ray.intersectObjects(pickables.filter(m=>m.visible),false).find(hit=>hit.object.material.opacity>.5&&hit.object.visible);
  const data=pick?.object.userData;
  if(live&&!ended){
-  const unit=pick?.instanceId!=null&&pick.object===ranks[0].body?ranks[pick.instanceId]:null;
-  if(field.started&&pick?.instanceId!=null&&pick.object===ranks.at(-1).body&&!unit){
-   const foe=ranks.find(u=>u.side&&u.i===pick.instanceId);
+  const hit=pick?.object.units?.[pick.instanceId];
+  const unit=hit&&!hit.side?hit:null;
+  if(field.started&&hit?.side){
+   const foe=hit;
    if(foe&&foe.fall===Infinity){
     orders('Assault',field.nav.field(foe.px,foe.pz));
     for(const u of ranks)if(!u.side&&(single?single===u:selected===3||selected===u.cohort))u.focus=foe;
@@ -398,9 +419,14 @@ canvas.onpointerup=e=>{
 const child=new T.Object3D(),mat=new T.Matrix4();
 function put(mesh,i,x,y,z,angle){
  child.position.set(x,y,z);child.rotation.x=angle;child.updateMatrix();
- mesh.setMatrixAt(i,mat.multiplyMatrices(dummy.matrix,child.matrix));mesh.instanceMatrix.needsUpdate=true
+ mesh.setMatrixAt(i,mat.multiplyMatrices(dummy.matrix,child.matrix))
 }
+const clip=new T.Frustum(),viewProjection=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),2);
 function animate(t){
+ cam.updateMatrixWorld();clip.setFromProjectionMatrix(viewProjection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+ horses?.reset();
+ for(const [body] of formations)body.units.length=0;
+ let attackers=0,defenders=0;
  const advance=live?live.wings[1].advance:smooth(sat((t-1)/6));
  const breach=live?smooth(sat(field.clock*1.5)):stats.win?smooth(sat((t-14)/1.4)):0;
  const retreat=live?sat(field.clock/3):smooth(sat((t-15)/5));
@@ -416,13 +442,20 @@ function animate(t){
   g.rotation.x=mix(1.52,-Math.atan2(2.49,deck+.8),raised)
  }
  for(const u of ranks){
-  if(live&&!field.started&&u.threshold<(u.side?live.pressure*.32+live.inside*.42:live.wings[u.cohort].damage)&&!Number.isFinite(u.fall))u.fall=t;
+  if(live&&!u.hero&&!field.started&&u.threshold<(u.side?live.pressure*.32+live.inside*.42:live.wings[u.cohort].damage)&&!Number.isFinite(u.fall))u.fall=t;
   const {body,spear,feet,i,side,fall,inGate,x,line,file,order,row,lane,phase}=u;
   const dead=smooth(sat(((u.streetFall?live.elapsed:t)-fall)*2.9));
   const time=min(t,fall),a=smooth(sat((time-1-.16*line)/6));
-  let X=x+file*.64,Z=15+line*.896,Y=0,angle=PI,moving=false,climb=0;
+  if(!Number.isFinite(fall)){if(side)defenders++;else attackers++}
+  let X=u.startX,Z=u.startZ,Y=0,angle=PI,moving=false,climb=0;
   if(field?.started||u.manual){
    X=u.px;Z=u.pz;Y=u.py;angle=u.yaw;moving=u.walk&&!dead
+  }else if(u.mounted){
+   const wing=live?.wings[u.cohort],f=wing?.advance??advance;
+   X=x;Z=17+row*2-f*11;moving=f>0&&f<1&&wing?.order!=='Hold'&&wing?.order!=='Volley'
+  }else if(u.rear){
+   const wing=live?.wings[u.cohort],f=wing?.advance??advance;
+   Z-=f*9;moving=f>0&&f<1&&wing?.order!=='Hold'&&wing?.order!=='Volley'
   }else if(side){
    const wall=row<36&&row%3!==2;
    X=x+(Math.floor(row/3)%6-2.5)*.608+(row%3===1?.13:0);
@@ -478,24 +511,42 @@ function animate(t){
    }
    moving=a>0&&a<1||waiting>0&&waiting<4.55||retreat>0&&(!stats.win||inGate)
   }
+  if(u.mounted&&moving){
+   const travel=Math.hypot(X-(u.lastX??X),Z-(u.lastZ??Z));
+   u.stride+=travel*4.35
+  }
+  if(u.mounted){u.lastX=X;u.lastZ=Z;u.walk=moving}
   u.px=X;u.py=Y;u.pz=Z;u.yaw=angle;
-  if(single===u)halo.position.set(X,Y+.14,Z);
+  if(single===u){halo.position.set(X,Y+.14,Z);halo.scale.setScalar(u.mounted?1.9:1)}
+  bounds.center.set(X,Y+.8,Z);
+  if(!clip.intersectsSphere(bounds))continue;
+  if(u.mounted){
+   dummy.position.set(X,Y+height(X,Z)+dead*.21,Z);
+   dummy.rotation.set(1.51*dead,angle-PI/2,0,'YXZ');dummy.scale.setScalar(.9);dummy.updateMatrix();
+   horses.draw(u,dummy.matrix,cam.position.distanceToSquared(bounds.center)>2401&&u!==single);
+   continue
+  }
+  if(cam.position.distanceToSquared(bounds.center)>2500&&u!==single){
+   dummy.position.set(X,Y+.06+dead*.08,Z);
+   dummy.rotation.set(dead*1.52,angle,0,'YXZ');dummy.scale.setScalar(.89);dummy.updateMatrix();
+   u.far.setMatrixAt(u.far.units.length,dummy.matrix);u.far.units.push(u);continue
+  }
+  const slot=body.units.length;body.units.push(u);
   const swing=moving?sin(time*12+phase):0;
   const thrust=(field?.started?u.strike:live?side?live.started:live.wings[u.cohort].order==='Assault'&&live.wings[u.cohort].advance>=.99:t>8&&t<16)?max(0,sin(t*5+phase))**5:0;
   const tumble=dead*1.52;
   dummy.position.set(X,Y+(Y===0?height(X,Z):0)+.034*abs(swing)+.09*dead,Z);
   dummy.rotation.set(tumble+.14*thrust,angle,.032*sin(time*2+phase),'YXZ');
-  dummy.scale.setScalar(.89);dummy.updateMatrix();body.setMatrixAt(i,dummy.matrix);body.instanceMatrix.needsUpdate=true;
-  put(spear,i,.192,.63,.143,.16+.15*swing+thrust*1.35+(side&&time<8?.54:0));
-  put(feet[0],i,-.088,.419,0,swing*.64);put(feet[1],i,.088,.419,0,-swing*.64)
+  dummy.scale.setScalar(.89);dummy.updateMatrix();body.setMatrixAt(slot,dummy.matrix);
+  put(spear,slot,.192,.63,.143,.16+.15*swing+thrust*1.35+(side&&time<8?.54:0));
+  put(feet[0],slot,-.088,.419,0,swing*.64);put(feet[1],slot,.088,.419,0,-swing*.64)
  }
- for(const {g,rig,a,i} of riders){
-  const z=20+Math.floor(i/2)*1.77-advance*12+(!live&&!stats.win?retreat*10:0);
-  g.position.set((i%2?1:-1)*3.86,height(3.86,z),z);g.rotation.y=PI/2+(!live&&!stats.win?PI*sat(retreat*6):0);
-  const walk=sin(advance*PI)+(!live&&!stats.win?sin(PI*retreat):0);
-  a.root.position.y=.759+gait(rig,Q.travelPhase(rig,(20-z)/.9)+i,walk,t);
-  a.head.rotation.y=.15*sin(t+i*3);reins(rig,a)
+ horses?.finish();
+ for(const formation of formations)for(const m of formation){
+  m.count=formation[0].units.length;m.visible=m.count>0;m.boundingSphere=null;
+  if(m.visible){m.instanceMatrix.clearUpdateRanges();m.instanceMatrix.addUpdateRange(0,m.count*16);m.instanceMatrix.needsUpdate=true}
  }
+ if(live){live.present=attackers;live.defenders=defenders}
  chips.visible=striking;
  if(chips.visible){
   const age=((t+7.375)%1.25);
@@ -534,7 +585,7 @@ function animate(t){
  for(const [m,x] of dust)m.position.x=x+2*sin(x+t*.28)
 }
 function stop(){
- detach();
+ detach();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose()});
  cancelAnimationFrame(frameId);window.removeEventListener('resize',size);orbit.dispose();observer.disconnect();
  for(const [m] of flags)m.material.map.dispose();
  haze.dispose();tex.dispose();Q.dispose(scene);r.dispose();canvas.onpointerdown=canvas.onpointerup=null
@@ -571,7 +622,7 @@ function tick(now){
  if(field?.started&&!entered){
   entered=follow=true;aim(0,0,33);
   objective.visible=true;objective.position.set(field.nav.objective.p[0],.19,field.nav.objective.p[1]);
-  panel.querySelector('.orders-help').textContent='Secure '+field.nav.court.name+' for four seconds. Assault pushes to court. Q selects infantry. WASD moves. Click a street, building or guard. Right-click moves a group.';
+  panel.querySelector('.orders-help').textContent='Secure '+field.nav.court.name+' for four seconds. Assault pushes to court. Q infantry · C cavalry · WASD move. Click a street, building or guard. Right-click moves a group.';
   panel.querySelector('[data-group="1"]').firstChild.textContent='Centre';
   buttons[2].textContent='Approach'
  }
@@ -590,10 +641,10 @@ function tick(now){
  animate(time);
  if(live)updateOrders();else status.textContent=time<1?'Form ranks':time<6?'Arrow volleys':time<9?'Raise ladders':time<14?'Storm the walls':stats.win?'Gate breached':'Assault repulsed';
  mark.textContent=now<marked?mark.textContent:'Drag to orbit · Scroll to zoom';
- host.querySelector('#btl-you').textContent='Attackers  '+(stats.men-Math.round(live?stats.men*live.loss:stats.lost*smooth(sat((time-9)/7))));
- host.querySelector('#btl-foe').textContent=field?.started?'Guards  '+field.remaining:'Defending force  '+stats.str;
+ host.querySelector('#btl-you').textContent='Attackers  '+(live?live.present:stats.men-Math.round(stats.lost*smooth(sat((time-9)/7))));
+ host.querySelector('#btl-foe').textContent='Guards  '+(live?live.defenders:stats.foe);
  r.render(scene,cam);
- if((live?live.result:time>=21)&&!ended){ended=true;detach();panel.remove();complete(live?.result)}
+ if((live?live.result:time>=21)&&!ended){ended=true;detach();panel.remove();if(live&&casualties)live.result.casualties=casualties();complete(live?.result)}
  if(!ended)frameId=requestAnimationFrame(tick)
 }
 host.querySelector('#btl-skip').onclick=()=>{time=21;paused=false};

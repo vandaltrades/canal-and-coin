@@ -1,13 +1,13 @@
 // Three routing cells per town tile. Fields are shared by all soldiers
 // with the same destination. A doorway snaps to its nearest reachable apron.
 export function streets(site){
- const step=.95,W=351,N=W*245,origin=195*W+175;
+ const step=.95,W=351,N=W*(204+Math.ceil((site.depth||39)/step)),origin=195*W+175;
  const index=(x,z)=>origin+Math.round(x/step)+Math.round(z/step)*W;
  const point=i=>[(i%W-175)*step,(Math.floor(i/W)-195)*step];
  const clear=new Uint8Array(N),queue=new Int32Array(N),dirs=[1,-1,W,-W];
  for(let i=0;i<N;i++){
   const [x,z]=point(i);
-  if(Math.abs(x)<163&&z>-182&&z<39&&(Math.abs(z)>1.9||Math.abs(x)<site.gap-.28))clear[i]=1
+  if(Math.abs(x)<163&&z>-182&&z<(site.depth||39)&&(Math.abs(z)>1.9||Math.abs(x)<site.gap-.28))clear[i]=1
  }
  for(const [x,z,a,b] of site.blocked){
   for(let j=Math.ceil((z-b)/step);j<=(z+b)/step;j++)
@@ -65,18 +65,29 @@ export function streetBattle(site,ranks,live,stats){
  const army=ranks.filter(u=>!u.side),guards=ranks.filter(u=>u.side);
  const base=field(0,6),ratio=Math.max(.3,Math.min(3,stats.you/stats.str));
  const battle={nav,clock:0,lead:null,control:0,remaining:guards.length,started:false};
- const distance=(a,b)=>Math.hypot(a.px-b.px,a.pz-b.pz);
+ const distance=(a,b)=>Math.sqrt((a.px-b.px)**2+(a.pz-b.pz)**2);
  function see(a,b){
   const n=Math.ceil(distance(a,b)*2);
   for(let i=1;i<n;i++)if(!(reach[index(a.px+(b.px-a.px)*i/n,a.pz+(b.pz-a.pz)*i/n)]>=0))return false;
   return true
  }
+ // Reserve a separate reachable tile for each guard along the approach.
+ const occupied=new Set();
+ function post(x,z){
+  const start=near(x,z);
+  if(!occupied.has(start)){occupied.add(start);return point(start)}
+  for(let r=1;r<160;r++)for(let i=-r;i<=r;i++)for(const [dx,dz] of [[i,-r],[i,r],[r,i],[-r,i]]){
+   const p=index(x+dx*nav.step,z+dz*nav.step);
+   if(z+dz*nav.step< -2&&reach[p]>=0&&!occupied.has(p)){occupied.add(p);return point(p)}
+  }
+  return point(start)
+ }
  for(const u of ranks){
-  u.hp=1;u.cool=u.phase/6;
+  u.hp=u.mounted?1.4:1;u.cool=u.phase/6;
   if(u.side&&(u.row%3===2||u.row>=36)){
    const f=[.14,.38,.65,.97][Math.floor(u.i/6)%4];
    const [x,z]=route[Math.floor(f*(route.length-1))];
-   u.dry=point(near(x+Math.sin(u.phase)*2.6,z+Math.cos(u.phase)*2.6))
+   u.dry=post(x+Math.sin(u.phase)*2.6,z+Math.cos(u.phase)*2.6)
   }
  }
  function order(group,unit,action,dest){
@@ -98,9 +109,9 @@ export function streetBattle(site,ranks,live,stats){
  function march(u,f,dt){
   const cell=near(u.px,u.pz),n=f.next(cell,u.i);
   const [x,z]=point(n);
-  move(u,x-u.px,z-u.pz,dt*(3.5+.16*(u.i%6)))
+  move(u,x-u.px,z-u.pz,dt*(u.mounted?6.7:3.5+.16*(u.i%6)))
  }
- // A direct order only replaces the selected infantryman's path.
+ // A direct order only replaces the selected soldier's path.
  battle.drive=(u,x,z)=>{
   if(!u||u.side||u.hp<=0||u.fall!==Infinity||u.py>.2||u.delay>0)return;
   u.manual=true;u.goal=null;u.focus=null;u.command='Hold';
@@ -108,7 +119,7 @@ export function streetBattle(site,ranks,live,stats){
  };
  function drive(u,dt){
   const [dx,dz]=u.drive;
-  move(u,dx,dz,dt*4.6);
+  move(u,dx,dz,dt*(u.mounted?7.8:4.6));
   if(!battle.started)u.pz=Math.max(2.1,u.pz)
  }
  battle.pre=dt=>{
@@ -122,7 +133,7 @@ export function streetBattle(site,ranks,live,stats){
   if(!battle.started){
    battle.started=true;
    for(const u of ranks){
-    if(u.threshold<(u.side?live.pressure*.32:live.wings[u.cohort].damage)&&u.fall===Infinity){u.fall=live.elapsed;u.streetFall=true}
+    if(!u.hero&&u.threshold<(u.side?live.pressure*.32:live.wings[u.cohort].damage)&&u.fall===Infinity){u.fall=live.elapsed;u.streetFall=true}
     u.command??=u.side?'Guard':live.wings[u.cohort].order;
     u.delay=u.py>0?u.py/3:0;
     if(u.delay){
@@ -133,8 +144,9 @@ export function streetBattle(site,ranks,live,stats){
   }
   const active=ranks.filter(u=>u.fall===Infinity&&u.hp>0);
   let lead=null,best=Infinity,inside=0,enemy=0;
-  const buckets=new Map();
-  const key=u=>Math.floor(u.px*1.3)+1024*Math.floor(u.pz*1.3);
+  const buckets=new Map(),zones=[new Map(),new Map()];
+  const zone=u=>Math.floor(u.px/6)+1024*Math.floor(u.pz/6);
+  const key=u=>Math.floor(u.px*.92)+1024*Math.floor(u.pz*.92);
   battle.remaining=0;
   for(const u of active){
    u.walk=false;u.strike=false;
@@ -145,6 +157,7 @@ export function streetBattle(site,ranks,live,stats){
     u.delay-=dt;continue
    }
    const k=key(u);if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(u);
+   const id=zone(u),map=zones[u.side];if(!map.has(id))map.set(id,[]);map.get(id).push(u);
    const d=objective.d[near(u.px,u.pz)];
    if(!u.side&&d<best){lead=u;best=d}
    if(d<5){if(u.side)enemy++;else inside++}
@@ -155,10 +168,14 @@ export function streetBattle(site,ranks,live,stats){
   for(const u of active){
    if(u.delay>0||u.hp<=0)continue;
    let foe=null,range=u.side?6: u.command==='Volley'?10:4;
-   for(const v of u.side?army:guards){
+   const search=zone(u),r=range>6?2:1,opponents=zones[1-u.side];
+   for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){
+    const others=opponents.get(search+j*1024+i);if(!others)continue;
+    for(const v of others){
     if(v.hp<=0||v.fall!==Infinity||v.delay>0||Math.abs(v.px-u.px)>range||Math.abs(v.pz-u.pz)>range)continue;
     const d=distance(u,v);
     if(d<range&&see(u,v)){range=d;foe=v}
+    }
    }
    if(u.focus?.hp>0&&u.focus.fall===Infinity){
     const d=distance(u,u.focus);
@@ -167,19 +184,19 @@ export function streetBattle(site,ranks,live,stats){
    u.cool-=dt;
    const bow=u.command==='Volley';
    if(u.drive)drive(u,dt);
-   else if(foe&&range<(bow?10:1.42)){
+   else if(foe&&range<(bow?10:u.mounted?1.95:1.42)){
     u.yaw=Math.atan2(foe.px-u.px,foe.pz-u.pz);u.strike=true;
     if(u.cool<=0){
      u.cool=.82+.09*(u.i%4);
      if(bow)u.shot=[battle.clock,u.px,u.pz,foe.px,foe.pz];
-     foe.hp-=u.side?.19/Math.sqrt(ratio):(bow?.17:.47)*Math.sqrt(ratio);
+     foe.hp-=u.side?.19/Math.sqrt(ratio):(bow?.17:u.mounted?.64:.47)*Math.sqrt(ratio);
      if(foe.hp<=0){
       foe.fall=live.elapsed;foe.streetFall=true;
       if(!foe.side)live.loss+=1/army.length
      }
     }
    }else if(foe&&(u.side||u.command==='Assault')){
-    move(u,foe.px-u.px,foe.pz-u.pz,dt*3.3)
+    move(u,foe.px-u.px,foe.pz-u.pz,dt*(u.mounted?6:3.3))
    }else if(!u.side&&!bow&&u.command!=='Hold'){
     march(u,u.command==='Regroup'?base:u.goal||objective,dt)
    }
@@ -189,8 +206,8 @@ export function streetBattle(site,ranks,live,stats){
    for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
     const list=buckets.get(k+i+j*1024);if(!list)continue;
     for(const v of list)if(u!==v){
-     const d=distance(u,v);
-     if(d<.66){const a=(.66-d)/(d||1);dx+=d?(u.px-v.px)*a:Math.sin(u.phase);dz+=d?(u.pz-v.pz)*a:Math.cos(u.phase)}
+     const d=distance(u,v),gap=u.mounted||v.mounted?1.08:.66;
+     if(d<gap){const a=(gap-d)/(d||1);dx+=d?(u.px-v.px)*a:Math.sin(u.phase);dz+=d?(u.pz-v.pz)*a:Math.cos(u.phase)}
     }
    }
    const yaw=u.yaw,walk=u.walk;

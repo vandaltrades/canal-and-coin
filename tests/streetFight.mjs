@@ -1,7 +1,7 @@
 // node tests/streetFight.mjs
 import assert from 'node:assert/strict';
 import {streetBattle} from '../src/streetFight.js';
-import {commandState} from '../src/siegeOrders.js';
+import {commandState,bindRoster} from '../src/siegeOrders.js';
 
 const site={gap:2,targets:[{name:'Imperial Court',priority:2,door:[0,-21]}],
  blocked:[[0,-10,5,2]]};
@@ -43,3 +43,22 @@ assert.ok(state.result.win&&battle.control>=4,'held the contested court');
 state.issue(3,'Withdraw');
 assert.ok(state.result.win,'settled only once');
 console.log('Street routing, selection, defence and capture passed');
+
+const host=Array.from({length:1200},(_,i)=>({...soldier(i,0,i%40-20,5+Math.floor(i/40)),mounted:i>=1000}));
+const losses=bindRoster(host,[{army:900,cav:120},{merc:100,lcav:80}]);
+const large=commandState({...stats,men:host.length});
+const fight=large.street=streetBattle(site,host,large,{...stats,men:host.length});
+const rider=host.at(-1),other=host.at(-2);
+fight.drive(rider,-1,0);
+fight.pre(.04);
+assert.ok(rider.px<19&&other.px===18,'a mounted order affects only one rider');
+rider.fall=1;
+host[0].fall=1;
+assert.deepEqual(losses(),[{cav:1},{merc:1}]);
+other.drive=null;
+large.issue(3,'Hold');large.gate=1;
+large.step(.04);
+fight.drive(other,0,-1);large.step(.04);
+assert.ok(other.pz<34,'mounted orders work in the city');
+assert.equal(host.length,1200);
+console.log('Full contingent, individual rider movement and mounted casualty checks passed');

@@ -364,7 +364,7 @@ function battleModal(title,en,onWin,extra='',report=null){const P=S.party;
    const st=planStats(en,plan);
    if(S.coin<st.cost){ui.toast('Not enough cash');return}
    const men=Object.values(sn).reduce((a,n)=>a+n,0);
-   command(title,{city:en.capture,men:men+1,cavalry:sn.cav,arch:sn.arch,foe:Math.max(3,Math.round(en.str/3)),you:st.you,str:st.es,lossMul:st.lossMul},decision=>{
+   command(title,{city:en.capture,hero:true,roster:[{army:sn.army,yamen:sn.yamen,biaoju:sn.biaoju,merc:sn.merc,priv:sn.priv},{archer:S.troops?.archer||0,xbow:S.troops?.xbow||0,cav:sn.cav,spear:sn.spear}],men:men+1,cavalry:sn.cav,arch:sn.arch,foe:WAR.cityStr(WAR.ec(en.capture)),you:st.you,str:st.es,lossMul:st.lossMul},decision=>{
     if(!decision.elapsed)return '<p>Withdrew before battle.</p>'+leaveBattle;
     const r=fight(en,plan,decision);
     if(r.win&&onWin)onWin();
