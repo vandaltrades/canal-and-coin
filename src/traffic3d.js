@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {at,isW} from './town.js';
 import {S} from './state.js';
-import {box,clump,lantern,horse,person,tube,boat,begin,finish} from './qmodels.js';
+import {stepLimbs,travelPhase,box,clump,lantern,horse,person,tube,boat,begin,finish} from './qmodels.js';
 import {goods} from './goods3d.js';
 
 const sides=[-1,1];
@@ -21,27 +21,28 @@ export function equip(g,route){
   finish(g,false);
   return {oar,rower}
  }
- const mount=new T.Group();mount.position.x=.554;g.add(mount);
- const rig=horse(mount,route.seed%3);
- const bed=new T.Group();bed.position.x=-.811;g.add(bed);
+ const mount=new T.Group();mount.position.x=.634;g.add(mount);
+ const rig=horse(mount,route.seed%3,true);
+ const bed=new T.Group();bed.position.x=-.891;g.add(bed);
  box(0,.305,0,1.08,.141,.716,0x6a391e);
  for(const s of sides){
   // One shaft on each side runs from the cart bed to a harness ring.
-  tube([.21,.388,s*.332],[1.69,.617,s*.315],.036,0x95542e,10);
-  tube([1.69,.617,s*.315],[1.73,.76,s*.244],.026,0x47271a,9);
-  tube([1.38,.573,s*.319],[1.38,.89,s*.241],.027,0x492817,9);
-  clump(1.69,.617,s*.315,.053,.055,.052,0xd79748);
+  tube([.21,.388,s*.332],[1.85,.617,s*.315],.036,0x95542e,10);
+  tube([1.85,.617,s*.315],[1.89,.76,s*.244],.026,0x47271a,9);
+  tube([1.58,.579,s*.319],[1.58,.89,s*.241],.027,0x492817,9);
+  clump(1.85,.617,s*.315,.053,.055,.052,0xd79748);
   for(let i=0;i<3;i++)box(0,.46+i*.084,s*.351,1.06,.078,.048,0xaf743f);
   for(const x of [-.446,.446])box(x,.447,s*.379,.053,.315,.047,0x542b19);
-  tube([.46,.406,s*.291],[1.393,.845,s*.246],.023,0x5b3424,6);
-  tube([.49,.846,s*.147],[2.14,1.119,s*.147],.012,0x4f3120,6)
+  tube([.46,.406,s*.291],[1.585,.845,s*.246],.023,0x5b3424,6);
  }
  if(d)for(let j=-1;j<1;j++)for(const s of sides)goods(d.g,j*.328-.084,.62,s*.146,.82);
+ box(.342,.504,0,.096,.258,.52,0x663e24);
+ box(.342,.632,0,.252,.065,.54,0x95623a);
  finish(bed,false);
- const driver=person(bed,1,.299,.487,0,.84);
+ const driver=person(bed,1,.367,.466,0,.84);
  driver.arms.forEach(a=>a.rotation.z=1.14);driver.legs.forEach(a=>a.rotation.z=1.31);
  driver.root.rotation.y=0;
- const axle=new T.Group();bed.add(axle);axle.position.y=.322;
+ const axle=new T.Group();bed.add(axle);axle.position.y=.345;
  tube([0,0,-.45],[0,0,.45],.05,0x583520,10);
  for(const s of sides){
   const point=j=>[.303*Math.cos(j*Math.PI/7),.303*Math.sin(j*Math.PI/7),s*.414];
@@ -54,33 +55,46 @@ export function equip(g,route){
  finish(axle,false);return {rig,axle,driver,bed}
 }
 
-// A stance foot moves back at ground speed. During recovery it arcs forward.
-// Solve the two leg segments to keep the hoof on the ground through stance.
-export function gait(rig,phase,walk,time){
- const bob=.018*walk*Math.sin(2*phase);
- rig.chest.position.y=.746+bob;
- rig.neck.rotation.z=.038*Math.sin(time*1.9)+.071*walk*Math.sin(phase);
- rig.tail.rotation.y=.29*Math.sin(time*2.7)+.13*walk*Math.cos(phase);
- for(const {leg,shin,s,d} of rig.legs){
-  const t=(phase/(2*Math.PI)+(s<0?.5:0)+(d<0?.25:0))%1;
-  const u=t<.5?t*2:(t-.5)*2;
-  const x=walk*.176*(t<.5?1-2*u:-Math.cos(Math.PI*u));
-  const lift=t<.5?0:.127*Math.sin(Math.PI*u)**2*walk;
-  const y=.671-lift,L=.357,M=.319;
-  const bend=-d*Math.acos(Math.min(1,(x*x+y*y-L*L-M*M)/(2*L*M)));
-  leg.rotation.z=Math.atan2(x,y)-Math.atan2(M*Math.sin(bend),L+M*Math.cos(bend));
-  shin.rotation.z=bend
+// Anchor reins in model space. A held rein follows the hand and bit
+// through head tosses, weapon swings, seat movement and turns.
+const up=new T.Vector3(0,1,0),delta=new T.Vector3();
+export function reins(rig,actor,driver=false){
+ const base=driver?rig.chest.parent.parent:rig.chest.parent;
+ if(!rig.lines){
+  rig.lines=Array.from({length:driver?4:2},()=>{
+   const line=new T.Mesh(new T.CylinderGeometry(.009,.009,1,6),new T.MeshLambertMaterial({color:0x442819}));
+   base.add(line);
+   return {line,start:new T.Vector3(),end:new T.Vector3()}
+  })
  }
+ for(const [i,{line,start,end}] of rig.lines.entries()){
+  const side=i%2,hand=driver?side:0;
+  base.worldToLocal(actor.arms[hand].localToWorld(start.set(.068,-.263,.055*sides[hand])));
+  base.worldToLocal(rig.neck.localToWorld(end.set(.39,.282,.158*sides[side])));
+  if(driver)base.worldToLocal(rig.chest.localToWorld((i<2?end:start).set(.06,.315,.257*sides[side])));
+  line.position.lerpVectors(start,end,.5);
+  line.scale.y=delta.subVectors(end,start).length();
+  line.quaternion.setFromUnitVectors(up,delta.normalize())
+ }
+}
+
+export function gait(rig,phase,walk,time,trot=false){
+ const bob=(trot?.024:.012)*walk*Math.sin(2*phase);
+ rig.chest.position.y=.746+bob;
+ rig.neck.rotation.z=.026*Math.sin(time*1.9)+.053*walk*Math.sin(phase*2-.41);
+ rig.tail.rotation.y=.24*Math.sin(time*2.7)+.13*walk*Math.cos(phase);
+ stepLimbs(rig.legs,phase,walk,trot);
  return bob
 }
 
 export function drawCart(a,dist,scale,time){
  const travel=dist<1.35?dist/scale:0;
  a.roll=(a.roll||0)+travel;
- const bob=gait(a.rig,a.roll*Math.PI/.352,travel>.0001?1:0,time);
- a.axle.rotation.z=-a.roll/.322;
+ const bob=gait(a.rig,travelPhase(a.rig,a.roll),travel>.0001?1:0,time);
+ a.axle.rotation.z=-a.roll/.345;
  a.driver.body.rotation.z=.042*Math.sin(time*2.3)+bob;
- a.driver.head.rotation.y=.18*Math.sin(time*1.7)
+ a.driver.head.rotation.y=.18*Math.sin(time*1.7);
+ reins(a.rig,a.driver,true)
 }
 
 export function hitch(m,heroX,heroZ,yawView=0,allowed=null){
@@ -89,10 +103,10 @@ export function hitch(m,heroX,heroZ,yawView=0,allowed=null){
  const dx=Math.cos(yaw),dz=-Math.sin(yaw);
  let x=m.c.x+17*dx,y=m.c.y+17*dz;
  if(Number.isFinite(heroX+heroZ)){
-  // Keep the horse clear of the player and offset an end-on train within
+  // Keep the horse clear of the player and keep the train offset within
   // its lane. Never move the actual simulation or pathfinding coordinates.
   const near=Math.max(0,46-Math.hypot(x-heroX,y-heroZ));
-  const side=13*Math.pow(Math.sin(yawView-yaw),2);
+  const side=10;
   for(const offset of [side,-side,0]){
    const u=x-dx*near-dz*offset,v=y-dz*near+dx*offset;
    if(!allowed||[-.62,0,.62].every(t=>allowed(Math.floor(u/32+dx*t),Math.floor(v/32+dz*t)))){

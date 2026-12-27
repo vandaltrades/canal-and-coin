@@ -1,6 +1,7 @@
+import {gait,reins} from './traffic3d.js';
 import {present} from './brush3d.js';
 import {lighting} from './light3d.js';
-import {skyEffects} from './qmodels.js';
+import {seatRider,travelPhase,skyEffects} from './qmodels.js';
 import {now as weather} from './weather.js';
 import * as T from 'three';
 import {begin,finish,tree,box,tube,person,animal,stride,horse,lantern} from './qmodels.js';
@@ -55,7 +56,8 @@ function arena(cv,duel){
    pivot.scale.setScalar(u.k==='bear'?1.74:u.k==='tiger'?1.57:u.k==='boar'?1.42:1.28)
   }
   else{
-   a=person(pivot,duel?(u.side?3:10):u.hero?12:u.k==='bandit'?8:u.side?18:13,0,u.horse?.78:0,0,1.22,u.bow);
+   a=person(pivot,duel?(u.side?3:10):u.hero?12:u.k==='bandit'?8:u.side?18:13,0,0,0,1.22,u.bow);
+   if(mount)seatRider(a);
    if(duel&&['staff','sabre','spear'].includes(u.weapon)){
     weapon=new T.Group();a.arms[1].add(weapon);weapon.position.set(.055,-.21,.04);
     const blade=u.weapon==='sabre';
@@ -77,9 +79,15 @@ function arena(cv,duel){
    const sz=duel?42:24*scale;
    g.position.set(u.x-cv.width/2,.42+win*4+(p?.air||0),(u.y-cv.height/2)/sin);
    g.scale.setScalar(sz);g.rotation.y=u.face<0?Math.PI-.16:-.16;
-   pivot.rotation.z=u.st==='dead'?Math.min(1,u.t*3)*1.55:u.st==='hit'?.28:-attack*.25;
+   pivot.rotation.z=u.st==='dead'?Math.min(1,u.t*3)*1.55:mount||beast?0:u.st==='hit'?.28:-attack*.25;
+   const rig=mount||beast;
+   if(rig){
+    const distance=Math.hypot(u.x-(rig.x??u.x),(u.y-(rig.y??u.y))/sin)/(sz*pivot.scale.x);
+    rig.x=u.x;rig.y=u.y;
+    rig.phase=(rig.phase??u.ph??0)+(walk?travelPhase(rig,distance,!!mount):0)
+   }
    if(beast){
-    stride(beast,now*.001,now*.019+(u.ph||0),walk?1:0);
+    stride(beast,now*.001,rig.phase,walk?1:0);
     beast.head.rotation.z+=attack*.26
    }
    if(!a)continue;
@@ -89,7 +97,12 @@ function arena(cv,duel){
     a.arms[i].rotation.z=p?(i?p.sF:p.sB)*rad:win?2.6:attack*1.68+step*(i?.47:-.47)
    }
    if(weapon)weapon.rotation.z=(p.w-180-p.sF+p.lean)*rad;
-   if(mount)for(const {leg,shin,s,d} of mount.legs){leg.rotation.z=step*s*d*.49;shin.rotation.z=-Math.max(0,step*s*d)*.53}
+   if(mount){
+    a.root.position.y=.759+gait(mount,rig.phase,walk?1:0,now*.001,true);
+    a.body.rotation.z=-.09-attack*.22;
+    a.arms[0].rotation.z=1.11;
+    reins(mount,a)
+   }
   }
   illuminate(now,cam,duel?42:24);particles(now,weather(),0,0,duel?151:305,duel?13:19);
   present(renderer,scene,cam)

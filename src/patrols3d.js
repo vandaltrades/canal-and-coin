@@ -1,7 +1,7 @@
 import {encampment} from './wayside3d.js';
-import {gait} from './traffic3d.js';
+import {gait,reins} from './traffic3d.js';
 import * as T from 'three';
-import {stride,person,animal,horse,begin,finish,box,tube,dispose} from './qmodels.js';
+import {travelPhase,seatRider,stride,person,animal,horse,begin,finish,box,tube,dispose} from './qmodels.js';
 import {bands,rat} from './realm.js';
 import {ui} from './ui.js';
 
@@ -16,7 +16,8 @@ function figure(group,kind,index){
  root.scale.setScalar(mounted?.481:outlaw?.579:.524);
  const mount=mounted?horse(root,kind.startsWith('jin')?1:2):null;
  const role=outlaw?8:kind.startsWith('jin')?19:kind.startsWith('xia')?18:kind==='disciple'?10:13;
- const actor=person(root,role,mounted?-.084:0,mounted?.71:0,0,1.23,kind==='ranged');
+ const actor=person(root,role,0,0,0,1.23,kind==='ranged');
+ if(mount)seatRider(actor);
  if(outlaw){
   begin(501);
   tube([0,.083,0],[0,.153,0],.268,0x802424,16,.249);
@@ -39,13 +40,14 @@ function animate(m,time,step,walk){
   const s=j?1:-1;
   a.legs[j].rotation.z=mount?.65:-s*swing*.46;
   a.legs[j].rotation.x=mount?-s*.67:0;
-  a.arms[j].rotation.z=mount?.77:s*swing*(j?.14:.4)
+  a.arms[j].rotation.z=mount?.24:s*swing*(j?.14:.4)
  }
  if(mount){
   const bob=gait(mount,step,walk,time);
-  a.root.position.y=.71+bob;
+  a.root.position.y=.759+bob;
   a.body.rotation.z=-.104+.037*swing;
-  a.arms[0].rotation.z=.93-.063*swing
+  a.arms[0].rotation.z=1.09-.063*swing;
+  reins(mount,a)
  }
 }
 function standard(parent,color){
@@ -138,9 +140,7 @@ export function patrols(scene,sc,relief){
     a.heading+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*13))
    }
    const walk=run&&!!(dx||dz)?1:0;
-   const wild=members[0].beast;
-   const halfStride=wild?.k==='boar'?.107:wild?.k==='bear'?.116:wild?.k==='tiger'?.152:.143;
-   a.step+=walk*(wild?Math.min(.5,dist)*Math.PI*.58/(members[0].root.scale.x*halfStride):color?dt*10:Math.min(.26,dist)*9);
+   a.step+=walk*(color?dt*10:Math.min(.26,dist)*9);
    g.position.set(x,0,z);g.rotation.y=a.heading;
    g.userData.patrol={label,target};
    ring.visible=!!selected;ring.position.y=relief(x,z)+.061;
@@ -162,8 +162,10 @@ export function patrols(scene,sc,relief){
     if(!cell||('RCLS'.includes(cell.t)&&!cell.road)){
      v*=.48;u*=.63;X=x+u*cs+v*sn;Z=z+v*cs-u*sn
     }
-    const step=a.step+i*(pack?1.47:.21);
-    m.root.position.set(u,relief(X,Z)+(pack?.033*m.root.scale.x:.018+.031*walk*Math.abs(Math.sin(step))),v);
+    const rig=m.beast||m.mount;
+    if(rig)m.phase=(m.phase??i*1.47)+walk*travelPhase(rig,Math.min(.5,dist)/m.root.scale.x);
+    const step=rig?m.phase:a.step+i*.21;
+    m.root.position.set(u,relief(X,Z)+(rig?.006:.018+.031*walk*Math.abs(Math.sin(step))),v);
     animate(m,clock+i,step,walk)
    }
    if(flag)flag(clock,relief(x,z))
