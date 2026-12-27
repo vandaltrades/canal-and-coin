@@ -19,6 +19,7 @@ ok(await p.evaluate(()=>{const f=document.getElementById('fsBtn');return !!f&&ge
 // soldier: the tiger den lead
 const lead=await p.evaluate(()=>{const b=document.querySelector((ui.objOpen=1,ui.refresh(),'')+'#opp [data-lair]');return b&&{id:b.dataset.lair,li:b.closest('li').innerText}});ok(lead&&lead.id=='tiger1','career card lead has a Road button: '+(lead&&lead.li));
 await p.evaluate(()=>document.querySelector((ui.objOpen=1,ui.refresh(),'')+'#opp [data-lair]').click());await p.waitForTimeout(1500);
+await p.waitForFunction(()=>game.scene.getScene('realm').ring?.visible,null,{timeout:4000}).catch(()=>{});
 const rt=await p.evaluate(()=>({mode:ui.mode,goal:RM.hero.goal,ring:game.scene.getScene('realm').ring.visible,label:document.querySelector('.mtag.next')?.textContent}));
 ok(rt.mode=='realm'&&rt.goal&&rt.goal.want=='lair'&&rt.goal.n=='Tiger den of the Tianmu hills','clicking it leaves town and sets the road to the tiger den');
 ok(rt.ring&&/^Tiger den/.test(rt.label),'tiger den is named on the realm map ("'+rt.label+'") with a ring marker');
