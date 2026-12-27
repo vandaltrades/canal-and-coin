@@ -1,3 +1,4 @@
+import {prepareSettlement} from '../settlements.js';
 import {layWards} from '../wards.js';
 import {streetTile} from '../paving.js';
 import {warehouseEvent,warehouseTick} from '../q2/shelves.js';
@@ -70,7 +71,7 @@ export default class TownScene extends Phaser.Scene{
   this.ring=this.add.circle(0,0,10,0,0).setStrokeStyle(1,0xfff0b4,.8).setDepth(9e5).setVisible(false);
   this.heroC=this.add.container(0,0).setDepth(10);this.heroS=this.add.image(0,0,'c_'+heroKey(S)+'_down0').setOrigin(.5,1);this.heroC.add(this.heroS);this.follow=[];for(let i=0;i<4;i++){const f=this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1).setVisible(false);this.follow.push(f)}
   this.dSpr=null;this.qSpr=null;this.wxK=null;this.wxE=null;this.mists=[];this.trail=[];this.hp={x:S.hero.x*T+16,y:S.hero.y*T+28};this.hpath=[];
-  SC=this;layWards();this.redrawAll();this.syncAll(true);this.life=new Life(this);this.harvest=new Harvest(this);
+  SC=this;layWards();this.localVenues=null;prepareSettlement(this);this.redrawAll();this.syncAll(true);this.life=new Life(this);this.harvest=new Harvest(this);
   this.venues=null;this.onArrive=null;this.capKey=null;this.capImgs=[];this.capTw=[];
   this.cameras.main.startFollow(this.heroC,true,.15,.15);
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT',false);
@@ -273,7 +274,9 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
  pathTo(tx,ty){const sx=Math.floor(this.hp.x/T),sy=Math.floor((this.hp.y-4)/T);const prev=new Map(),key=(x,y)=>y*W+x;const q=[[sx,sy]];prev.set(key(sx,sy),null);
   while(q.length){const[x,y]=q.shift();if(x==tx&&y==ty)break;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=key(nx,ny);if(prev.has(k)||!this.walkable(nx,ny,x,y))continue;prev.set(k,[x,y]);q.push([nx,ny])}if(q.length>3000)break}
   if(!prev.has(key(tx,ty)))return null;const p=[];let cur=[tx,ty];while(cur){p.push(cur);cur=prev.get(key(cur[0],cur[1]))}return p.reverse().slice(1)}
- heroUpdate(dt){const k=this.keys;let mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(ui.modalOpen)mx=my=0;let moving=false;
+ heroUpdate(dt){const k=this.keys;let mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(ui.modalOpen)mx=my=0;
+  if(this.viewYaw){const a=this.viewYaw;[mx,my]=[mx*Math.cos(a)+my*Math.sin(a),my*Math.cos(a)-mx*Math.sin(a)]}
+  let moving=false;
   // eased velocity: speed up and slow down over a few frames, diagonals at the same speed as straight lines
   const V=this.vel||(this.vel=[0,0]),MAX=118;let tx_=0,ty_=0;
   if(mx||my){this.onArrive=null;this.hpath=[];const n=Math.hypot(mx,my);tx_=mx/n*MAX;ty_=my/n*MAX;if(this.cameras.main._follow!==this.heroC)this.cameras.main.startFollow(this.heroC,true,.12,.12)}
@@ -332,16 +335,19 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
     this.painting=key;for(const[x,y]of line)place(ui.tool,x,y);ui.refresh()}return}
   if(Math.abs(dx)+Math.abs(dy)>6){this.dragStart.moved=1;this.cameras.main.stopFollow();this.cameras.main.setScroll(this.dragStart.sx-dx/this.cameras.main.zoom,this.dragStart.sy-dy/this.cameras.main.zoom)}}
  up(p){const ds=this.dragStart;this.dragStart=null;this.painting=null;if(!ds||ds.moved||ui.modalOpen)return;if(ui.tool){if(p.button==2)ui.setTool(null);return}
+  this.interactWorld(this.cameras.main.getWorldPoint(p.x,p.y),p.button)
+ }
+ interactWorld(w,button=0,building=false){
   this.onArrive=null;
-  const w=this.cameras.main.getWorldPoint(p.x,p.y);const entrance=VEN.hit(this,w.x,w.y);
+  const entrance=!building&&VEN.hit(this,w.x,w.y);
   if(entrance){ui.tip('');return VEN.enter(this,entrance)}
-  {const a=this.campAt(w.x,w.y);if(a){armyModal(a.id);return}}const who=this.life&&this.life.at(w.x,w.y);if(who){this.talkTo(who);return}
-  const t=this.tile(p),c=at(t.x,t.y);if(!c)return;
+  if(!building){const a=this.campAt(w.x,w.y);if(a){armyModal(a.id);return}const who=this.life&&this.life.at(w.x,w.y);if(who){this.talkTo(who);return}}
+  const t={x:Math.floor(w.x/T),y:Math.floor(w.y/T)},c=at(t.x,t.y);if(!c)return;
   if(c.wild){const z=ZONES.find(z=>z.id==c.wild);if(z)ui.show({type:'zone',z})}
   if(c.rare){const hx=Math.floor(this.hp.x/T),hy=Math.floor((this.hp.y-4)/T);if(Math.max(Math.abs(hx-t.x),Math.abs(hy-t.y))>1){ui.toast(`${GN[c.rare.g]} glints up there. Cut a mountain path to reach it.`);return}
    if(this.digging)return;this.digDo(t,c,hx,hy);return}
   if(c.bi>=0){const b=bld(c.bi);
-   if(this.venues&&!b.site&&!BIG[b.k]&&!['paddy','wheat','soy','greens','tea','mulberry','lotus','pepper','well','clay'].includes(b.k)&&p.button===0){
+   if(this.venues&&!b.site&&!BIG[b.k]&&!['paddy','wheat','soy','greens','tea','mulberry','lotus','pepper','well','clay'].includes(b.k)&&button===0){
     ui.show({type:'building',id:b.id});return VEN.enter(this,VEN.localRoom(b,B[b.k].n))
    }
    if(this.inside===b&&!b.site){

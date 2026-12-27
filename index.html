@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Canal and Coin</title>
-<meta name="claude:search" content="Canal and Coin is an open-world pixel-art RPG with city building set in the Song dynasty. You walk your hero through your river town and across the Southern Song realm, enter halls, watch porters carry logs, stone and silk between workshops and warehouses, hire escorts, clear bandit lairs, face Jin invasions and climb toward the throne. It mixes a cozy life-sim look with a settlement builder.">
+<meta name="claude:search" content="Canal and Coin is an open-world 3D RPG with city building set in the Song dynasty. You walk your hero through your river town and across the Southern Song realm, enter halls, watch porters carry logs, stone and silk between workshops and warehouses, hire escorts, clear bandit lairs, face Jin invasions and climb toward the throne. It mixes a cozy life-sim look with a settlement builder.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Nunito:wght@500;700;800&family=Noto+Serif+SC:wght@700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./src/style.css">
@@ -23,7 +23,7 @@
  <aside><div class="tabs"><button data-g="chr" title="Character: your hero, household and the people you know"><i>人</i><span>Character</span></button><button data-g="set" class="on" title="Settlement: where you are now and your stores"><i>城</i><span>Settlement</span></button><button data-g="rlm" title="Realm: towns, patrons and the wider empire"><i>國</i><span>Realm</span></button><button data-g="rec" title="Records: the Chronicle and your Ledger"><i>史</i><span>Records</span><span id="storyBadge" class="badge" style="display:none"></span></button><button id="railBtn" class="fold" title="Fold the panel away (P)">&raquo;</button></div><div class="subt" id="subt"></div><div id="pane"></div></aside>
 </main>
 <nav id="tools"></nav>
-<div id="modal"><div class="card"><p>Loading the realm...</p></div></div>
+<div id="modal"><div class="card"><div class="loading"><h2>Canal and Coin</h2><p>Loading the realm...</p><div class="loadtrack"><i id="loadbar"></i></div></div></div></div>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

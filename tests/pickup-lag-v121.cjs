@@ -6,7 +6,7 @@ const {chromium}=require('playwright');
 const p=await b.newPage({viewport:{width:1280,height:800}});p.on('pageerror',e=>errs.push(e.message));
 await p.goto('http://localhost:4173/');await p.waitForTimeout(1200);await p.evaluate(()=>localStorage.clear());await p.reload();await p.waitForTimeout(1500);
 await p.evaluate(()=>{window.__lt=[];new PerformanceObserver(l=>{for(const e of l.getEntries())__lt.push(Math.round(e.duration))}).observe({type:'longtask'})});
-await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForTimeout(1500);
+await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForTimeout(1500);await p.evaluate(()=>{/* v2.00: a new life starts in town, so answer its opening scene */if(S.open&&!S.open.how)S.open.how='self';if(S.wo)S.wo.back=1;if(ui.modalOpen)ui.close()});
 await p.evaluate(()=>{if(S.open&&!S.open.how)S.open.how='self';try{ui.close()}catch(e){}});
 const st=await p.evaluate(()=>{const used=b=>Object.values(b.st).reduce((a,v)=>a+v,0);return dbg.blds().filter(b=>b.k=='yamen'||b.k=='yard').map(b=>[b.k,used(b),({yamen:60,yard:40})[b.k]])});
 for(const [k,u,c] of st)ok(u<=Math.floor(c*.75),`${k} opens with room: ${u}/${c}`);

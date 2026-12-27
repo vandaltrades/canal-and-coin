@@ -1,3 +1,4 @@
+import {outskirts} from './outerwards.js';
 import {S} from './state.js';
 import {at,W,H} from './town.js';
 import {face} from './chars.js';
@@ -15,7 +16,8 @@ const shops={kaifeng:['Produce','Fish','Tea'],yanjing:['Silk','Wool','Grain'],do
 const goods={kaifeng:['rice','fish','tea'],yanjing:['silk','cocoon','rice'],dongjing:['fish','hide','hide']};
 export function layWards(){
  const t=S.town,id=S.visiting,p=plans[id];
- if(!p||!t?.capd||t.wards)return;
+ if(!p||!t?.capd)return;
+ if(t.wards)return outskirts();
  const [west,east]=p.bounds;
  const clear=c=>c&&c.bi<0&&!c.capw&&!c.capb&&!c.rare&&!c.ore&&!c.deco&&!c.lair&&['G','F','P'].includes(c.t);
  const line=(x,y)=>{
@@ -48,7 +50,7 @@ export function layWards(){
    x+=w+(seed%4===0?1:0)
   }
  }
- t.wards=plots
+ t.wards=plots;outskirts()
 }
 export function populate(sc,decline){
  const t=S.town,id=S.visiting;

@@ -4,7 +4,7 @@ export function hit(sc,x,y){
  return sc.venues?.find(d=>x>=d.l&&x<d.r&&y>=d.t&&y<d.b&&(!d.sprite||sc.textures.getPixelAlpha(Math.floor((d.sprite.flipX?d.r-x:x-d.l)/d.sprite.scaleX),Math.floor((y-d.t)/d.sprite.scaleY),d.sprite.texture.key,d.sprite.frame.name)>20))
 }
 export function nearby(sc){
- return sc.venues?.map(d=>[d,Math.hypot(d.px-sc.hp.x,d.py-sc.hp.y)]).filter(a=>a[1]<54).sort((a,b)=>a[1]-b[1])[0]?.[0]
+ return (sc.venues||sc.localVenues)?.map(d=>[d,Math.hypot(d.px-sc.hp.x,d.py-sc.hp.y)]).filter(a=>a[1]<54).sort((a,b)=>a[1]-b[1])[0]?.[0]
 }
 export function enter(sc,d){
  if(!d||ui.modalOpen||!sc.scene.isActive('town'))return;

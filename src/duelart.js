@@ -1,3 +1,4 @@
+import {paintFight} from './combatView.js';
 // duelart.js: the duel courtyard drawn in the same outlined pixel style as the town sprites.
 // Fighters are jointed side-view figures (head, jacket, sash, trousers, wrapped shins, cloth shoes) posed by
 // stepped keyframes like hand-drawn sprite animation, then outlined. Each exchange: both close in, wind up,
@@ -179,7 +180,9 @@ export function draw(cv,now,D,STY){const x=cv.getContext('2d');x.imageSmoothingE
  else if(D.done||D.over){pa=D.a.hp<=0?POSE.down:POSE.victory;pb=D.b.hp<=0?POSE.down:POSE.victory;ax=74;bx=166}
  // ---- paint ----
  const sh=now<A.shake?[Math.round(Math.random()*4-2),Math.round(Math.random()*2-1)]:[0,0];
- x.save();x.translate(sh[0],sh[1]);x.drawImage(BG,0,0);
+ x.save();x.translate(sh[0],sh[1]);A.models??=[{side:0,face:1,y:GROUND,weapon:A.LA.weap},{side:1,face:-1,y:GROUND,weapon:A.LB.weap}];
+ Object.assign(A.models[0],{x:ax,pose:pa});Object.assign(A.models[1],{x:bx,pose:pb});
+ if(!paintFight(x,A.models,now,1,true)){x.drawImage(BG,0,0);
  for(const c of A.crowd){const cheer=now<A.cheer||D.done;const j=cheer?Math.round(Math.abs(Math.sin(now/90+c.ph))*3):0;const fr=cheer?c.s['down'+(Math.floor(now/120+c.ph)%4)]:c.s.downi;x.drawImage(fr,c.x-16,58-45-j)}
  const draw1=(L,P,px,face,fl,sm)=>{const g=fighter(L,P,now,fl);const air=(P.air||0);
   x.fillStyle='rgba(0,0,0,.25)';const sw=Math.max(4,12-air);x.fillRect(Math.round(px-sw),GROUND-1,sw*2,2);x.fillRect(Math.round(px-sw+2),GROUND,sw*2-4,1);
@@ -188,6 +191,7 @@ export function draw(cv,now,D,STY){const x=cv.getContext('2d');x.imageSmoothingE
  // the fighter drawn later is in front; the one attacking (forward) goes on top
  const order=(D.cur&&D.cur.hitA)?[[1],[0]]:[[0],[1]];
  for(const[o]of order){if(o==0)draw1(A.LA,pa,ax,1,flA,smA);else draw1(A.LB,pb,bx,-1,flB,smB)}
+ }
  // effects
  A.fx=A.fx.filter(f=>now-f.t0<f.life);for(const f of A.fx){const k=(now-f.t0)/f.life;
   if(f.k=='dust'){const dt=now-f.t0;const s=k<.5?2:1;x.fillStyle=`rgba(230,220,200,${.8*(1-k)})`;x.fillRect(Math.round(f.x+f.vx*dt*6),Math.round(f.y+f.vy*dt*3),s,s)}

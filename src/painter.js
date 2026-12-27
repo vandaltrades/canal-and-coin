@@ -32,8 +32,23 @@ export function prepareTile(textures){
  if(!textures.exists(key))textures.createCanvas(key,Math.min(TS,RW*T-i*TS),Math.min(TS,RH*T-j*TS));
  return true
 }
-function ensure(textures){if(!R.cv){R.cv=document.createElement('canvas');R.cv.width=RW*T;R.cv.height=RH*T;R.g=R.cv.getContext('2d')}
- if(!R.tiles){R.tiles=[];for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const k='rg_'+i+'_'+j,w=Math.min(TS,RW*T-i*TS),h=Math.min(TS,RH*T-j*TS);if(!textures.exists(k))textures.createCanvas(k,w,h);R.tiles.push({k,x:i*TS,y:j*TS,w,h,tex:textures.get(k)})}}}
+// Put the preview in the same canvas as the worker output. Each finished
+// chunk replaces it completely, even where the shoreline is translucent.
+function seedAtlas(g){
+ const base=document.createElement('canvas');base.width=RW;base.height=RH;
+ const ctx=base.getContext('2d');
+ for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){
+  const c=rat(x,y);if(isWater(c)||c.t==='S')continue;
+  ctx.fillStyle=c.t==='M'||c.t==='m'?'#6f785d':c.t==='F'?'#5c863c':'#8da555';
+  ctx.fillRect(x,y,1,1)
+ }
+ g.save();g.imageSmoothingEnabled=true;g.drawImage(base,0,0,RW*T,RH*T);g.restore();
+ lanes(g,seasonOf(S.m),0,0,RW,RH)
+}
+function ensure(textures){if(!R.cv){R.cv=document.createElement('canvas');R.cv.width=RW*T;R.cv.height=RH*T;R.g=R.cv.getContext('2d');seedAtlas(R.g)}
+ if(!R.tiles){R.tiles=[];for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const k='rg_'+i+'_'+j,w=Math.min(TS,RW*T-i*TS),h=Math.min(TS,RH*T-j*TS);if(!textures.exists(k))textures.createCanvas(k,w,h);const tex=textures.get(k);
+  tex.getContext().drawImage(R.cv,i*TS,j*TS,w,h,0,0,w,h);tex.refresh();
+  R.tiles.push({k,x:i*TS,y:j*TS,w,h,tex})}}}
 // the tile images RealmScene lays out (world position + texture key)
 export function realmTiles(textures){ensure(textures);return R.tiles}
 // queue every 4x4 chunk, nearest the hero first
@@ -72,7 +87,7 @@ function lanes(g,s,x0,y0,x1,y1){
  }
  if(!used.some(Boolean))return;
  g.save();g.beginPath();g.rect(x0*T,y0*T,(x1-x0)*T,(y1-y0)*T);g.clip();g.lineCap='round';
- for(const [width,col] of [[19,'#54492238'],[16,'#99713e'],[14,'#e1ac64'],[11,s===3?'#dbc49d':'#ffd88c'],[6,'#ffedb040']]){
+ for(const [width,col] of [[16,'#54492238'],[13,'#956d3f'],[11,'#d7a164'],[9,s===3?'#dbc49d':'#f6cc8b'],[5,'#ffedb040']]){
   g.strokeStyle=col;
   for(let i=0;i<2;i++)if(used[i]){g.lineWidth=width*(i?1:.62);g.stroke(paths[i])}
  }

@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1280,height:800}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
 let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
 await p.goto('http://localhost:4173/');await p.waitForTimeout(1200);await p.evaluate(()=>localStorage.clear());await p.goto('http://localhost:4173/');await p.waitForTimeout(1500);
-await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForTimeout(2500);await p.evaluate(()=>ui.close());
+await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForTimeout(2500);await p.evaluate(()=>{/* v2.00: a new life starts in town, so answer its opening scene */if(S.open&&!S.open.how)S.open.how='self';if(S.wo)S.wo.back=1;if(ui.modalOpen)ui.close()});await p.evaluate(()=>ui.close());
 // corner-joined roads
 const d=await p.evaluate(()=>{let spot=null;for(let y=5;y<45&&!spot;y++)for(let x=5;x<60;x++){let f=true;for(let j=-1;j<3;j++)for(let i=-1;i<3;i++){const c=dbg.at(x+i,y+j);if(!c||c.road||c.bi>=0||c.t!='G')f=false}if(f){spot=[x,y];break}}if(!spot)return null;const[x,y]=spot;dbg.at(x,y).road=1;dbg.at(x+1,y+1).road=1;dbg.roadsChanged();return !!dbg.roadPath([x,y],[x+1,y+1])});
 ok(d,'roads touching at a corner are walkable');

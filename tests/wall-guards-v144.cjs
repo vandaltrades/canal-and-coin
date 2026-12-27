@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1400,height:900}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
 let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
 const U='http://localhost:4173/';await p.goto(U);await p.waitForTimeout(1000);await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1500);
-const start=async path=>{await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1500);await p.evaluate(k=>document.querySelector('[data-path="'+k+'"]').click(),path);await p.waitForTimeout(2500);await p.evaluate(()=>{ui.close&&ui.close()})};
+const start=async path=>{await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1500);await p.evaluate(k=>document.querySelector('[data-path="'+k+'"]').click(),path);await p.waitForTimeout(2500);await p.evaluate(()=>{/* v2.00: a new life starts in town, so answer its opening scene */if(S.open&&!S.open.how)S.open.how='self';if(S.wo)S.wo.back=1;if(ui.modalOpen)ui.close()});await p.evaluate(()=>{ui.close&&ui.close()})};
 const setPop=n=>p.evaluate(n=>{const H=Object.values(S.town.bl).filter(b=>b.k=='house');H.forEach(h=>h.p=Math.ceil(n/H.length));const t=game.scene.getScene('town');t.wallT=0},n);
 const look=()=>p.evaluate(()=>{const t=game.scene.getScene('town'),L=t.wallGuards||[];return{tier:dbg.wallPlan().t,gar:dbg.count('garrison'),gate:L.filter(o=>o.k=='gate').length,top:L.filter(o=>o.k!='gate').length,gates:dbg.wallPlan().items.filter(i=>i.k=='gate').length+dbg.wallPlan().sides.length,tex:L.every(o=>t.textures.exists(o.img.texture.key)&&o.img.texture.key!='__MISSING')}});
 // soldier path: starts with a garrison

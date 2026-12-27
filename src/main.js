@@ -3,6 +3,7 @@ import {loadRoad,registerRoad} from './roadart.js';
 import sideAnimals from './capart/animals-ward.webp';
 import axialAnimals from './capart/angles-ward.webp';
 import {preloadArchitecture} from './architecture.js';
+import {watch} from './glguard.js';
 import * as LAG from './lagwatch.js';window.LAG=LAG;
 import {reskin,preloadQ2} from './q2/atlas.js';
 import {preloadQ3,registerQ3,skin as q3Skin} from './q3/atlas.js';
@@ -27,6 +28,7 @@ import {SP,BLD,ITEM,WALK,BIG} from './art.js';
 import {PEOPLE,PROPS,LIFE,actionFrame} from './chars.js';
 // The SongArmy atlas supplies guard uniforms through cast.js.
 import './song.js';
+import {townArrival} from './settlements.js';
 import {genCity,CITY_V} from './city.js';
 import {raidTextures} from './raid.js';
 import {wildTextures} from './wildlife.js';
@@ -55,6 +57,7 @@ import * as CT from './carts.js';window.CT=CT;bus.on('monthHome',()=>CT.collect(
 import {genRealm,walk,bandsUpdate,rat,passable,grace,hero} from './realm.js';
 import {tickDay,DAY_S} from './trade.js';
 import {ui,initUI,chooseHTML} from './ui.js';
+import {startTitle} from './menu.js';
 import TownScene from './scenes/TownScene.js';
 import {canalTextures,resourceTextures} from './canalart.js';
 import RealmScene from './scenes/RealmScene.js';
@@ -65,7 +68,7 @@ import liaoCourt from './capart/liao-court.webp';
 import jinCourt from './capart/jin-court.webp';
 
 class Boot extends Phaser.Scene{constructor(){super('boot')}
- preload(){this.load.image("landscape",landscape);loadRoad(this);this.load.image("wild-side",sideAnimals);this.load.image("wild-axial",axialAnimals);preloadArchitecture(this);preloadQ2(this);preloadQ3(this);for(const [k,url] of Object.entries({kaifeng:kaifengCourt,liao:liaoCourt,jin:jinCourt}))this.load.image('court_'+k,url)}
+ preload(){this.load.on('progress',v=>{const b=document.getElementById('loadbar');if(b)b.style.width=Math.round(v*90)+'%'});this.load.image("landscape",landscape);loadRoad(this);this.load.image("wild-side",sideAnimals);this.load.image("wild-axial",axialAnimals);preloadArchitecture(this);preloadQ2(this);preloadQ3(this);for(const [k,url] of Object.entries({kaifeng:kaifengCourt,liao:liaoCourt,jin:jinCourt}))this.load.image('court_'+k,url)}
  create(){registerRoad(this);registerQ3(this);registerCrops(this);const add=(k,c)=>{if(!this.textures.exists(k))this.textures.addCanvas(k,reskin(this,k,c))};
   sparkle().forEach((c,i)=>add('q_spark'+i,c));leadTex(add);TR.ruinTex(add);OPM.tex(add);raidTextures(add);wildTextures(add,this);CT.cartTex(add);FTM.tex(add);for(const k in SP)add('sp_'+k,SP[k]);for(const k in BLD)add('b_'+k,BLD[k]);for(const g of GOODS){const c=q3Skin(this,'i_'+g);if(c)ITEM[g]=c}for(const k in ITEM)add('i_'+k,ITEM[k]);signTextures(add);for(const k in WALK)add('w_'+k,WALK[k]);for(const k in BIG){add('big_'+k+'_in',BIG[k].inner);add('big_'+k+'_roof',BIG[k].roof)}
   for(const n in PEOPLE)for(const f in PEOPLE[n])add('c_'+n+'_'+f,actionFrame(this,n,f,PEOPLE[n])||PEOPLE[n][f]);for(const k in PROPS)add('pr_'+k,PROPS[k]);for(const k in LIFE)add('l_'+k,LIFE[k]);add('water',waterTex(false));canalTextures(add);resourceTextures(add);facadeTextures(add);registerQingshui(this);
@@ -94,9 +97,7 @@ class Clock extends Phaser.Scene{constructor(){super('clock')}
  setInterval(()=>{const g=window.game;if(!v||!g||!g.loop)return;const f=Math.round(g.loop.actualFps),cv=g.renderer&&g.renderer.type===Phaser.CANVAS;const sv=S.savedAt?Math.round((Date.now()-S.savedAt)/60000):null;v.textContent=__VERSION__+' · '+f+' fps'+(cv?' · no GPU':'')+(S.town&&sv!=null?' · saved '+(sv<1?'just now':sv+' min ago'):'');v.title=(cv?'Your browser is drawing the game without the graphics card (WebGL is off). Turn on hardware acceleration in the browser settings for a much smoother game.':'Frames per second')+LAG.lagNote()},1000)}window.S=S;window.bus=bus;window.dbg=town;window.__PA=PORTERART;window.ui=ui;window.game=new Phaser.Game({type:Phaser.AUTO,parent:'view',pixelArt:true,roundPixels:true,backgroundColor:'#2f75a8',scale:{mode:Phaser.Scale.RESIZE,width:'100%',height:'100%'},scene:[Boot,Clock,TownScene,RealmScene,CourtScene,VenueScene],disableContextMenu:true});
 // v1.28 (Alvin: "got a black screen while playing"): when the graphics card resets, the browser drops the WebGL context and
 // Phaser cannot rebuild the game's drawn textures, so the picture stays black. Save, say what happened, and reload into the save.
-window.game.events.once('ready',()=>{const cv=window.game.canvas;cv.addEventListener('webglcontextlost',e=>{e.preventDefault();try{localStorage.setItem('cc-glloss',JSON.stringify({n:(JSON.parse(localStorage.getItem('cc-glloss')||'{}').n||0)+1,at:new Date().toISOString(),v:__VERSION__}))}catch(_){}
- try{autoSave()}catch(_){}const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#2b1b14;color:#f4e4c4;font:16px Nunito,sans-serif;z-index:99999;text-align:center;padding:20px';
- d.textContent='The graphics card reset and the picture was lost. Your game is saved; reloading where you were...';document.body.appendChild(d);setTimeout(()=>location.reload(),2500)},false)});
+window.game.events.once('ready',()=>watch(window.game.canvas));
 bus.on('imperialAudience',()=>setTimeout(()=>{
  const manager=window.game.scene;
  const origin=['town','realm','venue'].find(k=>manager.isActive(k));
@@ -115,7 +116,8 @@ function go(scene,reset=false){
  if(scene==='realm'&&manager.isSleeping('realm'))manager.wake('realm');
  else manager.start(scene)
 }
-function start(fresh){fixPrices();S.hero.mode=S.hero.mode||'town';if(fresh)VEN.starter();if(growTown(S.town)){S.hero.x=Math.min(S.hero.x||24,70);log('Your prefecture has been granted more land to the east and south.')}if(S.home)growTown(S.home.town);if(!S.prioFix){// v0.97 (Alvin): stars left on finished buildings by older versions are cleared once
+function start(fresh){fixPrices();S.hero.mode=S.hero.mode||'town';if(fresh){VEN.starter();OPNM.startWu();// v2.00: a new life opens in 3D Qingshui, at the yamen door
+ S.hero.mode='town';[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate;const hall=town.blds().find(b=>b.k==='yamen'),at=hall&&town.door(hall);if(at)[S.hero.x,S.hero.y]=at}if(growTown(S.town)){S.hero.x=Math.min(S.hero.x||24,70);log('Your prefecture has been granted more land to the east and south.')}if(S.home)growTown(S.home.town);if(!S.prioFix){// v0.97 (Alvin): stars left on finished buildings by older versions are cleared once
  for(const t of[S.town,S.home&&S.home.town])if(t&&t.bl)for(const b of Object.values(t.bl))if(!b.site&&!b.upg)b.prio=0;S.prioFix=1}JK.applyFallen();{const t=S.home?S.home.town:S.town;const n=town.mendRoads(t);if(n)log(`Road crews filled ${n} gap${n>1?'s':''} in your roads.`)}if(S.geo==1120){// v0.95 the realm grew north and west: move everything placed on the old map by the same offset
  const sh=o=>{if(o&&typeof o.x=='number'){o.x+=GEOM.DX;o.y+=GEOM.DY}};if(S.hero.rx!=null){S.hero.rx+=GEOM.DX;S.hero.ry+=GEOM.DY}(S.sites||[]).forEach(sh);(S.leads||[]).forEach(sh);for(const c of S.convoys||[])if(c.path)c.path=c.path.map(([x,y])=>[x+GEOM.DX,y+GEOM.DY]);S.geo=1121}
  if(S.geo!=1121){S.geo=1121;[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}go(S.hero.mode=='realm'?'realm':'town',true);live=1;// a route that was under way when the game saved waits for Continue (C)
@@ -125,12 +127,18 @@ function start(fresh){fixPrices();S.hero.mode=S.hero.mode||'town';if(fresh)VEN.s
 // the page is closed, reloaded or hidden, with the realm route in hand, so a reload resumes the exact spot and hour.
 let live=0;function autoSave(){if(!live||!S.town||!S.hero)return;S.hero.goal=hero.goal&&(hero.path.length||hero.held)?{...hero.goal}:null;save()}
 setInterval(()=>{if(ui.speed&&!document.hidden)autoSave()},20000);addEventListener('pagehide',autoSave);addEventListener('beforeunload',autoSave);document.addEventListener('visibilitychange',()=>{if(document.hidden)autoSave()});window.autoSave=autoSave;
-bus.on('booted',()=>{initUI(start);if(sessionStorage.getItem('cc-autoload')){sessionStorage.removeItem('cc-autoload');if(load()){start(false);ui.toast('Game loaded');return}}ui.title(load()?{path:S.path,y:S.y}:null)});
+import {installQingshui} from './qzoom.js';
+bus.on('booted',()=>{initUI(start);
+ // The title opens at once and the 3D world loads behind it. Whoever is quicker than the loading sees a short notice
+ // over the town instead of the flat map, for eight seconds at most.
+ const veil=document.createElement('div');veil.id='veil3d';veil.innerHTML='<div class="loading"><p>Raising the roofs of Qingshui...</p><div class="loadtrack"><i style="width:92%"></i></div></div>';document.getElementById('view').append(veil);
+ Promise.race([installQingshui().then(()=>startTitle()),new Promise(r=>setTimeout(r,8000))]).finally(()=>setTimeout(()=>veil.remove(),120));
+ if(sessionStorage.getItem('cc-autoload')){sessionStorage.removeItem('cc-autoload');if(load()){start(false);ui.toast('Game loaded');return}}ui.title(load()?{path:S.path,y:S.y}:null)});
 bus.on('leaveTown',()=>{if(ui.mode!='town')return;S.hero.mode='realm';if(S.visiting){const tw=TW.find(t=>t.id==S.visiting)||WARM.ec(S.visiting);goHome();[S.hero.rx,S.hero.ry]=tw.gate||RM.gateOf(tw)}else{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate}save();grace();go('realm')});
 // visiting a great city: swap its map and people in, keep your own town safe in S.home
 function goHome(){if(!S.visiting)return;S.xt[S.visiting]={town:S.town,people:S.people,v:CITY_V};S.town=S.home.town;S.people=S.home.people;delete S.home;delete S.visiting}
-bus.on('enterCity',id=>{S.xt=S.xt||{};if(!S.xt[id]||(S.xt[id].v||1)<CITY_V&&S.visiting!=id&&!OWN.isOwned(id))S.xt[id]=genCity(id);if(!S.visiting){S.home={town:S.town,people:S.people};S.town=S.xt[id].town;S.people=S.xt[id].people;S.visiting=id}S.hero.mode='town';S.hero.x=26;S.hero.y=33;const hp=S.town.heart&&({kaifeng:[26,14],yanjing:[26,13],dongjing:[25,12]}[id]||S.town.heart);if(hp){S.hero.x=hp[0];S.hero.y=hp[1];ui.setZoom(1.6)}ui.ctx=null;save();go('town')});// v1.35: a capital opens close up on its heart
-bus.on('enterTown',()=>{goHome();S.tradeLoad={};S.hero.mode='town';const hall=town.blds().find(b=>b.k==='yamen'),arrival=hall&&town.door(hall);[S.hero.x,S.hero.y]=arrival||[26,30];save();go('town')});
+bus.on('enterCity',id=>{S.xt=S.xt||{};if(!S.xt[id]||(S.xt[id].v||1)<CITY_V&&S.visiting!=id&&!OWN.isOwned(id))S.xt[id]=genCity(id);if(!S.visiting){S.home={town:S.town,people:S.people};S.town=S.xt[id].town;S.people=S.xt[id].people;S.visiting=id}S.hero.mode='town';[S.hero.x,S.hero.y]=townArrival();const hp=S.town.heart&&({kaifeng:[26,14],yanjing:[26,13],dongjing:[25,12]}[id]||S.town.heart);if(hp){S.hero.x=hp[0];S.hero.y=hp[1];ui.setZoom(1.6)}else ui.setZoom(1.25);ui.ctx=null;save();go('town')});// v1.35: a capital opens close up on its heart
+bus.on('enterTown',options=>{goHome();S.tradeLoad={};S.hero.mode='town';const hall=town.blds().find(b=>b.k==='yamen'),arrival=hall&&town.door(hall);const back=options?.zoomReturn;[S.hero.x,S.hero.y]=back?.town===S.town&&town.at(back.x,back.y)?[back.x,back.y]:arrival||[26,30];save();go('town')});
 bus.on('sendHome',()=>{[S.hero.rx,S.hero.ry]=TW.find(t=>t.home).gate});
 setInterval(()=>{if(S.town)checkAch()},3000);
 import * as Q from './quests.js';window.Q=Q;window.TOWNS=TW;window.LAIRS=LAIRS0;window.B=B0;window.RWH=[RW0,RH0];window.offerTest=offerFor;

@@ -48,3 +48,30 @@ export const streets={
  ['%jin_pit_house',18,16,4,2,'South dwelling',2,'wine'],
  ['%jin_palisade_gate',24,19,4,1,'Palisade guardhouse',3,'logs',25,18]]
 };
+// Additional city lots use the same door and venue records as the original streets.
+// The rear court is reached through the two side passages beside the front halls.
+const blocks={
+ kaifeng:[
+  [17,3,5,2,'Hanlin Academy',3,'books'],[23,3,7,2,'Hall of State',3,'paper'],[31,3,5,2,'Imperial Secretariat',3,'silk'],
+  [17,6,1,2,'West Drum Tower',3,'paper'],[35,6,1,2,'East Bell Tower',3,'paper'],
+  [17,20,3,2,'Bian Tea Exchange',1,'tea'],[20,20,3,2,'Brocade Exchange',0,'silk'],
+  [30,20,3,2,'Barge Office',3,'paper'],[33,20,3,2,'River Inn',1,'wine']
+ ],
+ yanjing:[
+  [18,2,4,2,'Sutra Repository',0,'books'],[22,2,3,2,'Temple Scriptorium',0,'paper',22],
+  [29,2,4,2,'Horse Office',3,'hide'],[33,2,4,2,'North Granary',3,'rice'],
+  [18,5,4,1,'Pilgrim Hostel',1,'tea',18,6],[30,5,3,1,'Caravanserai',1,'wine',31,6],
+  [19,12,2,2,'Reliquary',0,'arom'],[29,11,3,2,'Weavers Guild',2,'silk',29,12],
+  [20,17,3,2,'Brocade Market',2,'silk'],[30,17,3,2,'Hide Exchange',2,'hide']
+ ],
+ dongjing:[
+  [15,4,4,2,'Western Arsenal',3,'iron'],[19,4,4,2,'Pine Lodge',1,'wine'],
+  [24,4,4,2,'Chancellery',3,'paper'],[28,4,4,2,'Eastern Guard Hall',3,'logs'],
+  [35,4,3,2,'River Watch',3,'rice'],[36,8,2,2,'Fish Exchange',1,'fish'],
+  [18,13,3,2,'Leather Hall',1,'hide'],[15,16,3,2,'Timber Office',3,'logs'],
+  [29,17,3,2,'Hunters Inn',1,'game'],[36,16,2,2,'Boatmen’s Lodge',1,'fish'],
+  [15,11,2,2,'Foundry Office',3,'iron'],[30,12,2,2,'Fur Exchange',1,'hide']
+ ]
+};
+for(const [city,lots] of Object.entries(blocks))for(const lot of lots)
+ streets[city].push(['@bd1',...lot]);

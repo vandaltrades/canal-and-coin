@@ -9,12 +9,20 @@ import song from '../capart/kaifeng-rooms.webp';
 import liao from '../capart/yanjing-rooms.webp';
 import jin from '../capart/dongjing-rooms.webp';
 
+function roomKind(name,g){
+ if(/court(yard)?|dwelling|residence|home|lodge|tent/i.test(name))return 'house';
+ if(/forge|smith|iron|kiln|carpenter|loom|weav|tannery|arsenal/i.test(name))return 'craft';
+ if(/guard|tower|gate|watch/i.test(name))return 'garrison';
+ if(/office|hall of state|prefect|library|academy|chancellery|secretariat|temple/i.test(name))return 'yamen';
+ if(/inn|hostel|tea house|kitchen|tavern|restaurant/i.test(name))return 'teahouse';
+ return ['silk','iron','logs','planks','hide','cocoon'].includes(g)?'craft':'market'
+}
 const art={kaifeng:song,yanjing:liao,dongjing:jin};
 const crews={kaifeng:['q3_merchantwife','vendor','vendor','court_song_scribe'],yanjing:['court_liao_monk','court_liao_noble','q3_khitan','court_liao_guard'],dongjing:['q3_jinworker','court_jin_envoy','q3_jinworker','court_jin_guard']};
 const style={fontFamily:'Nunito',fontSize:'20px',fontStyle:'bold',color:'#ffe9b8',backgroundColor:'#291913df',padding:{x:14,y:7}};
 export default class VenueScene extends Phaser.Scene{
  constructor(){super('venue')}
- init(d){this.domestic=!!d.domestic}
+ init(d){this.domestic=!!d.domestic||!art[S.visiting]}
  preload(){
   const key=this.domestic?'rooms-domestic':'rooms-'+S.visiting;
   if(!this.textures.exists(key))this.load.image(key,this.domestic?domestic:art[S.visiting])
@@ -22,7 +30,7 @@ export default class VenueScene extends Phaser.Scene{
  create(d){
   this.leaving=false;this.target=null;this.elapsed=0;
   this.scene.sleep('town');ui.mode='venue';bus.emit('scene','venue');
-  const key=d.domestic?'rooms-domestic':'rooms-'+S.visiting,tex=this.textures.get(key),img=tex.getSourceImage(),w=img.width>>1,h=img.height>>1;
+  const key=this.domestic?'rooms-domestic':'rooms-'+S.visiting,tex=this.textures.get(key),img=tex.getSourceImage(),w=img.width>>1,h=img.height>>1;
   if(!tex.has('room'+d.room))tex.add('room'+d.room,0,d.room%2*w+3,(d.room>>1)*h+3,w-6,h-6);
   this.add.image(480,320,key,'room'+d.room).setDisplaySize(960,640);
   this.cameras.main.setBackgroundColor('#231711');
@@ -48,7 +56,8 @@ export default class VenueScene extends Phaser.Scene{
    if(!sheet.has(key))sheet.add(key,0,sx,sy,sw,sh)
   }
   const stock='i_'+good;
-  this.qty=qty;
+  this.qty=qty;this.roomName=d.name;this.good=good;
+  this.sourceBuilding=local;this.kind=local?.k||roomKind(d.name,good);
   this.team=[0,1].map(i=>{
    const y=i?508:409,a=i?270:360,b=i?700:605;
    const pads=[a,b].map((x,j)=>{
@@ -77,7 +86,10 @@ export default class VenueScene extends Phaser.Scene{
   if(this.leaving||ui.modalOpen)return;
   const dt=Math.min(delta,80)/1000,k=this.keys,h=this.hero;
   let dx=Number(k.D.isDown||k.RIGHT.isDown)-Number(k.A.isDown||k.LEFT.isDown),dy=Number(k.S.isDown||k.DOWN.isDown)-Number(k.W.isDown||k.UP.isDown);
-  if(dx||dy)this.target=null;
+  if(dx||dy){
+   this.target=null;const a=this.viewYaw||0;
+   [dx,dy]=[dx*Math.cos(a)+dy*Math.sin(a),dy*Math.cos(a)-dx*Math.sin(a)]
+  }
   if(this.target){dx=this.target.x-h.x;dy=this.target.y-h.y;if(Math.hypot(dx,dy)<6){this.target=null;dx=dy=0}}
   const dist=Math.hypot(dx,dy),step=Math.min(210*dt,dist>1.5?dist:Infinity)/(dist||1);
   h.x=Phaser.Math.Clamp(h.x+dx*step,250,710);h.y=Phaser.Math.Clamp(h.y+dy*step,410,609);
