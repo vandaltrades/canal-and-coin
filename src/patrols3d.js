@@ -1,6 +1,7 @@
+import {encampment} from './wayside3d.js';
 import {gait} from './traffic3d.js';
 import * as T from 'three';
-import {person,animal,horse,begin,finish,box,tube,dispose} from './qmodels.js';
+import {stride,person,animal,horse,begin,finish,box,tube,dispose} from './qmodels.js';
 import {bands,rat} from './realm.js';
 import {ui} from './ui.js';
 
@@ -35,14 +36,7 @@ function figure(group,kind,index){
 }
 function animate(m,time,step,walk){
  const swing=Math.sin(step)*walk;
- if(m.beast){
-  const {legs,head,tail}=m.beast;
-  for(const {leg,end,side} of legs)leg.rotation.z=end*side*swing*.52;
-  head.rotation.z=.092*Math.sin(time*1.7)+.08*Math.abs(swing)-.32*Math.pow(Math.max(0,Math.sin(time*.91)),6)*(1-walk);
-  head.rotation.y=.23*Math.sin(time*1.38);
-  tail.rotation.y=.45*Math.sin(time*3.1);
-  return
- }
+ if(m.beast){stride(m.beast,time,step,walk);return}
  const {actor:a,mount}=m;
  a.head.rotation.y=.21*Math.sin(time*1.42)*(1-walk);
  a.body.position.y=.28+.029*Math.abs(swing)+.009*Math.sin(time*3);
@@ -136,6 +130,12 @@ export function patrols(scene,sc,relief){
     groups.set(key,a)
    }
    const {g,flag,ring,members}=a;
+   if(color&&!key.march.mv){
+    if(a.camp&&(x!==a.x||z!==a.z)){dispose(a.camp);a.camp=null}
+    if(!a.camp)a.camp=encampment(g,x,z,relief,color);
+    a.heading=0;
+    a.camp.userData.tick?.(clock)
+   }else if(a.camp){dispose(a.camp);a.camp=null}
    const dist=Math.hypot(x-a.x,z-a.z);
    a.x=x;a.z=z;
    if(dx||dz){
@@ -143,7 +143,9 @@ export function patrols(scene,sc,relief){
     a.heading+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*13))
    }
    const walk=run&&!!(dx||dz)?1:0;
-   a.step+=walk*(color?dt*10:Math.min(.26,dist)*9);
+   const wild=members[0].beast;
+   const halfStride=wild?.k==='boar'?.107:wild?.k==='bear'?.116:wild?.k==='tiger'?.152:.143;
+   a.step+=walk*(wild?Math.min(.5,dist)*Math.PI*.58/(members[0].root.scale.x*halfStride):color?dt*10:Math.min(.26,dist)*9);
    g.position.set(x,0,z);g.rotation.y=a.heading;
    g.userData.patrol={label,target};
    ring.visible=!!selected;ring.position.y=relief(x,z)+.061;
@@ -154,7 +156,11 @@ export function patrols(scene,sc,relief){
     const count=Math.min(cols,members.length-row*cols);
     let u=color?-.64*row:i?-.61*Math.ceil(i/2):0;
     let v=color?(i%cols-(count-1)*.5)*.435:i?(i%2?-.34:.34):0;
-    if(pack&&i)v+=.102*Math.sin(clock*1.72+i);
+    if(pack&&i){
+     u-=.29+.09*Math.sin(clock*1.27+i);
+     v+=.13*Math.sin(clock*1.72+i);
+     m.root.rotation.y=.087*Math.cos(clock*1.72+i)
+    }
     // Pull a flank inward on a narrow bridge instead of walking on water.
     let X=x+u*cs+v*sn,Z=z+v*cs-u*sn;
     const cell=rat(Math.floor(X),Math.floor(Z));
@@ -162,7 +168,7 @@ export function patrols(scene,sc,relief){
      v*=.48;u*=.63;X=x+u*cs+v*sn;Z=z+v*cs-u*sn
     }
     const step=a.step+i*(pack?1.47:.21);
-    m.root.position.set(u,relief(X,Z)+.018+.031*walk*Math.abs(Math.sin(step)),v);
+    m.root.position.set(u,relief(X,Z)+(pack?.033*m.root.scale.x:.018+.031*walk*Math.abs(Math.sin(step))),v);
     animate(m,clock+i,step,walk)
    }
    if(flag)flag(clock,relief(x,z))

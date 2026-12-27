@@ -83,10 +83,24 @@ export function drawCart(a,dist,scale,time){
  a.driver.head.rotation.y=.18*Math.sin(time*1.7)
 }
 
-export function hitch(m){
+export function hitch(m,heroX,heroZ,yawView=0,allowed=null){
  if(!m.c?.visible)return null;
  const yaw=m.dir?(m.axis?-m.dir*Math.PI/2:m.dir<0?Math.PI:0):m.h?Math.atan2(m.c.y-m.h.y,m.h.x-m.c.x):0;
- return {x:m.c.x+17*Math.cos(yaw),y:m.c.y-17*Math.sin(yaw),yaw}
+ const dx=Math.cos(yaw),dz=-Math.sin(yaw);
+ let x=m.c.x+17*dx,y=m.c.y+17*dz;
+ if(Number.isFinite(heroX+heroZ)){
+  // Keep the horse clear of the player and offset an end-on train within
+  // its lane. Never move the actual simulation or pathfinding coordinates.
+  const near=Math.max(0,46-Math.hypot(x-heroX,y-heroZ));
+  const side=13*Math.pow(Math.sin(yawView-yaw),2);
+  for(const offset of [side,-side,0]){
+   const u=x-dx*near-dz*offset,v=y-dz*near+dx*offset;
+   if(!allowed||[-.62,0,.62].every(t=>allowed(Math.floor(u/32+dx*t),Math.floor(v/32+dz*t)))){
+    x=u;y=v;break
+   }
+  }
+ }
+ return {x,y,yaw}
 }
 
 export function routes(venues,profile){

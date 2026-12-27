@@ -7,7 +7,7 @@ let mode='full',chosen=false;
 try{const v=localStorage.getItem(KEY);if(v==='full'||v==='fast'){mode=v;chosen=true}}catch(e){}
 export const fast=()=>mode==='fast';
 export function choose(v){mode=v==='fast'?'fast':'full';chosen=true;try{localStorage.setItem(KEY,mode)}catch(e){}}
-export const ratio=w=>fast()?Math.min(1,1600/w):Math.min(Math.max(1.18,devicePixelRatio),1.65,2880/w);
+export const ratio=w=>fast()?Math.min(1,1600/w):Math.min(Math.max(1,devicePixelRatio),1.5,2560/w);
 
 // Mean frame time over a few seconds of undisturbed play. Long gaps (a hidden tab, loading a city) are not counted.
 let sum=0,n=0,slow=0;

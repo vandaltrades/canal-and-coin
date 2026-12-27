@@ -6,7 +6,7 @@ import {fast} from './gfx.js';
 const passes=new WeakMap();
 function make(renderer){
  const target=new T.WebGLRenderTarget(1,1,{
-  samples:Math.min(4,renderer.capabilities.maxSamples),colorSpace:T.SRGBColorSpace,
+  samples:Math.min(2,renderer.capabilities.maxSamples),colorSpace:T.SRGBColorSpace,
   depthBuffer:true,stencilBuffer:false,resolveDepthBuffer:false
  });
  const camera=new T.OrthographicCamera(-1,1,1,-1,0,2),screen=new T.Scene();
@@ -39,10 +39,24 @@ function make(renderer){
   }`
  });
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),material);quad.frustumCulled=false;screen.add(quad);
+ // Budget the 3D pass separately from the full-resolution UI and final wash.
+ // Hysteresis avoids resizing on short stalls during map changes.
+ let start=0,count=0,scale=1,last=0;
  return (world,cam)=>{
+  const now=performance.now();
+  if(now-last>1000||!start){start=now;count=0}
+  last=now;count++;
+  if(now-start>1850){
+   const ms=(now-start)/count;
+   if(ms>23)scale=Math.max(.72,scale-.14);
+   else if(ms<17.6)scale=Math.min(1,scale+.07);
+   start=now;count=0
+  }
+  renderer.userDataScale=scale;
   const {width,height}=renderer.domElement;
   if(width===0||height===0)return;
-  target.setSize(width,height);size.set(1/width,1/height);
+  const w=Math.ceil(width*scale),h=Math.ceil(height*scale);
+  target.setSize(w,h);size.set(1/w,1/h);
   renderer.setRenderTarget(target);
   try{renderer.render(world,cam)}finally{renderer.setRenderTarget(null)}
   renderer.render(screen,camera)

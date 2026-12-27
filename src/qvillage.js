@@ -26,7 +26,7 @@ import {W,H,at,blds,isW,builders,porters,gatherers,outOf,place,why,door} from '.
 import {furnish} from './interiors3d.js';
 import {BIG} from './art.js';
 import * as FAM from './family.js';
-import {boat,cart,animal,horse,box,tree,house,clump,person,tube,lantern,begin,finish} from './qmodels.js';
+import {stride,boat,cart,animal,horse,box,tree,house,clump,person,tube,lantern,begin,finish} from './qmodels.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wood=0x824726,rock=0xa29c8d;
 function remove(o){
  o.removeFromParent();o.traverse(m=>{if(m.isMesh){m.geometry.dispose();m.material.dispose()}})
@@ -503,7 +503,12 @@ export function createVillage(){
    mesh.scale.y=rise;
    mesh.geometry.computeBoundingBox();
    const bb=mesh.geometry.boundingBox;
-   obj.userData.lot={w,h,height:bb.max.y*rise}
+   // Reserve a footway inside each frontage, counting the projecting eaves.
+   const gap=d.room<0?.24:lot?.stand?.14:Math.min(.58,.19*Math.min(w,h));
+   const fit=Math.min(1,(w-gap)/(bb.max.x-bb.min.x),(h-gap)/(bb.max.z-bb.min.z));
+   mesh.scale.set(fit,rise*(.68+.32*fit),fit);
+   mesh.position.z=(1-fit)*h*.22;
+   obj.userData.lot={w,h,height:bb.max.y*mesh.scale.y}
   }
  }
  function refresh(){
@@ -518,7 +523,11 @@ export function createVillage(){
    const group=building(scene,b,inside,profile);
    if(!inside&&!b.site&&!['farm','road'].includes(B[b.k].kind)&&!['yard','well','bridge','canal'].includes(b.k)){
     const mesh=group.children[0];
-    mesh.scale.y=profile ? .934+.051*profile.rank:1.16
+    mesh.geometry.computeBoundingBox();
+    const bb=mesh.geometry.boundingBox;
+    const fit=Math.min(.92,b.w*.89/(bb.max.x-bb.min.x),b.h*.89/(bb.max.z-bb.min.z));
+    mesh.scale.set(fit,(profile ? .934+.051*profile.rank:1.16)*(.7+.3*fit),fit);
+    mesh.position.z=(1-fit)*b.h*.19
    }
    if(profile&&!profile.wealth)group.children[0].material.color.setHex(0xb2a692);
    group.userData.hit={b};buildings.set(b.id,{group,signature});dirty=true
@@ -556,11 +565,7 @@ export function createVillage(){
   const seconds=sc.time.now*.001;
   if(a.axle)drawCart(a,dist,scale,seconds);
   else if(a.rig)gait(a.rig,a.phase*1.9,dist>.003?1:0,seconds);
-  if(a.beast){
-   for(const {leg,side,end} of a.beast.legs)leg.rotation.z=dist>.001?.48*Math.sin(a.phase*2)*side*end:0;
-   a.beast.head.rotation.y=.19*Math.sin(seconds*1.8);
-   a.beast.tail.rotation.y=.4*Math.cos(seconds*3)
-  }
+  if(a.beast)stride(a.beast,seconds+a.x*.027,a.phase*2.62/scale,dist>.001?1:0);
   if(kind==='cart')a.g.rotation.y=pos.yaw;
   if(kind==='freight'){
    const t=sc.time.now*.001;
@@ -693,8 +698,11 @@ export function createVillage(){
   }
   for(const b of sc.life?.boats||[])vehicle(b,b.img,'boat','Canal boat',stores,.76);
   for(const c of [...(sc.train?.mem||[]),...(sc.supS?.values()||[])]){
-   const pos=hitch(c);
-   if(pos)vehicle(c.c,pos,'cart','Horse cart',stores,.71);
+   const pos=hitch(c,hero.x,hero.y,az,(x,z)=>{
+    const cell=at(x,z);
+    return cell&&(cell.road||cell.bridge||(!isW(cell)&&cell.bi<0&&!cell.capb))
+   });
+   if(pos)vehicle(c.c,pos,'cart','Horse cart',sc.train?.mem?.includes(c)?()=>bus.emit('cartClick'):stores,.74);
    else vehicle(c.h,c.h,'horse','Draft horse',stores,.82);
    const wagon=actors.get(c.c),good=c.i?.texture?.key?.slice(2);
    if(wagon){
@@ -703,7 +711,7 @@ export function createVillage(){
    }
   }
   for(const f of sc.life?.extra||[])if(['hen','dog','beast'].includes(f.k)){
-   const label=f.sp||f.k;vehicle(f,f.img,f.k,label,()=>ui.toast(label),f.k==='hen'?.66:1)
+   const label=f.sp||f.k;vehicle(f,f.img,['tiger','boar','bear','wolf'].includes(f.sp)?f.sp:f.k,label,()=>ui.toast(label),f.k==='hen'?.66:1)
   }
   const watch=sc.life?.watch;
   if(watch)show(watch,watch.img,13,'Night watch',()=>{if(hall)ui.show({type:'building',id:hall.id})});
@@ -720,7 +728,10 @@ export function createVillage(){
   if(!ray.ray.intersectPlane(plane,px))return {};
   const x=Math.floor(px.x),y=Math.floor(px.z);
   if(!ui.tool){
-   const targets=[district.group,...Array.from(actors.values(),a=>a.g),...Array.from(buildings.values(),v=>v.group)];
+   const targets=[];
+   for(const o of district.group.children)if(o.visible)targets.push(o);
+   for(const {g} of actors.values())if(g.visible)targets.push(g);
+   for(const {group} of buildings.values())if(group.visible)targets.push(group);
    const hits=ray.intersectObjects(targets,true);
    for(const hit of hits){
     let o=hit.object;if(!o.visible||o.geometry===shadeGeo)continue;
@@ -728,7 +739,10 @@ export function createVillage(){
     if(o&&!o.visible)continue;
     if(o){
      const b=o.userData.hit.b;
-     if(!b&&o.userData.cut)continue;
+     if(!b&&o.userData.cut){
+      const lot=o.userData.lot;
+      if(!lot||Math.abs(px.x-o.position.x)>lot.w/2||Math.abs(px.z-o.position.z)>lot.h/2)continue
+     }
      if(b&&o.userData.cut&&at(x,y)?.bi!==b.id)continue;
      return {x,y,...o.userData.hit}
     }
@@ -807,32 +821,48 @@ export function createVillage(){
   }else if(at(x,y))sc.interactWorld({x:x*32+16,y:y*32+16},e.button)
  };
  canvas.onwheel=e=>{e.preventDefault();if(!ui.modalOpen)ui.setZoom(ui.zoom*(e.deltaY<0?1.25:.8))};
- const elevation=()=>tilt??clamp((profile?1.067-.03*profile.rank:streets[S.visiting]?.913:1.119)-.155*level,.588,1.12);
- // Lower foreground roofs that lie between the camera and the player's feet.
+ const elevation=()=>tilt??clamp((profile?1.14-.016*profile.rank:streets[S.visiting]?1.076:1.158)-.112*level,.81,1.16);
+ // Sweep a corridor up towards the camera, including the cart and horse.
+ // Slab intersections avoid marching dozens of rays through every roof.
  function sightline(){
-  const x=sc.hp.x/32,z=(sc.hp.y-7)/32;
-  const sx=Math.sin(az)/Math.tan(elevation()),sz=Math.cos(az)/Math.tan(elevation());
-  for(const obj of district.group.children){
-   const lot=obj.userData.lot,dx=x-obj.position.x,dz=z-obj.position.z;
-   let cut=false;
-   if(Math.abs(dx)<lot.w/2+9&&Math.abs(dz)<lot.h/2+9){
-    for(let t=.26;t<lot.height;t+=.17){
-     if(Math.abs(dx+t*sx)<lot.w/2&&Math.abs(dz+t*sz)<lot.h/2){cut=true;break}
-    }
+  const sn=Math.sin(az),cs=Math.cos(az),pitch=elevation(),sp=Math.sin(pitch),cp=Math.cos(pitch);
+  const rx=Math.abs(sn)<1e-6?1e6:1/sn,rz=Math.abs(cs)<1e-6?1e6:1/cs;
+  const focusPoints=[[sc.hp.x/32,(sc.hp.y-7)/32,sc.inside?1.28:.68]];
+  if(!focus)focusPoints.push([cx,cz,1.12]);
+  if(!sc.inside)for(const m of sc.train?.mem||[]){
+   const a=actors.get(m.c);if(!a)continue;
+   const p=a.g.position;
+   focusPoints.push([p.x,p.z,.96])
+  }
+  const blocksView=(x,z,w,h,high)=>{
+   const far=high*cp/sp;
+   for(const [u,v,r] of focusPoints){
+    const a=(x-u)*rx,b=(z-v)*rz,ex=(w/2+r)*Math.abs(rx),ez=(h/2+r)*Math.abs(rz);
+    const start=Math.max(a-ex,b-ez,.08),end=Math.min(a+ex,b+ez,far);
+    if(start<end&&(x-u)*sn+(z-v)*cs>-.12)return true
    }
+   return false
+  };
+  const visible=(x,z,rise,radius)=>{
+   const dx=x-cx,dz=z-cz;
+   return Math.abs(dx*cs-dz*sn)<cam.right+radius&&Math.abs((dx*sn+dz*cs)*sp-(rise*.5-.6)*cp)<cam.top+radius+rise*.5*cp
+  };
+  for(const obj of district.group.children){
+   const lot=obj.userData.lot,{x,z}=obj.position;
+   obj.visible=visible(x,z,lot.height,Math.hypot(lot.w,lot.h)*.6+1);
+   if(!obj.visible)continue;
+   const cut=lot.height>1&&blocksView(x,z,lot.w,lot.h,lot.height);
    if(!!obj.userData.cut===cut)continue;
    const mat=obj.children[0].material;
-   mat.transparent=cut;mat.opacity=cut?.225:1;mat.depthWrite=!cut;
+   mat.transparent=cut;mat.opacity=cut?.105:1;mat.depthWrite=!cut;
    mat.needsUpdate=true;obj.userData.cut=cut
   }
   for(const {group} of buildings.values()){
-   const b=group.userData.hit.b;
-   let cut=false;
-   for(let t=.18;t<4.6;t+=.22){
-    const d=t/Math.tan(elevation()),dx=x+Math.sin(az)*d,dz=z+Math.cos(az)*d;
-    if(dx>=b.x&&dx<=b.x+b.w&&dz>=b.y&&dz<=b.y+b.h&&t<(['yamen','manor','pagoda','temple','academy','inn'].includes(b.k)||b.l>=2?4.55:2.42)){cut=true;break}
-   }
-   if(sc.inside?.id===b.id||b.site||B[b.k].kind==='farm'||['market','nightmkt','yard'].includes(b.k))cut=false;
+   const b=group.userData.hit.b,{x,z}=group.position;
+   const height=group.userData.height??=new T.Box3().setFromObject(group).max.y;
+   group.visible=visible(x,z,height,Math.hypot(b.w,b.h)*.6+1);
+   if(!group.visible)continue;
+   const cut=sc.inside?.id!==b.id&&!b.site&&height>1&&B[b.k].kind!=='farm'&&blocksView(x,z,b.w,b.h,height);
    if(!!group.userData.cut!==cut){
     group.userData.cut=cut;
     if(cut&&group.children.length===1){
@@ -843,6 +873,7 @@ export function createVillage(){
     dirty=true
    }
   }
+  for(const {g} of actors.values())g.visible=visible(g.position.x,g.position.z,2,1.65)
  }
  function render(time,dt){
   if(!active||!sc.hp)return;
@@ -885,7 +916,7 @@ export function createVillage(){
    activeRoom?.userData.roomTick?.(time,az,ui.modalOpen?0:Math.min(2,ui.speed));
    renderer.shadowMap.needsUpdate=true
   }
-  precipitation(time,sc.inside?'clear':weather(),cx,cz,cam.right+5);sightline();scene.userData.beginWater();cast(time);illuminate(time,cam);if(!lowGfx)scene.userData.reflect?.(renderer,cam,time);present(renderer,scene,cam)
+  precipitation(time,sc.inside?'clear':weather(),cx,cz,cam.right+5);scene.userData.beginWater();cast(time);sightline();illuminate(time,cam);if(!lowGfx&&!sc.inside)scene.userData.reflect?.(renderer,cam,time);present(renderer,scene,cam)
  }
  return {
   renderer,

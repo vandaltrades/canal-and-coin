@@ -563,36 +563,113 @@ export function boat(g){
  for(let i=0;i<9;i++)tube([-.7+i*.12,.23,0],[-.58+i*.12,.23,0],.33,i%4?0xda9d4a:leather,12);
  flush(g,false);const rower=person(g,1,.62,.22,0,.84);rower.root.rotation.y=-.65;return rower
 }
-export function animal(g,k){
- if(['tiger','wolf','bear','boar'].includes(k)){
-  const tiger=k==='tiger',bear=k==='bear',wolf=k==='wolf';
-  const fur=tiger?0xe08629:bear?0x392625:wolf?0x787b82:0x654133;
-  const legs=[],head=joint(g,.272,.414,0),tail=joint(g,-.31,.342,0);
+// Shoulder height, half stride, chest depth and colour vary by species.
+const coats={
+ wolf:[.382,.247,.145,0x777b7d,0xcac3ae,0x464953],
+ tiger:[.37,.281,.166,0xd77823,0xffe2ad,0x332420],
+ bear:[.363,.262,.237,0x48322a,0xaf8661,0x271e1a],
+ boar:[.276,.225,.183,0x684538,0xac8164,0x3a2924],
+ dog:[.32,.21,.136,0xa8642e,0xf6d59d,0x674029]
+};
+function wildBody(g,k){
+ const [height,length,thick,coat,light,dark]=coats[k];
+ const bear=k==='bear',cat=k==='tiger',pig=k==='boar',canine=k==='wolf'||k==='dog';
+ const body=joint(g,0,height,0),head=joint(body,length+.033,.068,0);
+ const tail=joint(body,-length-.074,.014,0),legs=[],ears=[];
+ const width=thick*.89;
+ oval(0,.009,0,length+.117,thick,width,coat);
+ oval(-length+.046,.01,0,thick,thick*.97,width,coat);
+ oval(length-.053,.035,0,thick,thick*1.11,width,coat);
+ muscle([length-.055,.036,0],[length+.098,pig?.038:.148,0],thick*.78,width*.9,coat);
+ if(canine||cat)oval(.067,-thick*.56,0,length*.94,thick*.52,width*.84,light);
+ if(!cat)oval(-.024,thick*.77,0,length+.04,thick*.36,width*.69,dark);
+ if(cat)for(let j=-3;j<=3;j++){
+  const x=j*.071,z=width*(1-.023*j*j);
   for(const side of [-1,1]){
-   for(const end of [-1,1]){
-    const leg=joint(g,end*.217,.328,side*.123);
-    tube([end*.023,-.278,0],[0,.025,0],bear?.085:.053,fur);
-    oval(end*.023,-.29,0,.08,.052,.061,leather);
-    flush(leg,false);legs.push({leg,side,end})
-   }
+   const start=[x,.175,0],mid=[x+.022,.117,z*.83*side];
+   tube(start,mid,.015,dark,6,.022);
+   tube(mid,[x+.061,j%2?-.057:.021,z*side],.022,dark,6,.003)
   }
-  for(const side of [-1,1]){
-   oval(.044,.153,side*.115,.072,.106,.064,fur);
-   oval(.189,.064,side*.093,.024,.022,.021,gold);
-   if(k==='boar')tube([.198,-.078,side*.067],[.258,.008,side*.1],.029,ivory,6,.005)
-  }
-  oval(.048,.016,0,.176,.167,.161,fur);
-  oval(.198,-.016,0,wolf?.153:.092,.072,.085,tiger?ivory:leather);
-  oval(wolf?.32:.273,.013,0,.047,.034,.047,ink);
-  flush(head,false);
-  tube([0,0,0],[-.28,-.124,0],wolf?.078:.034,fur);
-  if(tiger)tube([-.28,-.124,0],[-.414,-.07,0],.034,ink);
-  flush(tail,false);
-  oval(0,.338,0,.39,bear?.274:.192,bear?.236:.181,fur);
-  if(tiger)for(let i=-2;i<3;i++)for(const side of [-1,1])
-   tube([i*.102,.522-Math.abs(i)*.012,0],[i*.112,.325,side*(.195-.016*Math.abs(i))],.035,ink,5,.011);
-  flush(g,false);return {legs,head,tail}
  }
+ flush(body,false);
+ const r=cat?.151:bear?.164:pig?.124:.117;
+ oval(.079,.043,0,r*1.08,r,r,coat);
+ const snout=pig?.292:canine?.271:bear?.23:.203;
+ muscle([.112,.029,0],[snout,-.027,0],r*.59,r*.68,pig?coat:light);
+ oval(snout,-.01,0,.037,pig?.055:.033,pig?.069:.043,pig?0x9c6b5d:ink);
+ for(const side of [-1,1]){
+  oval(.08+r*.84,.061,r*.573*side,.023,.021,.017,ink);
+  oval(.095+r*.84,.067,r*.628*side,.008,.009,.007,ivory);
+  if(cat){
+   oval(.171,-.007,.091*side,.07,.057,.052,light);
+   tube([.042,.106,.13*side],[.096,.04,.151*side],.017,dark,6,.006);
+   tube([.113,.175,0],[.124,.116,.106*side],.02,dark,6,.004)
+  }
+  if(pig){
+   oval(.317,-.01,.029*side,.014,.016,.013,ink);
+   tube([.181,-.076,.069*side],[.242,-.038,.102*side],.026,ivory,8,.019);
+   tube([.242,-.038,.102*side],[.253,.021,.111*side],.019,ivory,8,.003)
+  }
+ }
+ flush(head,false);
+ for(const side of [-1,1]){
+  const ear=joint(head,.032,r*.966,r*.666*side);ears.push(ear);
+  if(canine||pig){
+   tube([0,0,0],[pig?.058:-.029,pig?.087:.126,.037*side],.058,dark,10,.005);
+   tube([.022,.003,0],[pig?.062:-.012,pig?.073:.097,.036*side],.036,light,8,.003)
+  }else{
+   oval(0,.026,0,.044,.056,.049,dark);oval(.024,.029,0,.027,.033,.032,coat)
+  }
+  flush(ear,false)
+ }
+ const tip=joint(tail,-.188,-.099,0);
+ if(bear||pig)oval(-.065,0,0,.057,.049,.045,coat);
+ else{
+  muscle([0,0,0],[-.205,-.11,0],cat?.029:.063,cat?.025:.055,coat);
+  if(cat)tube([-.088,-.046,0],[-.119,-.063,0],.032,dark,8)
+ }
+ flush(tail,false);
+ if(!bear&&!pig){
+  muscle([.017,.012,0],[-.18,-.046,0],cat?.026:.057,cat?.024:.044,coat);
+  tube([-.135,-.036,0],[-.206,cat?.018:-.064,0],cat?.023:.039,dark,8,.013);flush(tip,false)
+ }
+ for(const side of [-1,1])for(const end of [-1,1]){
+  const hip=joint(g,end*length,height,side*width*.685);
+  const L=height*.53,M=height*.47;
+  const knee=joint(hip,0,-L,0),paw=joint(knee,0,-M,0);
+  muscle([0,.053,0],[0,-L,0],thick*.446,thick*.359,coat);flush(hip,false);
+  muscle([0,.022,0],[0,-M+.017,0],thick*.254,thick*.236,pig?dark:coat);flush(knee,false);
+  oval(.019,0,0,pig?.046:.069,.034,bear?.062:.044,pig?ink:cat||canine?light:dark);
+  flush(paw,false);legs.push({hip,knee,paw,side,end,L,M})
+ }
+ return {body,legs,head,tail,tip,ears,height,k}
+}
+export function stride(rig,time,phase,motion){
+ const {body,legs,head,tail,tip,ears,height,k}=rig;
+ const cat=k==='tiger',bear=k==='bear',pig=k==='boar';
+ const stride=(bear?.116:pig?.107:cat?.152:.143)*motion;
+ const bob=.009*Math.sin(time*2.21)+.016*motion*Math.cos(phase*2);
+ body.position.y=height+bob;body.rotation.x=.044*motion*Math.sin(phase);
+ body.rotation.y=.059*motion*Math.sin(phase);
+ for(const {hip,knee,paw,side,end,L,M} of legs){
+  // Offset the rear pair. During stance the paws counter the body's travel.
+  const t=(phase/(Math.PI*2)+(side<0?.5:0)+(end<0?(bear?.21:cat?.3:.46):0))%1;
+  const stance=t<.58,u=stance?t/.58:(t-.58)/.42;
+  const x=stride*(stance?1-2*u:-Math.cos(Math.PI*u));
+  const y=height-.034-(stance?0:.077*motion*Math.sin(Math.PI*u)**2);
+  const bend=-end*Math.acos(clamp((x*x+y*y-L*L-M*M)/(2*L*M),-1,1));
+  hip.rotation.z=Math.atan2(x,y)-Math.atan2(M*Math.sin(bend),L+M*Math.cos(bend));
+  knee.rotation.z=bend;paw.rotation.z=-hip.rotation.z-bend
+ }
+ const sniff=Math.pow(max(0,sin(time*1.4)),3)*(1-motion);
+ head.rotation.z=(pig?-.48:cat?-.18:-.055)-sniff*.53+.068*motion*Math.sin(phase*2+.76);
+ head.rotation.y=.31*Math.sin(time*1.37)*(1-.65*motion);
+ ears.forEach((ear,i)=>ear.rotation.x=(i?1:-1)*(.18+.44*Math.pow(max(0,sin(time*3+i)),12)));
+ tail.rotation.y=.35*sin(time*2.4)+.19*motion*sin(phase);
+ tip.rotation.y=.54*sin(time*2.4-.83);tip.rotation.z=cat?-.27+.21*sin(time*2):.156*sin(time*3)
+}
+export function animal(g,k){
+ if(coats[k])return wildBody(g,k);
  const hen=k==='hen',dog=k==='dog',c=hen?ivory:dog?0xbe7543:0x875230;
  for(const s of [-1,1])for(const j of [-1,1])box(s*.134,0,j*.08,.063,.27,.075,hen?gold:leather);
  oval(0,.265,0,.29,.167,.143,c);
