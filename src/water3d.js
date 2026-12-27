@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {detail} from './lod.js';
 import {waterPaint} from './light3d.js';
 import {boulder,quad,tube,reeds} from './qmodels.js';
 
@@ -73,6 +74,7 @@ export function waterways(scene,mesh,w,h,cell,level){
    renderer.setClearAlpha(0);
    shadows.autoUpdate=shadows.needsUpdate=false;
    renderer.clippingPlanes=clip;scene.background=null;
+   detail(3*(cam.top-cam.bottom)/target.height);
    renderer.setRenderTarget(target);renderer.render(scene,mirror)
   }finally{
    renderer.setClearAlpha(alpha);renderer.setRenderTarget(old);scene.background=bg;renderer.clippingPlanes=planes;

@@ -1,5 +1,6 @@
+import {travelPhase,stride as animalStride} from './qmodels.js';
 import {waystation} from './wayside3d.js';
-import {equip,hitch,drawCart} from './traffic3d.js';
+import {equip,hitch,drawCart,gait} from './traffic3d.js';
 import {where as convoyPosition} from './convoy.js';
 import {patrols} from './patrols3d.js';
 import {waterways,shorePlants} from './water3d.js';
@@ -361,13 +362,18 @@ function road(scene,sc){
    if(!a){
     const g=new T.Group();scene.add(g);g.scale.setScalar(size);a={g};people.set(key,a);
     if(typeof id==='number')a.actor=actor(g,id,1.21);
-    else if(id==='cart')Object.assign(a,equip(g,{seed:1}));else if(id==='boat')boat(g);else if(id==='horse')horse(g,0);else animal(g,id)
+    else if(id==='cart')Object.assign(a,equip(g,{seed:1}));else if(id==='boat')boat(g);else if(id==='horse')a.rig=horse(g,0);else a.beast=animal(g,id)
    }
    const p=a.g.position,d=Math.hypot(p.x-x,p.z-z);
    if(id==='boat'&&Math.hypot(x-cx,z-cz)<r)scene.userData.wake(x,z,x-p.x,z-p.z);
    if(d>.001)a.g.rotation.y=Math.atan2(p.z-z,x-p.x);
-   p.set(x,id==='boat'?-.12:.035+relief(x,z),z);
+   p.set(x,id==='boat'?-.12:((a.rig||a.beast) ? .006:.035)+relief(x,z),z);
    if(a.axle)drawCart(a,d,size,t*.001);
+   else if(a.rig||a.beast){
+    a.phase=(a.phase||0)+travelPhase(a.rig||a.beast,d/size);
+    if(a.rig)gait(a.rig,a.phase,d>0?1:0,t*.001);
+    else animalStride(a.beast,t*.001,a.phase,d>0?1:0)
+   }
    if(id==='boat'){
     p.y+=.013*Math.sin(t*.0028+x);
     a.g.rotation.x=.046*Math.sin(t*.0025+z)
@@ -460,7 +466,7 @@ export function world(renderer,mode,sc){
  btn('Reset view',()=>{yaw=0;pitch=initial;scale=1});
  bar.title='Right-drag or Shift-drag to rotate and tilt. Scroll to zoom.';
  if(realm){btn('Follow',()=>cm.startFollow(sc.heroC,true,.14,.14));btn('Atlas',()=>ui.atlas())}
- else{if(court&&sc.prompt)btn('Approach emperor',()=>sc.prompt.emit('pointerdown'));btn('Return',()=>sc.leave())}
+ else{if(court&&!sc.decline)btn(sc.court.key==='kaifeng'?'Approach the emperor':'Approach the throne',()=>sc.approach());btn('Return',()=>sc.leave())}
  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0);
  function ground(e){
   const b=overlay.getBoundingClientRect();
@@ -525,7 +531,7 @@ export function world(renderer,mode,sc){
    if(o&&!o.visible)continue;
    if(o)return o.userData.click()
   }
-  if(court){if(p.z<1.37&&sc.prompt)sc.prompt.emit('pointerdown');else if(p.z>=(sc.entryY-sc.throne)/100)sc.leave()}
+  if(court){if(p.z<1.37)sc.approach();else if(p.z>=(sc.entryY-sc.throne)/100)sc.leave()}
   else sc.target={x:p.x*63+480,y:p.z*63+480}
  };
  canvas.getAnimations().forEach(a=>a.cancel());canvas.style.display='block';

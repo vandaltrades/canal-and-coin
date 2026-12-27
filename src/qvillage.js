@@ -1,4 +1,5 @@
 import * as GFX from './gfx.js';
+import {travelPhase} from './qmodels.js';
 import {waterways,shorePlants} from './water3d.js';
 import {locality} from './settlements.js';
 import {residence,tradeFront,streetEdge} from './hamlets3d.js';
@@ -23,6 +24,7 @@ import {ui,armyModal} from './ui.js';
 import {B,GN} from './data.js';
 import {W,H,at,blds,isW,builders,porters,gatherers,outOf,place,why,door} from './town.js';
 
+import {crowd,TOUCH} from './crowd3d.js';
 import {furnish} from './interiors3d.js';
 import {BIG} from './art.js';
 import * as FAM from './family.js';
@@ -305,27 +307,31 @@ function describe(b){return B[b.k].n+(b.site?' · '+Math.round(b.site.prog*100)+
 export function createVillage(){
  const el=document.getElementById('view'),canvas=document.createElement('canvas');
  canvas.id='qingshui3d';canvas.style.cssText='position:absolute;inset:0;touch-action:none;display:none;z-index:1';
- const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+ const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
  el.appendChild(canvas);
+ // Nearest first, and the ground last, so that most of what a roof covers is never shaded.
+ renderer.setOpaqueSort((a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||a.z-b.z||a.id-b.id);
  renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.type=T.PCFShadowMap;
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-12,12,8,-8,.1,170);
  const sun=new T.DirectionalLight(0xffead3,2.2),sky=new T.HemisphereLight(0xfff8e7,0xa3b4d4,1.68);
  scene.add(sun,sun.target,sky);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
  Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:1,far:90});sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.023;
  const water=new T.Mesh(new T.PlaneGeometry(160,140),new T.MeshStandardMaterial({color:0x298a89,roughness:.57}));
- water.rotation.x=-Math.PI/2;water.position.set(W/2,-.18,H/2);scene.add(water);
+ water.renderOrder=2;water.rotation.x=-Math.PI/2;water.position.set(W/2,-.18,H/2);scene.add(water);
  const precipitation=skyEffects(scene),illuminate=lighting(scene,sun,sky,'town');
  const updateWater=waterways(scene,water,W,H,(x,z)=>isW(at(x,z))&&at(x,z),-.18);
  const hint=document.createElement('div');hint.style.cssText='position:absolute;bottom:62px;left:50%;transform:translateX(-50%);padding:6px 11px;background:#291913ed;border:1px solid #c8995c;color:#ffe8b3;border-radius:5px;pointer-events:none;display:none;z-index:2';el.append(hint);
  const guide=document.createElement('div');guide.style.cssText='position:absolute;right:48px;bottom:14px;display:none;gap:5px;z-index:2';el.append(guide);
- const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0);
+ const people=crowd(scene);
+ const ray=new T.Raycaster();ray.layers.enable(TOUCH);
+ const plane=new T.Plane(new T.Vector3(0,1,0),0);
  const cursor=new T.Mesh(new T.BoxGeometry(1,.065,1),new T.MeshBasicMaterial({color:0xffbe46,transparent:true,opacity:.46,depthWrite:false,depthTest:false}));cursor.renderOrder=20;
  cursor.visible=false;cursor.userData.noMirror=true;scene.add(cursor);
  const halo=new T.Mesh(new T.RingGeometry(.34,.394,36),new T.MeshBasicMaterial({color:0xffdd50,side:T.DoubleSide}));
  halo.rotation.x=-Math.PI/2;scene.add(halo);
  const shadeGeo=new T.CircleGeometry(.45,24),shadeMat=new T.ShaderMaterial({
   transparent:true,depthWrite:false,
-  vertexShader:'varying vec2 p;void main(){p=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  vertexShader:'varying vec2 p;void main(){p=uv-.5;vec4 at=vec4(position,1.);\n#ifdef USE_INSTANCING\nat=instanceMatrix*at;\n#endif\ngl_Position=projectionMatrix*modelViewMatrix*at;}',
   fragmentShader:'varying vec2 p;void main(){gl_FragColor=vec4(.082,.047,.018,.53*(1.-smoothstep(.08,.5,length(p))));}'
  });
  const templates=new Map(),actors=new Map(),blocks=new Map(),buildings=new Map();
@@ -336,6 +342,18 @@ export function createVillage(){
  function button(text,fn){
   const btn=document.createElement('button');btn.textContent=text;btn.style.cssText='background:#482917eb;color:#ffe5b4;border:1px solid #d5a85c;border-radius:5px;padding:6px 10px;font-size:13px';btn.onclick=()=>{if(!ui.modalOpen)fn()};guide.append(btn);return btn
  }
+ // A sign over the door of the ruler's hall, and one over any other door the hero stands at.
+ const sign=document.createElement('button');sign.className='mtag capital door';sign.style.display='none';el.append(sign);
+ sign.onclick=()=>{if(!ui.modalOpen&&sign.venue){enterLocal(sign.venue);focus=true}};
+ const spot=new T.Vector3();
+ function doorSign(){
+  const near=sc.inside||!streets[S.visiting]?null:VEN.nearby(sc),d=near||!sc.inside&&sc.venues?.find(d=>d.room<0);
+  sign.venue=d;
+  if(d){spot.set(d.px/32,near?1.15:1.5,d.py/32-.5).project(cam)}
+  if(!d||ui.tool||Math.abs(spot.x)>.96||Math.abs(spot.y)>.9){sign.style.display='none';return}
+  const text=near?'Press E: '+d.name:d.name;if(sign.textContent!==text)sign.textContent=text;
+  sign.style.display='';sign.style.left=(spot.x+1)*50+'%';sign.style.top=(1-spot.y)*50+'%'
+ }
  // Use the normal walking path for district shortcuts so passing through
  // the gates, local encounters and player control all remain intact.
  const visit=document.createElement('select');visit.setAttribute('aria-label','Walk to district');
@@ -344,6 +362,7 @@ export function createVillage(){
  visit.onchange=()=>{
   const value=visit.value;visit.selectedIndex=0;visit.blur();
   if(!value||ui.modalOpen)return;
+  if(value==='court'){const hall=sc.venues?.find(d=>d.room<0);if(hall)VEN.enter(sc,hall);focus=true;return}
   const [x,y]=value.split(',').map(Number),path=sc.pathTo(x,y);
   if(!path){ui.toast('No open route to that district');return}
   sc.hpath=path;sc.onArrive=null;sc.cameras.main.startFollow(sc.heroC,true,.15,.15);
@@ -393,6 +412,7 @@ export function createVillage(){
    }
    district.freight=routes(fronts,p);
    visit.replaceChildren(new Option('Walk to…',''));
+   if(venues.some(d=>d.room<0))visit.add(new Option(S.visiting==='kaifeng'?'The emperor\'s court':'The royal court','court'));
    const dest=(name,x,y)=>{
     if(!Array.from(visit.options).some(o=>o.text===name))visit.add(new Option(name,x+','+y))
    };
@@ -541,7 +561,8 @@ export function createVillage(){
    }
    if(old?.sig===sig)continue;
    if(old)remove(old.group);
-   blocks.set(id,{sig,group:block(scene,x,z,profile)});dirty=true;terrainChanged=true
+   const land=block(scene,x,z,profile);land.traverse(o=>{if(o.isMesh)o.renderOrder=1});
+   blocks.set(id,{sig,group:land});dirty=true;terrainChanged=true
   }
   if(terrainChanged)updateWater()
  }
@@ -561,11 +582,14 @@ export function createVillage(){
   if((kind==='boat'||kind==='freight'&&key.water)&&Math.hypot(x-cx,z-cz)<cam.right+cam.top+2)
    scene.userData.wake(x,z,x-a.x,z-a.z);
   const dist=Math.hypot(z-a.z,x-a.x);
-  if(dist>.003){a.g.rotation.y=Math.atan2(a.z-z,x-a.x);a.phase+=dist*5}
+  if(dist>0){
+   a.g.rotation.y=Math.atan2(a.z-z,x-a.x);
+   if(!a.axle&&(a.rig||a.beast))a.phase+=travelPhase(a.rig||a.beast,dist/scale)
+  }
   const seconds=sc.time.now*.001;
   if(a.axle)drawCart(a,dist,scale,seconds);
-  else if(a.rig)gait(a.rig,a.phase*1.9,dist>.003?1:0,seconds);
-  if(a.beast)stride(a.beast,seconds+a.x*.027,a.phase*2.62/scale,dist>.001?1:0);
+  else if(a.rig)gait(a.rig,a.phase,dist>0?1:0,seconds);
+  if(a.beast)stride(a.beast,seconds+a.x*.027,a.phase,dist>0?1:0);
   if(kind==='cart')a.g.rotation.y=pos.yaw;
   if(kind==='freight'){
    const t=sc.time.now*.001;
@@ -580,7 +604,7 @@ export function createVillage(){
     a.g.rotation.z=.017*Math.sin(t*1.93)
    }
   }
-  a.g.scale.setScalar(scale);a.g.position.set(x,kind==='freight'&&key.water?-.165+.019*Math.sin(sc.time.now*.0025):kind==='boat'?-.16:.06,z);a.x=x;a.z=z
+  a.g.scale.setScalar(scale);a.g.position.set(x,kind==='freight'&&key.water?-.165+.019*Math.sin(sc.time.now*.0025):kind==='boat'?-.16:.009,z);a.x=x;a.z=z
  }
  function cast(time){
   const hero=sc.hp;
@@ -596,7 +620,7 @@ export function createVillage(){
     const shade=new T.Mesh(shadeGeo,shadeMat);shade.rotation.x=-Math.PI/2;shade.position.y=.022;g.add(shade);
     const limb=n=>g.getObjectByName(n);
     a={g,id,x,z,arms:[limb('arm0'),limb('arm1')],legs:[limb('leg0'),limb('leg1')],body:limb('body'),phase:0};
-    if(key===sc)throughWalls(g,id);
+    if(key===sc)throughWalls(g,id);else people.join(a);
     g.rotation.y=-Math.PI/2;actors.set(key,a)
    }
    a.seen=frame;a.g.userData.hit={label,action};
@@ -711,7 +735,7 @@ export function createVillage(){
    }
   }
   for(const f of sc.life?.extra||[])if(['hen','dog','beast'].includes(f.k)){
-   const label=f.sp||f.k;vehicle(f,f.img,['tiger','boar','bear','wolf'].includes(f.sp)?f.sp:f.k,label,()=>ui.toast(label),f.k==='hen'?.66:1)
+   const label=f.sp||f.k;vehicle(f,f.img,label,label,()=>ui.toast(label),f.k==='hen'?.66:f.sp==='ox'?1.16:1)
   }
   const watch=sc.life?.watch;
   if(watch)show(watch,watch.img,13,'Night watch',()=>{if(hall)ui.show({type:'building',id:hall.id})});
@@ -873,7 +897,8 @@ export function createVillage(){
     dirty=true
    }
   }
-  for(const {g} of actors.values())g.visible=visible(g.position.x,g.position.z,2,1.65)
+  for(const {g} of actors.values())g.visible=visible(g.position.x,g.position.z,2,1.65);
+  people.update(actors.values())
  }
  function render(time,dt){
   if(!active||!sc.hp)return;
@@ -911,6 +936,7 @@ export function createVillage(){
    sun.position.set(cx-22*Math.cos(a),15+17*Math.sin(a),cz+13);sun.target.position.set(cx,0,cz);renderer.shadowMap.needsUpdate=true;dirty=false
   }
   if(!ui.tool){cursor.visible=false;preview(null)}
+  doorSign();
   if(sc.inside){
    const activeRoom=buildings.get(sc.inside.id)?.group;
    activeRoom?.userData.roomTick?.(time,az,ui.modalOpen?0:Math.min(2,ui.speed));
@@ -930,7 +956,7 @@ export function createVillage(){
    sc.cameras.main.visible=false;render(performance.now(),16);lastCheck=-1
   },
   hide(realm){
-   active=false;drag=null;hint.style.display=guide.style.display='none';
+   active=false;drag=null;sign.style.display=hint.style.display=guide.style.display='none';
    if(sc?.cameras?.main){sc.viewYaw=0;sc.cameras.main.visible=true}
    if(realm){
     const a=canvas.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.53)'}],{duration:380,easing:'ease-in-out'});

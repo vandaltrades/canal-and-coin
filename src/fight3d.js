@@ -1,11 +1,12 @@
+import {gait,reins} from './traffic3d.js';
 import {present} from './brush3d.js';
 import {lighting} from './light3d.js';
-import {skyEffects} from './qmodels.js';
+import {seatRider,travelPhase,skyEffects} from './qmodels.js';
 import {now as weather} from './weather.js';
 import * as T from 'three';
 import {outlawGear} from './patrols3d.js';
 import {S} from './state.js';
-import {begin,finish,tree,conifer,boulder,box,tube,person,animal,horse,lantern} from './qmodels.js';
+import {begin,finish,tree,conifer,boulder,box,tube,person,animal,stride,horse,lantern} from './qmodels.js';
 import {dispose} from './qmodels.js';
 
 // Render into the existing battle card. Combat timing, damage, missiles,
@@ -99,10 +100,14 @@ function arena(cv,duel,field){
   shade.rotation.x=-Math.PI/2;shade.position.y=.018;g.add(shade);
   const pivot=new T.Group();g.add(pivot);
   const mount=u.horse?horse(pivot,u.side):null;
-  let a,weapon;
-  if(u.beast){animal(pivot,u.k);pivot.scale.setScalar(1.7)}
+  let a,weapon,beast;
+  if(u.beast){
+   beast=animal(pivot,u.k);
+   pivot.scale.setScalar(u.k==='bear'?1.74:u.k==='tiger'?1.57:u.k==='boar'?1.42:1.28)
+  }
   else{
-   a=person(pivot,duel?(u.side?3:10):role(u),0,u.horse?.78:0,0,1.22,u.bow);
+   a=person(pivot,duel?(u.side?3:10):role(u),0,0,0,1.22,u.bow);
+   if(mount)seatRider(a);
    if(duel&&['staff','sabre','spear'].includes(u.weapon)){
     weapon=new T.Group();a.arms[1].add(weapon);weapon.position.set(.055,-.21,.04);
     const blade=u.weapon==='sabre';
@@ -113,7 +118,7 @@ function arena(cv,duel,field){
    if(!duel&&/bandit/.test(u.k))outlawGear(a,!u.bow);
    if(u.hero){tube([0,1.66,0],[0,1.42,0],.13,0xffcd20,8,.004);finish(a.root)}
   }
-  const m={g,pivot,a,weapon,mount};models.set(u,m);return m
+  const m={g,pivot,a,weapon,mount,beast};models.set(u,m);return m
  }
  return {cv,scene,draw(units,now,scale,view){
   // view is the part of the field on screen: left edge, top edge and width in field units
@@ -121,7 +126,7 @@ function arena(cv,duel,field){
   Object.assign(cam,{left:-vw/2,right:vw/2,top:vh/2,bottom:-vh/2});
   cam.position.set(cx,1100*sin,cz+1100*Math.sqrt(1-sin*sin));cam.lookAt(cx,0,cz);cam.updateProjectionMatrix();
   for(const u of units){
-   const {g,pivot,a,weapon,mount}=models.get(u)||unit(u);
+   const {g,pivot,a,weapon,mount,beast}=models.get(u)||unit(u);
    // the fallen sink out of the way of those still fighting
    const sunk=!duel&&u.st==='dead'?Math.max(0,u.t-1.6)*7:0;
    g.visible=u.st!=='gone'&&sunk<16;if(!g.visible)continue;
@@ -132,7 +137,17 @@ function arena(cv,duel,field){
    g.position.set(u.x-W/2,.42+win*4-sunk+(p?.air||0),(u.y-H/2)/sin);
    if(g.userData.base)g.userData.base.visible=u.st!=='dead'&&!win;
    g.scale.setScalar(sz);g.rotation.y=u.face<0?Math.PI-.16:-.16;
-   pivot.rotation.z=u.st==='dead'?Math.min(1,u.t*3)*1.55:u.st==='hit'?.28:-attack*.25;
+   pivot.rotation.z=u.st==='dead'?Math.min(1,u.t*3)*1.55:mount||beast?0:u.st==='hit'?.28:-attack*.25;
+   const rig=mount||beast;
+   if(rig){
+    const distance=Math.hypot(u.x-(rig.x??u.x),(u.y-(rig.y??u.y))/sin)/(sz*pivot.scale.x);
+    rig.x=u.x;rig.y=u.y;
+    rig.phase=(rig.phase??u.ph??0)+(walk?travelPhase(rig,distance,!!mount):0)
+   }
+   if(beast){
+    stride(beast,now*.001,rig.phase,walk?1:0);
+    beast.head.rotation.z+=attack*.26
+   }
    if(!a)continue;
    a.body.rotation.z=p?-p.lean*rad:0;
    for(let i=0;i<2;i++){
@@ -140,7 +155,12 @@ function arena(cv,duel,field){
     a.arms[i].rotation.z=p?(i?p.sF:p.sB)*rad:win?2.6:attack*1.68+step*(i?.47:-.47)
    }
    if(weapon)weapon.rotation.z=(p.w-180-p.sF+p.lean)*rad;
-   if(mount)for(const {leg,shin,s,d} of mount.legs){leg.rotation.z=step*s*d*.49;shin.rotation.z=-Math.max(0,step*s*d)*.53}
+   if(mount){
+    a.root.position.y=.759+gait(mount,rig.phase,walk?1:0,now*.001,true);
+    a.body.rotation.z=-.09-attack*.22;
+    a.arms[0].rotation.z=1.11;
+    reins(mount,a)
+   }
   }
   illuminate(now,cam,duel?42:24);particles(now,weather(),cx,cz,duel?151:vw*.55,duel?13:19);
   present(renderer,scene,cam)

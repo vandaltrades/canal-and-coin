@@ -15,12 +15,13 @@ const COURTS={
 export const courtFor=id=>COURTS[id]||null;
 
 import * as ST from '../story.js';
+import * as CO from '../court.js';
 import {face} from '../chars.js';
 const label={fontFamily:'Nunito',fontSize:'26px',fontStyle:'bold',color:'#ffedbc',backgroundColor:'#291917df',padding:{x:18,y:9}};
 export default class CourtScene extends Phaser.Scene{
  constructor(){super('court')}
  create(data={}){
-  this.leaving=false;this.auto=false;this.prompt=null;
+  this.leaving=false;this.auto=false;this.prompt=null;this.greeted=false;
   this.origin=data.origin||'town';
   const city=data.audience?'kaifeng':S.visiting,c=courtFor(city);
   this.scene.sleep(this.origin);ui.mode='court';bus.emit('scene','court');
@@ -60,7 +61,7 @@ export default class CourtScene extends Phaser.Scene{
    }
    if(city==='kaifeng'&&S.court?.boon){
     this.prompt=this.add.text(1152,1160,'Approach the emperor',label).setOrigin(.5).setDepth(3100);
-    for(const obj of [ruler,this.prompt])obj.setInteractive({useHandCursor:true}).on('pointerdown',()=>{this.auto=true;this.prompt.setVisible(false)})
+    for(const obj of [ruler,this.prompt])obj.setInteractive({useHandCursor:true}).on('pointerdown',()=>this.approach())
    }
   }
   for(const side of [-1,1]){
@@ -85,11 +86,21 @@ export default class CourtScene extends Phaser.Scene{
   const fit=()=>this.cameras.main.setBackgroundColor('#21160f').setZoom(Math.min(this.scale.width/2304,this.scale.height/1536)).centerOn(1152,768);
   fit();this.scale.on('resize',fit);this.events.once('shutdown',()=>this.scale.off('resize',fit))
  }
+ approach(){if(this.decline||ui.modalOpen)return;this.greeted=false;this.auto=true;this.prompt?.setVisible(false)}
  receive(){
   this.auto=false;
-  if(!this.prompt||ui.modalOpen||!S.court?.boon)return;
+  if(ui.modalOpen||this.decline)return;
+  if(this.court.key!=='kaifeng'||!S.court?.boon)return this.greet();
   const e=ST.get(S.court.boon);if(!e||e.done)return;
-  this.prompt.setVisible(false);ui.storyId=e.id;ST.open(e.id);ui.modal(e.html)
+  this.prompt?.setVisible(false);ui.storyId=e.id;ST.open(e.id);ui.modal(e.html)
+ }
+ // v2.01 (Alvin: "why cant i enter the palace and see the emperor"): without an audience the throne used to stay
+ // silent. The chamberlain now says what it takes, and an audience can be asked for on the spot.
+ greet(){
+  this.greeted=true;ui.modal(CO.throneHTML(this.court.key));
+  const on=(k,fn)=>document.querySelector('#modal [data-throne="'+k+'"]')?.addEventListener('click',fn);
+  on('bow',()=>{const r=CO.bow();ui.close();ui.toast(r);ui.refresh()});
+  on('ask',()=>{const r=CO.act('emperor');ui.close();if(S.court?.boon)this.receive();else ui.toast(r);ui.refresh()})
  }
  leave(){if(this.leaving||ui.modalOpen)return;this.leaving=true;ui.mode=this.origin;this.scene.stop();this.scene.wake(this.origin);bus.emit('scene',this.origin)}
  update(time,delta){
@@ -102,7 +113,8 @@ export default class CourtScene extends Phaser.Scene{
   h.x=Phaser.Math.Clamp(h.x+dx*step,1015,1289);h.y=Phaser.Math.Clamp(h.y+dy*step,this.throne+135,this.entryY+20);
   const f=face(heroKey(S),dx,dy||(!dx?-1:0),!!(dx||dy),time);
   h.setTexture(indoor(this,f.k)).setFlipX(f.flip).setDepth(h.y);
-  if(h.y<=this.throne+140&&(this.auto||this.prompt?.visible))this.receive();
+  if(h.y>this.throne+240)this.greeted=false;
+  if(h.y<=this.throne+140&&!this.greeted)this.receive();
   this.shade.setAlpha(Math.min(.34,nightF()*.28+(['rain','snow'].includes(WX.now())?.07:0)+(this.decline?.08:0)));
   this.fire.forEach((g,i)=>g.setAlpha(nightF()*(.13+.035*Math.sin(time/150+i*2))));
   

@@ -1,0 +1,31 @@
+// v2.01: the palace door is signed in 3D, the throne answers, and the city is cheap enough to draw on a laptop.
+const {chromium}=require('playwright');
+let bad=0;const ok=(v,m)=>{console.log((v?'ok   ':'FAIL ')+m);if(!v)bad++};
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1280,height:720}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.addInitScript(()=>{window.drawn={calls:0,tris:0};const P=WebGL2RenderingContext.prototype;for(const n of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']){P[n]=function(...a){drawn.calls++;drawn.tris+=(n.startsWith('drawE')?a[1]:a[2])/3*(n==='drawElementsInstanced'?a[4]:n==='drawArraysInstanced'?a[3]:1)}}});// no GPU under test: count the work, skip the drawing
+const w=ms=>p.waitForTimeout(ms);
+await p.goto('http://localhost:4173/');await p.waitForFunction(()=>window.ui&&ui.has3d&&document.querySelector('.title'),null,{timeout:40000});
+await p.evaluate(()=>document.querySelector('.pc[data-path=fu]').click());await w(1500);
+await p.evaluate(()=>{S.open.how='x';ui.close();S.wx.k='clear';S.dayT=80;S.inf=15;bus.emit('enterCity','kaifeng')});
+await p.waitForFunction(()=>ui.mode==='town'&&S.visiting==='kaifeng'&&game.scene.getScene('town').venues?.length,null,{timeout:20000});await w(4000);
+const sign=()=>p.evaluate(()=>{const s=document.querySelector('.door');return s&&s.style.display!=='none'?s.textContent:null});
+ok(/^Imperial Court$/.test(await sign()),'the palace hall carries a sign: '+await sign());
+const cost=await p.evaluate(async()=>{const f=game.loop.frame;drawn.calls=drawn.tris=0;await new Promise(r=>setTimeout(r,2500));const n=game.loop.frame-f;return {calls:Math.round(drawn.calls/n),tris:Math.round(drawn.tris/n)}});
+ok(cost.calls<330&&cost.tris<1.3e6,'Kaifeng draws within budget: '+JSON.stringify(cost));
+await p.keyboard.down('w');await p.waitForFunction(()=>/Press E: Imperial Court/.test(document.querySelector('.door')?.textContent),null,{timeout:8000}).catch(()=>{});await p.keyboard.up('w');
+ok(/Press E: Imperial Court/.test(await sign()),'at the door the sign gives the key: '+await sign());
+await p.keyboard.press('e');await w(1200);ok(await p.evaluate(()=>ui.mode==='court'),'E opens the palace');
+await p.locator('button:has-text("Approach the emperor")').click();await p.waitForFunction(()=>ui.modalOpen,null,{timeout:12000}).catch(()=>{});
+const txt=()=>p.evaluate(()=>ui.modalOpen?document.querySelector('#modal .card').innerText:'');
+ok(/100 influence/.test(await txt())&&/You have 15/.test(await txt()),'the chamberlain says what an audience takes');
+await p.click('[data-throne=bow]');ok(await p.evaluate(()=>S.inf===18&&!ui.modalOpen),'a bow earns a little influence');
+await w(700);ok(!(await txt()),'the chamberlain does not repeat himself while you stand there');
+await p.evaluate(()=>{S.inf=160});await p.locator('button:has-text("Approach the emperor")').click();await p.waitForFunction(()=>ui.modalOpen,null,{timeout:12000}).catch(()=>{});
+ok(!(await p.locator('[data-throne=bow]').count()),'one bow a year');
+await p.click('[data-throne=ask]');await w(500);ok(/privy purse/.test(await txt())&&await p.evaluate(()=>S.inf===110),'with 100 influence the emperor grants an audience on the spot');
+const coin=await p.evaluate(()=>S.coin);await p.click('[data-fx=boon0]');await w(300);ok(await p.evaluate(c=>S.coin===c+2000,coin),'the boon is paid');
+await p.evaluate(()=>ui.close());await p.keyboard.press('Escape');await w(1200);ok(await p.evaluate(()=>ui.mode==='town'),'Esc leads back to the square');
+const at=await p.evaluate(()=>{const s=game.scene.getScene('town');s.hp.x=26.5*32;s.hp.y=15*32;const sel=document.querySelector('select[aria-label="Walk to district"]');sel.value='court';sel.onchange();return !!s.onArrive});
+ok(at,'"The emperor\'s court" in the Walk to menu sets off for the palace');await p.waitForFunction(()=>ui.mode==='court',null,{timeout:15000}).catch(()=>{});ok(await p.evaluate(()=>ui.mode==='court'),'and goes in');
+ok(!errs.length,'no page errors '+errs.slice(0,3).join(' | '));
+await b.close();process.exit(bad?1:0)})();

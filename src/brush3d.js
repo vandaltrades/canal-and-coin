@@ -1,10 +1,11 @@
 import * as T from 'three';
 import {fast} from './gfx.js';
+import {detail} from './lod.js';
 
 // Reuse one multisampled target per WebGL context. This pass never touches
 // pointer coordinates, the depth of the world, or the DOM and battle HUD.
 const passes=new WeakMap();
-function make(renderer){
+function make(renderer,quick){
  const target=new T.WebGLRenderTarget(1,1,{
   samples:Math.min(2,renderer.capabilities.maxSamples),colorSpace:T.SRGBColorSpace,
   depthBuffer:true,stencilBuffer:false,resolveDepthBuffer:false
@@ -15,7 +16,12 @@ function make(renderer){
   uniforms:{source:{value:target.texture},texel:{value:size}},
   depthTest:false,depthWrite:false,toneMapped:false,
   vertexShader:'varying vec2 st; void main(){ st=uv; gl_Position=vec4(position.xy,0.,1.); }',
-  fragmentShader:`uniform sampler2D source;uniform vec2 texel;varying vec2 st;
+  // fast graphics copy the picture as it is; full graphics add the painted edges and washes
+  fragmentShader:quick?`uniform sampler2D source;varying vec2 st;
+  void main(){
+   gl_FragColor=vec4(texture2D(source,st).rgb,1.);
+   #include <colorspace_fragment>
+  }`:`uniform sampler2D source;uniform vec2 texel;varying vec2 st;
   float luma(vec3 c){return dot(c,vec3(.27,.61,.12));}
   vec3 tap(vec2 p){return texture2D(source,st+p*texel).rgb;}
   void main(){
@@ -48,7 +54,7 @@ function make(renderer){
   last=now;count++;
   if(now-start>1850){
    const ms=(now-start)/count;
-   if(ms>23)scale=Math.max(.72,scale-.14);
+   if(ms>21)scale=Math.max(.62,scale-(ms>32?.2:.1));
    else if(ms<17.6)scale=Math.min(1,scale+.07);
    start=now;count=0
   }
@@ -57,15 +63,16 @@ function make(renderer){
   if(width===0||height===0)return;
   const w=Math.ceil(width*scale),h=Math.ceil(height*scale);
   target.setSize(w,h);size.set(1/w,1/h);
+  // leave out parts smaller than about a pixel
+  detail((quick?1.9:1.15)*(cam.top-cam.bottom)/h);
   renderer.setRenderTarget(target);
   try{renderer.render(world,cam)}finally{renderer.setRenderTarget(null)}
   renderer.render(screen,camera)
  }
 }
 export function present(renderer,world,cam){
- let paint=passes.get(renderer);
- // Fast graphics skip the painted pass and its multisampled target.
- if(fast()){renderer.setRenderTarget(null);renderer.render(world,cam);return}
- if(!paint){paint=make(renderer);passes.set(renderer,paint)}
- paint(world,cam)
+ const quick=fast(),key=quick?'fast':'full';
+ let set=passes.get(renderer);
+ if(!set)passes.set(renderer,set={});
+ (set[key]??=make(renderer,quick))(world,cam)
 }
