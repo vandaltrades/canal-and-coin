@@ -4,9 +4,9 @@ import {gait,reins} from './traffic3d.js';
 
 // Sample the town horse rig once. A pose is a set of local transforms,
 // so every rider shares geometry, even with different strides and headings.
-export function mounts(scene,count,selectable){
+export function mounts(scene,count,selectable,enemy=false){
  if(!count)return null;
- const root=new T.Group(),rig=Q.horse(root,0),a=Q.person(root,13,0,0,0,1.23);
+ const root=new T.Group(),rig=Q.horse(root,0),a=Q.person(root,enemy?18:13,0,0,0,1.23);
  Q.seatRider(a);a.arms[1].rotation.z=.17;reins(rig,a);
  Q.tube([0,0,0],[0,-1.85,0],.024,0x793b1a,6);
  Q.tube([0,-1.85,0],[0,-2.07,0],.07,0xe3dbbb,6,.002);
@@ -34,7 +34,7 @@ export function mounts(scene,count,selectable){
  Q.tube([.32,.77,0],[.71,1.33,0],.22,chest,7,.13);
  Q.tube([.65,1.34,0],[1,1.14,0],.156,chest,6,.082);
  for(const x of [-.43,.42])for(const z of [-.16,.16])Q.tube([x,0,z],[x,.76,z],.051,0x483329,5,.088);
- Q.tube([0,.93,0],[0,1.51,0],.18,0xbe3424,7,.21);
+ Q.tube([0,.93,0],[0,1.51,0],.18,enemy?0x225681:0xbe3424,7,.21);
  Q.tube([0,1.51,0],[0,1.83,0],.16,0x25303c,7);
  Q.tube([.28,1.13,.18],[.71,2.34,.18],.025,0x61321b,5);
  const far=batch(Q.finish(new T.Group()),remote);

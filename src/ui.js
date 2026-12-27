@@ -336,16 +336,24 @@ function ledger(){const pa=PATHS[S.path];let h=`<h2>Ledger</h2><h3>${pa.n}: ${pa
 // ---------- events ----------
 function ctxLine(en){const c=battleCtx(en);const t=[c.rough?'<b>Broken ground</b> (hills, forest or mountain)':'<b>Open ground</b>'];if(c.foeHorse)t.push('<b>enemy horsemen</b>');if(c.cav)t.push(`your cavalry: ${c.cav}${c.cavHeavy?' (cavalry-heavy)':''}`);if(c.vets)t.push(`veterans with you: ${c.vets}`);if(c.due)t.push(`<b>deadline:</b> ${esc(c.due.what)} in ${c.due.days} days`);return`<p class="hint">Circumstances: ${t.join(' · ')}</p>`}
 const drillCities={kaifeng:'Kaifeng',yanjing:'Yanjing',dongjing:'Dongjing'};
-const drills=()=>'<h3>Siege exercises</h3><p class="hint">Practise command without spending men or changing ownership.</p>'+Object.entries(drillCities).map(([id,n])=>'<button class="btn" data-act="exercise" data-id="'+id+'">'+n+'</button>').join(' ');
+const drills=()=>'<h3>Field exercise</h3><button class="btn" data-act="fieldDrill">Practise here</button><p class="hint">Fight on your current realm terrain with a training army. Your roster stays intact.</p><h3>Siege exercises</h3><p class="hint">Practise command without spending men or changing ownership.</p>'+Object.entries(drillCities).map(([id,n])=>'<button class="btn" data-act="exercise" data-id="'+id+'">'+n+'</button>').join(' ');
 const leaveBattle='<button class="btn red" data-close>Continue</button>';
 function command(title,stats,resolve){
  ui.modal(BT.html(esc(title)));
  stats.live=true;
- BT.playSiege(stats,result=>{
+ const play=stats.field?BT.playField:BT.playSiege;
+ play(stats,result=>{
   if(result.error)return '<p>Cannot load the battlefield. No battle was resolved.</p>'+leaveBattle;
   return resolve(result)
  })
 }
+bus.on('commandField',order=>{
+ order.accepted=true;if(ui.modalOpen)return;
+ command(order.name,order.stats,d=>{
+  order.resolve(d);
+  return '<h3>'+esc(d.reason)+'</h3><p>See the Chronicle for the army report.</p>'+leaveBattle
+ })
+});
 bus.on('commandSiege',order=>{
  order.accepted=true;
  if(ui.modalOpen)return; // try again next tick without overwriting another decision
@@ -355,8 +363,10 @@ bus.on('commandSiege',order=>{
  })
 });
 function battleModal(title,en,onWin,extra='',report=null){const P=S.party;
+ const field=en.capture==null&&['bandit','jin','liao','xia'].includes(en.k);
+ const live=field||en.capture!=null;
  const plans=Object.entries(PLANS).map(([k,pl])=>{const st=planStats(en,k);const can=S.coin>=st.cost;
-  return`<div class="plan"><div><b>${pl.n}</b> <span class="odds ${st.p>=.6?'ok':st.p<.4?'bad':''}">${en.capture!=null?"Live command":Math.round(st.p*100)+"% to win"}</span><br><small>${esc(pl.d)}</small><br><small>Your strength counts as ${st.you} against ${st.es} · ${en.capture!=null?"Losses depend on orders":(S.party.yamen+S.party.biaoju+S.party.merc+S.party.army+(S.party.priv||0))?`likely losses: about ${st.lossEst} men`:'you go alone: a loss costs cash and cargo, not men'} · spoils about ${st.loot}${st.cost?` · costs ${st.cost}`:''}${st.days?` · about ${st.days} days`:''}${k=='scout'&&!st.cost?' · your escorts scout for free':''}</small>${(st.good||[]).map(t=>`<br><small class="ok">+ ${esc(t)}</small>`).join('')}${(st.bad||[]).map(t=>`<br><small class="bad">- ${esc(t)}</small>`).join('')}</div><button class="btn red" data-b="fight:${k}" ${can?'':'disabled'}>Go</button></div>`}).join('');
+  return`<div class="plan"><div><b>${pl.n}</b> <span class="odds ${st.p>=.6?'ok':st.p<.4?'bad':''}">${live?"Live command":Math.round(st.p*100)+"% to win"}</span><br><small>${esc(pl.d)}</small><br><small>Your strength counts as ${st.you} against ${st.es} · ${live?"Losses depend on orders":(S.party.yamen+S.party.biaoju+S.party.merc+S.party.army+(S.party.priv||0))?`likely losses: about ${st.lossEst} men`:'you go alone: a loss costs cash and cargo, not men'} · spoils about ${st.loot}${st.cost?` · costs ${st.cost}`:''}${st.days?` · about ${st.days} days`:''}${k=='scout'&&!st.cost?' · your escorts scout for free':''}</small>${(st.good||[]).map(t=>`<br><small class="ok">+ ${esc(t)}</small>`).join('')}${(st.bad||[]).map(t=>`<br><small class="bad">- ${esc(t)}</small>`).join('')}</div><button class="btn red" data-b="fight:${k}" ${can?'':'disabled'}>Go</button></div>`}).join('');
  const troops=[['Yamen soldiers',P.yamen,'hold the line: fewer losses'],['Biaoju escorts',P.biaoju,'scout and know the roads; strong against bandits'],['Mercenaries',P.merc,'shock troops for a quick strike; take a share of spoils, desert if beaten'],['Army',P.army,'stands up to cavalry']].filter(t=>t[1]>0);
  ui.modal(`<h2>${esc(title)}</h2>`+row('Their strength',en.str+(cavalryEdge(en)>1?' (horsemen: counts as '+Math.round(en.str*cavalryEdge(en))+')':''))+row('Your strength',strength(),strength()<en.str?'bad':'ok')+(troops.length?`<p class="hint">${troops.map(t=>`<b>${t[0]}</b> (${t[1]}): ${t[2]}`).join('<br>')}</p>`:'<p class="hint">You go alone. Recruit yamen soldiers at the yamen, escorts at an escort agency, or mercenaries in the cities.</p>')+`<p>${extra}</p>${ctxLine(en)}<h3>How do you go in?</h3>${plans}<div class="btns">${en.k=='bandit'?`<button class="btn" data-b="pay">Pay them off (${60+en.str})</button>`:''}<button class="btn" data-b="flee">${en.k=='jin'?'Flee (drop half your cargo)':'Back away'}</button></div>`);
  ui.onBattle=(c)=>{if(c.startsWith('fight')){const sn=BT.snap(),plan=c.split(':')[1]||'fast';
@@ -372,9 +382,22 @@ function battleModal(title,en,onWin,extra='',report=null){const P=S.party;
     return '<h3>'+(r.win?'Victory':'Defeat')+'</h3><p>'+esc(r.text)+'</p>'+(r.why||'')+(r.win?'<button class="btn red" data-wx="ecap:'+esc(en.capture)+'">Into the city</button>':leaveBattle)
    });return
   }
-  const r=fight(en,plan);if(r.noop){ui.toast(r.text);return}if(r.win&&onWin)onWin();const rep=report?report(r):'';const nx=S.path=='wu'&&!report&&!en.capture?nextTarget():null;
+  if(field){
+   const st=planStats(en,plan);
+   if(S.coin<st.cost){ui.toast('Not enough cash');return}
+   const loc=en.band||en.place||{};
+   const roster=[{army:sn.army,yamen:sn.yamen,biaoju:sn.biaoju,merc:sn.merc,priv:sn.priv},
+    {archer:S.troops?.archer||0,xbow:S.troops?.xbow||0,cav:sn.cav,spear:sn.spear}];
+   command(title,{field:true,k:en.k,hero:true,roster,x:loc.x,y:loc.y,you:st.you,str:st.es,foe:en.men,lossMul:st.lossMul},d=>{
+    if(!d.elapsed)return '<p>Withdrew before battle.</p>'+leaveBattle;
+    return settle(d)
+   });return
+  }
+  settle(null);
+  function settle(decision){
+  const r=fight(en,plan,decision);if(r.noop){ui.toast(r.text);return}if(r.win&&onWin)onWin();const rep=report?report(r):'';const nx=S.path=='wu'&&!report&&!en.capture?nextTarget():null;
    const cn=r.win&&en.k=='bandit'&&S.path=='wu'?Math.max(2,Math.round(en.str/5*(.3+Math.random()*.3))):0;S._consc=cn;
-   {const res=`<h3 class="${r.win?'ok':'bad'}">${r.win?'Victory':'Defeat'}</h3><p>${esc(r.text)}</p>${cn?`<div class="ownbox"><b>${cn} beaten bandits kneel in the dust.</b> As an officer you may press them into your ranks. <p><button class="btn red" data-consc="1">Conscript ${cn} into your army</button> <button class="btn" data-consc="0">Let them go</button></p></div>`:''}${rep?`<p class="ok"><b>${esc(rep)}</b></p>`:''}${r.win&&en.after?`<p class="ok"><b>What changes:</b> ${esc(en.after)}</p>`:''}${r.why||''}${nx?`<p class="hint"><b>Next:</b> ${esc(nx.t)}. ${esc(nx.d)}</p>`:''}${r.win&&en.capture?`<button class="btn red" data-wx="ecap:${en.capture}">Into the city</button>`:'<button class="btn red" data-close>Continue</button>'}`;ui.modal(BT.html(esc(title)));$('#modal .card').classList.add('wide');BT.play(en,sn,r,res)};if(!r.win&&ui.mode=='realm'&&!report)bus.emit('sendHome')}
+   {const res=`<h3 class="${r.win?'ok':'bad'}">${r.win?'Victory':'Defeat'}</h3><p>${esc(r.text)}</p>${cn?`<div class="ownbox"><b>${cn} beaten bandits kneel in the dust.</b> As an officer you may press them into your ranks. <p><button class="btn red" data-consc="1">Conscript ${cn} into your army</button> <button class="btn" data-consc="0">Let them go</button></p></div>`:''}${rep?`<p class="ok"><b>${esc(rep)}</b></p>`:''}${r.win&&en.after?`<p class="ok"><b>What changes:</b> ${esc(en.after)}</p>`:''}${r.why||''}${nx?`<p class="hint"><b>Next:</b> ${esc(nx.t)}. ${esc(nx.d)}</p>`:''}${r.win&&en.capture?`<button class="btn red" data-wx="ecap:${en.capture}">Into the city</button>`:'<button class="btn red" data-close>Continue</button>'}`;if(!r.win&&ui.mode=='realm'&&!report)bus.emit('sendHome');if(decision)return res;ui.modal(BT.html(esc(title)));$('#modal .card').classList.add('wide');BT.play(en,sn,r,res)}}}
   else if(c=='pay'){const p=60+en.str;if(S.coin<p){ui.toast('Not enough cash');return}S.coin-=p;S.rep.outlaw+=4;onWin&&en.band&&removeBand(en.band);ui.close()}else{if(en.k=='jin')for(const g in S.cargo)S.cargo[g]=Math.floor(S.cargo[g]/2);ui.close()}}}
 bus.on('battle',o=>battleModal(o.title,o.en,o.onWin,o.extra||''));bus.on('lead',l=>R.resolve(l));bus.on('ruin',id=>TR.arrive(TR.RUINS.find(r=>r.id==id)));bus.on('leads',()=>ui.refresh&&ui.refresh());
 bus.on('modal',h=>ui.modal(h));bus.on('promoNews',h=>{if(ui.modalOpen||!S.town){ui.queue=ui.queue||[];ui.queue.push(h)}else ui.modal(h)});bus.on('traderClick',()=>{if(!ui.modalOpen&&!ui.tool)ui.modal(PA.offerHTML())});bus.on('cartClick',()=>{if(!ui.modalOpen&&!ui.tool)ui.modal(CT.cartHTML())});
@@ -385,7 +408,7 @@ document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest
 bus.on('encounter',b=>ENC.peaceful(b)||b.k=='jinp'||b.k=='xiap'?(ENC.peaceful(b)?ui.modal(ENC.html(ENC.patrolMet(b))):battleModal((b.k=='jinp'?'Jin riders':'Western Xia riders')+' block your way',{k:b.k=='jinp'?'jin':'xia',str:b.str+40,band:b},()=>removeBand(b))):battleModal(ENEMY[b.k]+' block your way',{k:b.k,str:b.str,band:b},()=>removeBand(b)));
 bus.on('raid',en=>{if(ui.mode=='town'&&!S.visiting&&!ui.modalOpen){bus.emit('raidTown',en);return}battleModal(en.n,en,()=>{},'If you do not fight, they will loot your stores.')});
 bus.on('lairByBanner',L=>{TR.gainMap('at the '+L.n);ranks()});// v1.46: a banner army cleared it
-bus.on('lair',L=>{if(S.lairs[L.id])return;ui.show({type:'lair',L});battleModal(L.n,{k:L.k,str:L.str,loot:L.loot,after:`The highlands around the ${L.n.toLowerCase()} are safe to cross. Caravans and envoys on nearby roads are no longer robbed, and the treasure maps of the area open up.`},()=>{S.lairs[L.id]=1;S.cleared++;S.rep.people+=4;log('You cleared the '+L.n+'. The highlands around it are safe to cross.');TR.gainMap('at the '+L.n);ranks();bus.emit('lairCleared')})});
+bus.on('lair',L=>{if(S.lairs[L.id])return;ui.show({type:'lair',L});battleModal(L.n,{place:L,k:L.k,str:L.str,loot:L.loot,after:`The highlands around the ${L.n.toLowerCase()} are safe to cross. Caravans and envoys on nearby roads are no longer robbed, and the treasure maps of the area open up.`},()=>{S.lairs[L.id]=1;S.cleared++;S.rep.people+=4;log('You cleared the '+L.n+'. The highlands around it are safe to cross.');TR.gainMap('at the '+L.n);ranks();bus.emit('lairCleared')})});
 bus.on('rpl',id=>{ui.modal(RL.html(id,esc))});
 bus.on('site',id=>{ui.show({type:'site',id});const st=OP.get(id);if(st&&st.occ){const K=OP.KINDS[st.k];ui.toast(K.n+': '+(st.occ.k=='jin'?'Jin riders hold it':st.occ.k=='bandit'?'bandits hold it':'a beast prowls here'))}});bus.on('fort',()=>{ui.show({type:'fort'});ui.toast('You reach the reed marshes')});
 bus.on('ecity',id=>{ui.show({type:'ecity',id});ui.toast('Before the walls of '+WAR.ec(id).n)});bus.on('arrive',tw=>{if(tw.home){bus.emit('enterTown');return}ui.show({type:'town',tw});ui.toast('You arrive at '+tw.n)});
@@ -421,6 +444,9 @@ export function initUI(start){
   else if(a=='gift2'){msg=ADM.giveGift(+b.dataset.i)}
   else if(a=='trib2'){msg=ADM.tribute(b.dataset.id)}
   else if(a=='spy'){msg=ADM.spy(+b.dataset.i)}
+  else if(a==='fieldDrill'){
+   command('Field exercise',{field:true,roster:[{army:192,archer:64,cav:56}],enemy:{spear:216,archer:64,cav:32},you:660,str:660},d=>'<h3>'+esc(d.reason)+'</h3><p>'+d.breaks+' formation breaks · '+d.volleys+' arrows fired. No campaign losses.</p>'+leaveBattle);return
+  }
   else if(a=='exercise'&&drillCities[b.dataset.id]){
    const city=b.dataset.id;
    command(drillCities[city]+' · Exercise',{city,men:204,cavalry:8,arch:36,foe:152,you:495,str:480},d=>'<h3>'+esc(d.reason)+'</h3><p>Exercise complete. No campaign losses.</p>'+leaveBattle);return
@@ -446,7 +472,7 @@ export function initUI(start){
   else if(a=='ldc'){const st=bld(b.dataset.b),g=b.dataset.g;if(st){const room=cargoCap()-cargoUsed();let n=b.dataset.n=='all'?(st.st[g]||0):+b.dataset.n;n=Math.min(n,st.st[g]||0,room);if(n<=0)msg=room<=0?'Your carts are full. Build more at a cartwright.':'Nothing to load.';else{st.st[g]-=n;if(B[st.k].perGood)warehouseEvent(st,g,true,n);if(!st.st[g])delete st.st[g];S.cargo[g]=(S.cargo[g]||0)+n;S.tradeLoad=S.tradeLoad||{};S.tradeLoad[g]=(S.tradeLoad[g]||0)+n;msg=`Loaded ${qty(n,g)} onto your carts for trade.`}}}
   else if(a=='shire'){msg=TN.hireStreet(b.dataset.k)||('You hire a '+TN.HIRE[b.dataset.k].n+' off the street.')}
   else if(a=='unhire'){TN.hireStreet(b.dataset.k,-1);msg='You let one go.'}
-  else if(a=='siteatk'){const st=OP.get(+b.dataset.s),K=OP.KINDS[st.k];battleModal(K.n,{k:st.occ.k,str:st.occ.str,loot:st.occ.k=='bandit'||st.occ.k=='jin'?st.occ.str:0,after:`The way is clear: you can set up the ${K.n.toLowerCase()} as your outpost.`},()=>{OP.cleared(st.id);ui.refresh()});return}
+  else if(a=='siteatk'){const st=OP.get(+b.dataset.s),K=OP.KINDS[st.k];battleModal(K.n,{place:st,k:st.occ.k,str:st.occ.str,loot:st.occ.k=='bandit'||st.occ.k=='jin'?st.occ.str:0,after:`The way is clear: you can set up the ${K.n.toLowerCase()} as your outpost.`},()=>{OP.cleared(st.id);ui.refresh()});return}
   else if(a=='siteclaim')msg=OP.claim(+b.dataset.s)||'The outpost is yours. It yields from next month.';
   else if(a=='siteload')msg=OP.load(+b.dataset.s)||'Loaded onto your carts.';
   else if(a=='sitecart')msg=OP.carters(+b.dataset.s);
@@ -496,7 +522,7 @@ export function initUI(start){
   else if(a=='seekm')msg=CR.seek(bld(+b.dataset.b));
   else if(a=='equip')msg=CR.equip(b.dataset.i);
   else if(a=='fort')msg=FT.act(b.dataset.k);
-  else if(a=='fortstorm'){battleModal(FT.FORT.n,{k:'bandit',str:Math.round(FT.fort().str),loot:0},()=>{const t=FT.storm();ui.toast(t)},'Your boats must find the channels through the reeds.');return}
+  else if(a=='fortstorm'){battleModal(FT.FORT.n,{place:FT.FORT,k:'bandit',str:Math.round(FT.fort().str),loot:0},()=>{const t=FT.storm();ui.toast(t)},'Your boats must find the channels through the reeds.');return}
   else if(a=='exam'){const e=EX.start();if(e)msg=e;else{ui.modal(EX.html(esc));return}}
   else if(a=='fold'){ui[b.dataset.f+'Open']=!ui[b.dataset.f+'Open'];ui.refresh();return}
   else if(a=='sub'){ui.sub=b.dataset.s;ui.refresh();return}

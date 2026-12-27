@@ -83,7 +83,7 @@ export function bindRoster(ranks,groups){
  if(foot.length||horse.length)throw Error('Incomplete siege roster');
  return ()=>{
   const casualties=groups.map(()=>({}));
-  for(const u of ranks)if(u.kind&&Number.isFinite(u.fall)){
+  for(const u of ranks)if(!u.side&&!u.hero&&u.kind&&Number.isFinite(u.fall)){
    const row=casualties[u.contingent];row[u.kind]=(row[u.kind]||0)+1
   }
   return casualties

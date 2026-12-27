@@ -1,0 +1,313 @@
+import * as T from 'three';
+import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
+import * as Q from './qmodels.js';
+import {mounts} from './siegeCavalry.js';
+import {fieldBattle} from './fieldOrders.js';
+
+const {sin,cos,abs,min,max,PI}=Math;
+const red=0xb43823,blue=0x225681,gold=0xe7b95e;
+function landscape(scene,land){
+ const {radius:r,w,kind,height}=land;
+ let seed=1+land.x*101+land.y;
+ const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ const ground=new T.PlaneGeometry(2*r,2*r,w-1,w-1);
+ ground.rotateX(-PI/2);
+ const pos=ground.attributes.position,colors=[],trees=[];
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),z=pos.getZ(i),h=height[i],k=kind[i];
+  pos.setY(i,h);
+  const c=new T.Color([0x929b55,0xc7a673,0x59673b,h>-.38?0xb8a378:0x46817d][k]);
+  if(k===3)c.multiplyScalar(1+.24*sin(x*.87+z*5+cos(x*2)));
+  if(!k)c.lerp(new T.Color(0xc2ae63),.38+.26*sin(x*.22+cos(z*.32))+.13*sin(z*.61));
+  if(h>1)c.lerp(new T.Color(0x827664),min(1,h/6));
+  c.multiplyScalar(.72+rand()*.31+.09*sin(x*.37+z*.21));colors.push(c.r,c.g,c.b);
+  if(k===2&&rand()<.087||k===0&&rand()<.007&&abs(z)>24)trees.push([x,h,z])
+ }
+ ground.setAttribute('color',new T.Float32BufferAttribute(colors,3));ground.computeVertexNormals();
+ const bytes=new Uint8Array(256*256*4);
+ for(let i=0;i<bytes.length;i+=4){
+  const f=155+rand()*80+13*sin(i*.037);
+  bytes.set([f,f,f,255],i)
+ }
+ const tex=new T.DataTexture(bytes,256,256);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(r/5,r/5);
+ tex.generateMipmaps=true;tex.minFilter=T.LinearMipMapLinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
+ const earth=new T.Mesh(ground,new T.MeshLambertMaterial({vertexColors:true,map:tex}));earth.receiveShadow=true;scene.add(earth);
+ const water=new T.Mesh(new T.PlaneGeometry(2*r,2*r),new T.MeshPhongMaterial({color:0x4d8184,shininess:35,transparent:true,opacity:.51}));
+ water.rotation.x=-PI/2;water.position.y=-.22;scene.add(water);
+ Q.begin(173);
+ for(let i=0;i<r*r*3;i++){
+  const x=(rand()-.5)*2*r,z=(rand()-.5)*2*r,k=land.tile(x,z);
+  if(k===1||k===3)continue;
+  const y=land.h(x,z)-.023;
+  Q.quad([x-.04,y,z],[x+.04,y,z],[x+.06,y+.08+rand()*.23,z+.03],[x+.04,y+.11,z+.03],rand()<.5?0x868636:0xd1b463)
+ }
+ const grass=Q.finish(scene,false);grass.material.onBeforeCompile=()=>{};
+ if(trees.length){
+  Q.conifer(0,0,0,1,false,true);const pine=Q.finish(new T.Group());
+  pine.material.onBeforeCompile=()=>{};
+  const m=new T.InstancedMesh(pine.geometry,pine.material,trees.length),o=new T.Object3D();
+  trees.forEach(([x,y,z],i)=>{o.position.set(x,y-.08,z);o.scale.setScalar(.75+rand()*1.86);o.rotation.y=rand()*6;o.updateMatrix();m.setMatrixAt(i,o.matrix)});
+  m.castShadow=true;scene.add(m)
+ }
+ return earth
+}
+
+export function fieldView(canvas,host,stats,land,complete){
+ const sim=fieldBattle(stats,land),{ranks,sides}=sim;
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.14,480);
+ const renderer=new T.WebGLRenderer({canvas,antialias:true});
+ renderer.setPixelRatio(min(1.35,devicePixelRatio));
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ const sky=0xecd9b5;
+ scene.background=new T.Color(sky);scene.fog=new T.Fog(sky,64,145);
+ const sun=new T.DirectionalLight(0xffe0aa,2.35);
+ scene.add(sun,sun.target,new T.HemisphereLight(0xf7ebcf,0x918060,1.43));
+ sun.position.set(-46,58,-32);sun.castShadow=true;
+ Object.assign(sun.shadow.camera,{left:-49,right:49,top:49,bottom:-49,near:.1,far:190});
+ sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.02;sun.shadow.bias=-.00018;
+ const orbit=new OrbitControls(cam,canvas);
+ orbit.mouseButtons={LEFT:null,MIDDLE:T.MOUSE.ROTATE,RIGHT:null};
+ orbit.minDistance=5;orbit.maxDistance=land.radius*1.9;orbit.maxPolarAngle=1.36;
+ const earth=landscape(scene,land),ray=new T.Raycaster(),point=new T.Vector3();
+ const dummy=new T.Object3D(),part=new T.Object3D(),matrix=new T.Matrix4(),clip=new T.Frustum(),sphere=new T.Sphere(new T.Vector3(),2);
+ const batches=[];
+ function make(geo,n,material){
+  const m=new T.InstancedMesh(geo,material,n);m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;
+  m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.units=[];scene.add(m);batches.push(m);return m
+ }
+ function batch(n){
+  const src=Q.finish(new T.Group());src.material.onBeforeCompile=()=>{};
+  return make(src.geometry,n,src.material)
+ }
+ function put(m,u,transform){
+  m.setMatrixAt(m.units.length,transform);m.units.push(u)
+ }
+ const {tube,box}=Q;
+ const standards=[];
+ for(const [side,team] of sides.entries()){
+  const soldiers=team.filter(u=>u.type==='foot');
+  for(let i=0;i<soldiers.length;i+=44){
+   const block=soldiers.slice(i,i+44);
+   const pole=new T.Group();scene.add(pole);
+   tube([0,0,0],[0,3.55,0],.035,0x513322,6);
+   tube([0,3.55,0],[0,3.84,0],.088,gold,6,.002);
+   const carrier=Q.finish(pole);carrier.material.onBeforeCompile=()=>{};
+   const fabric=new T.PlaneGeometry(1.14,1.46,8,6);
+   fabric.translate(.58,2.7,0);
+   const colors=[],pos=fabric.attributes.position;
+   for(let j=0;j<pos.count;j++){
+    const x=pos.getX(j),y=pos.getY(j);
+    const border=x<.15||x>1||y>3.28||y<2.15;
+    const c=new T.Color(border||Math.abs(x-.58)+Math.abs(y-2.7)<.28?gold:side?blue:red);colors.push(c.r,c.g,c.b)
+   }
+   fabric.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+   const cloth=new T.Mesh(fabric,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}));
+   pole.add(cloth);standards.push({block,pole,pos,man:block[Math.floor(block.length/2)]})
+  }
+ }
+ for(const [side,team] of sides.entries()){
+  const coat=side?blue:red;
+  for(const type of ['foot','bow']){
+   const group=team.filter(u=>u.type===type),n=group.length;if(!n)continue;
+   const bow=type==='bow';
+   tube([0,.32,0],[0,.79,0],.223,coat,9,.167);
+   tube([0,.56,0],[0,.81,0],.169,0x35363b,9,.196);
+   tube([0,.55,0],[0,.61,0],.193,gold,9);
+   tube([0,.82,0],[0,1.06,0],.161,0xdc9f75,9);
+   for(const sign of [-1,1]){
+    box(sign*.065,.944,.15,.031,.045,.028,0x35231e);
+    tube([sign*.17,.78,0],[sign*.208,.63,.21],.079,coat,7,.054)
+   }
+   tube([0,1.012,0],[0,1.161,0],bow?.275:.203,bow?0xd4a253:0x2e3843,10,.088);
+   tube([0,1.16,0],[0,1.33,-.12],.066,coat,6,.01);
+   if(!bow){
+    tube([-.17,.66,.19],[-.17,.66,.26],.201,0x602e26,10);
+    tube([-.17,.66,.27],[-.17,.66,.28],.149,gold,9);
+    tube([-.17,.66,.28],[-.17,.66,.31],.111,coat,9)
+   }else box(-.16,.52,-.18,.115,.47,.133,0x704425);
+   const body=batch(n);
+   if(bow){
+    for(const j of [-1,1]){
+     tube([0,0,.16],[0,j*.47,0],.023,0x633a20,6);tube([0,j*.47,0],[0,0,-.067],.009,0xeee1bd,4)
+    }
+   }else{
+    tube([0,-.49,0],[0,1.1,0],.022,0x674229,5);tube([0,1.1,0],[0,1.31,0],.06,0xe8e5d6,5,.001);
+    tube([0,.98,0],[0,1.09,0],.046,coat,6)
+   }
+   const weapon=batch(n);
+   tube([0,-.419,0],[0,0,0],.06,0x322828,6,.08);box(0,-.435,.032,.14,.082,.18,0x252022);
+   const boots=batch(2*n);
+   tube([0,.1,0],[0,.82,0],.19,coat,6);tube([0,.82,0],[0,1.2,0],.19,0x343339,6,.1);tube([.17,.2,0],[.17,1.74,.25],.02,0x583722,4);
+   const far=batch(n);far.castShadow=false;
+   for(const u of group)Object.assign(u,{body,weapon,boots,far})
+  }
+ }
+ const horses=sides.map((team,i)=>mounts(scene,team.filter(u=>u.mounted).length,()=>{},i===1));
+ const ring=(color,size)=>{const m=make(new T.RingGeometry(size*.81,size,24).rotateX(-PI/2),ranks.length,new T.MeshBasicMaterial({color,side:T.DoubleSide}));m.castShadow=false;return m};
+ const selectedRing=ring(0xffef89,.58),broken=ring(0xff951f,.51);
+ tube([0,0,-.48],[0,0,.48],.026,0x35241a,4);tube([0,0,.48],[0,0,.66],.055,0xf5ddb1,4,.001);
+ const arrows=batch(ranks.length);arrows.castShadow=false;
+ let selection=new Set(sides[0]),follow=null,paused=false,speed=1,done=false;
+ function view(u){
+  follow=u;const x=u?.px||0,z=u?.pz||0,y=land.h(x,z);
+  orbit.target.set(x,y+.6,z);cam.position.set(x,y+(u?7:44),z+(u?10:53));orbit.update()
+ }
+ view(null);
+ function resize(){const w=host.clientWidth,h=host.clientHeight;cam.aspect=w/h;cam.updateProjectionMatrix();renderer.setSize(w,h,false)}
+ resize();window.addEventListener('resize',resize);
+ const $=q=>host.querySelector(q);
+ const controls=$('.war-tools'),mark=$('.war-unit'),phase=$('.war-phase');
+ $('#btl-skip').hidden=true;
+ controls.innerHTML=['All','Infantry · Q','Archers · R','Cavalry · C','Overview','Pause','1×','Withdraw'].map((s,i)=>'<button data-f="'+i+'">'+s+'</button>').join(' ');
+ const panel=document.createElement('div');
+ panel.style.cssText='position:absolute;top:72px;left:15px;padding:13px 15px;width:190px;background:#231a11e6;border:1px solid #ac8552;color:#f2dfba;font:14px/1.45 Georgia;pointer-events:none';
+ panel.innerHTML='<small style="color:#e8bd70">FIELD COMMAND · '+land.x+', '+land.y+'</small><div class="unit"></div><hr style="border:0;border-top:1px solid #80613c">Click a soldier or drag a box.<br>Right-drag to draw ranks.<br>Right-click to move or attack.<br>WASD steers one soldier.<br>Middle drag rotates the view.<br>Space pauses the battle.';
+ host.append(panel);
+ const drag=document.createElement('div');drag.style.cssText='position:absolute;pointer-events:none;background:#efd67724;border:1px solid #ffe9a3;display:none;transform-origin:left center';host.append(drag);
+ const keys=new Set(),types=['','foot','bow','horse'];
+ let down=null;
+ const single=()=>selection.size===1?selection.values().next().value:null;
+ function choose(type,cycle=false){
+  const units=sides[0].filter(u=>u.hp&&(!type||u.type===type));
+  if(!units.length)return;
+  if(cycle){const u=units[(units.indexOf(single())+1)%units.length];selection=new Set([u]);view(u)}
+  else{selection=new Set(units);follow=null}
+ }
+ function action(i){
+  if(i<4)choose(types[i]);
+  if(i===4)view(null);
+  if(i===5){paused=!paused;controls.children[i].textContent=paused?'Resume':'Pause'}
+  if(i===6){speed=3-speed;controls.children[i].textContent=speed+'×'}
+  if(i===7)sim.withdraw()
+ }
+ controls.onclick=e=>{if(e.target.dataset.f!=null)action(+e.target.dataset.f)};
+ function key(e){
+  if(done||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(!['KeyQ','KeyR','KeyC','KeyW','KeyA','KeyS','KeyD','Space','Escape'].includes(e.code))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(e.type==='keyup'){keys.delete(e.code);return}
+  if(e.repeat)return;
+  const i=['','KeyQ','KeyR','KeyC'].indexOf(e.code);
+  if(i>0)choose(types[i],true);
+  else if(e.code==='Space')action(5);
+  else if(e.code==='Escape')view(null);
+  else{
+   if(!single())choose(selection.values().next().value?.type||'foot',true);
+   if(single()){sim.started=true;keys.add(e.code);follow=single()}
+  }
+ }
+ function blur(){keys.clear();down=null;drag.style.display='none'}
+ window.addEventListener('keydown',key,true);window.addEventListener('keyup',key,true);window.addEventListener('blur',blur);
+ function world(x,y){
+  ray.setFromCamera({x:x/host.clientWidth*2-1,y:1-y/host.clientHeight*2},cam);
+  const p=ray.intersectObject(earth)[0]?.point;
+  return p?[p.x,p.z]:null
+ }
+ function projected(u){
+  point.set(u.px,land.h(u.px,u.pz)+(u.mounted?1:.7),u.pz).project(cam);
+  return [(point.x+1)*host.clientWidth/2,(1-point.y)*host.clientHeight/2,point.z]
+ }
+ canvas.oncontextmenu=e=>e.preventDefault();
+ canvas.onpointerdown=e=>{
+  if(e.button===1){follow=null;return}
+  canvas.setPointerCapture(e.pointerId);down=[e.clientX,e.clientY,e.button]
+ };
+ canvas.onpointermove=e=>{
+  if(!down)return;
+  const [x,y,right]=down,dx=e.clientX-x,dy=e.clientY-y;
+  Object.assign(drag.style,{display:'block',left:(right?x:min(x,e.clientX))+'px',top:(right?y:min(y,e.clientY))+'px',width:(right?Math.hypot(dx,dy):abs(dx))+'px',height:(right?3:abs(dy))+'px',transform:right?'rotate('+Math.atan2(dy,dx)+'rad)':''})
+ };
+ canvas.onpointercancel=blur;
+ canvas.onpointerup=e=>{
+  if(!down)return;
+  const [x,y,right]=down,X=e.clientX,Y=e.clientY,box=Math.hypot(x-X,y-Y)>6;
+  down=null;drag.style.display='none';
+  let best=Infinity,pick=null;
+  const group=[];
+  for(const u of ranks)if(u.hp){
+   const [a,b,z]=projected(u);if(z>1||z< -1)continue;
+   if(box&&!u.side&&a>=min(x,X)&&a<=max(x,X)&&b>=min(y,Y)&&b<=max(y,Y))group.push(u);
+   const d=Math.hypot(x-a,y-b);if(d<best&&d<max(10,480/cam.position.distanceTo(sphere.center.set(u.px,land.h(u.px,u.pz),u.pz)))){pick=u;best=d}
+  }
+  if(!right&&box){if(group.length)selection=new Set(group);follow=null;return}
+  if(!right&&pick&&!pick.side){selection=new Set([pick]);follow=null;return}
+  if(!box&&pick?.side){sim.focus(selection,pick);return}
+  if(right||single()){
+   const a=world(x,y),b=world(X,Y);if(!a||!b)return;
+   sim.line([...selection],(a[0]+b[0])/2,(a[1]+b[1])/2,b[0]-a[0],b[1]-a[1])
+  }
+ };
+ function render(){
+  for(const m of batches)m.units.length=0;
+  for(const rig of horses)rig?.reset();cam.updateMatrixWorld();clip.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+  for(const u of ranks){
+   const h=land.h(u.px,u.pz);sphere.center.set(u.px,h+.8,u.pz);
+   if(!clip.intersectsSphere(sphere))continue;
+   const far=cam.position.distanceToSquared(sphere.center)>2800;
+   const dead=min(1,max(0,sim.time-u.fall)*3),swing=u.walk&&u.hp?sin(u.stride):0;
+   const thrust=u.strike&&u.hp?max(0,sin(u.cool*4))**3:0;
+   dummy.position.set(u.px,h+.055+dead*.1,u.pz);
+   dummy.rotation.set(0,0,0);dummy.scale.setScalar(u.mounted?1.75:1);dummy.updateMatrix();
+   if(u.hp&&(u.stun>0||selection.has(u)&&selection.size<sides[0].length))put(u.stun>0?broken:selectedRing,u,dummy.matrix);
+   dummy.scale.setScalar(u.mounted?.92:u.hero?1.14:1);
+   dummy.rotation.set(1.51*dead+.13*thrust,u.yaw-(u.mounted?PI/2:0),u.stun>0?.46:0,'YXZ');dummy.updateMatrix();
+   if(u.mounted){horses[u.side].draw(u,dummy.matrix,far);continue}
+   if(far){put(u.far,u,dummy.matrix);continue}
+   put(u.body,u,dummy.matrix);
+   for(const j of [-1,1]){
+    part.position.set(j*.092,.44,0);part.rotation.set(j*swing*.7,0,0);part.updateMatrix();
+    put(u.boots,u,matrix.multiplyMatrices(dummy.matrix,part.matrix))
+   }
+   part.position.set(.194,.67,.17);part.rotation.set(u.type==='bow'?.11:.26+(u.rest>.85?.56:0)+thrust*.67,0,0);part.updateMatrix();
+   put(u.weapon,u,matrix.multiplyMatrices(dummy.matrix,part.matrix))
+  }
+  for(const flag of standards){
+   if(!flag.man?.hp)flag.man=flag.block.find(u=>u.hp);
+   const {man,pole,pos}=flag;pole.visible=!!man;if(!man)continue;
+   pole.position.set(man.px-.22,land.h(man.px,man.pz)+.36,man.pz);
+   pole.rotation.z=man.stun>0?.65:.055*sin(sim.time*3+man.i);
+   for(let j=0;j<pos.count;j++)pos.setZ(j,.17*pos.getX(j)*sin(sim.time*6-5*pos.getX(j)+pos.getY(j)+man.i));
+   pos.needsUpdate=true
+  }
+  for(const a of sim.shots){
+   const t=a.age/a.duration,x=a.sx+(a.x-a.sx)*t,z=a.sz+(a.z-a.sz)*t;
+   const y=land.h(a.sx,a.sz)+1,dy=land.h(a.x,a.z)+.8-y;
+   dummy.position.set(x,y+t*dy+9*t*(1-t),z);dummy.scale.setScalar(1);
+   dummy.rotation.set(-Math.atan2(dy+9-18*t,Math.hypot(a.x-a.sx,a.z-a.sz)),Math.atan2(a.x-a.sx,a.z-a.sz),0,'YXZ');dummy.updateMatrix();put(arrows,a,dummy.matrix)
+  }
+  for(const rig of horses)rig?.finish();
+  for(const m of batches){
+   m.count=m.units.length;m.visible=!!m.count;
+   if(m.visible){m.instanceMatrix.clearUpdateRanges();m.instanceMatrix.addUpdateRange(0,m.count*16);m.instanceMatrix.needsUpdate=true}
+  }
+  renderer.render(scene,cam)
+ }
+ let frame,previous=performance.now(),disposed=false;
+ function close(){
+  if(disposed)return;disposed=true;done=true;cancelAnimationFrame(frame);
+  window.removeEventListener('resize',resize);window.removeEventListener('keydown',key,true);window.removeEventListener('keyup',key,true);window.removeEventListener('blur',blur);
+  orbit.dispose();earth.material.map.dispose();scene.traverse(m=>{if(m.isInstancedMesh)m.dispose()});Q.dispose(scene);renderer.dispose();
+  panel.remove();drag.remove();controls.onclick=canvas.onpointerup=canvas.onpointerdown=canvas.onpointermove=canvas.onpointercancel=canvas.oncontextmenu=null
+ }
+ function tick(now){
+  if(!canvas.isConnected||host.closest('#modal')?.style.display==='none'){close();return}
+  let dt=paused?0:min(.24,(now-previous)*.001)*speed;previous=now;
+  const u=single(),x=Number(keys.has('KeyD'))-Number(keys.has('KeyA')),z=Number(keys.has('KeyW'))-Number(keys.has('KeyS')),e=cam.matrixWorld.elements;
+  while(dt>0){const d=min(.035,dt);sim.step(d,u,x*e[0]+z*e[2],x*e[2]-z*e[0]);dt-=d}
+  if(follow&&!follow.hp)view(null);
+  if(follow?.hp){
+   point.set(follow.px,land.h(follow.px,follow.pz)+.7,follow.pz).sub(orbit.target);
+   cam.position.add(point);orbit.target.add(point)
+  }
+  orbit.update();render();
+  for(const v of selection)if(!v.hp)selection.delete(v);
+  phase.textContent=paused?'Paused':!sim.started?'Give an order':sim.time<sim.until?sim.event:Math.ceil(240-sim.time)+'s';
+  const unit=single();
+  $('.unit').textContent=unit?(unit.hero?'Commander':unit.type==='horse'?'Cavalry':unit.type==='bow'?'Archer':'Infantry')+' · '+Math.ceil(100*unit.hp/unit.max)+'% HP':selection.size+' selected';
+  mark.textContent=unit?.mounted?'Speed '+Math.hypot(unit.vx,unit.vz).toFixed(1)+' m/s · '+(unit.breaks?unit.breaks+' breaks by this rider':'Ride into a flank at speed')+' · Avoid braced spears':sim.breaks+' formations broken · '+sim.volleys+' arrows fired';
+  $('#btl-you').textContent='Your troops '+sim.alive[0];$('#btl-foe').textContent='Enemy '+sim.alive[1];
+  if(sim.result){close();complete(sim.result);return}
+  frame=requestAnimationFrame(tick)
+ }
+ tick(previous)
+}

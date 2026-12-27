@@ -1,0 +1,189 @@
+import {bindRoster} from './siegeOrders.js';
+const clamp=(x,l,h)=>Math.max(l,Math.min(x,h));
+const dist=(a,b)=>Math.hypot(a.px-b.px,a.pz-b.pz);
+const role=k=>/^(l?cav)$/.test(k)?'horse':/^(l?archer|l?xbow)$/.test(k)?'bow':'foot';
+export function enemyRanks(k,str,men){
+ const n=men??Math.max(3,Math.round(str/({bandit:1.5,jin:3,liao:3,xia:2.5}[k]||1.6)));
+ const cav=Math.round(n*({jin:.6,liao:.6,xia:.55}[k]||0)),archer=Math.round((n-cav)*.24);
+ return {cav,archer,spear:n-cav-archer}
+}
+export function fieldBattle(stats,land){
+ const ranks=[],sides=[[],[]],used=new Set();
+ function add(side,kind,hero=false){
+  const type=role(kind),mounted=type==='horse',hp=hero?Math.max(2,Math.min(10,stats.you/8)):mounted?1.55:type==='foot'?1.1:.85;
+  const u={i:ranks.length,side,kind,type,mounted,hero,hp,max:hp,fall:Infinity,yaw:side?0:Math.PI,
+   vx:0,vz:0,stride:0,stun:0,shock:0,cool:(ranks.length*.618)%1,walk:false,strike:false,mode:'hold',rest:2};
+  ranks.push(u);sides[side].push(u)
+ }
+ if(stats.hero)add(0,'hero',true);
+ // bindRoster assigns classes by popping from the end of each pool.
+ for(const g of stats.roster.slice().reverse())for(const [k,n] of Object.entries(g).reverse())for(let i=0;i<n;i++)add(0,k);
+ for(const [k,n] of Object.entries(stats.enemy))for(let i=0;i<n;i++)add(1,k);
+ const casualties=bindRoster(ranks,stats.roster);
+ for(const [side,group] of sides.entries()){
+  const foot=group.filter(u=>u.type==='foot'),bows=group.filter(u=>u.type==='bow'),horses=group.filter(u=>u.mounted);
+  const width=Math.max(5,Math.ceil(Math.sqrt(foot.length)*2)),sign=side?-1:1;
+  for(const row of [foot,bows,horses])row.forEach((u,i)=>{
+   const bow=u.type==='bow',horse=u.mounted,wing=i%2?-1:1;
+   const cols=horse?Math.max(2,Math.ceil(Math.sqrt(row.length/3))):Math.min(width,row.length);
+   const j=horse?Math.floor(i/2):i,r=Math.floor(j/cols);
+   const x=horse?wing*(width*.52+2+(j%cols)*1.6):j%cols-(cols-1)/2;
+   const z=sign*(12+(bow?Math.ceil(foot.length/width)+3:horse?1:0)+r*(horse?2.3:1.1));
+   [u.px,u.pz]=land.snap(x,z,used);u.slot=[u.px,u.pz];u.facing=u.yaw
+  })
+ }
+ const start=sides.map(s=>s.length),s= {ranks,sides,start,alive:start.slice(),shots:[],time:0,started:false,breaks:0,stops:0,volleys:0,event:'',until:0};
+ const force=[stats.you/Math.max(1,start[0]),stats.str/Math.max(1,start[1])];
+ const power=clamp(Math.sqrt(force[0]/Math.max(.1,force[1])),.52,2.4);
+ function note(msg){s.event=msg;s.until=s.time+1.8}
+ function finish(win,reason){
+  if(!s.result)s.result={win,reason,elapsed:s.time,loss:1-s.alive[0]/start[0],casualties:casualties(),breaks:s.breaks,volleys:s.volleys}
+ }
+ s.withdraw=()=>finish(false,'Withdrew from the field');
+ s.line=(units,x,z,dx=0,dz=0)=>{
+  const len=Math.hypot(dx,dz),tx=len>1?dx/len:1,tz=len>1?dz/len:0,slots=new Set();
+  const living=units.filter(u=>u.hp>0&&!u.side).sort((a,b)=>Number(a.mounted)-Number(b.mounted)||Number(a.type==='bow')-Number(b.type==='bow')||(a.px-b.px)*tx+(a.pz-b.pz)*tz);
+  let depth=0;
+  for(const type of ['foot','bow','horse']){
+   const group=living.filter(u=>u.type===type),gap=type==='horse'?1.7:1;
+   if(!group.length)continue;
+   const width=Math.min(group.length,Math.max(1,Math.round(len>1?len/gap:Math.sqrt(group.length)*2)));
+   group.forEach((u,i)=>{
+    const a=(i%width-(width-1)/2)*gap,b=depth+Math.floor(i/width)*(u.mounted?2.2:1.05);
+    u.slot=land.snap(x+tx*a-tz*b,z+tz*a+tx*b,slots);u.facing=Math.atan2(tz,-tx);
+    u.mode='move';u.target=null;u.detour=null
+   });
+   depth+=Math.ceil(group.length/width)*gap+1.6
+  }
+  s.started=true
+ };
+ s.focus=(units,enemy)=>{for(const u of units)if(!u.side){u.target=enemy;u.mode='pursue'}s.started=true};
+ function hurt(u,damage){
+  if(u.hp<=0)return;
+  u.hp-=damage;u.hit=s.time;
+  if(u.hp<=0){u.hp=0;u.fall=s.time;s.alive[u.side]--}
+ }
+ function lineOfSight(a,b){
+  const d=dist(a,b),y=land.h(a.px,a.pz)+1,end=land.h(b.px,b.pz)+.8;
+  for(let j=2;j<d;j+=2){
+   const t=j/d,x=a.px+(b.px-a.px)*t,z=a.pz+(b.pz-a.pz)*t;
+   if(land.h(x,z)>y+(end-y)*t+9*t*(1-t))return false
+  }
+  return true
+ }
+ const key=(x,z)=>Math.floor(x/4)+65536*Math.floor(z/4);
+ const zones=new Map();
+ function near(u,r,visit){
+  const k=key(u.px,u.pz),span=Math.ceil(r/4);
+  for(let j=-span;j<=span;j++)for(let i=-span;i<=span;i++){
+   const list=zones.get(k+i+j*65536);
+   if(list)for(const v of list)if(u!==v&&v.hp>0&&Math.abs(v.px-u.px)<=r&&Math.abs(v.pz-u.pz)<=r)visit(v)
+  }
+ }
+ function impact(u,v,speed){
+  const x=u.vx/speed,z=u.vz/speed;
+  if((v.px-u.px)*x+(v.pz-u.pz)*z<.32||v.mounted||u.shock>0||v.stun>0)return false;
+  const frontal=-(x*Math.sin(v.yaw)+z*Math.cos(v.yaw));
+  const brace=v.type==='foot'&&frontal>.74&&v.rest>.85&&v.mode==='hold'&&!v.hero;
+  u.shock=.48;
+  if(brace){
+   u.vx=-x*2;u.vz=-z*2;u.stun=.75;hurt(u,.62);s.stops++;note('Spears stopped the charge');return true
+  }
+  const force=(speed/9)*(frontal<.5?1.4:1);
+  let displaced=0;
+  near(v,2.8,w=>{if(w.side===v.side&&!w.mounted&&w.stun<=0&&dist(w,v)<2.3){knock(w);displaced++}});
+  function knock(w){
+   const dir=(w.px-u.px)*z-(w.pz-u.pz)*x>0?1:-1;
+   w.vx=(x*3+dir*z*4.6)*force;w.vz=(z*3-dir*x*4.6)*force;w.stun=1.15*force;w.rest=0;
+   if(w.mode==='hold')w.mode='move'
+  }
+  knock(v);hurt(v,.56*force);u.vx*=.73;u.vz*=.73;
+  if(displaced){u.breaks=(u.breaks||0)+1;s.breaks++;note('Formation broken · '+(displaced+1)+' scattered')}else note('Rider impact');
+  return true
+ }
+ s.step=(dt,manual,dx=0,dz=0)=>{
+  if(!s.started||s.result)return;
+  s.time+=dt;zones.clear();
+  const living=ranks.filter(u=>u.hp>0);
+  for(const u of living){
+   const k=key(u.px,u.pz);if(!zones.has(k))zones.set(k,[]);zones.get(k).push(u)
+  }
+  for(let i=s.shots.length-1;i>=0;i--){
+   const a=s.shots[i];a.age+=dt;
+   if(a.age>=a.duration){
+    near({px:a.x,pz:a.z},1.15,v=>{if(v.side!==a.side&&!a.hit&&Math.hypot(v.px-a.x,v.pz-a.z)<.94){hurt(v,a.damage);a.hit=true}});
+    a.target.incoming--;s.shots.splice(i,1)
+   }
+  }
+  for(const u of living){
+   if(!u.hp)continue;
+   const driven=u===manual&&(dx||dz),bow=u.type==='bow',range=bow?25:u.mounted?1.94:1.34;
+   u.cool-=dt;u.shock-=dt;u.stun-=dt;u.strike=u.cool>.57;
+   let foe=null,d=Infinity,ax=0,az=0,sepX=0,sepZ=0;
+   const speed=Math.hypot(u.vx,u.vz);
+   const locked=u.target?.hp>0?u.target:null;
+   near(u,bow?range:4,v=>{
+    const x=v.px-u.px,z=v.pz-u.pz,r=Math.sqrt(x*x+z*z);
+    if(v.side!==u.side&&r<d&&(!bow||v===locked||!(v.incoming>=3))&&(!locked||locked===v||r<1.5)){foe=v;d=r}
+    const gap=v.mounted||u.mounted?1.32:.84;
+    if(r<gap&&r>.001&&!(u.mounted&&speed>6&&v.side!==u.side)){
+     const t=(gap-r)/r;sepX-=x*t;sepZ-=z*t
+    }
+   });
+   if(locked&&!foe){foe=locked;d=dist(u,foe)}
+   if(u.side&&s.time>(u.mounted?1.4:6)&&u.mode==='hold'&&(!foe||d>range))u.mode='pursue';
+   if(u.mode==='pursue'&&(!foe||d>range)&&(!locked||locked.hp<=0)){
+    if(!u.seek?.hp||s.time>u.refresh){
+     u.refresh=s.time+.7+(u.i%7)*.04;
+     let best=Infinity;
+     for(const v of sides[1-u.side])if(v.hp>0){
+      const r=(u.px-v.px)**2+(u.pz-v.pz)**2;if(r<best){best=r;u.seek=v}
+     }
+    }
+    if(u.seek?.hp){foe=u.seek;d=dist(u,foe)}
+   }
+   if(u.stun>0){const friction=Math.exp(-3*dt);u.vx*=friction;u.vz*=friction}
+   else{
+    const hit=u.mounted&&speed>6.1&&foe&&d<1.84&&impact(u,foe,speed);
+    if(driven){ax=dx;az=dz;u.mode='hold';u.target=null;u.slot=[u.px,u.pz]}
+    else if(u.mode==='move'){
+     ax=u.slot[0]-u.px;az=u.slot[1]-u.pz;
+     if(Math.hypot(ax,az)<.48){u.mode='hold';ax=az=0;u.yaw=u.facing}
+    }else if(foe&&u.mode==='pursue'&&(d>range||bow&&!lineOfSight(u,foe))){ax=foe.px-u.px;az=foe.pz-u.pz}
+    if(!hit&&foe&&foe.hp>0&&d<=range&&(!bow||lineOfSight(u,foe))&&u.cool<=0){
+     if(!driven&&u.mode!=='move'&&(u.mode!=='hold'||bow||u.mounted))u.yaw=Math.atan2(foe.px-u.px,foe.pz-u.pz);
+     const damage=(u.side?1/power*(stats.lossMul||1):power)*(u.hero?1.1:u.mounted?.53:.35);
+     if(bow&&d>2){
+      const duration=d/27,aim=u.i*1.87+s.volleys*.69,spread=d*.048;
+      foe.incoming=(foe.incoming||0)+1;
+      s.shots.push({target:foe,sx:u.px,sz:u.pz,x:foe.px+foe.vx*duration*.86+spread*Math.sin(aim),z:foe.pz+foe.vz*duration*.86+spread*Math.cos(aim*3),age:0,duration,side:u.side,damage:damage*.91});s.volleys++
+     }else hurt(foe,damage);
+     u.cool=bow?1.92:.82;u.strike=true
+    }
+    if(!hit){
+     const mag=Math.hypot(ax,az);
+     if(mag>0){
+      ax/=mag;az/=mag;
+      if(!driven&&(!land.open(u.px+ax,u.pz+az)||u.detour>s.time)){
+       if(!land.open(u.px+ax,u.pz+az))u.detour=s.time+.95;
+       const dest=u.mode==='move'?u.slot:[foe.px,foe.pz];
+       const [x,z]=land.detour(u.px,u.pz,...dest);const len=Math.hypot(x-u.px,z-u.pz)||1;ax=(x-u.px)/len;az=(z-u.pz)/len
+      }
+     }
+     const slope=land.h(u.px+ax,u.pz+az)-land.h(u.px,u.pz);
+     const max=(u.mounted?10.7:3.35)*clamp(1-slope*.83,.38,1.1)*(land.tile(u.px,u.pz)===2?.54:1);
+     const vx=ax*max-u.vx,vz=az*max-u.vz,accel=u.mounted?(mag?5.2:10):21;
+     const t=Math.min(1,dt*accel/(Math.hypot(vx,vz)||1));u.vx+=vx*t;u.vz+=vz*t
+    }
+   }
+   const x=u.px+dt*(u.vx+sepX*3),z=u.pz+dt*(u.vz+sepZ*3);
+   if(land.open(x,u.pz))u.px=x;else u.vx=0;
+   if(land.open(u.px,z))u.pz=z;else u.vz=0;
+   u.walk=speed>.24;u.stride+=dt*speed*4.3;u.rest=u.walk?0:u.rest+dt;
+   if(u.walk&&u.stun<=0)u.yaw=Math.atan2(u.vx,u.vz)
+  }
+  for(const side of [0,1])if(s.alive[side]<=Math.floor(start[side]*.14)){finish(!!side,side?'The enemy line has routed':'Your force has routed');return}
+  if(s.time>=240)finish(false,'Your troops withdrew at the end of the engagement')
+ };
+ return s
+}

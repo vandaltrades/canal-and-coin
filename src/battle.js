@@ -75,6 +75,27 @@ export function html(title){return `<section class="war-view"><style>
 <div class="war-top"><b>${title}</b><span class="war-phase"></span></div><div class="war-unit"></div>
 <div class="war-bar"><span id="btl-you"></span><span class="war-tools"></span><button id="btl-skip">Skip</button><span id="btl-foe"></span></div><div id="btlres" style="display:none"></div></section>`}
 
+export async function playField(stats,resolve){
+ const canvas=document.getElementById('btlcv'),host=canvas.closest('.war-view');
+ host.querySelector('#btl-skip').hidden=true;
+ host.querySelector('.war-phase').textContent='Surveying the battlefield';
+ let settled=false;
+ const finish=outcome=>{
+  if(settled||!host.isConnected)return;
+  settled=true;
+  const report=host.querySelector('#btlres');
+  report.innerHTML=resolve(outcome);report.style.display='block'
+ };
+ try{
+  const [{fieldView},{survey},{enemyRanks}]=await Promise.all([import('./field3d.js'),import('./fieldLand.js'),import('./fieldOrders.js')]);
+  if(!host.isConnected)return;
+  stats.enemy??=enemyRanks(stats.k,stats.str,stats.foe);
+  const total=[...stats.roster,stats.enemy].reduce((n,g)=>n+Object.values(g).reduce((a,b)=>a+b,0),0);
+  const land=survey(stats.x??S.hero.rx,stats.y??S.hero.ry,total);
+  fieldView(canvas,host,stats,land,finish)
+ }catch(e){console.error('Field deployment',e);finish({error:true})}
+}
+
 export function playSiege(stats,result,onEnd){
  const cv=document.getElementById('btlcv'),host=cv.closest('.war-view');
  let done=false;

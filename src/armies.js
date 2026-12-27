@@ -92,13 +92,22 @@ export const besiegers=id=>list().filter(b=>b.order.k=='siege'&&b.order.id==id&&
 // v1.46: banners storm a bandit lair, a beast den or the marsh fortress together. No ten-day siege: the hill
 // forts are stockades, so the fight is at once. A win clears the lair exactly as the hero's own fight would.
 export const raiders=(k,id)=>list().filter(b=>b.order.k==k&&b.order.id==id&&!b.path.length);
-export function raid(a){const k=a.order.k,id=a.order.id;let en,nm,beasts=false;
+export function raid(a,decision=null){const k=a.order.k,id=a.order.id;let en,nm,beasts=false;
  if(k=='lair'){const L=LAIRS.find(l=>l.id==id);if(!L||(S.lairs||{})[id]){a.order={k:'idle'};a.days=0;return}en=L.str;nm=L.n;beasts=L.k!='bandit'}
  else{const F=fortT();if(!F){a.order={k:'idle'};a.days=0;return}en=F.str;nm=F.n}
- const grp=raiders(k,id);if(!grp.includes(a))grp.push(a);const you=grp.reduce((t,b)=>t+str(b),0),r=you/Math.max(1,en),p=r*r/(1+r*r),win=Math.random()<p;
+ const grp=raiders(k,id);if(!grp.includes(a))grp.push(a);const you=grp.reduce((t,b)=>t+str(b),0),r=you/Math.max(1,en),p=r*r/(1+r*r);
+ if(!beasts&&!decision){
+  const order={name:nm,stats:{field:true,x:a.x,y:a.y,k:'bandit',you,str:en,roster:grp.map(b=>({...b.men}))},
+   resolve:d=>{if(a.order.k===k&&a.order.id===id)raid(a,d)}};
+  bus.emit('commandField',order);if(order.accepted)return
+ }
+ const win=decision?decision.win:Math.random()<p;
  const lossF=(win?Math.max(.03,.25-.15*r):Math.min(.5,.2+.1/r))*(beasts?.5:1);let lost=0;
- for(const b of grp){const l=Math.min(size(b),Math.round(size(b)*lossF));moveMen(b,{},l);lost+=l;trimDisc(b);b.order={k:'idle'};b.days=0}
- const allN=grp.length>1?grp.map(b=>b.n).join(', ')+' attack together. ':'';const odds=`${Math.round(p*100)}% odds (your ${you} against about ${en})`;
+ for(const [i,b] of grp.entries()){
+  if(decision){for(const [kind,n] of Object.entries(decision.casualties[i])){b.men[kind]-=n;lost+=n}}
+  else{const l=Math.min(size(b),Math.round(size(b)*lossF));moveMen(b,{},l);lost+=l}
+  trimDisc(b);b.order={k:'idle'};b.days=0}
+ const allN=grp.length>1?grp.map(b=>b.n).join(', ')+' attack together. ':'';const odds=decision?'your command':`${Math.round(p*100)}% odds (your ${you} against about ${en})`;
  if(!win){ST.post(`${a.n} beaten back`,`<h2>The attack on the ${esc0(nm)} fails</h2><p>${allN}Commander ${a.cmd} led the assault at ${odds} and was thrown back. ${lost} men fell. The banner${grp.length>1?'s camp':' camps'} below, waiting for orders: bring more men or merge banners and try again.</p><button class="btn" data-close>Close</button>`);
   log(`The ${a.n} was beaten back from the ${nm}.`);S.armies=list().filter(b=>size(b)>=5);bus.emit('realmChanged');return 'lost'}
  let txt;if(k=='lair'){const L=LAIRS.find(l=>l.id==id);S.lairs=S.lairs||{};S.lairs[id]=1;S.cleared=(S.cleared||0)+1;S.rep.people+=4;S.coin+=L.loot;S.kills=(S.kills||0)+Math.round(en*.5);
