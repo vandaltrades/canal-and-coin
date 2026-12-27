@@ -39,21 +39,45 @@ function spill(x,z,amplitude){
   energy[k]=Math.min(255,energy[k]+amplitude*Math.exp(-d*.044))
  }
 }
-const env={lanternMap:{value:lanternMap},air:{value:new T.Vector4()},skyTime:{value:0},indoors:{value:0},units:{value:1},grainMap:{value:null}};
+// One repeatable, mipmapped brush sheet. Long tapered locks survive zoom
+// changes better than independent flecks of per-pixel white noise.
+function coatSheet(){
+ const n=256,pixels=new Float32Array(n*n);
+ let state=711;
+ const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
+ for(let i=0;i<4900;i++){
+  const x=rand()*n,y=rand()*n,length=9+rand()*35,bend=(rand()-.5)*7;
+  const tone=rand()-.5;
+  for(let j=0;j<length;j++){
+   const t=j/length,u=(x+j)&255,v=y+bend*t*t+1.7*t;
+   const f=v-Math.floor(v),shade=tone*Math.sin(t*Math.PI);
+   pixels[(Math.floor(v)&255)*n+u]+=shade*(1-f);
+   pixels[((Math.floor(v)+1)&255)*n+u]+=shade*f
+  }
+ }
+ const map=new T.DataTexture(Uint8Array.from(pixels,v=>Math.max(0,Math.min(255,128+v*128))),n,n,T.RedFormat);
+ map.wrapS=map.wrapT=T.RepeatWrapping;map.generateMipmaps=true;
+ map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.anisotropy=4;map.needsUpdate=true;
+ return map
+}
+const env={coatMap:{value:null},lanternMap:{value:lanternMap},air:{value:new T.Vector4()},skyTime:{value:0},indoors:{value:0},units:{value:1},grainMap:{value:null}};
 const luminous=new Set([0xfac063,0xffc466,0xffb335,0xff3514,0xf34516,0xff7021,0xffbc22]);
 const wood=new Set([0x67351e,0x854422,0x824726,0x743b22,0x56221a,0x9a5123,0xb66d31,0x734023,0x97522e,0x77361d,0x914522,0x5a3320,0xa66c39,0xb47f46,0x854721,0xa76c39,0xb98047,0xb07841,0xae7443,0x63331d]);
+for(const c of [0x795032,0x744022,0x74402c,0x51271c,0x674431,0x795137,0x582820,0x795031,0x6c3723,0x67351e,0x743b22,0x943522,0x9a281b,0xad3323,0xa92e22,0xbc8355,0xb77c51,0x945a30,0xad6b37,0xb47947,0x9f6136])wood.add(c);
+const masonry=new Set([0xada397,0x777470,0x746858,0xb6aba0,0xa29c8d,0xb9a889,0xb1a68e,0xb9a588,0xb7a690]);
+const lime=new Set([0xefe0c9,0xeac8a3,0xe6b582,0xc9a581,0xd6b68b,0xe4d2b1,0x973023,0x99362a]);
 const silk=new Set([0xa5201b,0x213971,0x852a1b,0x244a8c,0x324d87,0xffebbd,0xffedc7,0x2a4990,0x6e3884,0xc53026,0x206473,0xb12e20]);
-export const surface=c=>luminous.has(c)?4:wood.has(c)?2:silk.has(c)?3:0;
+export const surface=c=>luminous.has(c)?4:wood.has(c)?2:silk.has(c)?3:masonry.has(c)?19:lime.has(c)?20:0;
 export function painted(shader){
- env.grainMap.value=atlas();Object.assign(shader.uniforms,env);
+ env.coatMap.value??=coatSheet();env.grainMap.value=atlas();Object.assign(shader.uniforms,env);
  shader.vertexShader='uniform float skyTime; attribute float finishId; varying float matId; varying vec3 pointLocal,pointWorld,faceLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-  if(finishId>9.5){
+  if(finishId>9.5&&finishId<10.5){
    float breeze=sin(skyTime*2.3+position.x*1.61+position.z*.9)+.32*sin(skyTime*4.8+position.z*3.);
    transformed.xz+=vec2(.307,.17)*breeze*pow(max(0.,position.y+.141),2.);
   }
   matId=finishId;pointLocal=position;pointWorld=(modelMatrix*vec4(position,1.)).xyz;faceLocal=normal;
  `);
- shader.fragmentShader=`uniform sampler2D grainMap, lanternMap;
+ shader.fragmentShader=`uniform sampler2D grainMap, lanternMap, coatMap;
  uniform float skyTime,indoors,units;
  uniform vec4 air;
  varying float matId;
@@ -75,7 +99,66 @@ export function painted(shader){
  float outside=1.-indoors;
  float top=horizontal*outside*(1.-step(5.5,matId)+step(6.5,matId));
  vec2 soil=pointWorld.xz/units;
- if(matId>9.5){patina*=.55;}else if(matId>8.5){
+ // Local coordinates stay attached to each joint when the animal moves.
+ if(matId>21.5){
+  vec2 roofPlane=abs(faceLocal.z)>abs(faceLocal.x)?pointLocal.xz:pointLocal.zx;
+  vec2 reed=roofPlane*vec2(1.6,.124);
+  vec4 straw=texture2D(grainMap,reed);
+  float tie=fract(roofPlane.y*4.9);
+  patina+=.76*(texture2D(coatMap,roofPlane.yx*vec2(.32,.52)).r-.5);
+  patina+=(straw.b-.5)*.65+(straw.r-.5)*.59;
+  patina-=(1.-smoothstep(.0,.12,tie))*.19;
+ }else if(matId>20.5||abs(matId-2.)<.5){
+  // Grain follows the beam, including the vertical mortises and door frames.
+  vec2 run=matId>20.5?panel.yx:panel;
+  float curl=texture2D(grainMap,run*vec2(.061,.36)).r;
+  vec2 cut=vec2(run.x*.106,run.y*.93+.045*curl);
+  vec4 oak=texture2D(grainMap,cut);
+  patina+=.32*(texture2D(coatMap,cut*vec2(2.,.48)).r-.5);
+  patina+=(oak.g-.5)*.47+(oak.r-.5)*.54+(curl-.5)*.29;
+  diffuseColor.rgb*=mix(vec3(.89,.8,.73),vec3(1.14,1.1,.99),oak.r);
+ }else if(matId>19.5){
+  vec4 wash=texture2D(grainMap,panel*.127);
+  float stain=(1.-smoothstep(.15,.58,pointLocal.y+.18*(wash.r-.5)));
+  patina+=(wash.r-.5)*.31+(brush.b-.5)*.16-.24*stain;
+  diffuseColor.rgb*=mix(vec3(.86,.85,.77),vec3(1.065,1.04,1.),wash.r);
+ }else if(matId>18.5){
+  vec2 course=panel*vec2(2.14,5.25);
+  course.x+=.5*mod(floor(course.y),2.);
+  vec2 edge=abs(fract(course)-.5);
+  float joint=max(edge.x,edge.y)+.032*(brush.r-.5);
+  float sharp=1.-smoothstep(.19,.71,max(fwidth(panel.x)*2.14,fwidth(panel.y)*5.25));
+  float variation=texture2D(grainMap,(floor(course)+.5)/256.).r;
+  patina+=sharp*(.42*(variation-.5)-.37*smoothstep(.435,.49,joint)+.12*smoothstep(.39,.436,joint));
+ }else if(matId>10.5){
+  vec3 p=pointLocal;
+  vec2 coatUV=vec2(p.x+.21*p.z,p.y+.29*abs(p.z));
+  float clumps=texture2D(grainMap,coatUV*.94).r;
+  float slope=matId<11.5?.42:.19;
+  vec2 lock=vec2(coatUV.x,coatUV.y-slope*coatUV.x+.016*clumps);
+  float fibers=texture2D(coatMap,lock*vec2(1.56,1.22)).r;
+  float locks=texture2D(coatMap,lock*vec2(.93,.51)).r;
+  float under=texture2D(grainMap,lock*vec2(.55,2.3)).r;
+  float tufts=(fibers-.5)*.84+(locks-.5)*.63+(under-.5)*.56+(clumps-.5)*.48;
+  float y=p.y+.026*tufts;
+  patina=clamp(tufts*(matId>17.5?.66:.94)+.16*faceLocal.y,-.54,.72);
+  if(abs(matId-13.)<.5||abs(matId-17.)<.5){
+   float band=p.x*10.6+1.23*y+.207*sin(32.*p.x+12.*y)+.081*tufts;
+   float cut=.139+.062*sin(19.*p.x+9.*y)+.095*y;
+   float stripe=1.-smoothstep(cut-.048,cut+.044,abs(fract(band)-.5));
+   if(matId<14.){
+    stripe*=smoothstep(-.116,.015,y+.086*cos(p.x*43.));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.99,.802,.51),1.-smoothstep(-.14,-.075,y));
+   }
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.047,.021,.015),stripe);
+  }else if(abs(matId-12.)<.5||abs(matId-16.)<.5){
+   float bib=1.-smoothstep(-.092,-.027,y-.13*p.x);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.87,.748,.554),bib);
+   diffuseColor.rgb*=1.-.56*smoothstep(.047,.131,y+.018*sin(p.x*26.));
+  }else if(abs(matId-15.)<.5){
+   diffuseColor.rgb*=1.-.54*smoothstep(.081,.204,y);
+  }
+ }else if(matId>9.5){patina*=.55;}else if(matId>8.5){
   // Continuous stone wash and sediment streaks across changes in slope.
   vec3 P=pointWorld/units;
   vec2 rockUV=vec2(P.x+.65*P.z,P.y+.13*P.x-.19*P.z);
@@ -101,15 +184,25 @@ export function painted(shader){
   patina+=.08*smoothstep(.31,.45,-cut.y)*face;
   diffuseColor.rgb*=mix(vec3(.69,.73,.61),vec3(1.),smoothstep(.04,.53,texture2D(grainMap,soil*.132).r));
  }else if(matId>.5 && matId<1.5){
-  vec2 tileUV=abs(faceLocal.z)>abs(faceLocal.x)?panel:panel.yx;
-  vec2 row=fract(tileUV*vec2(9.,6.));
-  vec2 fade=smoothstep(vec2(.02),vec2(.18),fwidth(tileUV)*vec2(9.,6.));
-  patina+=(.105*cos(row.x*6.283)-.16*step(.85,row.x))*(1.-fade.x);
-  patina+=(.13*step(.1,row.y)-.125-.14*row.y)*(1.-fade.y);
- }else if(matId>1.5&&matId<2.5){
-  patina+=(brush.g-.5)*.53;
+  vec2 tileUV=N.z>N.x?pointLocal.xz:pointLocal.zx;
+  vec2 courses=tileUV*vec2(5.5,5.8);
+  vec2 row=fract(courses);
+  vec2 detail=1.-smoothstep(vec2(.10),vec2(.57),fwidth(courses));
+  float glaze=texture2D(grainMap,(floor(courses)+.5)/256.).r;
+  float channel=cos(row.x*6.283);
+  float soot=texture2D(grainMap,tileUV*.17).r;
+  patina+=.44*(soot-.5);
+  diffuseColor.rgb*=mix(vec3(.69,.81,.80),vec3(1.24,1.17,1.1),soot);
+  patina+=(.17*channel+.085*sin(row.x*6.283))*detail.x;
+  patina+=(.21*smoothstep(.74,.96,row.y)-.24*(1.-smoothstep(.0,.12,row.y))-.08*row.y)*detail.y;
+  patina+=.4*(glaze-.5)*min(detail.x,detail.y);
+  diffuseColor.rgb*=mix(vec3(.86,.91,1.05),vec3(1.15,1.11,.94),glaze);
  }else if(matId>2.5&&matId<3.5){
-  patina+=(brush.a-.5)*.29;
+  vec2 weave=vec2(pointLocal.x+pointLocal.z*.62,pointLocal.y)*6.;
+  vec2 thread=abs(fract(weave)-.5);
+  float trim=1.-smoothstep(.025,.079,abs(thread.x+thread.y-.45));
+  float nearCloth=1.-smoothstep(.1,.42,max(fwidth(weave.x),fwidth(weave.y)));
+  patina+=(brush.a-.5)*.29+nearCloth*(trim-.26)*.31;
  }else if(matId>4.5&&matId<5.5){
   vec4 turf=texture2D(grainMap,soil*.121);
   patina+=(turf.r-.48)*.63+(brush.b-.5)*.38;
@@ -122,6 +215,10 @@ export function painted(shader){
  float frost=smoothstep(.1,.8,brush.r+.1)*air.z*top;
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.91,1.),frost*.84);
  `).replace('#include <opaque_fragment>',`
+ if(matId>10.5&&matId<18.5){
+  float velvet=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+  outgoingLight+=velvet*(diffuseColor.rgb+.095)*(.31-.18*air.x);
+ }
  if(matId>5.5&&matId<6.5){
   float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
   outgoingLight+=diffuseColor.rgb*(air.x*vec3(.21,.206,.227)+.15*rim);

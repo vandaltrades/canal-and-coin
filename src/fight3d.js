@@ -3,7 +3,7 @@ import {lighting} from './light3d.js';
 import {skyEffects} from './qmodels.js';
 import {now as weather} from './weather.js';
 import * as T from 'three';
-import {begin,finish,tree,box,tube,person,animal,horse,lantern} from './qmodels.js';
+import {begin,finish,tree,box,tube,person,animal,stride,horse,lantern} from './qmodels.js';
 import {dispose} from './qmodels.js';
 
 // Render into the existing battle card. Combat timing, damage, missiles,
@@ -49,8 +49,11 @@ function arena(cv,duel){
   shade.rotation.x=-Math.PI/2;shade.position.y=.018;g.add(shade);
   const pivot=new T.Group();g.add(pivot);
   const mount=u.horse?horse(pivot,u.side):null;
-  let a,weapon;
-  if(u.beast){animal(pivot,u.k);pivot.scale.setScalar(1.7)}
+  let a,weapon,beast;
+  if(u.beast){
+   beast=animal(pivot,u.k);
+   pivot.scale.setScalar(u.k==='bear'?1.74:u.k==='tiger'?1.57:u.k==='boar'?1.42:1.28)
+  }
   else{
    a=person(pivot,duel?(u.side?3:10):u.hero?12:u.k==='bandit'?8:u.side?18:13,0,u.horse?.78:0,0,1.22,u.bow);
    if(duel&&['staff','sabre','spear'].includes(u.weapon)){
@@ -62,11 +65,11 @@ function arena(cv,duel){
    }
    if(u.hero){box(0,1.43,0,.18,.065,.18,0xffcd20);finish(a.root)}
   }
-  const m={g,pivot,a,weapon,mount};models.set(u,m);return m
+  const m={g,pivot,a,weapon,mount,beast};models.set(u,m);return m
  }
  return {cv,scene,draw(units,now,scale){
   for(const u of units){
-   const {g,pivot,a,weapon,mount}=models.get(u)||unit(u);
+   const {g,pivot,a,weapon,mount,beast}=models.get(u)||unit(u);
    g.visible=u.st!=='gone';if(!g.visible)continue;
    const p=u.pose,walk=u.st==='walk'||u.st==='flee',step=walk?Math.sin(now*.019+u.ph):0;
    const attack=u.st==='atk'?Math.sin(Math.min(1,u.t/.48)*Math.PI):0;
@@ -75,6 +78,10 @@ function arena(cv,duel){
    g.position.set(u.x-cv.width/2,.42+win*4+(p?.air||0),(u.y-cv.height/2)/sin);
    g.scale.setScalar(sz);g.rotation.y=u.face<0?Math.PI-.16:-.16;
    pivot.rotation.z=u.st==='dead'?Math.min(1,u.t*3)*1.55:u.st==='hit'?.28:-attack*.25;
+   if(beast){
+    stride(beast,now*.001,now*.019+(u.ph||0),walk?1:0);
+    beast.head.rotation.z+=attack*.26
+   }
    if(!a)continue;
    a.body.rotation.z=p?-p.lean*rad:0;
    for(let i=0;i<2;i++){

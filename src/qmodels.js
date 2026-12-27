@@ -7,6 +7,7 @@ function tri(a,b,c,col,k=1){const tag=material||surface(col);tags.push(tag,tag,t
 export function reeds(on){material=on?10:0}
 function quad(a,b,c,d,col,k){tri(a,b,c,col,k);tri(a,c,d,col,k)}
 let curved=[];
+const profiles=[];
 const rotations=new Map();
 function soften(first,x,y,z,w,h,d){curved.push(first,pos.length,x,y,z,1/(w*w),1/(h*h),1/(d*d))}
 function roundNormals(geo){
@@ -29,7 +30,8 @@ function roundNormals(geo){
    n[i]=x*k;n[i+1]=y*k;n[i+2]=z*k
   }
  }
- rotations.clear();curved.length=0
+ for(const {offset,normals} of profiles)n.set(normals,offset);
+ profiles.length=0;rotations.clear();curved.length=0
 }
 function flush(parent,sh=true,mat=null){
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(cols,3));geo.setAttribute("finishId",new T.Uint8BufferAttribute(tags,1));geo.userData.lamps=lamps;lamps=[];tags=[];geo.computeVertexNormals();roundNormals(geo);const obj=new T.Mesh(geo,mat||new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));if(!mat)obj.material.onBeforeCompile=painted;parent.add(obj);obj.castShadow=sh;obj.receiveShadow=true;pos=[];cols=[];return obj
@@ -37,9 +39,11 @@ function flush(parent,sh=true,mat=null){
 export function paving(x,z,col){material=8;box(x,-.35,z,1,.365,1,col);material=0}
 export function ground(x,y,z,w,h,d,col){material=5;box(x,y,z,w,h,d,col);material=0}
 function box(x,y,z,w,h,d,col){
+ const inherited=material;
+ if(!material&&h>max(w,d)*1.4&&surface(col)===2)material=21;
  const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2,t=y+h;
  const l=[a,y,c],m=[b,y,c],n=[b,y,e],o=[a,y,e],L=[a,t,c],M=[b,t,c],N=[b,t,e],O=[a,t,e];
- quad(L,O,N,M,col);quad(o,n,N,O,col,.92);quad(m,l,L,M,col,.93);quad(l,o,O,L,col);quad(n,m,M,N,col);quad(l,m,n,o,col,.6)
+ quad(L,O,N,M,col);quad(o,n,N,O,col,.92);quad(m,l,L,M,col,.93);quad(l,o,O,L,col);quad(n,m,M,N,col);quad(l,m,n,o,col,.6);material=inherited
 }
 function tube(a,b,R,col,n=7,R2=R){
  if(material===6&&R>.12)n=max(20,n);
@@ -60,11 +64,13 @@ function lantern(x,y,z,size=.14){
  for(const t of [-1,1]){
   const a=y+t*size*1.22;
   tube([x,a-size*.093,z],[x,a+size*.093,z],size*.63,gold,10);
-  tube([x,a,z],[x,a+t*size*.263,z],size*.49,wood,10)
+  tube([x,a,z],[x,a+t*size*.263,z],size*.49,wood,10);
+  tube([x,y+t*size*.733,z],[x,y+t*size*.794,z],size*.901,0xe8a438,12)
  }
  tube([x,y-1.41*size,z],[x,y-2.37*size,z],size*.082,gold,6,size*.179)
 }
 function roof(x,y,z,w,d,h,imperial=false,hue=null){
+ const thatch=hue===0xaf8745||hue===0x99683e||hue===0xc6792e;
  const c=hue??(imperial?0xd48b20:tile),edge=imperial?0xffcf56:0x989190;
  const P=(side,u,v)=>{const xlen=w/2*(1-v)+w*.27*v,zlen=d/2*(1-v),t=y+h*(.22*v+.78*v*v+.315*pow(abs(u),5)*(1-v));
  return [x+(side<2?u:side===2?1:-1)*xlen,t,z+(side<2?(side?1:-1):u)*zlen]};
@@ -77,17 +83,32 @@ function roof(x,y,z,w,d,h,imperial=false,hue=null){
   const v=j/rows,V=(j+1)/rows;
   const a=P(side,u,v),b=P(side,U,v),m=P(side,u,V),p=P(side,U,V);
   const lift=q=>[q[0],q[1]+.028,q[2]];
-  material=1;quad(lift(a),lift(b),p,m,c,k*(.83+.23*v));material=0;
+  const fire=.969+.088*sin(31*i+27*j+x*.43);
+  material=thatch?22:1;quad(lift(a),lift(b),p,m,c,fire*k*(.76+.31*v));material=0;
   quad(a,b,lift(b),lift(a),imperial?0x97471a:0x292936);
-  if(side<2){
+  if(side>=2&&!thatch&&i>0){
+   const radius=.022*(1-v);
+   const crest=q=>[q[0],q[1]+.046,q[2]];
+   quad([a[0],a[1]+.019,a[2]-radius],crest(a),crest(m),[m[0],m[1],m[2]-radius*.72],imperial?0xe6ad42:0x727381,fire);
+   quad(crest(a),[a[0],a[1]+.019,a[2]+radius],[m[0],m[1],m[2]+radius*.72],crest(m),imperial?0xb77319:0x474454,fire)
+  }
+  if(side<2&&!thatch){
    const offset=q=>[q[0]+.027,q[1],q[2]];
    const ridge=q=>[q[0],q[1]+.058,q[2]];
-   quad(offset(a),ridge(a),ridge(m),offset(m),imperial?0xffbf47:0x777683);
-   quad([a[0]-.027,a[1],a[2]],ridge(a),ridge(m),[m[0]-.027,m[1],m[2]],imperial?0xc77919:0x4b4c5a)
+   quad(offset(a),ridge(a),ridge(m),offset(m),imperial?0xffbf47:0x777683,fire*(.7+.42*v));
+   quad([a[0]-.027,a[1],a[2]],ridge(a),ridge(m),[m[0]-.027,m[1],m[2]],imperial?0xc77919:0x4b4c5a,fire*(.77+.35*v))
   }
  }
  const a=P(side,u,0),b=P(side,U,0);
- if(side===1){
+ if(thatch){
+  for(let t=0;t<4;t++){
+   const f=t*.25,tx=a[0]*(1-f)+b[0]*f,tz=a[2]*(1-f)+b[2]*f;
+   const height=.056+.049*cos(t+i*313),ty=a[1]*(1-f)+b[1]*f;
+   const ox=side<2?.026:0,oz=side<2?0:.026;
+   tri([tx-ox,ty,tz-oz],[tx+ox,ty,tz+oz],[tx+(side===2?.047:side===3?-.047:0),ty-height,tz+(side===1?.047:side===0?-.047:0)],0xd09b4a)
+  }
+ }
+ if(side===1&&!thatch){
   tube(a,[a[0],a[1],a[2]+.063],.048,imperial?0xdc8517:0x505065,7);
   tube([a[0],a[1],a[2]+.062],[a[0],a[1],a[2]+.072],.024,imperial?gold:0xb0a9a2,6)
  }
@@ -113,10 +134,15 @@ function roof(x,y,z,w,d,h,imperial=false,hue=null){
   tube([X,y+h,z],[X+.074*j,y+h+.205,z],.085,edge,8,.038);
   tube([X+.074*j,y+h+.205,z],[X-.032*j,y+h+.29,z],.042,edge,6,.005)
  }
- box(x,y-.12,z,w*.92,.12,d*.88,wood)
+ box(x,y-.12,z,w*.92,.12,d*.88,wood);
+ for(const s of [-1,1]){
+  box(x,y-.092,z+s*d*.447,w*.923,.056,.058,imperial?0x1e695c:0x52281b);
+  box(x,y-.046,z+s*d*.454,w*.923,.018,.037,imperial?gold:0xd99a51)
+ }
 }
 function house(x,y,z,w,d,h,royal=false,levels=1,hue=null){
- box(x,y,z,w+.2,.19,d+.2,stone);y+=.19;
+ box(x,y,z,w+.2,.19,d+.2,stone);
+ box(x,y+.144,z,w+.254,.045,d+.247,0xb6aba0);y+=.19;
  for(let l=0;l<levels;l++){
  const f=z+d/2,back=z-d/2;
  box(x,y,z,w,h,d,royal?0x973023:pick([0xefe0c9,0xeac8a3,0xe6b582]));
@@ -130,10 +156,14 @@ function house(x,y,z,w,d,h,royal=false,levels=1,hue=null){
    box(X,y,z+d*j*.42,.075,h,.066,royal?red:wood);
    if(!j)continue;
    box(X,y+.272,z+d*j*.205,.052,h*.47,d*.24,wood);
+   for(let r=1;r<3;r++)box(X+side*.057,y+.32+h*.112*r,z+d*j*.205,.028,.022,d*.235,0x53271c);
    for(let i=-1;i<=1;i++)box(X+side*.031,y+.321,z+d*j*.205+i*d*.069,.027,h*.338,d*.048,0xfac063)
   }
  }
- for(let a=-w*.46;a<w*.49;a+=.24)box(x+a,y+h-.095,f+.15,.09,.09,.27,royal?gold:0x674431);
+ for(let a=-w*.46;a<w*.49;a+=.24){
+  box(x+a,y+h-.095,f+.15,.09,.09,.27,royal?gold:0x674431);
+  box(x+a,y+h-.081,f+.29,.067,.051,.024,royal?0x249686:0xcf9e60)
+ }
  const n=max(3,Math.round(w/.81));
  for(let i=0;i<=n;i++){
  const a=x-w/2+i*w/n;
@@ -158,6 +188,14 @@ function house(x,y,z,w,d,h,royal=false,levels=1,hue=null){
  }
  if(l===0)lamps.push([m,y+.5,f+.36,46]);
  box(m,y+.12,f+.015,w/n*.8,h*.74,.055,wood);
+ box(m,y+h*.78,f+.065,panel*.86,.047,.09,0x38251c);
+ box(m,y+h*.82,f+.091,panel*.847,.025,.049,royal?gold:0xbb8042);
+ for(const s of [-1,1]){
+  const px=m+s*panel*.181;
+  box(px,y+h*.132,f+.061,panel*.311,h*.17,.023,royal?0x982a1e:0x9c502d);
+  box(px,y+h*.154,f+.076,panel*.254,h*.129,.014,royal?0x742219:0x63321d);
+  box(px,y+h*.673,f+.077,.026,h*.08,.022,wood)
+ }
  for(const high of [.39,.56,.743])box(m,y+h*high,f+.086,w/n*.795,.023,.031,0x51271c);
  for(const dir of [-1,1])box(m+dir*w/n*.174,y+.19,f+.061,.027,h*.15,.036,0xbd783a);
  for(let j=-1;j<2;j++)windows.push([m+j*w/n*.21,y+h*.37,f+.052,w/n*.15,h*.38])
@@ -494,9 +532,11 @@ function muscle(a,b,width,depth,c){
  rotations.set(first,q)
 }
 function horse(o,i){
+ material=18;
  const chest=joint(o,0,.746,0),neck=joint(chest,.39,.078,0),legs=[],coat=[0x99502c,0x78412a,0xb66c39][i],mane=0x3a2524;
  oval(0,0,0,.632,.253,.239,coat);
  oval(-.4,.01,0,.298,.274,.26,coat);oval(.39,.01,0,.244,.286,.237,coat);
+ material=0;
  for(const s of [-1,1]){
   box(-.05,.013,s*.237,.57,.225,.044,i?leather:red);
   box(-.05,.02,s*.265,.56,.026,.017,gold);
@@ -506,6 +546,7 @@ function horse(o,i){
  }
  oval(-.057,.244,0,.316,.08,.244,leather);
  flush(chest,false);
+ material=18;
  const tail=joint(chest,-.62,.082,0);
  muscle([0,0,0],[-.173,-.31,0],.081,.079,mane);
  muscle([-.142,-.206,0],[-.236,-.593,0],.069,.061,mane);flush(tail,false);
@@ -514,6 +555,7 @@ function horse(o,i){
  muscle([-.13,.079,0],[.078,.541,0],.088,.104,mane);
  oval(.241,.462,0,.209,.173,.161,coat);
  muscle([.276,.466,0],[.536,.268,0],.126,.117,coat);
+ material=0;
  oval(.514,.275,0,.116,.098,.122,0x4d3027);
  for(const s of [-1,1]){
   muscle([.166,.557,.087*s],[.14,.738,.131*s],.042,.036,coat);
@@ -527,6 +569,7 @@ function horse(o,i){
  }
  flush(neck,false);
  for(const s of [-1,1])for(const d of [-1,1]){
+  material=11;
   const leg=joint(o,d*.408,.73,s*.145),shin=joint(leg,.02*d,-.357,0);
   muscle([0,.095,0],[.017*d,-.259,0],d<0?.134:.107,.101,coat);
   muscle([0,-.123,0],[.02*d,-.376,0],.074,.056,coat);
@@ -536,7 +579,7 @@ function horse(o,i){
   oval(.017,-.319,0,.078,.053,.062,ink);flush(shin,false);
   legs.push({leg,shin,s,d})
  }
- return {chest,neck,tail,legs}
+ material=0;return {chest,neck,tail,legs}
 }
 function cart(o,loaded=true){
  box(0,.29,0,1,.17,.65,wood);
@@ -560,84 +603,154 @@ export function boat(g){
  flush(g,false);const rower=person(g,1,.62,.22,0,.84);rower.root.rotation.y=-.65;return rower
 }
 // Shoulder height, half stride, chest depth and colour vary by species.
+// Each cross-section is [longitudinal position, centre height, half-height,
+// half-width]. Smooth rings carry the flank markings across the shoulders.
+function pelt(sections,tint){
+ const offset=pos.length,normals=[],rings=[],steps=16;
+ for(let j=0;j<sections.length-1;j++)for(let i=0;i<3;i++){
+  const t=i/3,A=sections[Math.max(0,j-1)],B=sections[j],C=sections[j+1],D=sections[Math.min(sections.length-1,j+2)];
+  rings.push(B.map((b,k)=>b+.5*t*(C[k]-A[k]+t*(2*A[k]-5*b+4*C[k]-D[k]+t*(3*b-3*C[k]+D[k]-A[k])))))
+ }
+ rings.push(sections.at(-1));
+ const grid=rings.map(([x,y,h,w])=>Array.from({length:steps},(_,i)=>new T.Vector3(x,y+max(.002,h)*cos(i*2*pi/steps),max(.002,w)*sin(i*2*pi/steps))));
+ const N=grid.map((row,j)=>row.map((p,i)=>{
+  const around=row[(i+1)%steps].clone().sub(row[(i+steps-1)%steps]);
+  const along=grid[min(grid.length-1,j+1)][i].clone().sub(grid[max(0,j-1)][i]);
+  return around.cross(along).normalize().toArray()
+ }));
+ for(let j=1;j<grid.length;j++)for(let i=0;i<steps;i++){
+  const k=(i+1)%steps;
+  quad(grid[j-1][i].toArray(),grid[j-1][k].toArray(),grid[j][k].toArray(),grid[j][i].toArray(),tint);
+  normals.push(...N[j-1][i],...N[j-1][k],...N[j][k],...N[j-1][i],...N[j][k],...N[j][i])
+ }
+ profiles.push({offset,normals})
+}
 const coats={
- wolf:[.382,.247,.145,0x777b7d,0xcac3ae,0x464953],
- tiger:[.37,.281,.166,0xd77823,0xffe2ad,0x332420],
- bear:[.363,.262,.237,0x48322a,0xaf8661,0x271e1a],
- boar:[.276,.225,.183,0x684538,0xac8164,0x3a2924],
- dog:[.32,.21,.136,0xa8642e,0xf6d59d,0x674029]
+ deer:[.538,.229,.151,0xac6231,0xffebc7,0x35281f,11],
+ ox:[.596,.334,.254,0x8d502f,0xdab784,0x3d281e,11],
+ sheep:[.359,.194,.192,0xf2dda9,0xffedbf,0x644734,11],
+ wolf:[.421,.225,.15,0x85857f,0xf1e1c7,0x40404a,12],
+ tiger:[.43,.285,.183,0xe4822c,0xffefd1,0x2f211e,13],
+ bear:[.478,.267,.226,0x634535,0xd7ab76,0x372621,14],
+ boar:[.339,.19,.191,0x795342,0xe5b17a,0x392a27,15],
+ dog:[.295,.155,.119,0xbd6b35,0xffebc6,0x63351e,16]
 };
 function wildBody(g,k){
- const [height,length,thick,coat,light,dark]=coats[k];
- const bear=k==='bear',cat=k==='tiger',pig=k==='boar',canine=k==='wolf'||k==='dog';
- const body=joint(g,0,height,0),head=joint(body,length+.033,.068,0);
- const tail=joint(body,-length-.074,.014,0),legs=[],ears=[];
- const width=thick*.89;
- oval(0,.009,0,length+.117,thick,width,coat);
- oval(-length+.046,.01,0,thick,thick*.97,width,coat);
- oval(length-.053,.035,0,thick,thick*1.11,width,coat);
- muscle([length-.055,.036,0],[length+.098,pig?.038:.148,0],thick*.78,width*.9,coat);
- if(canine||cat)oval(.067,-thick*.56,0,length*.94,thick*.52,width*.84,light);
- if(!cat)oval(-.024,thick*.77,0,length+.04,thick*.36,width*.69,dark);
- if(cat)for(let j=-3;j<=3;j++){
-  const x=j*.071,z=width*(1-.023*j*j);
-  for(const side of [-1,1]){
-   const start=[x,.175,0],mid=[x+.022,.117,z*.83*side];
-   tube(start,mid,.015,dark,6,.022);
-   tube(mid,[x+.061,j%2?-.057:.021,z*side],.022,dark,6,.003)
+ const [height,length,thick,coat,light,dark,tag]=coats[k];
+ const bear=k==='bear',cat=k==='tiger',pig=k==='boar',dog=k==='dog',canine=k==='wolf'||dog;
+ const deer=k==='deer',ox=k==='ox',sheep=k==='sheep',hoof=deer||ox||sheep;
+ const body=joint(g,0,height,0),head=joint(body,length+(ox?.171:bear||deer?.117:pig?.094:.076),deer?.274:ox?.095:pig?.018:cat?.077:bear?.078:.114,0);
+ const tail=joint(body,-length-thick*.48,.035,0),legs=[],ears=[];
+ const width=thick*(bear?.91:canine?.76:.82);
+ const l=length,h=thick,w=width;
+ material=tag;
+ pelt([[-l-h*.72,.018,.003,.003],[-l-h*.53,.014,h*.69,w*.74],
+  [-l*.89,.013,h*.94,w*.94],[-l*.39,.018,h*(canine?.72:.93),w*.82],
+  [.017,0,h*.954,w*.96],[l*.55,.025,h*1.09,w*1.07],
+  [l*.91,bear?.072:.041,h*(pig?1.12:1),w],[l+h*.52,.045,h*.73,w*.723],
+  [l+h*.77,.061,.002,.002]],coat);
+ material=11;
+ if(sheep)for(let j=0;j<5;j++)for(let i=0;i<8;i++){
+  const a=(i+j*.41)*pi*.25;
+  oval((j-2)*.092,.017+cos(a)*h*.718,sin(a)*w*.73,.106,.072,.077,i%2?coat:0xe8cd99)
+ }
+ if(deer)for(const s of [-1,1])for(let i=0;i<8;i++){
+  const x=i*.052-.203;
+  oval(x,i%2?.065:.033,s*w*(i>4?.989:.904),.018,.011,.011,light)
+ }
+ muscle([length-.045,.014,0],[head.position.x+.062,head.position.y+.068,0],h*.768,w*.91,coat);
+ if(canine||bear){
+  muscle([length+.024,-.073,0],[head.position.x+.044,head.position.y+.069,0],h*.53,w*.78,bear?0x84624b:light);
+  for(const side of [-1,1])for(let j=0;j<6;j++){
+   const t=j*.021;
+   const edge=[l-.021+.011*sin(j*14),.135-1.48*t,side*w*1.055];
+   tube([l+.081,.143-t,side*w*.525],edge,.031,j%2?coat:bear?0x563825:dog?0xaa5726:0x69665e,6,.002)
   }
  }
  flush(body,false);
- const r=cat?.151:bear?.164:pig?.124:.117;
- oval(.079,.043,0,r*1.08,r,r,coat);
- const snout=pig?.292:canine?.271:bear?.23:.203;
- muscle([.112,.029,0],[snout,-.027,0],r*.59,r*.68,pig?coat:light);
- oval(snout,-.01,0,.037,pig?.055:.033,pig?.069:.043,pig?0x9c6b5d:ink);
+ const r=ox?.171:deer?.103:sheep?.112:cat?.159:bear?.171:pig?.134:dog?.12:.131;
+ oval(.077,.039,0,r*1.08,r,r,sheep?dark:coat);
+ const snout=ox?.339:deer?.248:pig?.301:canine?(dog?.245:.29):bear?.281:.253;
+ muscle([.129,.036,0],[snout,-.023,0],r*.515,r*.605,sheep?dark:pig?coat:light);
+ oval(snout,-.006,0,ox?.052:.034,ox?.066:pig?.051:.031,ox?.104:pig?.066:.048,pig?0xad735f:ox?0x493434:ink);
+ if(sheep)oval(.077,.135,0,.11,.067,.111,light);
  for(const side of [-1,1]){
-  oval(.08+r*.84,.061,r*.573*side,.023,.021,.017,ink);
-  oval(.095+r*.84,.067,r*.628*side,.008,.009,.007,ivory);
+  const eyeX=.077+r*.764,eyeZ=r*.73*side;
+  oval(eyeX-.006,.092,eyeZ*.91,.038,.017,.026,cat||canine?light:coat);
+  material=0;oval(eyeX,.063,eyeZ,.024,.027,.021,ink);
+  oval(eyeX+.012,.067,eyeZ+.015*side,.007,.009,.007,ivory);
+  material=11;
   if(cat){
-   oval(.171,-.007,.091*side,.07,.057,.052,light);
-   tube([.042,.106,.13*side],[.096,.04,.151*side],.017,dark,6,.006);
-   tube([.113,.175,0],[.124,.116,.106*side],.02,dark,6,.004)
+   oval(.196,-.008,.078*side,.072,.054,.064,light);
+   tube([.042,.106,.13*side],[.096,.04,.158*side],.018,dark,7,.004);
+   tube([.105,.19,0],[.124,.142,.108*side],.021,dark,6,.005);
+   tube([.11,.004,.147*side],[.156,-.037,.114*side],.015,dark,6,.003);
+   for(let t=0;t<3;t++)tube([.23,-.021+t*.012,.126*side],[.26,-.047+t*.029,.205*side],.003,light,4,.001)
+  }
+  if(ox){
+   tube([.036,.14,.086*side],[.007,.215,.273*side],.046,ivory,10,.029);
+   tube([.007,.215,.273*side],[.093,.328,.331*side],.029,ivory,10,.002);
+   oval(.38,-.003,.055*side,.014,.021,.019,ink)
+  }
+  if(deer){
+   const A=[.04,.121,.048*side],B=[.006,.248,.123*side],C=[-.074,.334,.167*side];
+   tube(A,B,.019,0x75441f,7,.014);tube(B,C,.014,0xa26a37,7,.01);
+   tube(C,[-.085,.424,.219*side],.011,ivory,7,.002);
+   tube(B,[.082,.309,.149*side],.013,0x9a6432,7,.002);
+   tube(C,[.002,.385,.17*side],.011,0xc18a4a,7,.002)
   }
   if(pig){
-   oval(.317,-.01,.029*side,.014,.016,.013,ink);
+   oval(.326,-.01,.029*side,.014,.016,.013,ink);
    tube([.181,-.076,.069*side],[.242,-.038,.102*side],.026,ivory,8,.019);
    tube([.242,-.038,.102*side],[.253,.021,.111*side],.019,ivory,8,.003)
   }
  }
  flush(head,false);
  for(const side of [-1,1]){
-  const ear=joint(head,.032,r*.966,r*.666*side);ears.push(ear);
-  if(canine||pig){
-   tube([0,0,0],[pig?.058:-.029,pig?.087:.126,.037*side],.058,dark,10,.005);
-   tube([.022,.003,0],[pig?.062:-.012,pig?.073:.097,.036*side],.036,light,8,.003)
+  const ear=joint(head,.032,r*.95,r*.665*side);ears.push(ear);
+  if(hoof){
+   muscle([0,0,0],[-.036,deer?.064:-.048,.108*side],.038,.026,dark)
+  }else if(canine||pig){
+   const tip=[pig?.06:-.031,dog?.087:pig?.079:.118,.036*side];
+   tube([0,0,0],tip,.056,dark,12,.006);
+   tube([.026,.006,0],[tip[0]+.019,tip[1]*.83,.031*side],.032,light,9,.004)
   }else{
-   oval(0,.026,0,.044,.056,.049,dark);oval(.024,.029,0,.027,.033,.032,coat)
+   oval(0,.026,0,.048,.061,.052,dark);oval(.029,.029,0,.029,.037,.034,coat)
   }
   flush(ear,false)
  }
- const tip=joint(tail,-.188,-.099,0);
- if(bear||pig)oval(-.065,0,0,.057,.049,.045,coat);
+ const tip=joint(tail,cat?-.243:-.175,dog?.093:-.096,0);
+ if(ox){tube([0,0,0],[-.082,-.312,0],.025,coat,7,.018);oval(-.082,-.31,0,.035,.094,.034,dark)}
+ else if(deer||sheep)oval(-.051,.019,0,.071,.067,.05,light);
+ else if(bear||pig)oval(-.052,0,0,.057,.049,.045,coat);
  else{
-  muscle([0,0,0],[-.205,-.11,0],cat?.029:.063,cat?.025:.055,coat);
-  if(cat)tube([-.088,-.046,0],[-.119,-.063,0],.032,dark,8)
+  material=cat?17:11;
+  muscle([.028,0,0],tip.position.toArray(),cat?.028:.061,cat?.026:.051,coat)
  }
  flush(tail,false);
- if(!bear&&!pig){
-  muscle([.017,.012,0],[-.18,-.046,0],cat?.026:.057,cat?.024:.044,coat);
-  tube([-.135,-.036,0],[-.206,cat?.018:-.064,0],cat?.023:.039,dark,8,.013);flush(tip,false)
+ if(!bear&&!pig&&!hoof){
+  muscle([.018,.008,0],[dog?-.012:cat?-.216:-.172,dog?.15:-.067,0],cat?.024:.048,cat?.023:.043,dog?light:coat);
+  if(!dog)tube([-.15,-.055,0],[-.239,cat?.012:-.097,0],cat?.023:.037,dark,9,.013);
+  flush(tip,false)
  }
+ material=11;
  for(const side of [-1,1])for(const end of [-1,1]){
-  const hip=joint(g,end*length,height,side*width*.685);
-  const L=height*.53,M=height*.47;
+  const hip=joint(g,end*length,height,side*width*.692);
+  const L=height*.495,M=height*.475;
   const knee=joint(hip,0,-L,0),paw=joint(knee,0,-M,0);
-  muscle([0,.053,0],[0,-L,0],thick*.446,thick*.359,coat);flush(hip,false);
-  muscle([0,.022,0],[0,-M+.017,0],thick*.254,thick*.236,pig?dark:coat);flush(knee,false);
-  oval(.019,0,0,pig?.046:.069,.034,bear?.062:.044,pig?ink:cat||canine?light:dark);
+  const breadth=thick*(deer?.305:ox?.328:end<0?.499:.398);
+  muscle([0,.059,0],[0,-L,0],breadth,thick*.35,coat);
+  oval(0,-L,0,breadth*.618,breadth*.692,breadth*.56,coat);
+  flush(hip,false);
+  muscle([0,.024,0],[0,-M+.006,0],thick*(deer?.139:.218),thick*(deer?.14:.209),sheep||pig?dark:coat);
+  if(canine)muscle([0,-M*.59,0],[0,-M,0],.031,.029,light);
+  flush(knee,false);
+  const foot=hoof||pig?ink:cat||canine?light:dark;
+  oval(.016,0,0,pig||deer||sheep?.044:bear?.082:.061,.034,bear?.064:.042,foot);
+  if(!pig&&!hoof)for(let j=-1;j<=1;j++)oval(bear?.076:.057,-.009,.023*j,.026,.022,.018,foot);
   flush(paw,false);legs.push({hip,knee,paw,side,end,L,M})
  }
+ material=0;
  return {body,legs,head,tail,tip,ears,height,k}
 }
 export function stride(rig,time,phase,motion){
@@ -658,7 +771,7 @@ export function stride(rig,time,phase,motion){
   knee.rotation.z=bend;paw.rotation.z=-hip.rotation.z-bend
  }
  const sniff=Math.pow(max(0,sin(time*1.4)),3)*(1-motion);
- head.rotation.z=(pig?-.48:cat?-.18:-.055)-sniff*.53+.068*motion*Math.sin(phase*2+.76);
+ head.rotation.z=(pig?-.32:k==='ox'?-.44:k==='deer'?-.24:k==='sheep'?-.29:cat?-.18:-.055)-sniff*.53+.068*motion*Math.sin(phase*2+.76);
  head.rotation.y=.31*Math.sin(time*1.37)*(1-.65*motion);
  ears.forEach((ear,i)=>ear.rotation.x=(i?1:-1)*(.18+.44*Math.pow(max(0,sin(time*3+i)),12)));
  tail.rotation.y=.35*sin(time*2.4)+.19*motion*sin(phase);
@@ -666,17 +779,28 @@ export function stride(rig,time,phase,motion){
 }
 export function animal(g,k){
  if(coats[k])return wildBody(g,k);
- const hen=k==='hen',dog=k==='dog',c=hen?ivory:dog?0xbe7543:0x875230;
- for(const s of [-1,1])for(const j of [-1,1])box(s*.134,0,j*.08,.063,.27,.075,hen?gold:leather);
- oval(0,.265,0,.29,.167,.143,c);
- oval(.226,.407,0,.14,.14,.137,c);
- for(const j of [-1,1]){
-  oval(.307,.437,j*.096,.021,.02,.018,ink);
-  if(!hen)tube([.22,.477,j*.078],[.16,.597,j*.097],.064,c,6,.013)
+ if(k==='hen'){
+  for(const s of [-1,1]){
+   tube([0,.034,s*.058],[.017,.167,s*.058],.013,0xd09432,7);
+   for(let j=-1;j<=1;j++)tube([0,.022,s*.058],[.072,.009,s*.058+j*.037],.012,gold,5,.005)
+  }
+  material=11;
+  oval(0,.212,0,.218,.144,.139,ivory);
+  muscle([.114,.194,0],[.176,.411,0],.087,.083,0xe5b565);
+  for(const side of [-1,1]){
+   oval(-.036,.221,.112*side,.152,.092,.053,0xb96c36);
+   for(let i=0;i<4;i++)muscle([-.042,.216+i*.016,.148*side],[-.182-i*.012,.19+i*.027,.119*side],.02,.018,0x835030)
+  }
+  for(let i=0;i<5;i++)muscle([-.133,.236,0],[-.303+i*.016,.307+i*.034,(i-2)*.029],.039,.033,i%2?0x415748:0x324039);
+  oval(.184,.401,0,.086,.082,.075,ivory);
+  material=0;
+  for(const side of [-1,1])oval(.219,.406,.064*side,.015,.016,.015,ink);
+  for(let i=0;i<3;i++)oval(.144+i*.036,.477,0,.022,.033,.017,red);
+  tube([.249,.387,0],[.329,.371,0],.034,gold,7,.003);
+  oval(.244,.338,0,.026,.035,.022,red);
+  flush(g,false);return
  }
- oval(.353,.381,0,.084,.055,.071,hen?gold:ink);
- if(hen)oval(.235,.549,0,.064,.064,.032,red);
- tube([-.21,.251,0],[-.4,.436,0],.074,c,6,.046);flush(g,false)
+ return wildBody(g,'dog')
 }
 export {quad,box,tree,house,roof,clump,person,tube,lantern,horse,cart}
 export function dispose(root){
