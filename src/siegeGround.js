@@ -1,3 +1,4 @@
+import {localHouse,streetBuilding,wardHouse} from './regional3d.js';
 import {curtain,gatehouse,postern} from './fort3d.js';
 import {begin,box,house,roof} from './qmodels.js';
 
@@ -19,22 +20,30 @@ export function buildFront(plan,index,group,batch){
  const unit=2.85;
  function local(x,z){
   const dx=(x-gate.x)*unit,dz=(z-gate.z)*unit;
+  if(gate.venue&&gate.z<15)return [-dx,-dz];
   return turns?[-dz*turns,dx*turns]:[dx,dz]
  }
  const front=group(),walls=plan.walls.slice();
  if(gate.venue||gate.temporary)walls.push({...gate,gate:true});
  if(gate.temporary)for(const s of [-1,1])walls.push({x:gate.x+s*4.5,z:gate.z,w:6,h:1});
- const spans=[];
+ const spans=[],blocked=[],targets=[],cover=[];
+ function obstacle(x,z,w,h){blocked.push([x,z,w/2,h/2])}
  for(const p of walls){
   const [x,z]=local(p.x,p.z);
   const width=p.vertical?p.h:p.w;
   const vertical=!!p.vertical!==!!turns;
   begin(Math.floor(p.x*137+p.z*71));
+  const pass=p.gate||p.arch;
+  if(!pass||p.outer&&p!==gate)obstacle(x,z,vertical?unit:width*unit,vertical?width*unit:unit);
+  else for(const sign of [-1,1]){
+   const r=(width-1)*unit/2*sign;
+   obstacle(x+(vertical?0:r),z+(vertical?r:0),unit,unit)
+  }
   if(p.arch)postern(city,p.inner,p.name==='Water gate');
   else if(p.gate)gatehouse(city,width,p.palace);
   else curtain(city,width,p.palace||p.inner&&song,p.tower,p.end);
   const m=batch(front);
-  m.position.set(x,0,z);m.scale.set(unit,unit*(p.outer&&!p.gate&&!p.arch?1.18:1),unit);
+  cover.push(m);m.position.set(x,0,z);m.scale.set(unit,unit*(p.outer&&!p.gate&&!p.arch?1.18:1),unit);
   if(vertical)m.rotation.y=Math.PI/2;
   if(!vertical&&!p.arch&&!p.gate&&Math.abs(z)<1.6){
    const edge=p.tower?(p.end?1:-1):0;
@@ -43,29 +52,52 @@ export function buildFront(plan,index,group,batch){
  }
  // The capd and building coordinates have different origins, normalised
  // to tile centres during the survey. Reuse house meshes for repeated lots.
- const lots=new Map(),blocked=[];
- for(const [x,z,w,h,k] of plan.lots){
+ const lots=new Map();
+ for(const [x,z,w,h,k,d] of plan.lots){
   const [X,Z]=local(x,z);
-  if(Z>=-1.68||/wall|road|bridge|farm|field|tree|flower/.test(k)||!w||!h)continue;
-  if(Math.abs(X)<2.8&&Z>-13)continue;
-  blocked.push([X,Z,(turns?h:w)*unit/2+.32,(turns?w:h)*unit/2+.32]);
-  const grand=/palace|great_hall|yamen|pagoda|tower/.test(k);
-  const key=[w,h,grand].join('/');
-  let m=lots.get(key);
+  if(Z>=-.1||!w||!h||/brick_gate|palisade_gate|bridge/.test(k))continue;
+  const royal=d.room<0,civic=k==='yamen';
+  const door=local(d.door??x,z+h/2+.5);
+  const target={door,name:d.name||k,priority:royal?2:civic?1:0};
+  targets.push(target);
+  const flat=d.building&&/farm|field|yard|well|ranch|garden/.test(k);
+  if(!flat)obstacle(X,Z,(turns?h:w)*unit-.18,(turns?w:h)*unit-.18);
+  const ward=d.outer||d.n<5&&d.n!==1&&w===3&&h===3;
+  const key=ward?[w,h,d.n,d.g].join('/'):null;
+  let m=key&&lots.get(key);
   if(!m){
-   begin(w*172+h*11);
-   const W=Math.max(.86,w-.83),H=Math.max(.71,h-.83);
-   const tile=grand&&song?0xd4942e:jin?0x925734:city==='yanjing'?0x404458:0x375061;
-   house(0,0,0,W,H,grand?1.45:.89,grand,grand?2:1,tile);
-   m=batch(front);lots.set(key,m)
-  }else{m=m.clone();front.add(m)}
-  m.scale.setScalar(unit);m.position.set(X,0,Z);m.rotation.y=-turns*Math.PI/2
+   begin(Math.floor(x*337+z*31));
+   if(flat||d.stand){
+    box(0,.03,0,w*.87,d.stand?.37:.09,h*.79,d.stand?0x865236:0x95824d);
+    if(k==='well')box(0,.12,0,.61,.5,.61,0xa99880);
+    if(k==='ranch'||k==='farm')for(let i=-2;i<=2;i++)box(i*w*.15,.13,0,.13,.12,h*.72,0x879643)
+   }else if(d.building)localHouse(city,w,h,civic||k==='inn'||d.l>=2,civic,k,d.id||0);
+   else if(ward)wardHouse(city,d);
+   else streetBuilding(city,d,k,w,h,d.n??-1);
+   m=batch(front);if(key)lots.set(key,m)
+  }else{m=m.clone();m.material=m.material.clone();front.add(m)}
+  m.geometry.computeBoundingBox();const b=m.geometry.boundingBox;
+  const margin=royal?.24:Math.min(.58,.19*Math.min(w,h));
+  const fit=unit*Math.min(1,(w-margin)/(b.max.x-b.min.x),(h-margin)/(b.max.z-b.min.z));
+  m.scale.set(fit,unit*(royal?1.205:d.building?1:d.n==null?1.17:1.13),fit);
+  m.position.set(X,0,Z);m.rotation.y=gate.venue&&gate.z<15?Math.PI:-turns*Math.PI/2;
+  cover.push(m);m.userData.destination=door;m.userData.label=target.name;target.mesh=m
  }
+ const canals=new Set(plan.cells.filter(c=>c[2]===2).map(([x,z])=>x+','+z));
  for(const [x,z,road] of plan.cells){
   const [X,Z]=local(x,z);
   if(Z>=0)continue;
   if(road!==1)blocked.push([X,Z,unit/2+.33,unit/2+.33]);
-  box(X,0,Z,unit+.01,road===1?.037:.026,unit+.01,road===1?0xb19b7f:0x467881)
+  box(X,0,Z,unit+.01,road===1?.037:.026,unit+.01,road===1?0xb19b7f:0x467881);
+  if(road===2){
+   for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]])if(!canals.has((x+i)+','+(z+j))){
+    const [u,v]=local(x+i*.46,z+j*.46);
+    box(u,.012,v,Math.abs(u-X)>1?.19:unit,.12,Math.abs(v-Z)>1?.19:unit,0x938475)
+   }
+   for(let i=-1;i<=1;i++)box(X+Math.sin(x+i)*.64,.017,Z+i*.73,.46,.009,.044,0x64949a)
+  }else if((x+z)%2===0){
+   for(let j=-1;j<=1;j++)box(X+j*.8,.02,Z+Math.sin(x+j)*.86,.48,.003,.23,0xb9a388)
+  }
  }
  if(plan.cells.length)batch(front);
  const deck=(jin?1.42:1.67)*unit*(gate.outer?1.18:1);
@@ -89,5 +121,5 @@ export function buildFront(plan,index,group,batch){
   spots.forEach(([u,v],i)=>{const r=(x-u)**2+(z-v)**2;if(r<d){best=i;d=r}});
   return spots.splice(best,1)[0]||[x,z]
  }
- return {gate,lanes,deck,reserve,gap:gap*unit/2,front}
+ return {gate,lanes,deck,reserve,blocked,targets,cover,gap:gap*unit/2,front}
 }

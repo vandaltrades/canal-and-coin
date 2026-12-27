@@ -8,6 +8,7 @@ export function commandState(stats){
  function finish(win,reason){
   if(!state.result)state.result={win,reason,loss:Math.min(.9,state.loss),elapsed:state.elapsed}
  }
+ state.finish=finish;
  state.issue=(i,order)=>{
   if(state.result)return;
   if(order==='Withdraw'){finish(false,'Withdrew from the field');return}
@@ -17,6 +18,11 @@ export function commandState(stats){
  state.step=dt=>{
   if(!state.started||state.result)return;
   state.elapsed+=dt;
+  if(state.gate>=1){
+   state.street.step(dt);
+   if(state.elapsed>360)finish(false,'Relief reached the city');
+   return
+  }
   const ram=wings[1];
   const suppress=Math.min(.74,wings.filter(w=>w.order==='Volley').length*(.23+Math.min(.2,(stats.arch||0)/stats.men)));
   const secured=wings.filter((w,i)=>i!==1&&w.progress>=1).length;
@@ -37,9 +43,7 @@ export function commandState(stats){
   state.loss=wings.reduce((n,w)=>n+w.damage*w.weight,0);
   state.gate=ram.progress;
   state.pressure=1-pressure;
-  if(ram.progress>=1&&ram.order==='Assault')state.inside=clamp(state.inside+dt*(.12+secured*.07)*Math.sqrt(power));
   if(state.loss>=.62)finish(false,'The assault broke under fire');
-  else if(state.inside>=1)finish(true,'The gate and inner street are secured');
   else if(state.elapsed>=110)finish(false,'The defenders held until relief arrived')
  };
  return state
