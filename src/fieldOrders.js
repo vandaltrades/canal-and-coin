@@ -1,3 +1,4 @@
+import {cavalryCommand} from './fieldCavalry.js';
 import {bindRoster} from './siegeOrders.js';
 const clamp=(x,l,h)=>Math.max(l,Math.min(x,h));
 const dist=(a,b)=>Math.hypot(a.px-b.px,a.pz-b.pz);
@@ -15,7 +16,7 @@ export function fieldBattle(stats,land){
    vx:0,vz:0,stride:0,stun:0,shock:0,cool:(ranks.length*.618)%1,walk:false,strike:false,mode:'hold',rest:2};
   ranks.push(u);sides[side].push(u)
  }
- if(stats.hero)add(0,'hero',true);
+ if(stats.hero)add(0,stats.roster.some(g=>g.cav||g.lcav)?'cav':'hero',true);
  // bindRoster assigns classes by popping from the end of each pool.
  for(const g of stats.roster.slice().reverse())for(const [k,n] of Object.entries(g).reverse())for(let i=0;i<n;i++)add(0,k);
  for(const [k,n] of Object.entries(stats.enemy))for(let i=0;i<n;i++)add(1,k);
@@ -33,6 +34,10 @@ export function fieldBattle(stats,land){
   })
  }
  const start=sides.map(s=>s.length),s= {ranks,sides,start,alive:start.slice(),shots:[],time:0,started:false,breaks:0,stops:0,volleys:0,event:'',until:0};
+ const cavalry=s.cavalry=cavalryCommand(s,land);
+ function detach(units){
+  if(cavalry.leader&&[...units].some(u=>u.mounted&&!u.side))cavalry.release()
+ }
  const force=[stats.you/Math.max(1,start[0]),stats.str/Math.max(1,start[1])];
  const power=clamp(Math.sqrt(force[0]/Math.max(.1,force[1])),.52,2.4);
  function note(msg){s.event=msg;s.until=s.time+1.8}
@@ -41,6 +46,7 @@ export function fieldBattle(stats,land){
  }
  s.withdraw=()=>finish(false,'Withdrew from the field');
  s.line=(units,x,z,dx=0,dz=0)=>{
+  detach(units);
   const len=Math.hypot(dx,dz),tx=len>1?dx/len:1,tz=len>1?dz/len:0,slots=new Set();
   const living=units.filter(u=>u.hp>0&&!u.side).sort((a,b)=>Number(a.mounted)-Number(b.mounted)||Number(a.type==='bow')-Number(b.type==='bow')||(a.px-b.px)*tx+(a.pz-b.pz)*tz);
   let depth=0;
@@ -57,7 +63,7 @@ export function fieldBattle(stats,land){
   }
   s.started=true
  };
- s.focus=(units,enemy)=>{for(const u of units)if(!u.side){u.target=enemy;u.mode='pursue'}s.started=true};
+ s.focus=(units,enemy)=>{detach(units);for(const u of units)if(!u.side){u.target=enemy;u.mode='pursue'}s.started=true};
  function hurt(u,damage){
   if(u.hp<=0)return;
   u.hp-=damage;u.hit=s.time;
@@ -103,6 +109,8 @@ export function fieldBattle(stats,land){
  }
  s.step=(dt,manual,dx=0,dz=0)=>{
   if(!s.started||s.result)return;
+  if(manual?.mounted&&manual!==cavalry.leader&&(dx||dz))cavalry.release();
+  cavalry.update();
   s.time+=dt;zones.clear();
   const living=ranks.filter(u=>u.hp>0);
   for(const u of living){
@@ -117,6 +125,7 @@ export function fieldBattle(stats,land){
   }
   for(const u of living){
    if(!u.hp)continue;
+   const escort=u.mode==='escort',lead=u===cavalry.leader;
    const driven=u===manual&&(dx||dz),bow=u.type==='bow',range=bow?25:u.mounted?1.94:1.34;
    u.cool-=dt;u.shock-=dt;u.stun-=dt;u.strike=u.cool>.57;
    let foe=null,d=Infinity,ax=0,az=0,sepX=0,sepZ=0;
@@ -146,12 +155,16 @@ export function fieldBattle(stats,land){
    else{
     const hit=u.mounted&&speed>6.1&&foe&&d<1.84&&impact(u,foe,speed);
     if(driven){ax=dx;az=dz;u.mode='hold';u.target=null;u.slot=[u.px,u.pz]}
+    else if(escort){
+     ax=u.slot[0]-u.px;az=u.slot[1]-u.pz;
+     if(Math.hypot(ax,az)<.18&&u.pace<.2){ax=az=0;u.yaw=u.facing}
+    }
     else if(u.mode==='move'){
      ax=u.slot[0]-u.px;az=u.slot[1]-u.pz;
      if(Math.hypot(ax,az)<.48){u.mode='hold';ax=az=0;u.yaw=u.facing}
     }else if(foe&&u.mode==='pursue'&&(d>range||bow&&!lineOfSight(u,foe))){ax=foe.px-u.px;az=foe.pz-u.pz}
     if(!hit&&foe&&foe.hp>0&&d<=range&&(!bow||lineOfSight(u,foe))&&u.cool<=0){
-     if(!driven&&u.mode!=='move'&&(u.mode!=='hold'||bow||u.mounted))u.yaw=Math.atan2(foe.px-u.px,foe.pz-u.pz);
+     if(!driven&&!escort&&!lead&&u.mode!=='move'&&(u.mode!=='hold'||bow||u.mounted))u.yaw=Math.atan2(foe.px-u.px,foe.pz-u.pz);
      const damage=(u.side?1/power*(stats.lossMul||1):power)*(u.hero?1.1:u.mounted?.53:.35);
      if(bow&&d>2){
       const duration=d/27,aim=u.i*1.87+s.volleys*.69,spread=d*.048;
@@ -161,18 +174,28 @@ export function fieldBattle(stats,land){
      u.cool=bow?1.92:.82;u.strike=true
     }
     if(!hit){
-     const mag=Math.hypot(ax,az);
+     let pace=lead?9.3:u.mounted?10.7:3.35;
+     let mag=Math.hypot(ax,az);
+     if(escort&&!u.detour){
+      // Match the rank's velocity, then correct lateral drift without
+      // galloping past an already stationary slot.
+      const correction=Math.min(3.2,10.7/(mag||1));
+      ax=ax*correction+Math.sin(u.facing)*u.pace;
+      az=az*correction+Math.cos(u.facing)*u.pace;
+      mag=Math.hypot(ax,az);pace=Math.min(10.7,mag)
+     }
      if(mag>0){
       ax/=mag;az/=mag;
       if(!driven&&(!land.open(u.px+ax,u.pz+az)||u.detour>s.time)){
        if(!land.open(u.px+ax,u.pz+az))u.detour=s.time+.95;
-       const dest=u.mode==='move'?u.slot:[foe.px,foe.pz];
+       const dest=escort||u.mode==='move'?u.slot:[foe.px,foe.pz];
        const [x,z]=land.detour(u.px,u.pz,...dest);const len=Math.hypot(x-u.px,z-u.pz)||1;ax=(x-u.px)/len;az=(z-u.pz)/len
       }
      }
      const slope=land.h(u.px+ax,u.pz+az)-land.h(u.px,u.pz);
-     const max=(u.mounted?10.7:3.35)*clamp(1-slope*.83,.38,1.1)*(land.tile(u.px,u.pz)===2?.54:1);
-     const vx=ax*max-u.vx,vz=az*max-u.vz,accel=u.mounted?(mag?5.2:10):21;
+     if(u.detour&&s.time>=u.detour)u.detour=null;
+     const max=pace*clamp(1-slope*.83,.38,1.1)*(land.tile(u.px,u.pz)===2?.54:1);
+     const vx=ax*max-u.vx,vz=az*max-u.vz,accel=escort?8.8:u.mounted?(mag?5.2:10):21;
      const t=Math.min(1,dt*accel/(Math.hypot(vx,vz)||1));u.vx+=vx*t;u.vz+=vz*t
     }
    }

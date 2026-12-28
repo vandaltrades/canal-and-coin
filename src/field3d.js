@@ -84,6 +84,12 @@ export function fieldView(canvas,host,stats,land,complete){
  }
  const {tube,box}=Q;
  const standards=[];
+ const commandFlag=new T.Group();scene.add(commandFlag);
+ tube([0,0,0],[0,1.87,0],.026,0x683917,6);
+ tube([0,1.87,0],[0,2.1,0],.07,gold,6,.001);
+ Q.quad([0,1.83,0],[.78,1.83,0],[.55,1.57,0],[0,1.57,0],gold);
+ Q.quad([0,1.56,0],[.55,1.56,0],[.83,1.34,0],[0,1.34,0],red);
+ Q.finish(commandFlag).material.onBeforeCompile=()=>{};
  for(const [side,team] of sides.entries()){
   const soldiers=team.filter(u=>u.type==='foot');
   for(let i=0;i<soldiers.length;i+=44){
@@ -150,7 +156,9 @@ export function fieldView(canvas,host,stats,land,complete){
  let selection=new Set(sides[0]),follow=null,paused=false,speed=1,done=false;
  function view(u){
   follow=u;const x=u?.px||0,z=u?.pz||0,y=land.h(x,z);
-  orbit.target.set(x,y+.6,z);cam.position.set(x,y+(u?7:44),z+(u?10:53));orbit.update()
+  const wing=u&&u===sim.cavalry.leader;
+  const range=wing?Math.max(19,sim.cavalry.depth*2.14):7;
+  orbit.target.set(x,y+.6,z);cam.position.set(x,y+(u?range:44),z+(u?wing?range*.78:10:53));orbit.update()
  }
  view(null);
  function resize(){const w=host.clientWidth,h=host.clientHeight;cam.aspect=w/h;cam.updateProjectionMatrix();renderer.setSize(w,h,false)}
@@ -158,10 +166,13 @@ export function fieldView(canvas,host,stats,land,complete){
  const $=q=>host.querySelector(q);
  const controls=$('.war-tools'),mark=$('.war-unit'),phase=$('.war-phase');
  $('#btl-skip').hidden=true;
- controls.innerHTML=['All','Infantry · Q','Archers · R','Cavalry · C','Overview','Pause','1×','Withdraw'].map((s,i)=>'<button data-f="'+i+'">'+s+'</button>').join(' ');
+ controls.innerHTML=['All','Infantry · Q','Archers · R','Cavalry · C','Overview','Pause','1×','Withdraw','Lead · L','Regroup · G'].map((s,i)=>'<button data-f="'+i+'">'+s+'</button>').join(' ');
+ const cavalry=sim.cavalry;
+ const leadButton=controls.children[8],rallyButton=controls.children[9];
+ leadButton.hidden=rallyButton.hidden=!cavalry.riders.length;
  const panel=document.createElement('div');
  panel.style.cssText='position:absolute;top:72px;left:15px;padding:13px 15px;width:190px;background:#231a11e6;border:1px solid #ac8552;color:#f2dfba;font:14px/1.45 Georgia;pointer-events:none';
- panel.innerHTML='<small style="color:#e8bd70">FIELD COMMAND · '+land.x+', '+land.y+'</small><div class="unit"></div><hr style="border:0;border-top:1px solid #80613c">Click a soldier or drag a box.<br>Right-drag to draw ranks.<br>Right-click to move or attack.<br>WASD steers one soldier.<br>Middle drag rotates the view.<br>Space pauses the battle.';
+ panel.innerHTML='<small style="color:#e8bd70">FIELD COMMAND · '+land.x+', '+land.y+'</small><div class="unit"></div><hr style="border:0;border-top:1px solid #80613c">Click a soldier or drag a box.<br>Right-drag to draw ranks.<br>Right-click to move or attack.<br>WASD steers one soldier.<br>L leads the cavalry.<br>G regroups survivors.<br>Middle drag rotates the view.<br>Space pauses the battle.';
  host.append(panel);
  const drag=document.createElement('div');drag.style.cssText='position:absolute;pointer-events:none;background:#efd67724;border:1px solid #ffe9a3;display:none;transform-origin:left center';host.append(drag);
  const keys=new Set(),types=['','foot','bow','horse'];
@@ -173,22 +184,33 @@ export function fieldView(canvas,host,stats,land,complete){
   if(cycle){const u=units[(units.indexOf(single())+1)%units.length];selection=new Set([u]);view(u)}
   else{selection=new Set(units);follow=null}
  }
+ function lead(rally=false){
+  keys.clear();
+  if(!rally&&cavalry.leader&&single()===cavalry.leader){cavalry.release();return}
+  let u=cavalry.leader;
+  if(!u?.hp)u=cavalry.take(single());
+  else if(rally)cavalry.rally();
+  if(!u)return;
+  selection=new Set([u]);view(u)
+ }
  function action(i){
   if(i<4)choose(types[i]);
   if(i===4)view(null);
   if(i===5){paused=!paused;controls.children[i].textContent=paused?'Resume':'Pause'}
   if(i===6){speed=3-speed;controls.children[i].textContent=speed+'×'}
-  if(i===7)sim.withdraw()
+  if(i===7)sim.withdraw();
+  if(i===8||i===9)lead(i===9)
  }
  controls.onclick=e=>{if(e.target.dataset.f!=null)action(+e.target.dataset.f)};
  function key(e){
   if(done||e.ctrlKey||e.altKey||e.metaKey)return;
-  if(!['KeyQ','KeyR','KeyC','KeyW','KeyA','KeyS','KeyD','Space','Escape'].includes(e.code))return;
+  if(!['KeyL','KeyG','KeyQ','KeyR','KeyC','KeyW','KeyA','KeyS','KeyD','Space','Escape'].includes(e.code))return;
   e.preventDefault();e.stopImmediatePropagation();
   if(e.type==='keyup'){keys.delete(e.code);return}
   if(e.repeat)return;
   const i=['','KeyQ','KeyR','KeyC'].indexOf(e.code);
-  if(i>0)choose(types[i],true);
+  if(e.code==='KeyL'||e.code==='KeyG')lead(e.code==='KeyG');
+  else if(i>0)choose(types[i],true);
   else if(e.code==='Space')action(5);
   else if(e.code==='Escape')view(null);
   else{
@@ -248,7 +270,7 @@ export function fieldView(canvas,host,stats,land,complete){
    const thrust=u.strike&&u.hp?max(0,sin(u.cool*4))**3:0;
    dummy.position.set(u.px,h+.055+dead*.1,u.pz);
    dummy.rotation.set(0,0,0);dummy.scale.setScalar(u.mounted?1.75:1);dummy.updateMatrix();
-   if(u.hp&&(u.stun>0||selection.has(u)&&selection.size<sides[0].length))put(u.stun>0?broken:selectedRing,u,dummy.matrix);
+   if(u.hp&&(u.stun>0||u===cavalry.leader||selection.has(u)&&selection.size<sides[0].length))put(u.stun>0?broken:selectedRing,u,dummy.matrix);
    dummy.scale.setScalar(u.mounted?.92:u.hero?1.14:1);
    dummy.rotation.set(1.51*dead+.13*thrust,u.yaw-(u.mounted?PI/2:0),u.stun>0?.46:0,'YXZ');dummy.updateMatrix();
    if(u.mounted){horses[u.side].draw(u,dummy.matrix,far);continue}
@@ -260,6 +282,12 @@ export function fieldView(canvas,host,stats,land,complete){
    }
    part.position.set(.194,.67,.17);part.rotation.set(u.type==='bow'?.11:.26+(u.rest>.85?.56:0)+thrust*.67,0,0);part.updateMatrix();
    put(u.weapon,u,matrix.multiplyMatrices(dummy.matrix,part.matrix))
+  }
+  const lead=cavalry.leader;
+  commandFlag.visible=!!lead?.hp;
+  if(commandFlag.visible){
+   commandFlag.position.set(lead.px-.22,land.h(lead.px,lead.pz)+.92,lead.pz);
+   commandFlag.rotation.z=.06*sin(sim.time*5)
   }
   for(const flag of standards){
    if(!flag.man?.hp)flag.man=flag.block.find(u=>u.hp);
@@ -296,15 +324,26 @@ export function fieldView(canvas,host,stats,land,complete){
   while(dt>0){const d=min(.035,dt);sim.step(d,u,x*e[0]+z*e[2],x*e[2]-z*e[0]);dt-=d}
   if(follow&&!follow.hp)view(null);
   if(follow?.hp){
-   point.set(follow.px,land.h(follow.px,follow.pz)+.7,follow.pz).sub(orbit.target);
+   const offset=follow===cavalry.leader ? .42 : 0;
+   point.set(follow.px+(offset?(cavalry.tailX-follow.px)*offset:0),
+    land.h(follow.px,follow.pz)+.7,follow.pz+(offset?(cavalry.tailZ-follow.pz)*offset:0)).sub(orbit.target);
    cam.position.add(point);orbit.target.add(point)
   }
   orbit.update();render();
   for(const v of selection)if(!v.hp)selection.delete(v);
   phase.textContent=paused?'Paused':!sim.started?'Give an order':sim.time<sim.until?sim.event:Math.ceil(240-sim.time)+'s';
   const unit=single();
+  const leading=cavalry.leader&&unit===cavalry.leader;
+  leadButton.classList.toggle('chosen',!!leading);
+  leadButton.textContent=leading?'Release · L':'Lead · L';
+  rallyButton.disabled=!cavalry.leader;
+  if(leading){
+   $('.unit').textContent='Leading · '+cavalry.ready+'/'+cavalry.total+' in formation · '+Math.ceil(unit.hp/unit.max*100)+'% HP';
+   mark.textContent=Math.hypot(unit.vx,unit.vz).toFixed(1)+' m/s · '+cavalry.breaks+' breaks · WASD steer · G regroup';
+  }else{
   $('.unit').textContent=unit?(unit.hero?'Commander':unit.type==='horse'?'Cavalry':unit.type==='bow'?'Archer':'Infantry')+' · '+Math.ceil(100*unit.hp/unit.max)+'% HP':selection.size+' selected';
   mark.textContent=unit?.mounted?'Speed '+Math.hypot(unit.vx,unit.vz).toFixed(1)+' m/s · '+(unit.breaks?unit.breaks+' breaks by this rider':'Ride into a flank at speed')+' · Avoid braced spears':sim.breaks+' formations broken · '+sim.volleys+' arrows fired';
+  }
   $('#btl-you').textContent='Your troops '+sim.alive[0];$('#btl-foe').textContent='Enemy '+sim.alive[1];
   if(sim.result){close();complete(sim.result);return}
   frame=requestAnimationFrame(tick)
