@@ -26,14 +26,24 @@ export function buildFront(plan,index,group,batch){
  const front=group(),walls=plan.walls.slice();
  if(gate.venue||gate.temporary)walls.push({...gate,gate:true});
  if(gate.temporary)for(const s of [-1,1])walls.push({x:gate.x+s*4.5,z:gate.z,w:6,h:1});
- const masonry=[],spans=[],blocked=[],targets=[],cover=[];
+ const sections=[],masonry=[],spans=[],blocked=[],targets=[],cover=[];
  function obstacle(x,z,w,h){blocked.push([x,z,w/2,h/2])}
- for(const p of walls){
+ // Each curtain section has an independent core, collision box and facing.
+ const pieces=walls.flatMap(p=>{
+  const axis=p.vertical?'z':'x',size=p.vertical?'h':'w',len=p[size];
+  if(p.gate||p.arch||len<=3)return [p];
+  const count=Math.ceil(len/2),span=len/count;
+  return Array.from({length:count},(_,i)=>({...p,[axis]:p[axis]-len/2+span*(i+.5),[size]:span,
+   tower:p.tower&&i===(p.end?count-1:0)}))
+ });
+ for(const p of pieces){
   const [x,z]=local(p.x,p.z);
   const width=p.vertical?p.h:p.w;
   const vertical=!!p.vertical!==!!turns;
   begin(Math.floor(p.x*137+p.z*71));
   const pass=p.gate||p.arch;
+  const section=pass?null:{x,z,w:unit*(vertical?1:width),d:unit*(vertical?width:1),vertical,
+   h:unit*(p.outer?1.18:1)*(jin?1.42:1.67),front:!vertical&&Math.abs(z)<1.6,damage:0};
   if(!pass||p.outer&&p!==gate)obstacle(x,z,vertical?unit:width*unit,vertical?width*unit:unit);
   else for(const sign of [-1,1]){
    const r=(width-1)*unit/2*sign;
@@ -43,11 +53,13 @@ export function buildFront(plan,index,group,batch){
   else if(p.gate)gatehouse(city,width,p.palace);
   else{
    const sy=unit*(p.outer?1.18:1);
-   const face=!vertical&&Math.abs(z)<1.6&&Math.abs(x)<40?
-    (a,b,c,w,h,d,color,wood=false)=>masonry.push({x:x+a*unit,y:(b+h/2)*sy,z:z+c*unit,w:w*unit,h:h*sy,d:d*unit,color,wood}):null;
+   section.obstacle=blocked.at(-1);
+   const face=section.front?
+    (a,b,c,w,h,d,color,wood=false)=>masonry.push({section,x:x+a*unit,y:(b+h/2)*sy,z:z+c*unit,w:w*unit,h:h*sy,d:d*unit,color,wood}):null;
    curtain(city,width,p.palace||p.inner&&song,p.tower,p.end,face)
   }
   const m=batch(front);
+  if(section){section.mesh=m;sections.push(section)}
   cover.push(m);m.position.set(x,0,z);m.scale.set(unit,unit*(p.outer&&!p.gate&&!p.arch?1.18:1),unit);
   if(vertical)m.rotation.y=Math.PI/2;
   if(!vertical&&!p.arch&&!p.gate&&Math.abs(z)<1.6){
@@ -86,14 +98,22 @@ export function buildFront(plan,index,group,batch){
   const fit=unit*Math.min(1,(w-margin)/(b.max.x-b.min.x),(h-margin)/(b.max.z-b.min.z));
   m.scale.set(fit,unit*(royal?1.205:d.building?1:d.n==null?1.17:1.13),fit);
   m.position.set(X,0,Z);m.rotation.y=gate.venue&&gate.z<15?Math.PI:-turns*Math.PI/2;
+  if(!flat||d.stand)target.timber={x:X,z:Z,w:(turns?h:w)*unit,d:(turns?w:h)*unit,
+   y:Math.max(.6,b.max.y*m.scale.y*.68),h:b.max.y*m.scale.y,mesh:m,building:true};
   cover.push(m);m.userData.destination=door;m.userData.label=target.name;target.mesh=m
  }
+ const roads=plan.cells.filter(c=>c[2]===1);
+ for(const [x,z] of roads){
+  const [X,Z]=local(x,z);
+  if(Z<0)box(X,0,Z,unit+.01,.037,unit+.01,0xd3bda1)
+ }
+ const paving=roads.some(([x,z])=>local(x,z)[1]<0)?batch(front):null;
  const canals=new Set(plan.cells.filter(c=>c[2]===2).map(([x,z])=>x+','+z));
  for(const [x,z,road] of plan.cells){
   const [X,Z]=local(x,z);
-  if(Z>=0)continue;
-  if(road!==1)blocked.push([X,Z,unit/2+.33,unit/2+.33]);
-  box(X,0,Z,unit+.01,road===1?.037:.026,unit+.01,road===1?0xb19b7f:0x467881);
+  if(Z>=0||road===1)continue;
+  blocked.push([X,Z,unit/2+.33,unit/2+.33]);
+  box(X,0,Z,unit+.01,.026,unit+.01,0x467881);
   if(road===2){
    for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]])if(!canals.has((x+i)+','+(z+j))){
     const [u,v]=local(x+i*.46,z+j*.46);
@@ -104,7 +124,7 @@ export function buildFront(plan,index,group,batch){
    for(let j=-1;j<=1;j++)box(X+j*.8,.02,Z+Math.sin(x+j)*.86,.48,.003,.23,0xb9a388)
   }
  }
- if(plan.cells.length)batch(front);
+ if(plan.cells.some(([x,z,r])=>r!==1&&local(x,z)[1]<0))batch(front);
  const deck=(jin?1.42:1.67)*unit*(gate.outer?1.18:1);
  const gap=(gate.vertical?gate.h:gate.w)-2;
  const lanes=[];
@@ -126,5 +146,5 @@ export function buildFront(plan,index,group,batch){
   spots.forEach(([u,v],i)=>{const r=(x-u)**2+(z-v)**2;if(r<d){best=i;d=r}});
   return spots.splice(best,1)[0]||[x,z]
  }
- return {gate,masonry,lanes,deck,reserve,blocked,targets,cover,gap:gap*unit/2,front}
+ return {gate,sections,paving,masonry,lanes,deck,reserve,blocked,targets,cover,gap:gap*unit/2,front}
 }

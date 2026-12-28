@@ -4,7 +4,7 @@ import {tube,box} from './qmodels.js';
 import {bombardment} from './siegeImpact.js';
 
 export function battery(scene,site,batch,ground,doors,texture){
- const fire=fireArrows(site.gap,site.masonry);
+ const fire=fireArrows(site.gap,site.masonry,site.targets.map(t=>t.timber).filter(Boolean));
  const sim=bombardment(site.masonry,ground);
  sim.fire=fire;
  const wood=0x754122,arms=[];
@@ -28,7 +28,7 @@ export function battery(scene,site,batch,ground,doors,texture){
   const m=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),n);
   m.castShadow=m.receiveShadow=true;m.frustumCulled=false;scene.add(m);return m
  }
- const blocks=mesh(new T.BoxGeometry(),site.masonry.length+160);
+ const blocks=mesh(new T.BoxGeometry(),site.masonry.length+1800);
  const rocks=mesh(new T.IcosahedronGeometry(.5,1),160);
  function draw(m,b){
   if(m.count>=m.instanceMatrix.count)return;
@@ -86,6 +86,25 @@ export function battery(scene,site,batch,ground,doors,texture){
     if(j<4)spark(smoke,x+drift+f*1.7,y+1+f*3,z,(1+f*2)*b.heat,(1+f*2)*b.heat,0x433b37,1)
    }
   }
+  for(const e of fire.embers){
+   const {from:a,to:b,t}=e;
+   for(let j=0;j<7;j++){
+    const u=Math.max(0,t-.018*j);
+    spark(glow,a.x+(b.x-a.x)*u+.19*Math.sin(50*u),a.y+(b.y-a.y)*u+41*u*(1-u),
+     a.z+(b.z-a.z)*u,.41,.57,0xff8322,2-j*.24)
+   }
+  }
+  for(const b of fire.houses)if(b.burn){
+   b.mesh.material.color.setScalar(Math.max(.25,1-b.burn*.059));
+   if(!b.heat)continue;
+   for(let j=0;j<28;j++){
+    const f=(j*.618+t*(.84+.012*j))%1,k=b.heat*(1-f);
+    const x=b.x+Math.sin(j*58+b.z)*b.w*.34+f*.73,z=b.z+Math.cos(j*19)*b.d*.31;
+    const y=b.y*(.95+f*.48)+f*3;
+    spark(glow,x,y,z,k*2.7,5*k,f<.4?0xffba31:0xff4409,k*2.4);
+    if(j<9)spark(smoke,x+f*2,y+1+f*6,z,4*b.heat,5*b.heat,0x46413b,1)
+   }
+  }
   for(const m of [glow,smoke,shafts]){
    m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true
   }
@@ -99,7 +118,7 @@ export function battery(scene,site,batch,ground,doors,texture){
   blocks.count=rocks.count=0;
   for(const b of site.masonry)draw(blocks,b);
   for(const b of sim.bodies){
-   if(b.chip)draw(blocks,b);
+   if(b.chip||b.core)draw(blocks,b);
    if(b.rock)draw(rocks,b)
   }
   for(const b of sim.shots)draw(rocks,{...b,w:b.r*2,h:b.r*2,d:b.r*2});
@@ -108,7 +127,11 @@ export function battery(scene,site,batch,ground,doors,texture){
   }
  };
  sim.target=ray=>{
-  const hit=ray.intersectObject(blocks,false)[0];return !!hit&&sim.aim(hit.point.x,hit.point.y)
+  const walls=site.sections.filter(s=>!s.destroyed&&s.mesh.visible);
+  const hit=ray.intersectObjects([blocks,...walls.map(s=>s.mesh)],false)[0];
+  if(!hit)return false;
+  const s=hit.object===blocks?site.masonry[hit.instanceId]?.section:walls.find(v=>v.mesh===hit.object);
+  return sim.lock(s)
  };
  return sim
 }

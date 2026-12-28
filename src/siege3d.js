@@ -1,3 +1,4 @@
+import {siegeSurface,surfaceUV} from './siegeSurface.js';
 import {battery} from './siegeBattery.js';
 import {streetBattle} from './streetFight.js';
 import {commandState,bindRoster} from './siegeOrders.js';
@@ -62,14 +63,15 @@ for(let i=0;i<position.count;i++){
  c.lerp(new T.Color(0x555941),sat(y/10)).lerp(new T.Color(0x725d4d),sat((y-11)/17));
  const road=min(abs(x+max(0,z-31)*.27*sin(z*.11)),abs(z-4)*1.5);
  c.lerp(new T.Color(0xc3a477),z<0&&abs(x)<34?1:smooth(sat((3.4-road+n(z,x)*1.25)/1.75)));
+ if(z>0&&z<38){
+  const rut=abs(abs(x+max(0,z-31)*.27*sin(z*.11))-1.42);
+  c.lerp(new T.Color(0x806044),.46*sat(1-rut)*(.35+.65*n(z,x)))
+ }
  c.multiplyScalar(.66+.48*n(.42*x,.39*z)+.24*rnd());colors.push(c.r,c.g,c.b)
 }
 land.setAttribute('color',new T.Float32BufferAttribute(colors,3));land.computeVertexNormals();
-const bytes=new Uint8Array(512*512*4);
-for(let j=0;j<512;j++)for(let i=0;i<512;i++){
- const f=140+59*rnd()+27*n(i/3,j/5)+21*n(i/13,j/17)+8*sin(j*.74+n(i*.1,j*.1)*3);bytes.set([f,f,f,255],4*(j*512+i))
-}
-const tex=new T.DataTexture(bytes,512,512);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(34,34);tex.generateMipmaps=true;tex.minFilter=T.LinearMipMapLinearFilter;tex.magFilter=T.LinearFilter;tex.anisotropy=8;tex.needsUpdate=true;
+const tex=siegeSurface(canvasTex);
+surfaceUV(land,12);
 const earth=new T.Mesh(land,new T.MeshLambertMaterial({vertexColors:true,map:tex}));earth.receiveShadow=true;scene.add(earth);
 Q.begin(51);
 for(let i=0;i<14900;i++){
@@ -92,6 +94,12 @@ const red=0x98382a,deep=0x56201b,tile=0x255d71,gold=0xeeb653,timber=0x5d3221;
 const block=box;
 const site=buildFront(stats.site,stats.gate||0,group,batch);
 const {gap,deck}=site;
+const paving=site.paving;
+if(paving){
+ surfaceUV(paving.geometry,12.8);
+ paving.material.map=siegeSurface(canvasTex,true);
+ paving.material.needsUpdate=true
+}
 const doors=[];
 for(let s of [-1,1]){
  const door=group();door.position.set(gap*s,0,1.59);
@@ -120,14 +128,16 @@ function standard(x,y,z,size,style=0,wall=false){
  m.position.set(x,y-height*.5,z);m.castShadow=true;scene.add(m);flags.push([m,x,size]);
  tube([x-width*.6,y+.035,z],[x+width*.6,y+.035,z],.042*size,timber);
  if(!wall)tube([x,y-3.05*size,z],[x,y+.16*size,z],.034*size,timber);
- else tube([x,y-.11,z-.74],[x,y+.11,z],.078,timber);
+ else{
+  tube([x,y-.11,z-.74],[x,y+.11,z],.078,timber);
+  m.userData.support=batch()
+ }
  selectable(m,wall?'Gate standard':'Unit standard')
 }
 for(const s of [-1,1])standard((gap+1.39)*s,4.57,2.18,.94,1,true);
 for(const x of site.lanes)standard(x+1.15,deck+.48,1.72,.77,1,true);
 
-// Finish the banner supports before starting the instanced troops.
-batch();
+
 
 // Shared meshes keep a large formation down to a few draw calls per side.
 const positions=site.lanes.length?site.lanes:[-5,5];
@@ -262,10 +272,30 @@ function ring(color,radius){
 }
 const halo=ring(0x75ffff,.55),destination=ring(0xffce58,.86),objective=ring(0xffbf37,3.8);
 const column=field?.column,rallyRing=ring(0x42f7cc,2.15);
-const trail=group(),pennant=group();
-if(field){
+const trail=group(),pennant=group(),targetRing=ring(0xff6633,2.45);
+function redrawRoute(){
+ for(const m of [...trail.children]){trail.remove(m);m.geometry.dispose();m.material.dispose()}
+
  for(const [x,z] of field.nav.route.filter((_,i)=>i%2===0))box(x,.04,z,.16,.025,.26,0xf4bd54);
- batch(trail);trail.visible=false;
+ batch(trail)
+}
+if(field){
+ redrawRoute();trail.visible=false;
+ artillery.onCollapse=s=>{
+  s.mesh.userData.destroyed=true;
+  for(const [m,x] of flags)if(s.front&&m.userData.support&&Math.abs(x-s.x)<=s.w/2){
+   m.visible=m.userData.support.visible=false
+  }
+  for(const g of ladders)if(s.front&&Math.abs(g.position.x-s.x)<s.w/2)g.visible=false;
+  if(!field.nav.breach(live.gate<1)){
+   mark.textContent='Wall down · no clear street behind it';marked=performance.now()+3200;return
+  }
+  if(!field.started&&live.gate<1)live.breached=true;
+  const route=field.nav.route;
+  column.rallyPoint=route[Math.max(0,route.length-9)];
+  rallyRing.position.set(column.rallyPoint[0],.12,column.rallyPoint[1]);
+  redrawRoute()
+ };
  tube([0,0,0],[0,2.1,0],.027,0x523621,6);
  box(.32,1.6,0,.64,.45,.05,0xffca46);batch(pennant);pennant.visible=false
 }
@@ -317,7 +347,7 @@ if(live){
  <div class="commands"><button data-lead ${cavalry?'':'disabled'}>Lead · L</button><button data-rally>Rally · G</button></div>
  <button data-fire style="width:100%" ${archers.length?'':'disabled'}>${archers.length?'Fire arrows · F':'No archers'}</button>
  <div class="readout"></div><progress max="1" value="0"></progress>
- <div class="orders-help">Assault drives the ram. Shift-click stonework to aim. L leads cavalry. Steer with WASD or click a destination.</div>`;
+ <div class="orders-help">Assault drives the ram. Shift-click a wall to bombard it until it falls. L leads cavalry. Steer with WASD or click a destination.</div>`;
  host.append(panel);
  host.querySelector('#btl-skip').hidden=true;
  panel.onclick=e=>{
@@ -342,14 +372,17 @@ function updateOrders(){
   b.classList.toggle('chosen',!single&&i===selected);
   b.querySelector('small').textContent=i===3?'':field.started?w[i].order:w[i].order+' · '+Math.floor(w[i].progress*100)+'%'
  });
- const inside=live.gate>=1;
+ const inside=live.gate>=1||live.breached;
+ const focus=artillery.focus,burning=artillery.fire.houses.filter(b=>b.heat>0).length;
+ targetRing.visible=!!focus;
+ if(focus)targetRing.position.set(focus.x,focus.h+.65,focus.z);
  panel.querySelector('progress').value=inside?live.inside:live.gate;
  panel.querySelector('[data-rally]').disabled=!column.leader;
  panel.querySelector('[data-lead]').textContent=column.leader?'Release · L':'Lead · L';
  const subject=column.leader&&single===column.leader?
  'Riders '+column.ready+'/'+column.total+' · '+Math.max(0,Math.ceil(single.hp*100/single.maxHp))+'% HP · '+(!inside?'Gate '+Math.floor(live.gate*100)+'%':column.parked?'Rallying · W to ride':Math.round(column.distance(single)*.95)+' m to court · '+column.breaks+' breaks'):single?(single.mounted?'Cavalry ':'Infantry ')+(single.i+1)+' · '+(single.drive?'Moving':single.command)+' · '+Math.ceil(single.hp*100/single.maxHp)+'% HP · WASD':'';
  panel.querySelector('.readout').textContent=subject||((inside?field.nav.court.name:'Gate damage')+' '+Math.floor(100*(inside?live.inside:live.gate))+'% · '+Math.ceil((inside?360:110)-live.elapsed)+'s');
- status.textContent=live.result?.reason||(!live.started?'Choose an order':inside?(field.control?'Holding court '+Math.floor(field.control)+'/4s':'Street battle'):live.heat>.05?'Gate burning':live.pressure>.15?'Defenders suppressed':'Under fire')
+ status.textContent=live.result?.reason||(focus?'Wall damage '+Math.round(focus.damage*100)+'%':burning?'Buildings burning · '+burning:!live.started?'Choose an order':inside?(field.control?'Holding court '+Math.floor(field.control)+'/4s':'Street battle'):live.heat>.05?'Gate burning':live.pressure>.15?'Defenders suppressed':'Under fire')
 }
 controls.innerHTML=['Gate','City','Valley','Breach','Pause','1×'].map(v=>'<button type="button">'+v+'</button>').join('');
 const buttons=Array.from(controls.children);
@@ -435,8 +468,8 @@ canvas.onpointerdown=e=>down=[e.clientX,e.clientY];
 canvas.onpointerup=e=>{
  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
  ray.setFromCamera(new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),cam);
- if(e.shiftKey&&live&&!field.started&&artillery.target(ray)){
-  mark.textContent='Next stone aimed';marked=performance.now()+1600;return
+ if(e.shiftKey&&live&&!live.result&&artillery.target(ray)){
+  live.started=true;mark.textContent='Concentrating fire on this wall';marked=performance.now()+1600;return
  }
  const pick=ray.intersectObjects(pickables.filter(m=>m.visible),false).find(hit=>hit.object.material.opacity>.5&&hit.object.visible);
  const data=pick?.object.userData;
@@ -458,7 +491,7 @@ canvas.onpointerup=e=>{
    const p=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3());
    if(p){
     const [x,z]=data?.destination||[p.x,p.z];
-    if(!field.started&&z<2){mark.textContent='Breach the gate first';marked=performance.now()+1700;return}
+    if(!field.started&&z<2){mark.textContent='Breach the wall or gate first';marked=performance.now()+1700;return}
     orders('Advance',field.nav.field(x,z));mark.textContent=data?.label||'Move here';marked=performance.now()+1800;return
    }
   }
@@ -477,11 +510,11 @@ function animate(t){
  for(const [body] of formations)body.units.length=0;
  let attackers=0,defenders=0;
  const advance=live?live.wings[1].advance:smooth(sat((t-1)/6));
- const breach=live?smooth(sat(field.clock*1.5)):stats.win?smooth(sat((t-14)/1.4)):0;
+ const breach=live?(live.gate>=1?smooth(sat(field.clock*1.5)):0):stats.win?smooth(sat((t-14)/1.4)):0;
  const retreat=live?sat(field.clock/3):smooth(sat((t-15)/5));
  const striking=live?live.wings[1].order==='Assault'&&advance>=.999&&live.gate<1:t>7&&t<14;
  for(const d of doors)d.rotation.y=-Math.sign(d.position.x)*1.52*breach;
- if(field?.started){ram.position.x=7*min(1,field.clock/1.5)}
+ if(field?.started)ram.position.x=(live.breached?-5:7)*min(1,field.clock/1.5)
  ram.position.z=18-13.14*advance+(live?0:stats.win?-retreat*7:retreat*4);
  log.position.z=live?live.stroke:!striking?.16:.07+.68*cos((t-7)*PI*1.6);
  for(const [i,g] of ladders.entries()){
@@ -628,7 +661,7 @@ function stop(){
  detach();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose()});
  cancelAnimationFrame(frameId);window.removeEventListener('resize',size);orbit.dispose();observer.disconnect();
  for(const [m] of flags)m.material.map.dispose();
- artillery.mist.dispose();haze.dispose();tex.dispose();Q.dispose(scene);r.dispose();canvas.onpointerdown=canvas.onpointerup=null
+ paving?.material.map.dispose();artillery.mist.dispose();haze.dispose();tex.dispose();Q.dispose(scene);r.dispose();canvas.onpointerdown=canvas.onpointerup=null
 }
 const observer=new MutationObserver(()=>{if(!canvas.isConnected)stop()});
 observer.observe(document.body,{childList:true,subtree:true});
@@ -638,6 +671,7 @@ function reveal(){
  sight.start.copy(cam.position);sight.end.copy(orbit.target);sight.end.y=.85;
  vision.set(sight.start,sight.delta(vision.direction).normalize());
  for(const [m,bounds] of blockers){
+  if(m.userData.destroyed)continue;
   const hide=vision.intersectBox(bounds,hit)&&hit.distanceTo(cam.position)<sight.distance();
   m.visible=!(hide&&single&&follow);
   m.material.opacity=hide?.2:1;
@@ -660,7 +694,7 @@ function tick(now){
    live.heat=artillery.fire.heat;
    live.step(d);delta-=d
   }
-  artillery.step(duration,live?live.started&&live.gate<1&&live.wings.some(w=>w.order==='Assault'):time>1&&time<14,live?.ramHits||0)
+  artillery.step(duration,live?live.started&&!live.result&&(artillery.focus||!field.started&&live.gate<1&&live.wings.some(w=>w.order==='Assault')):time>1&&time<14,live?.ramHits||0)
  }
  start=now;orbit.update();
  if(auto){
@@ -669,10 +703,12 @@ function tick(now){
   orbit.target.set(0,3.9,8-6*f);orbit.update()
  }
  if(field?.started&&!entered){
-  entered=follow=true;aim(single?.px||0,single?.pz||0,single?23:33);
+  entered=follow=true;
+  const opening=field.nav.route.find(p=>Math.abs(p[1])<.1);
+  aim(single?.px??opening?.[0]??0,single?.pz||0,single?27:36);
   trail.visible=true;rallyRing.position.set(column.rallyPoint[0],.12,column.rallyPoint[1]);
   objective.visible=true;objective.position.set(field.nav.objective.p[0],.19,field.nav.objective.p[1]);
-  panel.querySelector('.orders-help').textContent='Secure '+field.nav.court.name+' for four seconds. Follow gold to court. L leads riders. G within 20 m rallies at teal. Ride into gold to capture.';
+  panel.querySelector('.orders-help').textContent='Secure '+field.nav.court.name+' for four seconds. Follow gold through the breach. L leads riders. G within 20 m rallies at teal. Ride into gold to capture.';
   panel.querySelector('[data-fire]').hidden=true;
   panel.querySelector('[data-group="1"]').firstChild.textContent='Centre';
   buttons[2].textContent='Approach'

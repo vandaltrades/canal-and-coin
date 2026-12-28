@@ -53,7 +53,9 @@ export function streetColumn(battle,army,site,move,see,march){
    if(u.drive){
     const [a,b]=u.drive,len=Math.hypot(a,b)||1;
     const dx=a*8.6/len-u.vx,dz=b*8.6/len-u.vz;
-    const f=Math.min(1,dt*7/(Math.hypot(dx,dz)||1));
+    // Rein in lateral momentum on a sharp turn through a narrow breach.
+    const turning=(a*u.vx+b*u.vz)/len<Math.hypot(u.vx,u.vz)*.88;
+    const f=Math.min(1,dt*(turning?24:7)/(Math.hypot(dx,dz)||1));
     move(u,u.vx+dx*f,u.vz+dz*f,dt*Math.hypot(u.vx+dx*f,u.vz+dz*f))
    }else if(u.goal)march(u,u.goal,dt)
   }else{

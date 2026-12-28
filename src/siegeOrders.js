@@ -18,7 +18,7 @@ export function commandState(stats){
  state.step=dt=>{
   if(!state.started||state.result)return;
   state.elapsed+=dt;
-  if(state.gate>=1){
+  if(state.gate>=1||state.breached){
    state.street.step(dt);
    if(state.elapsed>360)finish(false,'Relief reached the city');
    return

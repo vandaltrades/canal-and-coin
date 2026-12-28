@@ -6,16 +6,25 @@ export function streets(site){
  const index=(x,z)=>origin+Math.round(x/step)+Math.round(z/step)*W;
  const point=i=>[(i%W-175)*step,(Math.floor(i/W)-195)*step];
  const clear=new Uint8Array(N),queue=new Int32Array(N),dirs=[1,-1,W,-W];
- for(let i=0;i<N;i++){
-  const [x,z]=point(i);
-  if(Math.abs(x)<163&&z>-182&&z<(site.depth||39)&&(Math.abs(z)>1.9||Math.abs(x)<site.gap-.28))clear[i]=1
+ function raster(sealed){
+  clear.fill(0);
+  for(let i=0;i<N;i++){
+   const [x,z]=point(i);
+   if(Math.abs(x)<163&&z>-182&&z<(site.depth||39)&&(Math.abs(z)>1.9||(!sealed&&Math.abs(x)<site.gap-.28)))clear[i]=1
+  }
+  for(const s of site.sections||[])if(s.front&&s.destroyed){
+   for(let j=-2;j<=2;j++)for(let k=Math.ceil((s.x-s.w/2+Math.min(1.55,s.w*.25))/step);k<=(s.x+s.w/2-Math.min(1.55,s.w*.25))/step;k++)clear[origin+j*W+k]=1
+  }
+  for(const obstacle of site.blocked){
+   if(obstacle.destroyed)continue;
+   const [x,z,a,b]=obstacle;
+   for(let j=Math.ceil((z-b)/step);j<=(z+b)/step;j++)
+    for(let k=Math.ceil((x-a)/step);k<=(x+a)/step;k++)
+     if(Math.abs(k)<175)clear[origin+j*W+k]=0
+  }
+  if(!sealed)for(let j=-2;j<=2;j++)for(let k=-3;k<=3;k++)if(Math.abs(k)*step<site.gap-.28)clear[origin+j*W+k]=1;
  }
- for(const [x,z,a,b] of site.blocked){
-  for(let j=Math.ceil((z-b)/step);j<=(z+b)/step;j++)
-   for(let k=Math.ceil((x-a)/step);k<=(x+a)/step;k++)
-    if(Math.abs(k)<175)clear[origin+j*W+k]=0
- }
- for(let j=-2;j<=2;j++)for(let k=-3;k<=3;k++)if(Math.abs(k)*step<site.gap-.28)clear[origin+j*W+k]=1;
+ raster(false);
  function flood(start){
   const dist=new Int32Array(N);dist.fill(-1);
   dist[start]=0;queue[0]=start;
@@ -56,7 +65,20 @@ export function streets(site){
  const objective=field(...court.door),route=[];
  for(let i=origin;i!==objective.goal;i=objective.next(i))route.push(point(i));
  route.push(objective.p);
- return {index,point,field,near,reach,objective,route,court,origin,step}
+ // Refresh shared fields in place. Existing individual orders and the
+ // cavalry trail retain their references even after another wall falls.
+ function breach(sealed){
+  raster(sealed);
+  const start=index(0,6),access=flood(start);
+  if(access[objective.goal]<0){raster(false);return false}
+  reach.set(access);
+  for(const f of new Set([objective,...cache.values()]))f.d.set(flood(f.goal));
+  route.length=0;
+  for(let i=start;i!==objective.goal;i=objective.next(i))route.push(point(i));
+  route.push(objective.p);
+  return true
+ }
+ return {breach,index,point,field,near,reach,objective,route,court,origin,step}
 }
 
 // The battle owns its soldiers. Only survivors of the wall assault can
