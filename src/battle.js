@@ -111,6 +111,7 @@ export function playSiege(stats,result,onEnd){
  Promise.all([import('./siege3d.js'),import('./siegeSite.js'),import('./siegeGround.js')]).then(([{siege},{surveyCity},{fronts}])=>{
   if(done||!cv.isConnected)return;
   const site=surveyCity(stats.city||'yanjing');
+  if(stats.damage)site.damage=stats.damage;
   const gates=fronts(site);
   const select=document.createElement('div');
   select.className='gate-choice';

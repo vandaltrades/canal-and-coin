@@ -1,3 +1,5 @@
+import {sectionsOf,damageKey,stage,jobs} from './siegeDamage.js';
+import {repairSite} from './repair3d.js';
 import {travelPhase} from './qmodels.js';
 import {waterways,shorePlants} from './water3d.js';
 import {locality} from './settlements.js';
@@ -329,6 +331,11 @@ export function createVillage(){
  });
  inspectRoom.hidden=true;
  guide.title='Right-drag or Shift-drag to rotate and tilt. Scroll to zoom.';
+ const reconstruction=button('Repairs',()=>{
+  ui.tab='realm';ui.refresh();window.autoPanel(false);
+  const first=jobs(S)[0];if(first)bus.emit('findRepair',first.key)
+ });
+ reconstruction.hidden=true;
  button('Reset view',()=>{focus=true;tilt=null;az=streets[S.visiting]?.058:.19;target=ui.zoom});
  button('Realm',()=>ui.setZoom(0));button('Follow',()=>{focus=true;target=2.6;az=.19});button('↶',()=>az-=.35);button('↷',()=>az+=.35);
  function clear(){
@@ -343,9 +350,22 @@ export function createVillage(){
    sc.interactWorld({x:(b.x+b.w/2)*32,y:(b.y+b.h/2)*32},0,true)
   }else VEN.enter(sc,d)
  }
+ bus.on('findRepair',key=>{
+  const j=S.siegeDamage?.[S.visiting]?.[key];
+  if(!j||!active)return;
+  focus=false;cx=j.x;cz=j.z+.65;target=2.1;lastCheck=-1
+ });
+ function works(obj,j){
+  if(!j)return;
+  repairSite(obj,j);
+  obj.userData.damaged=true;
+  obj.userData.hit={b:obj.userData.hit?.b,label:j.name+' · '+(j.paid?'Rebuilding':'Damaged'),action:()=>{
+   ui.tab='realm';ui.refresh();window.autoPanel(false)
+  }}
+ }
  function avenues(){
   const p=profile,venues=p?sc.localVenues||[]:sc.venues||[];
-  const stamp=p?p.key+'|'+blds().map(b=>b.id+'-'+!!b.site).join(','):'';
+  const stamp=jobs(S).map(j=>j.key+stage(j)).join('|')+(p?p.key+'|'+blds().map(b=>b.id+'-'+!!b.site).join(','):'');
   if(district&&district.key===sc.venues&&district.stamp===stamp)return;
   if(district)remove(district.group);
   const group=new T.Group();scene.add(group);
@@ -379,7 +399,8 @@ export function createVillage(){
    }
    for(const part of walls)if(part.gate&&(p||part.outer))dest(part.name,...part.to);
    visit.hidden=visit.options.length<=1;
-   for(const part of walls){
+   const damage=S.siegeDamage?.[S.visiting];
+   for(const part of damage?walls.flatMap(sectionsOf):walls){
     const {x,z,w,h,palace,vertical,gate,tower,end,name}=part;
     const obj=new T.Group();group.add(obj);obj.position.set(x,0,z);
     begin(Math.floor(x*137+z*71));
@@ -405,6 +426,7 @@ export function createVillage(){
      }
      ui.toast('Approach the gate from the street')
     }}
+    works(obj,damage?.[damageKey(gate?'gate':'wall',x,z)])
    }
    // The old market plan also reserves individual bins along the aisles.
    // Give those otherwise invisible obstacles stock and a shopkeeper.
@@ -476,16 +498,19 @@ export function createVillage(){
    const fit=Math.min(1,(w-gap)/(bb.max.x-bb.min.x),(h-gap)/(bb.max.z-bb.min.z));
    mesh.scale.set(fit,rise*(.68+.32*fit),fit);
    mesh.position.z=(1-fit)*h*.22;
-   obj.userData.lot={w,h,height:bb.max.y*mesh.scale.y}
+   obj.userData.lot={w,h,height:bb.max.y*mesh.scale.y};
+   works(obj,S.siegeDamage?.[S.visiting]?.[damageKey('house',x,z)])
   }
  }
  function refresh(){
   profile=locality();
+  reconstruction.hidden=!jobs(S).length;
   avenues();
   const seen=new Set();
   for(const b of blds()){
    seen.add(b.id);
-   const inside=sc.inside?.id===b.id,signature=[profile?.key,b.k,B[b.k].kind==='farm'?cropStage(b,S.m):0,b.x,b.y,b.w,b.h,b.l,b.site?Math.floor(b.site.prog*4):'done',!inside&&['yard','market','nightmkt'].includes(b.k)?JSON.stringify([b.st,b.inv]):''].join('/');
+   const damage=S.siegeDamage?.[S.visiting]?.[damageKey('house',b.x+b.w/2,b.y+b.h/2)];
+   const inside=sc.inside?.id===b.id,signature=[damage?stage(damage):'-',profile?.key,b.k,B[b.k].kind==='farm'?cropStage(b,S.m):0,b.x,b.y,b.w,b.h,b.l,b.site?Math.floor(b.site.prog*4):'done',!inside&&['yard','market','nightmkt'].includes(b.k)?JSON.stringify([b.st,b.inv]):''].join('/');
    const old=buildings.get(b.id);if(old?.signature===signature)continue;
    if(old)remove(old.group);
    const group=building(scene,b,inside,profile);
@@ -498,7 +523,7 @@ export function createVillage(){
     mesh.position.z=(1-fit)*b.h*.19
    }
    if(profile&&!profile.wealth)group.children[0].material.color.setHex(0xb2a692);
-   group.userData.hit={b};buildings.set(b.id,{group,signature});dirty=true
+   group.userData.hit={b};if(!inside)works(group,damage);buildings.set(b.id,{group,signature});dirty=true
   }
   for(const [id,v] of buildings)if(!seen.has(id)){remove(v.group);buildings.delete(id);dirty=true}
   let terrainChanged=false;
@@ -553,6 +578,7 @@ export function createVillage(){
   }
   a.g.scale.setScalar(scale);a.g.position.set(x,kind==='freight'&&key.water?-.165+.019*Math.sin(sc.time.now*.0025):kind==='boat'?-.16:.009,z);a.x=x;a.z=z
  }
+ const repairActors=new WeakMap();
  function cast(time){
   const hero=sc.hp;
   function show(key,pos,id,label,action,scale=1,working=false,gatherGood=null){
@@ -585,6 +611,14 @@ export function createVillage(){
    }
    a.x=x;a.z=z;a.g.scale.setScalar(scale);
    a.g.position.set(x,.065,z)
+  }
+  if(S.ecity?.[S.visiting]?.held)for(const j of jobs(S))if(j.paid){
+   const cycle=(j.work*3)%1,walk=Math.min(1,cycle*4,(1-cycle)*4);
+   const x=j.x-j.w*.37*(1-walk),z=j.z+j.h*.5+.42;
+   const cargo=cycle<.25?(j.kind==='wall'?'stone':'planks'):null;
+   const key=repairActors.get(j)||{carry:null};
+   repairActors.set(j,key);key.carry=cargo;
+   show(key,{x:x*32,y:z*32+7},5,'Builder · '+j.name,()=>{ui.tab='realm';ui.refresh();window.autoPanel(false)},1,walk===1)
   }
   show(sc,hero,S.path==='wu'?13:S.path==='wen'?6:12,'Your character',()=>{ui.tab='hero';ui.refresh();window.autoPanel(false)});
   halo.position.set(hero.x/32,.091,(hero.y-7)/32);
@@ -808,7 +842,7 @@ export function createVillage(){
    const lot=obj.userData.lot,{x,z}=obj.position;
    obj.visible=visible(x,z,lot.height,Math.hypot(lot.w,lot.h)*.6+1);
    if(!obj.visible)continue;
-   const cut=lot.height>1&&blocksView(x,z,lot.w,lot.h,lot.height);
+   const cut=!obj.userData.damaged&&lot.height>1&&blocksView(x,z,lot.w,lot.h,lot.height);
    if(!!obj.userData.cut===cut)continue;
    const mat=obj.children[0].material;
    mat.transparent=cut;mat.opacity=cut?.105:1;mat.depthWrite=!cut;
@@ -819,7 +853,7 @@ export function createVillage(){
    const height=group.userData.height??=new T.Box3().setFromObject(group).max.y;
    group.visible=visible(x,z,height,Math.hypot(b.w,b.h)*.6+1);
    if(!group.visible)continue;
-   const cut=sc.inside?.id!==b.id&&!b.site&&height>1&&B[b.k].kind!=='farm'&&blocksView(x,z,b.w,b.h,height);
+   const cut=!group.userData.damaged&&sc.inside?.id!==b.id&&!b.site&&height>1&&B[b.k].kind!=='farm'&&blocksView(x,z,b.w,b.h,height);
    if(!!group.userData.cut!==cut){
     group.userData.cut=cut;
     if(cut&&group.children.length===1){

@@ -1,3 +1,4 @@
+import {damageKey,damageReport} from './siegeDamage.js';
 import {siegeSurface,surfaceUV} from './siegeSurface.js';
 import {battery} from './siegeBattery.js';
 import {streetBattle} from './streetFight.js';
@@ -280,14 +281,20 @@ function redrawRoute(){
  batch(trail)
 }
 if(field){
+ const gate=site.gate;
+ live.gate=live.wings[1].progress=stats.site.damage?.[damageKey('gate',gate.x,gate.z)]?.damage||0;
  redrawRoute();trail.visible=false;
- artillery.onCollapse=s=>{
+ const clearWall=s=>{
   s.mesh.userData.destroyed=true;
   for(const [m,x] of flags)if(s.front&&m.userData.support&&Math.abs(x-s.x)<=s.w/2){
    m.visible=m.userData.support.visible=false
   }
   for(const g of ladders)if(s.front&&Math.abs(g.position.x-s.x)<s.w/2)g.visible=false;
+ };
+ artillery.onCollapse=s=>{
+  clearWall(s);
   if(!field.nav.breach(live.gate<1)){
+   if(!live.started)return;
    mark.textContent='Wall down · no clear street behind it';marked=performance.now()+3200;return
   }
   if(!field.started&&live.gate<1)live.breached=true;
@@ -296,6 +303,11 @@ if(field){
   rallyRing.position.set(column.rallyPoint[0],.12,column.rallyPoint[1]);
   redrawRoute()
  };
+ const ruins=site.sections.filter(s=>s.destroyed);
+ if(ruins.length){
+  for(const s of ruins)clearWall(s);
+  artillery.onCollapse(ruins[0])
+ }
  tube([0,0,0],[0,2.1,0],.027,0x523621,6);
  box(.32,1.6,0,.64,.45,.05,0xffca46);batch(pennant);pennant.visible=false
 }
@@ -734,7 +746,9 @@ function tick(now){
  host.querySelector('#btl-you').textContent='Attackers  '+(live?live.present:stats.men-Math.round(stats.lost*smooth(sat((time-9)/7))));
  host.querySelector('#btl-foe').textContent='Guards  '+(live?live.defenders:stats.foe);
  r.render(scene,cam);
- if((live?live.result:time>=21)&&!ended){ended=true;detach();panel.remove();if(live&&casualties)live.result.casualties=casualties();complete(live?.result)}
+ if((live?live.result:time>=21)&&!ended){ended=true;detach();panel.remove();if(live&&casualties)live.result.casualties=casualties();
+  if(live)live.result.damage=damageReport(site,live.gate);
+  complete(live?.result)}
  if(!ended)frameId=requestAnimationFrame(tick)
 }
 host.querySelector('#btl-skip').onclick=()=>{time=21;paused=false};

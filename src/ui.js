@@ -1,3 +1,5 @@
+import {mergeDamage} from './siegeDamage.js';
+import {dispatch,repairsHTML} from './reconstruction.js';
 import * as GRADE from './grade.js';
 import {warehouseEvent} from './q2/shelves.js';
 import {portrait as careerPortrait} from './q2/wardrobe.js';
@@ -240,7 +242,7 @@ function here(){if(ui.tool){const d=B[ui.tool];return`<h2>${esc(d.n)}</h2><p>${e
  if(c&&c.type=='town')return townP(c.tw);
  if(c&&c.type=='fort')return FT.html(esc,row)||overview();
  if(c&&c.type=='site')return OP.html(c.id,esc,row);
- if(c&&c.type=='ecity')return WAR.cityHTML(c.id,esc,row,S.path=='wu'||S.path=='fu'&&(S.party.priv||0)>0);
+ if(c&&c.type=='ecity')return WAR.cityHTML(c.id,esc,row,S.path=='wu'||S.path=='fu'&&(S.party.priv||0)>0)+repairsHTML(esc,c.id);
  if(c&&c.type=='building'){const b=bld(c.id);if(!b)return overview();const D=B[b.k];if(b.k=='shopf'&&!b.site&&!S.visiting)return SF.html(b,esc,row);let h=`<h2>${esc(D.n)}</h2>`;
   const cartH=(()=>{const cw=!S.visiting?TN.cartWants(b):{};const gs=Object.keys(cw);return gs.length?'<h3>From your carts</h3><p>'+gs.map(g=>`<button class="mini" data-act="cunload" data-id="${b.id}" data-g="${g}">Unload ${qty(cw[g],g)} here</button>`).join(' ')+'</p>':''})();
   if(b.upg)h+=row('Rebuilding with a tile roof',Math.round(b.upg.prog*100)+'%')+row('Materials',matLine(b,b.upg))+row('Builders',crewLine(b));
@@ -322,7 +324,7 @@ function jkBox(){const m=JK.monthsLeft(),seen=JK.EVENTS.filter(e=>S.jk&&S.jk[e.i
  h+=row('Your readiness',JK.readiness()+' / 100',JK.readiness()<50?'bad':'ok');if(seen.length)h+='<p class="hint">'+seen.map(e=>esc(e.t)).join('<br>')+'</p>';
  return h+(m>0?'<p class="hint">Readiness rises with defence against the Jin army, walls, influence, cash reserves, towns you hold and allies.</p>':'')}
 function powersFold(id){const o=ui.powersOpen;return`<button class="fold" data-act="fold" data-f="powers">${o?'&#9662;':'&#9656;'} Local powers: guilds, clans and gangs</button>`+(o?FA.html(id,esc,bar).replace(/<h3>Local powers<\/h3>/,''):'')}
-function realmP(){const pv=RL.summary();let h='<h2>The realm, '+S.y+'</h2>'+drills()+`<p><button class="btn red" data-ec="open">Economy, stock and trade teams</button></p>`+(pv.length?'<h3>Your patron villages</h3>'+pv.map(p=>row(esc(p.n),GN[p.g]+' monthly'+((S.rpl[p.id]||{}).threat?' <b class="bad">bandits!</b>':''))).join(''):'<p class="hint">Hamlets, nomad camps and landmarks dot the map. Become a hamlet\'s patron and it sends food or materials home every month.</p>')+ARM.listHTML(esc)+GA.listHTML(esc)+JHU.listHTML(esc)+OP.legendHTML()+jkBox()+row('Jin threat',Math.round(S.jin)+'%',S.jin>75?'bad':'')+row('Next Jin army',jinPower())+row('Your defence',defense(),defense()<jinPower()?'bad':'ok');h+=`<button class="fold" data-act="fold" data-f="envoys">${ui.envoysOpen?'&#9662;':'&#9656;'} Envoy missions abroad${EN.missions().length?' ('+EN.missions().length+' under way)':''}</button>`+(ui.envoysOpen?EN.html(esc):'');
+function realmP(){const pv=RL.summary();let h='<h2>The realm, '+S.y+'</h2>'+repairsHTML(esc)+drills()+`<p><button class="btn red" data-ec="open">Economy, stock and trade teams</button></p>`+(pv.length?'<h3>Your patron villages</h3>'+pv.map(p=>row(esc(p.n),GN[p.g]+' monthly'+((S.rpl[p.id]||{}).threat?' <b class="bad">bandits!</b>':''))).join(''):'<p class="hint">Hamlets, nomad camps and landmarks dot the map. Become a hamlet\'s patron and it sends food or materials home every month.</p>')+ARM.listHTML(esc)+GA.listHTML(esc)+JHU.listHTML(esc)+OP.legendHTML()+jkBox()+row('Jin threat',Math.round(S.jin)+'%',S.jin>75?'bad':'')+row('Next Jin army',jinPower())+row('Your defence',defense(),defense()<jinPower()?'bad':'ok');h+=`<button class="fold" data-act="fold" data-f="envoys">${ui.envoysOpen?'&#9662;':'&#9656;'} Envoy missions abroad${EN.missions().length?' ('+EN.missions().length+' under way)':''}</button>`+(ui.envoysOpen?EN.html(esc):'');
  const P=S.party;h+='<h3>Your party</h3>'+row('Hero',S.path=='wu'?25:10)+(S.hero.bonus?row('Companions',S.hero.bonus):'')+row('Yamen soldiers (x1)',P.yamen)+row('Biaoju escorts (x2)',P.biaoju)+row('Mercenaries (x3)',P.merc)+row('Army (x2)',P.army)+row('<b>Strength</b>','<b>'+strength()+'</b>');
  h+=SUP.realmHTML(esc,row)+'<h3>Towns</h3><p class="hint">Every Song town but Kaifeng can be bought outright: open it on the map.</p>'+TOWNS.filter(t=>!t.home).map(t=>{const own=S.towns.includes(TOWNS.indexOf(t));return`<div class="row"><span>${esc(t.n)} ${own?'<small class="ok">yours</small>':t.own&&!t.jin?'<small>'+fmt(priceOf(t.c,'cash'))+' to buy</small>':t.jin?'<small class="bad">Jin</small>':''}</span><span><button class="mini" data-act="goto" data-x="${t.x}" data-y="${t.y+1}">Travel</button></span></div>`}).join('');
  h+=marketNews();h+='<h3>Your caravans</h3>'+CV.convoys().map(c=>c.sup?row('Porters from '+esc((TOWNS.find(t=>t.id==c.from)||{n:'?'}).n),esc(c.lbl||'')+', '+CV.daysLeft(c)+' days'):row(esc(TOWNS.find(t=>t.id==c.to).n),(c.st=='out'?'going, ':'coming home, ')+CV.daysLeft(c)+' days')).join('')+TMS.teams().map(t=>row(esc(t.n),esc(TMS.status(t)))).join('')+`<p><button class="btn" data-act="cvform" ${S.visiting?'disabled':''}>Send a caravan from Qingshui</button> <button class="btn" data-ec="tab:teams">Trade teams</button></p>`;h+='<h3>Rumours you follow</h3>'+leadsList();{const M=TR.maps();h+='<h3>Treasure maps</h3>'+(M.length?M.map(id=>{const r=TR.RUINS.find(x=>x.id==id);return`<div class="row"><span>${esc(r.n)}</span><span><button class="mini" data-act="goto" data-x="${r.x}" data-y="${r.y}">Go</button></span></div>`}).join(''):'<p class="hint">Clear lairs and wild hills to find maps to old tombs and forts.</p>')}h+='<h3>Lairs</h3>'+LAIRS.map(L=>row(esc(L.n),S.lairs[L.id]?'<span class="ok">cleared</span>':'strength '+L.str)).join('');return h}
@@ -338,13 +340,21 @@ function ctxLine(en){const c=battleCtx(en);const t=[c.rough?'<b>Broken ground</b
 const drillCities={kaifeng:'Kaifeng',yanjing:'Yanjing',dongjing:'Dongjing'};
 const drills=()=>'<h3>Field exercise</h3><button class="btn" data-act="fieldDrill">Practise here</button><p class="hint">Fight on your current realm terrain with a training army. Your roster stays intact.</p><h3>Siege exercises</h3><p class="hint">Practise command without spending men or changing ownership.</p>'+Object.entries(drillCities).map(([id,n])=>'<button class="btn" data-act="exercise" data-id="'+id+'">'+n+'</button>').join(' ');
 const leaveBattle='<button class="btn red" data-close>Continue</button>';
-function command(title,stats,resolve){
+function command(title,stats,resolve,exercise=false){
  ui.modal(BT.html(esc(title)));
  stats.live=true;
+ const campaign=stats.city&&!exercise&&!stats.field;
+ if(campaign)stats.damage=S.siegeDamage?.[stats.city];
  const play=stats.field?BT.playField:BT.playSiege;
  play(stats,result=>{
   if(result.error)return '<p>Cannot load the battlefield. No battle was resolved.</p>'+leaveBattle;
-  return resolve(result)
+  if(campaign&&result.damage?.length){
+   S.siegeDamage??={};
+   mergeDamage(S.siegeDamage[stats.city]??={},result.damage)
+  }
+  const html=resolve(result);
+  if(campaign&&result.damage?.length)save();
+  return campaign&&result.damage?.length?html+'<p>Siege damage recorded. See Realm → Reconstruction.</p>':html
  })
 }
 bus.on('commandField',order=>{
@@ -439,7 +449,9 @@ export function initUI(start){
  P.addEventListener('change',e=>{const t=e.target;if(t.dataset.act=='wpol')MA.setPolicy(t.value);if(t.dataset.act=='gguard'&&t.value!==''){ui.toast(MA.deploy(t.dataset.g,'guard',+t.value))}if(t.dataset.exp)S.exp[t.dataset.exp]=t.checked;if(t.id=='keep')S.keep=+t.value;if(t.id=='imp')S.imp=t.checked;if(t.id=='tax')S.tax=t.value/100;ui.refresh()});
  P.addEventListener('input',e=>{if(e.target.id=='tax'){S.tax=e.target.value/100;$('#taxv').textContent=e.target.value}});
  P.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,tw=heroTown();let msg='';
-  if(a=='pet'){msg=resolve(PETITIONS,S.petition,+b.dataset.o);S.petition=null}
+  if(a==='repair'){msg=dispatch(b.dataset.city,b.dataset.site)}
+  else if(a==='findRepair'){bus.emit('findRepair',b.dataset.site);return}
+  else if(a=='pet'){msg=resolve(PETITIONS,S.petition,+b.dataset.o);S.petition=null}
   else if(a=='tale'){msg=resolve(TALES,+b.dataset.i,+b.dataset.o);S.tale=tnow()}
   else if(a=='gift2'){msg=ADM.giveGift(+b.dataset.i)}
   else if(a=='trib2'){msg=ADM.tribute(b.dataset.id)}
@@ -449,7 +461,7 @@ export function initUI(start){
   }
   else if(a=='exercise'&&drillCities[b.dataset.id]){
    const city=b.dataset.id;
-   command(drillCities[city]+' · Exercise',{city,men:204,cavalry:8,arch:36,foe:152,you:495,str:480},d=>'<h3>'+esc(d.reason)+'</h3><p>Exercise complete. No campaign losses.</p>'+leaveBattle);return
+   command(drillCities[city]+' · Exercise',{city,men:204,cavalry:8,arch:36,foe:152,you:495,str:480},d=>'<h3>'+esc(d.reason)+'</h3><p>Exercise complete. No campaign losses.</p>'+leaveBattle,true);return
   }
   else if(a=='war'){const w=b.dataset.w,cid=b.dataset.c;
    if(w=='visit'){bus.emit('enterCity',cid);return}
@@ -552,7 +564,7 @@ export function initUI(start){
   else if(w=='asplit'||w=='asplitn'){const n0=S.armies.length;t=ARM.split(id,w=='asplit'?z:v('asn-'+id));if(S.armies.length>n0)ids=ids.concat(S.armies[S.armies.length-1].id)}
   else if(w=='amerge'){t=ARM.merge(id,z.split(','))}else if(w=='abal'){t=ARM.balance(id.split(','))}else if(w=='amv'){t=ARM.transfer(id,v('amvt-'+id),v('amvn-'+id))}else if(w=='agather'){t=ARM.gather(id,z.split(','))}
   if(t)ui.toast(t);orgModal(ids);ui.refresh();return}
- if(w=='atr'||w=='arein'||w=='arel'){const[to,n]=(z||'').split('_');const t=w=='atr'?ARM.transfer(id,to,n):w=='arein'?ARM.reinforce(id,z):ARM.release(id,z);if(t)ui.toast(t);if((S.armies||[]).some(a=>a.id==id))ui.modal(ARM.html(id,esc,row));else ui.close();ui.refresh();return}if(w=='apol'||w=='ago'||w=='adis'){const t=w=='apol'?ARM.policy(id,z):w=='ago'?ARM.order(id,'go',z):ARM.disband(id);if(t)ui.toast(t);if(w=='apol')ui.modal(ARM.html(id,esc,row));else ui.close();return}if(w=='ecap'){ui.modal(WAR.captured(id));return}const t=w=='ehold'?WAR.hold(id):WAR.sack(id);ui.close();ui.toast(t)});
+ if(w=='atr'||w=='arein'||w=='arel'){const[to,n]=(z||'').split('_');const t=w=='atr'?ARM.transfer(id,to,n):w=='arein'?ARM.reinforce(id,z):ARM.release(id,z);if(t)ui.toast(t);if((S.armies||[]).some(a=>a.id==id))ui.modal(ARM.html(id,esc,row));else ui.close();ui.refresh();return}if(w=='apol'||w=='ago'||w=='adis'){const t=w=='apol'?ARM.policy(id,z):w=='ago'?ARM.order(id,'go',z):ARM.disband(id);if(t)ui.toast(t);if(w=='apol')ui.modal(ARM.html(id,esc,row));else ui.close();return}if(w=='ecap'){ui.modal(WAR.captured(id));return}const t=w=='ehold'?WAR.hold(id):WAR.sack(id);save();ui.close();ui.toast(t)});
  $('#modal').addEventListener('click',e=>{const tk=e.target.closest('[data-talk]');if(tk&&ui.onTalk){ui.onTalk(tk.dataset.talk);return}if(e.target.closest('[data-close]'))ui.close();const bb=e.target.closest('[data-b]');if(bb&&ui.onBattle)ui.onBattle(bb.dataset.b);if(e.target.closest('[data-new]'))ui.title(null);const pc=e.target.closest('.pc');if(pc){newGame(pc.dataset.path);ui.close();start(true)}if(e.target.closest('[data-continue]')){ui.close();start(false)}const ss=e.target.closest('[data-saveslot]');if(ss){saveSlot(+ss.dataset.saveslot);ui.toast('Saved to slot '+ss.dataset.saveslot);ui.gameMenu()}const ls=e.target.closest('[data-loadslot]');if(ls){if(!loadSlot(+ls.dataset.loadslot))ui.toast('That save could not be read');else{resetRuntime();ui.close();start(false);ui.toast('Game loaded')}}const us=e.target.closest('[data-undoslot]');if(us){ui.toast(undoSlot(+us.dataset.undoslot)?'Slot '+us.dataset.undoslot+' restored to the save it held before':'Nothing to undo');if(S.town)ui.gameMenu();else ui.title(null);return}
   if(e.target.closest('[data-export]')){const blob=new Blob([exportSave()],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=exportName();document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);ui.toast('Save downloaded: '+exportName());return}
   if(e.target.closest('[data-import]')){const f=document.getElementById('importFile');if(f){f.value='';f.onchange=()=>{const file=f.files&&f.files[0];if(!file)return;file.text().then(t=>{const err=importSave(t);if(err){ui.toast(err);return}resetRuntime();ui.close();start(false);ui.toast('Save loaded from '+file.name)})};f.click()}return}

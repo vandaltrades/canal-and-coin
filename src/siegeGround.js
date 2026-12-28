@@ -1,3 +1,4 @@
+import {sectionsOf,damageKey} from './siegeDamage.js';
 import {localHouse,streetBuilding,wardHouse} from './regional3d.js';
 import {curtain,gatehouse,postern} from './fort3d.js';
 import {begin,box,house,roof} from './qmodels.js';
@@ -25,24 +26,17 @@ export function buildFront(plan,index,group,batch){
  }
  const front=group(),walls=plan.walls.slice();
  if(gate.venue||gate.temporary)walls.push({...gate,gate:true});
- if(gate.temporary)for(const s of [-1,1])walls.push({x:gate.x+s*4.5,z:gate.z,w:6,h:1});
+ if(gate.temporary)for(const s of [-1,1])walls.push({x:gate.x+s*4.5,z:gate.z,w:6,h:1,temporary:true});
  const sections=[],masonry=[],spans=[],blocked=[],targets=[],cover=[];
  function obstacle(x,z,w,h){blocked.push([x,z,w/2,h/2])}
  // Each curtain section has an independent core, collision box and facing.
- const pieces=walls.flatMap(p=>{
-  const axis=p.vertical?'z':'x',size=p.vertical?'h':'w',len=p[size];
-  if(p.gate||p.arch||len<=3)return [p];
-  const count=Math.ceil(len/2),span=len/count;
-  return Array.from({length:count},(_,i)=>({...p,[axis]:p[axis]-len/2+span*(i+.5),[size]:span,
-   tower:p.tower&&i===(p.end?count-1:0)}))
- });
- for(const p of pieces){
+ for(const p of walls.flatMap(sectionsOf)){
   const [x,z]=local(p.x,p.z);
   const width=p.vertical?p.h:p.w;
   const vertical=!!p.vertical!==!!turns;
   begin(Math.floor(p.x*137+p.z*71));
   const pass=p.gate||p.arch;
-  const section=pass?null:{x,z,w:unit*(vertical?1:width),d:unit*(vertical?width:1),vertical,
+  const section=pass?null:{part:p,x,z,w:unit*(vertical?1:width),d:unit*(vertical?width:1),vertical,
    h:unit*(p.outer?1.18:1)*(jin?1.42:1.67),front:!vertical&&Math.abs(z)<1.6,damage:0};
   if(!pass||p.outer&&p!==gate)obstacle(x,z,vertical?unit:width*unit,vertical?width*unit:unit);
   else for(const sign of [-1,1]){
@@ -59,7 +53,17 @@ export function buildFront(plan,index,group,batch){
    curtain(city,width,p.palace||p.inner&&song,p.tower,p.end,face)
   }
   const m=batch(front);
-  if(section){section.mesh=m;sections.push(section)}
+  if(section){
+   section.mesh=m;sections.push(section);
+   const old=plan.damage?.[damageKey('wall',p.x,p.z)];
+   if(old){
+    section.damage=old.damage;
+    if(old.damage>=1){
+     section.destroyed=section.obstacle.destroyed=m.userData.destroyed=true;m.visible=false;
+     while(masonry.at(-1)?.section===section)masonry.pop()
+    }else m.material.color.setScalar(1-old.damage*.6)
+   }
+  }
   cover.push(m);m.position.set(x,0,z);m.scale.set(unit,unit*(p.outer&&!p.gate&&!p.arch?1.18:1),unit);
   if(vertical)m.rotation.y=Math.PI/2;
   if(!vertical&&!p.arch&&!p.gate&&Math.abs(z)<1.6){
@@ -75,7 +79,7 @@ export function buildFront(plan,index,group,batch){
   if(Z>=-.1||!w||!h||/brick_gate|palisade_gate|bridge/.test(k))continue;
   const royal=d.room<0,civic=k==='yamen';
   const door=local(d.door??x,z+h/2+.5);
-  const target={door,name:d.name||k,priority:royal?2:civic?1:0};
+  const target={lot:{x,z,w,h},door,name:d.name||k,priority:royal?2:civic?1:0};
   targets.push(target);
   const flat=d.building&&/farm|field|yard|well|ranch|garden/.test(k);
   if(!flat)obstacle(X,Z,(turns?h:w)*unit-.18,(turns?w:h)*unit-.18);
@@ -100,6 +104,7 @@ export function buildFront(plan,index,group,batch){
   m.position.set(X,0,Z);m.rotation.y=gate.venue&&gate.z<15?Math.PI:-turns*Math.PI/2;
   if(!flat||d.stand)target.timber={x:X,z:Z,w:(turns?h:w)*unit,d:(turns?w:h)*unit,
    y:Math.max(.6,b.max.y*m.scale.y*.68),h:b.max.y*m.scale.y,mesh:m,building:true};
+  if(plan.damage?.[damageKey('house',x,z)])m.material.color.setScalar(.25);
   cover.push(m);m.userData.destination=door;m.userData.label=target.name;target.mesh=m
  }
  const roads=plan.cells.filter(c=>c[2]===1);

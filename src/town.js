@@ -1,3 +1,4 @@
+import {dispatched} from './siegeDamage.js';
 // town.js: your town's map, buildings, and the physical economy (gatherers, workshops, porters, stores)
 import {S,log,bus} from './state.js';
 import {B,GOODS,BASE,RATE,CAP,SEAS,MONTH_S,PROD_S,MARKETG,EXPORTS,TALES,PETITIONS,UPG,GN} from './data.js';
@@ -326,7 +327,7 @@ const ready=b=>{const j=b.site||b.upg;return j&&Object.keys(j.need).every(g=>(j.
 // v0.96 (Alvin): a site waiting on materials it has no use for builders; they go and work elsewhere until the goods arrive
 export const stuck=b=>{const j=b.site||b.upg;return j&&!ready(b)&&j.prog>=.2};
 export const jobOf=b=>b.site||b.upg;
-function syncBuilders(){const want=crewSize(),d=homeDoor();if(!d)return;const hired=Object.values(S.people||{}).filter(p=>p.hired=='builder');
+function syncBuilders(){const want=Math.max(0,crewSize()-dispatched(S)),d=homeDoor();if(!d)return;const hired=Object.values(S.people||{}).filter(p=>p.hired=='builder');
  while(builders.length<want)builders.push({x:d[0],y:d[1],path:[],job:null,st:'idle',i:builders.length});while(builders.length>want)builders.pop();
  {const bc=baseCrew()+YM.corveeCrew()+streetB();builders.forEach((w,i)=>{w.person=i<bc?null:hired[i-bc]})}return d}
 // Stay idle while strolling so a new site can claim the worker immediately.
