@@ -26,7 +26,7 @@ export function buildFront(plan,index,group,batch){
  const front=group(),walls=plan.walls.slice();
  if(gate.venue||gate.temporary)walls.push({...gate,gate:true});
  if(gate.temporary)for(const s of [-1,1])walls.push({x:gate.x+s*4.5,z:gate.z,w:6,h:1});
- const spans=[],blocked=[],targets=[],cover=[];
+ const masonry=[],spans=[],blocked=[],targets=[],cover=[];
  function obstacle(x,z,w,h){blocked.push([x,z,w/2,h/2])}
  for(const p of walls){
   const [x,z]=local(p.x,p.z);
@@ -41,7 +41,12 @@ export function buildFront(plan,index,group,batch){
   }
   if(p.arch)postern(city,p.inner,p.name==='Water gate');
   else if(p.gate)gatehouse(city,width,p.palace);
-  else curtain(city,width,p.palace||p.inner&&song,p.tower,p.end);
+  else{
+   const sy=unit*(p.outer?1.18:1);
+   const face=!vertical&&Math.abs(z)<1.6&&Math.abs(x)<40?
+    (a,b,c,w,h,d,color,wood=false)=>masonry.push({x:x+a*unit,y:(b+h/2)*sy,z:z+c*unit,w:w*unit,h:h*sy,d:d*unit,color,wood}):null;
+   curtain(city,width,p.palace||p.inner&&song,p.tower,p.end,face)
+  }
   const m=batch(front);
   cover.push(m);m.position.set(x,0,z);m.scale.set(unit,unit*(p.outer&&!p.gate&&!p.arch?1.18:1),unit);
   if(vertical)m.rotation.y=Math.PI/2;
@@ -121,5 +126,5 @@ export function buildFront(plan,index,group,batch){
   spots.forEach(([u,v],i)=>{const r=(x-u)**2+(z-v)**2;if(r<d){best=i;d=r}});
   return spots.splice(best,1)[0]||[x,z]
  }
- return {gate,lanes,deck,reserve,blocked,targets,cover,gap:gap*unit/2,front}
+ return {gate,masonry,lanes,deck,reserve,blocked,targets,cover,gap:gap*unit/2,front}
 }

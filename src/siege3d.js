@@ -1,3 +1,4 @@
+import {battery} from './siegeBattery.js';
 import {streetBattle} from './streetFight.js';
 import {commandState,bindRoster} from './siegeOrders.js';
 import {buildFront} from './siegeGround.js';
@@ -18,7 +19,8 @@ function n(x,z){
  const i=Math.floor(x),j=Math.floor(z),u=smooth(x-i),v=smooth(z-j);
  return mix(mix(at(i,j),at(i+1,j),u),mix(at(i,j+1),at(i+1,j+1),u),v)
 }
-const cavalry=Math.min(stats.men,stats.cavalry||0),foot=stats.men-cavalry;
+const mountedHero=!!(stats.hero&&stats.cavalry>0);
+const cavalry=Math.min(stats.men,(stats.cavalry||0)+Number(mountedHero)),foot=stats.men-cavalry;
 const depth=Math.max(39,31+Math.ceil(foot/60)*.91,22+Math.ceil(cavalry/32)*2);
 function height(x,z){
  if(z>0&&z<depth+4&&abs(x)<54)return -.065;
@@ -184,14 +186,14 @@ function soldiers(side,total,loss){
   const j=i-lanes.length*50;
   const startX=rear?(j%60-29.5)*.8:x+file*.64;
   const startZ=rear?24+Math.floor(j/60)*.9:15+line*.896;
-  ranks.push({far,rear,startX,startZ,hero:!side&&stats.hero&&i===0,cohort:rear?(startX<-4?0:startX>4?2:1):inGate?1:x<0?0:2,threshold:(i*.618033989+.34)%1,body,spear,feet,i,side,fall,inGate,x,line,file,order,row,lane,phase:rnd()*6})
+  ranks.push({far,rear,startX,startZ,hero:!mountedHero&&!side&&stats.hero&&i===0,cohort:rear?(startX<-4?0:startX>4?2:1):inGate?1:x<0?0:2,threshold:(i*.618033989+.34)%1,body,spear,feet,i,side,fall,inGate,x,line,file,order,row,lane,phase:rnd()*6})
  }
 }
 const horses=mounts(scene,cavalry,selectable);
 soldiers(0,foot,stats.lost);
 for(let i=0;i<cavalry;i++){
  const sign=i%2?1:-1,row=Math.floor(i/32),x=sign*(26+(Math.floor(i/2)%16)*1.38);
- ranks.push({mounted:true,i,side:0,cohort:sign<0?0:2,x,row,phase:rnd()*6,stride:rnd()*6,
+ ranks.push({mounted:true,hero:mountedHero&&i===0,i,side:0,cohort:sign<0?0:2,x,row,phase:rnd()*6,stride:rnd()*6,
   threshold:(i*.618033989+.58)%1,fall:stats.live?Infinity:99})
 }
 soldiers(1,stats.foe,Math.round(stats.foe*(stats.win?.68:.16)));
@@ -245,9 +247,9 @@ for(let i=0;i<94;i++){
  scene.add(m);dust.push([m,x])
 }
 
-// Dust thrown up by the ram, with a short shower of timber chips.
-const chips=new T.InstancedMesh(new T.BoxGeometry(.061,.074,.125),new T.MeshLambertMaterial({color:0x93582b}),40);
-scene.add(chips);chips.frustumCulled=false;
+const artillery=battery(scene,site,batch,height,doors,canvasTex);
+const archers=ranks.filter(u=>!u.side&&!u.mounted&&(stats.roster?['archer','xbow','lxbow'].includes(u.kind):u.i<stats.arch));
+let flaming=false;
 const views=[[[15,11,29],[0,4.3,3]],[[34,66,45],[0,0,-29]],[[25,11,35],[0,2,16]],[[5,4.6,13],[0,3.4,2]]];
 const controls=host.querySelector('.war-tools'),status=host.querySelector('.war-phase');
 const live=stats.live?commandState(stats):null;
@@ -259,16 +261,30 @@ function ring(color,radius){
  m.rotation.x=-PI/2;m.visible=false;scene.add(m);return m
 }
 const halo=ring(0x75ffff,.55),destination=ring(0xffce58,.86),objective=ring(0xffbf37,3.8);
+const column=field?.column,rallyRing=ring(0x42f7cc,2.15);
+const trail=group(),pennant=group();
+if(field){
+ for(const [x,z] of field.nav.route.filter((_,i)=>i%2===0))box(x,.04,z,.16,.025,.26,0xf4bd54);
+ batch(trail);trail.visible=false;
+ tube([0,0,0],[0,2.1,0],.027,0x523621,6);
+ box(.32,1.6,0,.64,.45,.05,0xffca46);batch(pennant);pennant.visible=false
+}
 function aim(x,z,y=29){
- orbit.target.set(x,0,z);cam.position.set(x+3,y,z+y*.53);orbit.update();
+ orbit.target.set(x,0,z);cam.position.set(x,y,z+y*.53);orbit.update();
  scene.fog.near=y+16;scene.fog.far=y+120
 }
 function orders(action,goal){
  if(action==='Withdraw'){live.issue(3,action);return}
+ if(column.leader&&single===column.leader&&!goal){
+  if(action==='Regroup'){rally();return}
+  if(!field.started){live.issue(selected,action);return}
+  single.goal=action==='Assault'||action==='Advance'?field.nav.objective:null;
+  column.parked=false;return
+ }
  if(!single&&!goal)live.issue(selected,action);
  if(!single&&goal&&field.started)live.issue(selected,action);
  field.order(selected,single,action,goal);
- if(!field.started)for(const u of ranks)if(!u.side&&(single?single===u:selected===3||selected===u.cohort)){
+ if(!field.started)for(const u of ranks)if(!u.side&&!column.active(u)&&(single?single===u:selected===3||selected===u.cohort)){
   if(goal||single){
    if(u.py>.2)continue;
    u.manual=true;live.started=true;
@@ -282,10 +298,10 @@ const panel=document.createElement('div');
 if(live){
  panel.className='orders';
  panel.innerHTML=`<style>
- .war-view .orders{position:absolute;left:14px;top:66px;background:#241a13ed;padding:13px;color:#fff1cf;border:1px solid #bb9556;width:213px;box-shadow:0 6px 28px #180c0859;font:14px/1.34 Georgia,serif}
+ .war-view .orders{position:absolute;left:14px;top:66px;background:#241a13ed;padding:13px;color:#fff1cf;border:1px solid #bb9556;width:213px;max-height:calc(100vh - 110px);overflow:auto;box-shadow:0 6px 28px #180c0859;font:14px/1.34 Georgia,serif}
  .orders strong{color:#ecc37c;letter-spacing:1.4px;font-size:11px}
  .orders .companies{display:grid;gap:4px;margin:8px 0}
- .war-view .orders button{padding:7px;font-size:13px}
+ .war-view .orders button{padding:5px;font-size:13px}
  .orders .commands{display:grid;grid-template-columns:1fr 1fr;gap:4px}
  .orders .companies button{display:flex;justify-content:space-between}
  .orders .companies small{font:12px Georgia;color:#fff1cf}
@@ -298,19 +314,24 @@ if(live){
  <div class="commands">${['Advance','Hold','Volley','Regroup','Assault','Withdraw'].map(v=>'<button data-order="'+v+'">'+v+'</button>').join('')}</div>
  <div class="commands"><button data-look="follow">Follow</button><button data-look="court">Court</button></div>
  <div class="commands"><button data-cycle>Foot · Q</button><button data-mount ${cavalry?'':'disabled'}>Ride · C</button></div>
+ <div class="commands"><button data-lead ${cavalry?'':'disabled'}>Lead · L</button><button data-rally>Rally · G</button></div>
+ <button data-fire style="width:100%" ${archers.length?'':'disabled'}>${archers.length?'Fire arrows · F':'No archers'}</button>
  <div class="readout"></div><progress max="1" value="0"></progress>
- <div class="orders-help">Assault sends the wings up ladders and the ram to the gate. Volley suppresses defenders. Q selects infantry. C selects cavalry. Move with WASD or click a destination.</div>`;
+ <div class="orders-help">Assault drives the ram. Shift-click stonework to aim. L leads cavalry. Steer with WASD or click a destination.</div>`;
  host.append(panel);
  host.querySelector('#btl-skip').hidden=true;
  panel.onclick=e=>{
   const b=e.target.closest('button');if(!b||live.result)return;
   if(b.hasAttribute('data-cycle'))cycle(false);
   if(b.hasAttribute('data-mount'))cycle(true);
+  if(b.hasAttribute('data-lead'))leadRide();
+  if(b.hasAttribute('data-rally'))rally();
   if(b.dataset.group!=null){single=null;selected=Number(b.dataset.group)}
   if(b.dataset.look==='court'){follow=false;aim(...field.nav.objective.p,39)}
   if(b.dataset.look==='follow'){
    follow=true;const u=single||field.lead;if(u)aim(u.px,u.pz,25)
   }
+  if(b.hasAttribute('data-fire'))toggleFire();
   if(b.dataset.order)orders(b.dataset.order);
   updateOrders()
  };
@@ -323,9 +344,12 @@ function updateOrders(){
  });
  const inside=live.gate>=1;
  panel.querySelector('progress').value=inside?live.inside:live.gate;
- const subject=single?(single.mounted?'Cavalry ':'Infantry ')+(single.i+1)+' · '+(single.drive?'Moving':single.command)+' · '+Math.ceil(single.hp*100/(single.mounted?1.4:1))+'% HP · WASD':'';
+ panel.querySelector('[data-rally]').disabled=!column.leader;
+ panel.querySelector('[data-lead]').textContent=column.leader?'Release · L':'Lead · L';
+ const subject=column.leader&&single===column.leader?
+ 'Riders '+column.ready+'/'+column.total+' · '+Math.max(0,Math.ceil(single.hp*100/single.maxHp))+'% HP · '+(!inside?'Gate '+Math.floor(live.gate*100)+'%':column.parked?'Rallying · W to ride':Math.round(column.distance(single)*.95)+' m to court · '+column.breaks+' breaks'):single?(single.mounted?'Cavalry ':'Infantry ')+(single.i+1)+' · '+(single.drive?'Moving':single.command)+' · '+Math.ceil(single.hp*100/single.maxHp)+'% HP · WASD':'';
  panel.querySelector('.readout').textContent=subject||((inside?field.nav.court.name:'Gate damage')+' '+Math.floor(100*(inside?live.inside:live.gate))+'% · '+Math.ceil((inside?360:110)-live.elapsed)+'s');
- status.textContent=live.result?.reason||(!live.started?'Choose an order':inside?(field.control?'Holding court '+Math.floor(field.control)+'/4s':'Street battle'):live.pressure>.15?'Defenders suppressed':'Under fire')
+ status.textContent=live.result?.reason||(!live.started?'Choose an order':inside?(field.control?'Holding court '+Math.floor(field.control)+'/4s':'Street battle'):live.heat>.05?'Gate burning':live.pressure>.15?'Defenders suppressed':'Under fire')
 }
 controls.innerHTML=['Gate','City','Valley','Breach','Pause','1×'].map(v=>'<button type="button">'+v+'</button>').join('');
 const buttons=Array.from(controls.children);
@@ -347,7 +371,25 @@ let driven=null;
 function release(){
  if(driven){driven.drive=null;driven.walk=false;driven=null}
 }
+function toggleFire(){
+ if(field.started||!archers.length)return;
+ flaming=!flaming;
+ if(flaming)live.started=true;
+ panel.querySelector('[data-fire]').classList.toggle('chosen',flaming)
+}
+function leadRide(){
+ blur();
+ if(column.leader){column.release();single=null;follow=false;return}
+ const rider=column.take(single);
+ if(!rider)return;
+ single=rider;follow=true;aim(single.px,single.pz,field.started?23:38)
+}
+function rally(){
+ if(!column.leader)return;
+ blur();single=column.leader;column.regroup();follow=true;aim(single.px,single.pz,27)
+}
 function cycle(mounted=foot===0){
+ if(mounted&&column.leader)column.release();
  const pool=ranks.filter(u=>!!u.mounted===mounted&&!u.side&&u.fall===Infinity&&u.hp>0&&u.py<.2);
  if(!pool.length)return;
  single=pool[(pool.indexOf(single)+1)%pool.length];
@@ -356,10 +398,13 @@ function cycle(mounted=foot===0){
 }
 function keyboard(e){
  if(ended||!canvas.isConnected||e.ctrlKey||e.altKey||e.metaKey)return;
- if(!['KeyC','KeyQ','KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))return;
+ if(!['KeyF','KeyL','KeyG','KeyC','KeyQ','KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))return;
  e.preventDefault();e.stopImmediatePropagation();
  if(e.type==='keyup'){keys.delete(e.code);return}
+ if(e.code==='KeyF'){if(!e.repeat)toggleFire();return}
+ if(e.code==='KeyL'||e.code==='KeyG'){if(!e.repeat)(e.code==='KeyL'?leadRide:rally)();return}
  if(e.code==='KeyQ'||e.code==='KeyC'){if(!e.repeat)cycle(e.code==='KeyC');return}
+ if(!single)single=column.leader;
  if(!single)cycle();
  keys.add(e.code)
 }
@@ -390,6 +435,9 @@ canvas.onpointerdown=e=>down=[e.clientX,e.clientY];
 canvas.onpointerup=e=>{
  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
  ray.setFromCamera(new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),cam);
+ if(e.shiftKey&&live&&!field.started&&artillery.target(ray)){
+  mark.textContent='Next stone aimed';marked=performance.now()+1600;return
+ }
  const pick=ray.intersectObjects(pickables.filter(m=>m.visible),false).find(hit=>hit.object.material.opacity>.5&&hit.object.visible);
  const data=pick?.object.userData;
  if(live&&!ended){
@@ -404,6 +452,7 @@ canvas.onpointerup=e=>{
    }
   }
   if(unit&&unit.fall===Infinity&&e.button===0){
+   if(unit.mounted&&column.leader&&unit!==column.leader)column.release();
    single=unit;single.command??=live.wings[unit.cohort].order;updateOrders()
   }else if(e.button===2||single||data?.destination){
    const p=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3());
@@ -432,9 +481,9 @@ function animate(t){
  const retreat=live?sat(field.clock/3):smooth(sat((t-15)/5));
  const striking=live?live.wings[1].order==='Assault'&&advance>=.999&&live.gate<1:t>7&&t<14;
  for(const d of doors)d.rotation.y=-Math.sign(d.position.x)*1.52*breach;
- if(field?.started){ram.visible=field.clock<2;ram.position.x=5*retreat}
- ram.position.z=18-13.14*advance+((live||stats.win)?-retreat*7:retreat*4);
- log.position.z=!striking?.16:.07+.68*cos((t-7)*PI*1.6);
+ if(field?.started){ram.position.x=7*min(1,field.clock/1.5)}
+ ram.position.z=18-13.14*advance+(live?0:stats.win?-retreat*7:retreat*4);
+ log.position.z=live?live.stroke:!striking?.16:.07+.68*cos((t-7)*PI*1.6);
  for(const [i,g] of ladders.entries()){
   const flank=live?.wings[g.position.x<0?0:2];
   const raised=live?smooth(sat((flank.advance-.74)/.26)):smooth(sat((t-5.2-.17*i)/2.18));
@@ -452,7 +501,7 @@ function animate(t){
    X=u.px;Z=u.pz;Y=u.py;angle=u.yaw;moving=u.walk&&!dead
   }else if(u.mounted){
    const wing=live?.wings[u.cohort],f=wing?.advance??advance;
-   X=x;Z=17+row*2-f*11;moving=f>0&&f<1&&wing?.order!=='Hold'&&wing?.order!=='Volley'
+   X=i?x:0;Z=i?17+row*2-f*11:13-f*4;moving=f>0&&f<1&&wing?.order!=='Hold'&&wing?.order!=='Volley'
   }else if(u.rear){
    const wing=live?.wings[u.cohort],f=wing?.advance??advance;
    Z-=f*9;moving=f>0&&f<1&&wing?.order!=='Hold'&&wing?.order!=='Volley'
@@ -547,16 +596,7 @@ function animate(t){
   if(m.visible){m.instanceMatrix.clearUpdateRanges();m.instanceMatrix.addUpdateRange(0,m.count*16);m.instanceMatrix.needsUpdate=true}
  }
  if(live){live.present=attackers;live.defenders=defenders}
- chips.visible=striking;
- if(chips.visible){
-  const age=((t+7.375)%1.25);
-  for(let i=0;i<chips.count;i++){
-   const h=1.1+age*(1+i%7)-9*age*age;
-   dummy.position.set(sin(i*4.2)*age*2.7,max(.02,h),1.86+age*(1+i%5));
-   dummy.rotation.set(i*age,0,4*age);dummy.scale.setScalar(h>0?1:0);dummy.updateMatrix();chips.setMatrixAt(i,dummy.matrix)
-  }
-  chips.instanceMatrix.needsUpdate=true
- }
+ artillery.draw(cam);
  const shots=field?.started?ranks.filter(u=>u.shot&&field.clock-u.shot[0]<.38).map(u=>u.shot):[];
  for(const [g,f,x,h] of arrows){
   if(field?.started){
@@ -588,7 +628,7 @@ function stop(){
  detach();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose()});
  cancelAnimationFrame(frameId);window.removeEventListener('resize',size);orbit.dispose();observer.disconnect();
  for(const [m] of flags)m.material.map.dispose();
- haze.dispose();tex.dispose();Q.dispose(scene);r.dispose();canvas.onpointerdown=canvas.onpointerup=null
+ artillery.mist.dispose();haze.dispose();tex.dispose();Q.dispose(scene);r.dispose();canvas.onpointerdown=canvas.onpointerup=null
 }
 const observer=new MutationObserver(()=>{if(!canvas.isConnected)stop()});
 observer.observe(document.body,{childList:true,subtree:true});
@@ -599,6 +639,7 @@ function reveal(){
  vision.set(sight.start,sight.delta(vision.direction).normalize());
  for(const [m,bounds] of blockers){
   const hide=vision.intersectBox(bounds,hit)&&hit.distanceTo(cam.position)<sight.distance();
+  m.visible=!(hide&&single&&follow);
   m.material.opacity=hide?.2:1;
   if(m.material.transparent!==!!hide){
    m.material.transparent=!!hide;m.material.depthWrite=!hide;m.material.needsUpdate=true
@@ -610,8 +651,16 @@ function tick(now){
  if(!paused){
   let delta=min(.25,max(0,now-start)*.001)*speed;
   time+=delta;
+  const duration=delta;
   if(live)steer();
-  if(live)while(delta>0){const d=min(.04,delta);if(!field.started)field.pre(d);live.step(d);delta-=d}
+  if(live)while(delta>0){
+   const d=min(.04,delta);
+   if(!field.started)field.pre(d);
+   artillery.fire.step(d,flaming&&!field.started?archers.filter(a=>a.fall===Infinity&&a.py<.2).slice(0,8):[],live.gate>=1);
+   live.heat=artillery.fire.heat;
+   live.step(d);delta-=d
+  }
+  artillery.step(duration,live?live.started&&live.gate<1&&live.wings.some(w=>w.order==='Assault'):time>1&&time<14,live?.ramHits||0)
  }
  start=now;orbit.update();
  if(auto){
@@ -620,17 +669,22 @@ function tick(now){
   orbit.target.set(0,3.9,8-6*f);orbit.update()
  }
  if(field?.started&&!entered){
-  entered=follow=true;aim(0,0,33);
+  entered=follow=true;aim(single?.px||0,single?.pz||0,single?23:33);
+  trail.visible=true;rallyRing.position.set(column.rallyPoint[0],.12,column.rallyPoint[1]);
   objective.visible=true;objective.position.set(field.nav.objective.p[0],.19,field.nav.objective.p[1]);
-  panel.querySelector('.orders-help').textContent='Secure '+field.nav.court.name+' for four seconds. Assault pushes to court. Q infantry · C cavalry · WASD move. Click a street, building or guard. Right-click moves a group.';
+  panel.querySelector('.orders-help').textContent='Secure '+field.nav.court.name+' for four seconds. Follow gold to court. L leads riders. G within 20 m rallies at teal. Ride into gold to capture.';
+  panel.querySelector('[data-fire]').hidden=true;
   panel.querySelector('[data-group="1"]').firstChild.textContent='Centre';
   buttons[2].textContent='Approach'
  }
  if(single&&single.fall!==Infinity)single=null;
  halo.visible=!!single;
+ pennant.visible=!!column?.leader;rallyRing.visible=!!column?.leader&&entered;
+ if(column?.leader)pennant.position.set(column.leader.px,1.3,column.leader.pz);
  const lead=single||field?.lead;
  if(lead&&follow){
-  const dx=(lead.px-orbit.target.x)*.15,dz=(lead.pz-orbit.target.z)*.15;
+  const factor=single?.45:.15;
+  const dx=(lead.px-orbit.target.x)*factor,dz=(lead.pz-orbit.target.z)*factor;
   for(const p of [cam.position,orbit.target]){p.x+=dx;p.z+=dz}
   orbit.update()
  }

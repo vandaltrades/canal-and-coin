@@ -2,15 +2,39 @@ import {box,house,lantern,roof,tube,clump} from './qmodels.js';
 const red=0x9a281b,gold=0xf4c15a,cream=0xf4deac,ink=0x382720;
 const sides=[-1,1];
 // Local X follows the wall. A span and all its trim share a single mesh.
-export function curtain(city,w,palace,tower,end){
+export function curtain(city,w,palace,tower,end,face=null){
  const jin=city==='dongjing',h=palace?1.8:jin?1.42:1.67;
  const stone=palace?0x99362a:jin?0x795137:city==='yanjing'?0x746858:0x777470;
  const cap=jin?0xe2e4e6:palace?0xd39c41:0xb7afa0;
- box(0,0,0,w,h,.81,stone);
+ // A besieged span exposes a recessed core behind detachable facing blocks.
+ if(face){
+  box(0,0,-.067,w,h,.676,0x494033);
+  const rows=jin?2:7,top=jin?.68:h-.13;
+  for(let j=0;j<rows;j++){
+   const dh=(top-.31)/rows;
+   for(let i=0;i<w*2+(j%2);i++){
+    const l=Math.max(0,i*.5-(j%2)*.25),r=Math.min(w,(i+1)*.5-(j%2)*.25);
+    face((l+r-w)/2,.31+j*dh,.345,r-l-.009,dh-.008,.15,jin?0x726455:stone)
+   }
+  }
+ }else box(0,0,0,w,h,.81,stone);
  box(0,0,0,w,.31,.98,0x625851);
  box(0,.29,0,w,.083,.93,0xada391);
  box(0,h-.13,0,w,.14,.98,cap);
  for(const s of sides){
+  if(face&&s===1){
+   if(jin){
+    for(let i=0;i<w*6;i++)face((i+.5)/6-w/2,.68,.41,.154,h-.42,.16,i%2?0x613925:0x976036,true)
+   }else{
+    for(let i=0;i<w*2;i++){
+     const x=(i+.5)*.5-w/2;
+     face(x,h,.37,.498,.15,.18,stone);
+     face(x,h+.15,.37,.33,.264,.19,stone);
+     face(x,h+.404,.37,.37,.049,.226,cap)
+    }
+   }
+   continue
+  }
   if(jin){
    for(let i=0;i<w*6;i++){
     const x=(i+.5)/6-w/2;

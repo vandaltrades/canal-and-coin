@@ -4,7 +4,7 @@ export function commandState(stats){
  if(!Number.isFinite(stats.you)||!Number.isFinite(stats.str))throw Error('Invalid army strength');
  const strength=Math.max(.03,Math.min(3,stats.you/Math.max(1,stats.str)));
  const wings=['Left','Ram','Right'].map((name,i)=>({name,order:'Hold',advance:0,progress:0,damage:0,weight:i===1?.36:.32}));
- const state={wings,elapsed:0,inside:0,started:false,loss:0,gate:0,pressure:0,result:null};
+ const state={ramHits:0,stroke:.58,velocity:0,wings,elapsed:0,inside:0,started:false,loss:0,gate:0,pressure:0,result:null};
  function finish(win,reason){
   if(!state.result)state.result={win,reason,loss:Math.min(.9,state.loss),elapsed:state.elapsed}
  }
@@ -37,10 +37,32 @@ export function commandState(stats){
    w.damage+=dt*risk*pressure/Math.max(.27,Math.sqrt(strength))*(stats.lossMul||1);
    if(assault&&w.advance>=.999){
     const rate=i===1?.086*(1+secured*.62):.112*(1+suppress);
-    w.progress=clamp(w.progress+dt*rate*power)
+    if(i!==1)w.progress=clamp(w.progress+dt*rate*power);
+    else{
+     // The suspended ram swings forward under gravity and recoils on
+     // contact. The crew haul it back before the next stroke.
+     for(let left=dt;left>0;left-=1/120){
+      const d=Math.min(left,1/120);
+      if(state.recovering){
+       state.velocity+=d*3.8;
+       state.stroke+=d*state.velocity;
+       if(state.stroke>=.58){state.stroke=.58;state.velocity=0;state.recovering=false}
+      }else{
+       state.velocity-=d*(6+6*state.stroke);
+       state.stroke+=d*state.velocity;
+       if(state.stroke<=-.34){
+        state.stroke=-.34;state.ramHits++;
+        w.progress=clamp(w.progress+rate*power*state.velocity**2/10.6);
+        state.velocity*=-.21;state.recovering=true
+       }
+      }
+     }
+    }
    }
   }
   state.loss=wings.reduce((n,w)=>n+w.damage*w.weight,0);
+  // Burning pitch weakens timber between blows, including during Hold.
+  if(state.heat>0)ram.progress=clamp(ram.progress+dt*.024*state.heat);
   state.gate=ram.progress;
   state.pressure=1-pressure;
   if(state.loss>=.62)finish(false,'The assault broke under fire');

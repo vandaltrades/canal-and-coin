@@ -12,7 +12,7 @@ export function cavalryCommand(battle,land){
   const lateral=u=>-fz*(u.px-lead.px)+fx*(u.pz-lead.pz);
   rest.sort((a,b)=>Math.hypot(a.px-lead.px,a.pz-lead.pz)-Math.hypot(b.px-lead.px,b.pz-lead.pz));
   rows=[];lastCount=c.total=rest.length+1;
-  const width=Math.max(5,Math.ceil(Math.sqrt(c.total)*1.25));
+  const width=land.files||Math.max(5,Math.ceil(Math.sqrt(c.total)*1.25));
   for(let i=0;i<rest.length;){
    const row=rest.slice(i,i+Math.min(width,rows.length+2)).sort((a,b)=>lateral(a)-lateral(b));
    rows.push(row);i+=row.length

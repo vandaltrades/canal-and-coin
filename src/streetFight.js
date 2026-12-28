@@ -1,3 +1,4 @@
+import {streetColumn} from './streetColumn.js';
 // Three routing cells per town tile. Fields are shared by all soldiers
 // with the same destination. A doorway snaps to its nearest reachable apron.
 export function streets(site){
@@ -83,7 +84,7 @@ export function streetBattle(site,ranks,live,stats){
   return point(start)
  }
  for(const u of ranks){
-  u.hp=u.mounted?1.4:1;u.cool=u.phase/6;
+  u.maxHp=u.hp=u.mounted?(u.hero?10:1.4):1;u.cool=u.phase/6;
   if(u.side&&(u.row%3===2||u.row>=36)){
    const f=[.14,.38,.65,.97][Math.floor(u.i/6)%4];
    const [x,z]=route[Math.floor(f*(route.length-1))];
@@ -111,6 +112,7 @@ export function streetBattle(site,ranks,live,stats){
   const [x,z]=point(n);
   move(u,x-u.px,z-u.pz,dt*(u.mounted?6.7:3.5+.16*(u.i%6)))
  }
+ const column=battle.column=streetColumn(battle,army,site,move,see,march);
  // A direct order only replaces the selected soldier's path.
  battle.drive=(u,x,z)=>{
   if(!u||u.side||u.hp<=0||u.fall!==Infinity||u.py>.2||u.delay>0)return;
@@ -123,9 +125,10 @@ export function streetBattle(site,ranks,live,stats){
   if(!battle.started)u.pz=Math.max(2.1,u.pz)
  }
  battle.pre=dt=>{
+  column.prepare();
   for(const u of army)if(u.manual&&u.fall===Infinity){
    u.walk=false;
-   if(u.drive)drive(u,dt);else if(u.goal)march(u,u.goal,dt)
+   if(column.active(u))column.ride(u,dt);else if(u.drive)drive(u,dt);else if(u.goal)march(u,u.goal,dt)
   }
  };
  battle.step=dt=>{
@@ -142,6 +145,7 @@ export function streetBattle(site,ranks,live,stats){
     }
    }
   }
+  column.prepare();
   const active=ranks.filter(u=>u.fall===Infinity&&u.hp>0);
   let lead=null,best=Infinity,inside=0,enemy=0;
   const buckets=new Map(),zones=[new Map(),new Map()];
@@ -167,6 +171,9 @@ export function streetBattle(site,ranks,live,stats){
   if(!lead&&active.every(u=>u.side))return live.finish(false,'The assault was repulsed');
   for(const u of active){
    if(u.delay>0||u.hp<=0)continue;
+   if(u.stagger>0){
+    u.stagger-=dt;move(u,...u.knock,dt*Math.max(0,u.stagger)*6);continue
+   }
    let foe=null,range=u.side?6: u.command==='Volley'?10:4;
    const search=zone(u),r=range>6?2:1,opponents=zones[1-u.side];
    for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){
@@ -183,10 +190,15 @@ export function streetBattle(site,ranks,live,stats){
    }else if(u.focus){u.focus=u.goal=null}
    u.cool-=dt;
    const bow=u.command==='Volley';
-   if(u.drive)drive(u,dt);
-   else if(foe&&range<(bow?10:u.mounted?1.95:1.42)){
-    u.yaw=Math.atan2(foe.px-u.px,foe.pz-u.pz);u.strike=true;
-    if(u.cool<=0){
+   const formation=column.active(u);
+   if(formation)column.ride(u,dt);else if(u.drive)drive(u,dt);
+   if(foe&&range<(bow?10:u.mounted?1.95:1.42)){
+    if(formation)column.impact(u,foe,dt);
+    if(!u.walk)u.yaw=Math.atan2(foe.px-u.px,foe.pz-u.pz);u.strike=true;
+    // A rider passing through a packed melee can only be struck from
+    // one side at a time. Prevent simultaneous hits from stacked ranks.
+    if(u.cool<=0&&!(foe.mounted&&foe.hitUntil>battle.clock)){
+     if(foe.mounted)foe.hitUntil=battle.clock+.28;
      u.cool=.82+.09*(u.i%4);
      if(bow)u.shot=[battle.clock,u.px,u.pz,foe.px,foe.pz];
      foe.hp-=u.side?.19/Math.sqrt(ratio):(bow?.17:u.mounted?.64:.47)*Math.sqrt(ratio);
@@ -195,7 +207,8 @@ export function streetBattle(site,ranks,live,stats){
       if(!foe.side)live.loss+=1/army.length
      }
     }
-   }else if(foe&&(u.side||u.command==='Assault')){
+   }else if(formation||u.drive){/* already steered */}
+   else if(foe&&(u.side||u.command==='Assault')){
     move(u,foe.px-u.px,foe.pz-u.pz,dt*(u.mounted?6:3.3))
    }else if(!u.side&&!bow&&u.command!=='Hold'){
     march(u,u.command==='Regroup'?base:u.goal||objective,dt)
@@ -211,10 +224,11 @@ export function streetBattle(site,ranks,live,stats){
     }
    }
    const yaw=u.yaw,walk=u.walk;
-   move(u,dx,dz,dt*2.6);u.yaw=yaw;u.walk=walk
+   if(u!==column.leader)move(u,dx,dz,dt*2.6);u.yaw=yaw;u.walk=walk
   }
   live.inside=Math.max(0,1-best/Math.max(1,route.length));
-  battle.control=Math.max(0,battle.control+(inside&&!enemy?dt:-dt*.65));
+  const present=!column.leader||(!column.parked&&column.distance(column.leader)<5);
+  battle.control=Math.max(0,battle.control+(present&&inside&&!enemy?dt:-dt*.65));
   if(live.loss>=.85)live.finish(false,'The assault broke in the streets');
   else if(battle.control>=4)live.finish(true,nav.court.name+' secured')
  };
