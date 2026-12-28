@@ -1,3 +1,4 @@
+import {closed} from './cityRecovery.js';
 // shopfront.js: your own shop (Alvin). It has its own shelves, kept apart from the communal village stores: you
 // choose what goes on them and at what price. Only food and finished goods may be sold here, never the raw
 // materials the village builds with. Each month villagers come in and buy, more when prices are kind.
@@ -16,7 +17,7 @@ export function stock(id,g,n){const b=blds().find(x=>x.id==id);if(!b||!ALLOW.inc
 export function unstock(id,g){const b=blds().find(x=>x.id==id);sh(b);let n=b.shop[g]||0,back=0;while(n>0&&addGood(g,1)){n--;back++}b.shop[g]=n;if(!n)delete b.shop[g];return back?'':'The village stores are full.'}
 export function setPrice(id,g,p){const b=blds().find(x=>x.id==id);sh(b);b.px[g]=p;return''}
 // villagers shop once a month
-export function monthly(){const b=shop();if(!b)return;sh(b);const P=pop();let cash=0;const sold={};
+export function monthly(){const b=shop();if(!b||closed(S,b))return;sh(b);const P=pop();let cash=0;const sold={};
  for(const g in b.shop){const n=b.shop[g];if(n<=0)continue;const base=FOODS.includes(g)?P*.22:P*.035*(BASE[g]>30?.6:1);const want=Math.round(base*PRICE[b.px[g]||'fair'].d*(.75+Math.random()*.5));const k=Math.min(n,Math.max(0,want));if(!k)continue;
   b.shop[g]-=k;if(!b.shop[g])delete b.shop[g];const c=k*unit(b,g);cash+=c;sold[g]=k;if(FOODS.includes(g)){const pv=b.px[g]||'fair';S.happy=Math.max(0,Math.min(100,S.happy+(pv=='cheap'?.6:pv=='dear'?-.6:0)))}}
  S.coin+=cash;b.last={cash,sold};if(cash)log(`Your shop took ${cash} cash this month.`)}

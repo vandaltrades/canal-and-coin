@@ -1,5 +1,5 @@
 import {mergeDamage} from './siegeDamage.js';
-import {dispatch,repairsHTML} from './reconstruction.js';
+import {civicReport,dispatch,repairsHTML} from './reconstruction.js';
 import * as GRADE from './grade.js';
 import {warehouseEvent} from './q2/shelves.js';
 import {portrait as careerPortrait} from './q2/wardrobe.js';
@@ -350,11 +350,12 @@ function command(title,stats,resolve,exercise=false){
   if(result.error)return '<p>Cannot load the battlefield. No battle was resolved.</p>'+leaveBattle;
   if(campaign&&result.damage?.length){
    S.siegeDamage??={};
+   S.siegeCensus??={};S.siegeCensus[stats.city]=result.census;
    mergeDamage(S.siegeDamage[stats.city]??={},result.damage)
   }
   const html=resolve(result);
   if(campaign&&result.damage?.length)save();
-  return campaign&&result.damage?.length?html+'<p>Siege damage recorded. See Realm → Reconstruction.</p>':html
+  return campaign&&result.damage?.length?html+civicReport(stats.city)+'<p>Siege damage recorded. See Realm → Reconstruction.</p>':html
  })
 }
 bus.on('commandField',order=>{

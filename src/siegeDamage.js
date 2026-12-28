@@ -12,7 +12,8 @@ export function damageReport(site,gateDamage){
  function record(kind,p,damage,name){
   if(!(damage>0)||p.temporary)return;
   const {x,z,w,h}=p;
-  out.push({key:damageKey(kind,x,z),kind,x,z,w,h:h||1,name,damage:Math.min(1,damage)})
+  const household=kind==='house'?{shop:p.shop??null,residents:p.residents??3,good:p.good??null}:{};
+  out.push({...household,key:damageKey(kind,x,z),kind,x,z,w,h:h||1,name,damage:Math.min(1,damage)})
  }
  for(const s of site.sections)record('wall',s.part,s.damage,s.damage>=1?'Breached wall':'Damaged wall');
  record('gate',site.gate,gateDamage,site.gate.name||'City gate');

@@ -1,3 +1,4 @@
+import {business,occupants} from './cityRecovery.js';
 import {sectionsOf,damageKey} from './siegeDamage.js';
 import {localHouse,streetBuilding,wardHouse} from './regional3d.js';
 import {curtain,gatehouse,postern} from './fort3d.js';
@@ -79,7 +80,7 @@ export function buildFront(plan,index,group,batch){
   if(Z>=-.1||!w||!h||/brick_gate|palisade_gate|bridge/.test(k))continue;
   const royal=d.room<0,civic=k==='yamen';
   const door=local(d.door??x,z+h/2+.5);
-  const target={lot:{x,z,w,h},door,name:d.name||k,priority:royal?2:civic?1:0};
+  const target={lot:{x,z,w,h,shop:business(k,d),residents:occupants(k,d),good:d.g},door,name:d.name||k,priority:royal?2:civic?1:0};
   targets.push(target);
   const flat=d.building&&/farm|field|yard|well|ranch|garden/.test(k);
   if(!flat)obstacle(X,Z,(turns?h:w)*unit-.18,(turns?w:h)*unit-.18);
@@ -104,7 +105,10 @@ export function buildFront(plan,index,group,batch){
   m.position.set(X,0,Z);m.rotation.y=gate.venue&&gate.z<15?Math.PI:-turns*Math.PI/2;
   if(!flat||d.stand)target.timber={x:X,z:Z,w:(turns?h:w)*unit,d:(turns?w:h)*unit,
    y:Math.max(.6,b.max.y*m.scale.y*.68),h:b.max.y*m.scale.y,mesh:m,building:true};
-  if(plan.damage?.[damageKey('house',x,z)])m.material.color.setScalar(.25);
+  if(plan.damage?.[damageKey('house',x,z)]){
+   m.material.color.setScalar(.25);
+   target.ruined=true
+  }
   cover.push(m);m.userData.destination=door;m.userData.label=target.name;target.mesh=m
  }
  const roads=plan.cells.filter(c=>c[2]===1);

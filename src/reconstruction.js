@@ -1,3 +1,4 @@
+import {recovery,yields} from './cityRecovery.js';
 import {S,log,bus} from './state.js';
 import {atHome,crewSize,blds,done} from './town.js';
 import {GN,B} from './data.js';
@@ -42,11 +43,20 @@ export function rebuild(days){
    j.work+=days;
    if(j.work+1e-8<daysFor(j))continue;
    delete city[j.key];
+   if(j.shop)log(name(id)+' · '+j.name+' has reopened.');
    log(name(id)+' · '+j.name+' restored. Builder returned to Qingshui.');
    bus.emit('repairFinished',id)
   }
-  if(!Object.keys(city).length)delete S.siegeDamage[id]
+  if(!Object.keys(city).length){delete S.siegeDamage[id];log(name(id)+' · All displaced residents have returned. Prosperity restored.')}
  }
+}
+export function civicReport(id){
+ const c=recovery(S,id),e=ECITIES.find(v=>v.id===id);
+ const pay=e?yields(S,e):null;
+ const percent=Math.round(c.prosperity*100);
+ return '<div class="hint"><b>Prosperity '+percent+'%</b> · '+c.population+' residents · '+c.displaced+' displaced<br>'+
+  c.open+' of '+c.shops+' shops open'+(pay?' · '+pay.cash+' of '+e.inc+' cash per month':'')+
+  '<progress style="width:100%;height:7px;accent-color:#708246" max="100" value="'+percent+'"></progress></div>'
 }
 export function repairsHTML(esc,only){
  if(!S.siegeDamage)return '';
@@ -57,11 +67,12 @@ export function repairsHTML(esc,only){
    const tasks=jobs(S,id);
    if(!tasks.length||only&&id!==only)continue;
    h+='<h3>'+esc(name(id))+' · Reconstruction</h3>';
+   h+=civicReport(id);
    h+=held(id)?'<p class="hint">Qingshui has '+available+' builders available. Dispatch spends the listed goods once. Counts in brackets show available stock.</p>':'<p class="hint">Hold the city to send builders or resume work.</p>';
    for(const j of tasks){
     const cost=Object.entries(bill(j)),can=available&&cost.every(([g,n])=>count(g)>=n);
     const data=' data-city="'+esc(id)+'" data-site="'+esc(j.key)+'"';
-    h+='<div class="plan"><div><b>'+esc(j.name)+'</b> · '+Math.floor(j.x)+', '+Math.floor(j.z)+'<br>';
+    h+='<div class="plan"><div><b>'+esc(j.name)+'</b>'+(j.shop?' · Closed'+(GN[j.good]?' · '+GN[j.good]:''):'')+' · '+Math.floor(j.x)+', '+Math.floor(j.z)+'<br>';
     if(j.paid)h+='Builder · '+Math.floor(100*j.work/daysFor(j))+'% · '+Math.ceil(daysFor(j)-j.work)+' days left';
     else h+='<small>'+daysFor(j)+' days · '+cost.map(([g,n])=>n+' '+GN[g]+' ('+count(g)+')').join(' · ')+'</small>';
     h+='</div><div>';

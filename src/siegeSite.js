@@ -37,7 +37,7 @@ export function surveyCity(id){
    lots.push([b.x+b.w/2,b.y-b.h/2,b.w,b.h,b.regional||b.name,{...b,room:b.regional==='lo_court'?-1:1,door:b.door==null?b.x+b.w/2:b.door+.5}])
   }
   for(const b of Object.values(t.bl||{}))if(b&&!b.site)
-   lots.push([b.x+b.w/2,b.y+b.h/2,b.w,b.h,b.k,{name:b.k,building:true,id:b.id,l:b.l}]);
+   lots.push([b.x+b.w/2,b.y+b.h/2,b.w,b.h,b.k,{name:b.k,building:true,id:b.id,l:b.l,population:b.k==='house'?b.p:0}]);
   const cells=[];
   for(const [i,c] of t.t.entries())if(c&&(c.road||isW(c)))cells.push([i%W+.5,Math.floor(i/W)+.5,c.road?1:2]);
   return {id,region:locality()?.region||id,walls,lots,cells}

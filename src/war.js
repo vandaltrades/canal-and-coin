@@ -1,3 +1,4 @@
+import {yields} from './cityRecovery.js';
 // war.js: the garrison hall, court-organised campaigns, and the enemy cities of the Western Xia and the north (Alvin).
 // - Garrison panel for every path: quarter yamen soldiers, drill and inspect the men, levy the army.
 // - Merchants raise household retainers (jiading) here: a private army, capped and weaker than trained troops.
@@ -125,7 +126,7 @@ export function buyHorses(id,cap){const e=ec(id),o=owner(e);if(atWar(o))return`$
  const n=Math.min(left,room,Math.floor(S.coin/HORSE_PRICE));if(n<=0)return`A horse costs ${HORSE_PRICE} cash here.`;S.coin-=n*HORSE_PRICE;S.cargo.horse=(S.cargo.horse||0)+n;S.hmkt[k]=(S.hmkt[k]||0)+n;
  return`${n} horse${n>1?'s':''} bought for ${n*HORSE_PRICE} cash. They go with your carts; unload them at home.`}
 export function cityHTML(id,esc,row,canFight){const e=ec(id),s=state(id),o=owner(e);let h=`<h2>${esc(e.n)}</h2><p class="hint">${s.held?'Your holding':ONAME[o]+' city'}</p><p>${esc(e.d)}</p>`;
- if(s.held){h+=`<p><button class="btn red" data-act="war" data-w="visit" data-c="${id}">Walk into ${esc(e.n)}</button></p>`+row('Garrison',s.gar+' men')+row('Yields each month',`${Math.round(e.inc)} cash, ${e.horses} horses${e.salt?`, ${e.salt} salt`:''}`)+row('Their counter-attack',`strength about ${Math.round(cityStr(e)*.6)}`,s.gar*6<cityStr(e)*.6?'bad':'ok')+
+ if(s.held){const pay=yields(S,e);h+=`<p><button class="btn red" data-act="war" data-w="visit" data-c="${id}">Walk into ${esc(e.n)}</button></p>`+row('Garrison',s.gar+' men')+row('Yields each month',`${pay.cash} cash, ${pay.horses} horses${e.salt?`, ${pay.salt} salt`:''}`)+row('Their counter-attack',`strength about ${Math.round(cityStr(e)*.6)}`,s.gar*6<cityStr(e)*.6?'bad':'ok')+
   `<p><button class="mini" data-act="war" data-w="egar" data-c="${id}" data-n="5">Leave 5 more men</button> <button class="mini" data-act="war" data-w="egar" data-c="${id}" data-n="-5">Take 5 men back</button></p><p class="hint">Each man of the garrison counts 6 behind these walls. Horses and income reach Qingshui every month.</p>`;return h}
  if(s.sacked&&now()-s.sacked<24)h+=`<p class="bad">Still half in ruins from your sack ${now()-s.sacked} months ago.</p>`;
  h+=row('Defenders',`about ${cityStr(e)}`)+row('Walls',`x${e.wall} for attackers`)+row('Spoils if taken',`about ${e.loot} cash and horses`);
@@ -143,8 +144,8 @@ export function buyCity(id){const e=ec(id);if(!canBuy(e))return'The Jin will not
  log(`You paid the Jin ${pr} cash for ${e.n}. Its keys are yours, and the Jin swear two years of peace on its walls.`);bus.emit('cargo');return''}
 export function declare(e){const o=owner(e);S.war=S.war||{};S.war[o]=now()+24;if(o=='xia')reg('xia',-25);if(o=='jin')S.jin=Math.min(100,S.jin+10)}
 // the city falls: hold it or sack it
-export function captured(id){const e=ec(id);return`<h2>${e.n} has fallen</h2><p>Your men are on the walls. The elders kneel at the gate. What becomes of the city?</p>
- <div class="plan"><div><b>Hold and govern it</b><br><small>It becomes your holding: ${e.inc} cash and ${e.horses} horses a month, and the court rewards recovered land handsomely. Leave at least 10 men; the enemy will try to take it back.</small></div><button class="btn red" data-wx="ehold:${id}">Hold</button></div>
+export function captured(id){const e=ec(id),pay=yields(S,e);return`<h2>${e.n} has fallen</h2><p>Your men are on the walls. The elders kneel at the gate. What becomes of the city?</p>
+ <div class="plan"><div><b>Hold and govern it</b><br><small>It becomes your holding: ${pay.cash} cash and ${pay.horses} horses a month at current prosperity, and the court rewards recovered land handsomely. Leave at least 10 men; the enemy will try to take it back.</small></div><button class="btn red" data-wx="ehold:${id}">Hold</button></div>
  <div class="plan"><div><b>Sack it</b><br><small>Three days of looting: about ${Math.round(e.loot*1.5)} cash and ${e.horses*4} horses now. The court pays less, the people curse your name, and the city lies in ruins for two years.</small></div><button class="btn" data-wx="esack:${id}">Sack</button></div>`}
 const takeMen=n=>{const out={};for(const k of['priv','merc','army','yamen','biaoju']){const t=Math.min(n,P()[k]||0);if(t){P()[k]-=t;out[k]=t;n-=t}}return n>0?null:out};
 export function hold(id){const e=ec(id);const m=takeMen(10);if(!m)return'You need 10 men to leave as a garrison.';E()[id]={held:1,gar:10,since:now()};
@@ -161,7 +162,7 @@ export function armyTakes(id,gar,pol){const e=ec(id);
 bus.on('monthHome',()=>{if(S.armyHorses>0){addGood('horse',S.armyHorses);S.armyHorses=0}});
 export function addGar(id,n){const s=state(id);if(n>0){const m=takeMen(n);if(!m)return'No men to spare.';s.gar+=n}else{if(s.gar+n<5)return'Keep at least 5 men there.';s.gar+=n;P().yamen+= -n}return''}
 // holdings pay every month (home town is swapped in), and the enemy tries to win them back
-bus.on('monthHome',()=>{for(const e of held()){const s=state(e.id);S.coin+=e.inc;if(S.rep_last)S.rep_last.towns=(S.rep_last.towns||0)+e.inc;addGood('horse',e.horses);if(e.salt)addGood('salt',e.salt);
+bus.on('monthHome',()=>{for(const e of held()){const s=state(e.id),pay=yields(S,e);S.coin+=pay.cash;if(S.rep_last)S.rep_last.towns=(S.rep_last.towns||0)+pay.cash;addGood('horse',pay.horses);if(pay.salt)addGood('salt',pay.salt);
   if(s.truce&&now()<s.truce)continue;const o=owner(e);const p=.06+(atWar(o)?.06:0);if(Math.random()>p)continue;const atk=Math.round(cityStr(e)*.6*(.7+Math.random()*.6)),def=s.gar*6;
   if(def>=atk){const l=Math.min(s.gar-1,Math.round(s.gar*.15));s.gar-=l;ST.post(`${e.n} holds`,`<h2>${e.n} holds</h2><p>A ${ONAME[o]} army of about ${atk} came to retake ${e.n}. Your ${s.gar+l} men on the walls drove them off${l?`, losing ${l}`:''}.</p><button class="btn" data-close>Good</button>`)}
   else{delete E()[e.id];ST.post(`${e.n} is lost`,`<h2>${e.n} is lost</h2><p>A ${ONAME[o]} army of about ${atk} stormed ${e.n}. Your garrison of ${s.gar} is dead or scattered.</p><button class="btn" data-close>Close</button>`);bus.emit('realmChanged')}}});

@@ -1,3 +1,4 @@
+import {recovery} from './cityRecovery.js';
 import {S,OWNED_IDS} from './state.js';
 import {at,blds,isW,W,H,door} from './town.js';
 import {GN,TOWNS} from './data.js';
@@ -30,6 +31,7 @@ export function locality(id=S.visiting){
   },0)/products.length;
   score=.55*fill+.45*clamp((S.tpurse?.[id]??purse)/purse)
  }else if(S.ecity?.[id]?.str===0)score=.35;
+ if(!home&&S.siegeDamage?.[id])score*=recovery(S,id).prosperity;
  const wealth=fallen||score<.61?0:score>=1.24?2:1;
  const region=cultOf(id)==='liao'?'yanjing':cultOf(id)==='jin'?'dongjing':id;
  return {...p,region,home,id,rank,wealth,products,key:rank+'-'+wealth,owned:home||OWNED_IDS.fn().includes(id)}

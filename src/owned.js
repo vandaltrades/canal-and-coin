@@ -1,3 +1,4 @@
+import {closed} from './cityRecovery.js';
 // owned.js (v1.26, Alvin: "once I own the villages, they stop being randomly generated when entered. My buildings I
 // built stay"). A town you own keeps its map in your save (state.js), and you can build in it. Its headman buys the
 // materials for you (paid in cash with the building), and the town's own builders put it up over a few days, whether
@@ -25,6 +26,6 @@ export function tick(d){if(!d)return;for(const id of OWNED_IDS.fn()){const m=map
   if(s.prog>=1){delete b.site;b.prog=0;const tw=TOWNS.find(t=>t.id==id);log(`The ${B[b.k].n.toLowerCase()} you ordered in ${tw.n} is finished.`);bus.emit('toast',`${tw.n}: ${B[b.k].n} finished`);if(S.visiting==id)bus.emit('built',b)}}}}
 // what your own buildings add to an owned town's storehouse and output
 export function bonus(id){const m=mapOf(id);const o={cap:0,rate:0,n:0};if(!m)return o;
- for(const b of Object.values(m.bl)){if(!b||!b.mine||b.site)continue;o.n++;const K=B[b.k].kind;if(K=='store')o.cap+=10;else if(K=='make'||K=='farm'||K=='gather'||B[b.k].out)o.rate++}
+ for(const b of Object.values(m.bl)){if(!b||!b.mine||b.site||closed(S,b,id))continue;o.n++;const K=B[b.k].kind;if(K=='store')o.cap+=10;else if(K=='make'||K=='farm'||K=='gather'||B[b.k].out)o.rate++}
  o.rate=Math.min(4,o.rate);return o}
 export function list(id){const m=mapOf(id);if(!m)return[];return Object.values(m.bl).filter(b=>b&&b.mine).map(b=>B[b.k].n+(b.site?` (${Math.round(b.site.prog*100)}%)`:''))}

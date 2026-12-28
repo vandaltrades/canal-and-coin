@@ -1,3 +1,4 @@
+import {closed,recovery} from './cityRecovery.js';
 import {sectionsOf,damageKey,stage,jobs} from './siegeDamage.js';
 import {repairSite} from './repair3d.js';
 import {travelPhase} from './qmodels.js';
@@ -373,9 +374,11 @@ export function createVillage(){
   const models=new Map();dirty=true;
   if(p||streets[S.visiting]){
    const walls=p?sc.localWalls||[]:S.town.ramparts||[];
-   const fronts=venues.slice();
+   const burnt=new Set(jobs(S).filter(j=>j.kind==='house').map(j=>j.name));
+   district.burnt=burnt;
+   const fronts=venues.filter(d=>!burnt.has(d.name));
    if(p)for(const b of blds()){
-    if(b.site||!['market','nightmkt','exchange','wharf','teahouse','fishery','port','warehouse','yard'].includes(b.k))continue;
+    if(closed(S,b)||b.site||!['market','nightmkt','exchange','wharf','teahouse','fishery','port','warehouse','yard'].includes(b.k))continue;
     const xy=door(b);if(!xy||!sc.pathTo(...xy))continue;
     fronts.push({target:b,domestic:true,room:3,name:B[b.k].n,g:Object.keys(b.st||{}).find(k=>b.st[k]>0)||p.products[0],px:xy[0]*32+16,py:xy[1]*32+28})
    }
@@ -643,6 +646,8 @@ export function createVillage(){
     show(man,man,S.visiting==='kaifeng'?13:S.visiting==='dongjing'?19:18,'Palace guard',()=>ui.toast('On duty at the palace'));
     const a=actors.get(man);if(a)a.g.rotation.y=Math.PI/2
    }
+   const city=recovery(S,S.visiting);
+   const density=city.capacity?city.population/city.capacity:1;
    const sparse=sc.capKey?.endsWith(':true');
    for(const route of district.freight){
     if(sparse&&route.seed%3)continue;
@@ -655,11 +660,13 @@ export function createVillage(){
    }
    for(const vendor of district.vendors){
     const d=vendor.d;
+    if(district.burnt?.has(d.name))continue;
     if(sparse&&d.px%3)continue;
     show(vendor,vendor,11,d.name,()=>enterLocal(d),.873,true)
    }
    for(const walker of district.traffic){
     const {d,l,r,y,i,carry}=walker;
+    if(district.burnt?.has(d.name)||(i*37%101)/101>=density)continue;
     if(sc.capKey?.endsWith(':true')&&i%3)continue;
     const len=r-l,u=(sc.time.now*(.00061+i%5*.000092)+i*2.379)%(2*len+1);
     const x=l+.5+clamp(len+.25-Math.abs(u-len-.25),0,len);
@@ -674,6 +681,7 @@ export function createVillage(){
      const role=/guard|soldier/.test(key)?north?18:jin?19:13:/monk/.test(key)?4:
       /girl|wife/.test(key)?9:/porter/.test(key)?5:/official|scribe/.test(key)?6:
       north?20:jin?21:/vendor/.test(key)?11:3;
+     if(role!==13&&role!==18&&role!==19&&((Math.floor(im.x/32)*17+Math.floor(im.y/32)*31)%101)/101>=density)continue;
      show(im,im,role,'Resident',()=>ui.toast('On the streets of '+S.visiting),/boy|girl/.test(key)?.69:1)
     }
    }

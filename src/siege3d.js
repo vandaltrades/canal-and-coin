@@ -1,3 +1,5 @@
+import {evacuation} from './evacuation.js';
+import {census} from './cityRecovery.js';
 import {damageKey,damageReport} from './siegeDamage.js';
 import {siegeSurface,surfaceUV} from './siegeSurface.js';
 import {battery} from './siegeBattery.js';
@@ -264,8 +266,9 @@ let flaming=false;
 const views=[[[15,11,29],[0,4.3,3]],[[34,66,45],[0,0,-29]],[[25,11,35],[0,2,16]],[[5,4.6,13],[0,3.4,2]]];
 const controls=host.querySelector('.war-tools'),status=host.querySelector('.war-phase');
 const live=stats.live?commandState(stats):null;
-let selected=3,single=null,follow=false,entered=false;
+let selected=3,single=null,follow=false,watch=false,entered=false;
 const field=live?(live.street=streetBattle(site,ranks,live,stats)):null;
+const evac=field&&evacuation(scene,field.nav,site.targets);
 for(const d of site.targets)selectable(d.mesh,d.name);
 function ring(color,radius){
  const m=new T.Mesh(new T.RingGeometry(radius*.84,radius,36),new T.MeshBasicMaterial({color,side:T.DoubleSide}));
@@ -315,6 +318,11 @@ function aim(x,z,y=29){
  orbit.target.set(x,0,z);cam.position.set(x,y,z+y*.53);orbit.update();
  scene.fog.near=y+16;scene.fog.far=y+120
 }
+function watchGroup(x,z){
+ orbit.target.set(x,.6,z);
+ cam.position.set(x,12,z-4.5);orbit.update();
+ scene.fog.near=28;scene.fog.far=120
+}
 function orders(action,goal){
  if(action==='Withdraw'){live.issue(3,action);return}
  if(column.leader&&single===column.leader&&!goal){
@@ -358,6 +366,7 @@ if(live){
  <div class="commands"><button data-cycle>Foot · Q</button><button data-mount ${cavalry?'':'disabled'}>Ride · C</button></div>
  <div class="commands"><button data-lead ${cavalry?'':'disabled'}>Lead · L</button><button data-rally>Rally · G</button></div>
  <button data-fire style="width:100%" ${archers.length?'':'disabled'}>${archers.length?'Fire arrows · F':'No archers'}</button>
+ <button data-escape hidden style="width:100%"></button>
  <div class="readout"></div><progress max="1" value="0"></progress>
  <div class="orders-help">Assault drives the ram. Shift-click a wall to bombard it until it falls. L leads cavalry. Steer with WASD or click a destination.</div>`;
  host.append(panel);
@@ -369,17 +378,28 @@ if(live){
   if(b.hasAttribute('data-lead'))leadRide();
   if(b.hasAttribute('data-rally'))rally();
   if(b.dataset.group!=null){single=null;selected=Number(b.dataset.group)}
+  if(b.dataset.look)watch=false;
   if(b.dataset.look==='court'){follow=false;aim(...field.nav.objective.p,39)}
   if(b.dataset.look==='follow'){
    follow=true;const u=single||field.lead;if(u)aim(u.px,u.pz,25)
   }
   if(b.hasAttribute('data-fire'))toggleFire();
+  if(b.hasAttribute('data-escape')&&evac.last){
+   watch=!watch;follow=false;
+   if(!watch){view(1);return}
+   const u=evac.running.findLast(r=>r.delay<=0);
+   const [x,z]=u?[u.x,u.z]:evac.last.door;
+   watchGroup(x,z)
+  }
   if(b.dataset.order)orders(b.dataset.order);
   updateOrders()
  };
 }
 function updateOrders(){
  const w=live.wings;
+ const escape=panel.querySelector('[data-escape]');
+ escape.hidden=!evac.total;
+ if(evac.total)escape.textContent=(watch?'Leave view':'Civilians')+' · '+evac.total+' displaced';
  panel.querySelectorAll('[data-group]').forEach((b,i)=>{
   b.classList.toggle('chosen',!single&&i===selected);
   b.querySelector('small').textContent=i===3?'':field.started?w[i].order:w[i].order+' · '+Math.floor(w[i].progress*100)+'%'
@@ -406,11 +426,11 @@ function view(i){
 view(0);
 if(live){cam.position.set(11,15,37);orbit.target.set(0,3.5,6);orbit.update()}
 buttons.forEach((b,i)=>b.onclick=()=>{
- if(i<4){follow=false;auto=false;view(i)}
+ if(i<4){watch=false;follow=false;auto=false;view(i)}
  if(i===4){paused=!paused;b.textContent=paused?'Resume':'Pause'}
  if(i===5){speed=speed===1?2:1;b.textContent=speed+'×'}
 });
-orbit.addEventListener('start',()=>{auto=false;follow=false});
+orbit.addEventListener('start',()=>{watch=false;auto=false;follow=false});
 const keys=new Set();
 let driven=null;
 function release(){
@@ -679,13 +699,14 @@ const observer=new MutationObserver(()=>{if(!canvas.isConnected)stop()});
 observer.observe(document.body,{childList:true,subtree:true});
 const blockers=site.cover.map(m=>[m,new T.Box3().setFromObject(m)]);
 const sight=new T.Line3(),hit=new T.Vector3(),vision=new T.Ray();
+let watching=false;
 function reveal(){
  sight.start.copy(cam.position);sight.end.copy(orbit.target);sight.end.y=.85;
  vision.set(sight.start,sight.delta(vision.direction).normalize());
  for(const [m,bounds] of blockers){
   if(m.userData.destroyed)continue;
-  const hide=vision.intersectBox(bounds,hit)&&hit.distanceTo(cam.position)<sight.distance();
-  m.visible=!(hide&&single&&follow);
+  const hide=(field.started||watch)&&vision.intersectBox(bounds,hit)&&hit.distanceTo(cam.position)<sight.distance();
+  m.visible=!(hide&&(watch||single&&follow));
   m.material.opacity=hide?.2:1;
   if(m.material.transparent!==!!hide){
    m.material.transparent=!!hide;m.material.depthWrite=!hide;m.material.needsUpdate=true
@@ -703,6 +724,7 @@ function tick(now){
    const d=min(.04,delta);
    if(!field.started)field.pre(d);
    artillery.fire.step(d,flaming&&!field.started?archers.filter(a=>a.fall===Infinity&&a.py<.2).slice(0,8):[],live.gate>=1);
+   evac.step(d);
    live.heat=artillery.fire.heat;
    live.step(d);delta-=d
   }
@@ -715,9 +737,9 @@ function tick(now){
   orbit.target.set(0,3.9,8-6*f);orbit.update()
  }
  if(field?.started&&!entered){
-  entered=follow=true;
+  entered=true;follow=!watch;
   const opening=field.nav.route.find(p=>Math.abs(p[1])<.1);
-  aim(single?.px??opening?.[0]??0,single?.pz||0,single?27:36);
+  if(!watch)aim(single?.px??opening?.[0]??0,single?.pz||0,single?27:36);
   trail.visible=true;rallyRing.position.set(column.rallyPoint[0],.12,column.rallyPoint[1]);
   objective.visible=true;objective.position.set(field.nav.objective.p[0],.19,field.nav.objective.p[1]);
   panel.querySelector('.orders-help').textContent='Secure '+field.nav.court.name+' for four seconds. Follow gold through the breach. L leads riders. G within 20 m rallies at teal. Ride into gold to capture.';
@@ -730,14 +752,19 @@ function tick(now){
  pennant.visible=!!column?.leader;rallyRing.visible=!!column?.leader&&entered;
  if(column?.leader)pennant.position.set(column.leader.px,1.3,column.leader.pz);
  const lead=single||field?.lead;
+ if(follow)watch=false;
+ if(watch){
+  const u=evac.running.findLast(r=>r.delay<=0);
+  if(u)watchGroup(u.x,u.z)
+ }
  if(lead&&follow){
   const factor=single?.45:.15;
   const dx=(lead.px-orbit.target.x)*factor,dz=(lead.pz-orbit.target.z)*factor;
   for(const p of [cam.position,orbit.target]){p.x+=dx;p.z+=dz}
   orbit.update()
  }
- if(field?.started){
-  reveal();
+ if(field?.started||watch||watching){
+  watching=watch;reveal();
   const {x,z}=orbit.target;sun.position.set(x-42,41,z+35);sun.target.position.set(x,0,z);sun.target.updateMatrixWorld()
  }
  animate(time);
@@ -747,7 +774,7 @@ function tick(now){
  host.querySelector('#btl-foe').textContent='Guards  '+(live?live.defenders:stats.foe);
  r.render(scene,cam);
  if((live?live.result:time>=21)&&!ended){ended=true;detach();panel.remove();if(live&&casualties)live.result.casualties=casualties();
-  if(live)live.result.damage=damageReport(site,live.gate);
+  if(live){live.result.damage=damageReport(site,live.gate);live.result.census=census(stats.site)}
   complete(live?.result)}
  if(!ended)frameId=requestAnimationFrame(tick)
 }

@@ -4,7 +4,7 @@ import {tube,box} from './qmodels.js';
 import {bombardment} from './siegeImpact.js';
 
 export function battery(scene,site,batch,ground,doors,texture){
- const fire=fireArrows(site.gap,site.masonry,site.targets.map(t=>t.timber).filter(Boolean));
+ const fire=fireArrows(site.gap,site.masonry,site.targets.filter(t=>!t.ruined).map(t=>t.timber).filter(Boolean));
  const sim=bombardment(site.masonry,ground);
  sim.fire=fire;
  const wood=0x754122,arms=[];

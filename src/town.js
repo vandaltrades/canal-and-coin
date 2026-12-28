@@ -1,3 +1,4 @@
+import {closed,recovery} from './cityRecovery.js';
 import {dispatched} from './siegeDamage.js';
 // town.js: your town's map, buildings, and the physical economy (gatherers, workshops, porters, stores)
 import {S,log,bus} from './state.js';
@@ -130,7 +131,7 @@ export function add(k,x,y,instant){const[w,h]=sz(k),id=S.town.nid++;const b={id,
 export function remove(b){for(let j=b.y;j<b.y+b.h;j++)for(let i=b.x;i<b.x+b.w;i++)at(i,j).bi=-1;delete S.town.bl[b.id];for(const p of porters)if(p.job&&(p.job.src==b.id||p.job.dst==b.id))cancel(p);bus.emit('removed',b)}
 
 // ---------- queries ----------
-export function pop(){let p=0;for(const b of blds())if(b.k=='house')p+=b.p;return p}
+export function pop(){let p=0;for(const b of blds())if(b.k=='house')p+=b.p;const id=S.town.city;return id&&S.siegeDamage?.[id]?recovery(S,id,p||undefined).population:p}
 export function count(k){let n=0;for(const b of blds())if(b.k==k&&done(b))n++;return n}
 const stores=()=>blds().filter(b=>B[b.k].kind=='store'&&done(b));
 export function total(g){let n=0;for(const b of stores())n+=b.st[g]||0;return n}
@@ -400,6 +401,7 @@ export function update(dt){if(!S.town)return;if((stT-=dt)<=0){stT=2;staffNow()}c
   if(b.site){const s=b.site;if(s.prog>=1&&b.k=='pagoda'&&LM.stageDone(b)){continue}if(s.prog>=1){delete b.site;b.prog=0;b.prio=0;// Alvin: a finished priority site drops its star
 log('Finished building: '+D.n+'.');bus.emit('finished',b)}continue}
   if(b.upg&&b.upg.prog>=1){b.l=b.upg.to;delete b.upg;b.prio=0;log(b.k=='manor'?'Your residence has been rebuilt and enlarged.':'A house was rebuilt with a tile roof.');bus.emit('finished',b)}
+  if(closed(S,b)){b.working=false;continue}
   if(!D.w||!door(b))continue;
   if(D.kind=='farm'){const sf=D.seas?SEAS[D.seas][S.m]:1;if(b.mul==null)b.mul=mulOf(b);const og=outOf(b);if(b.out<4)b.prog+=dt*D.rate/PROD_S*(b.prio?S.staffP??1:staff0)*sf*b.mul;if(b.work>0){b.work-=dt;if(b.work<=0){b.work=0;b.out++;if(FOOD.includes(og))foodIn(1);S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}else if(b.prog>=1){b.prog-=1;b.work=HARVEST_S;bus.emit('harvest',{b,g:og,dur:HARVEST_S})}}
   else if(D.kind=='gather')gatherUpdate(b,dt,b.prio?S.staffP??1:staff0);
