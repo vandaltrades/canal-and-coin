@@ -131,7 +131,7 @@ export function add(k,x,y,instant){const[w,h]=sz(k),id=S.town.nid++;const b={id,
 export function remove(b){for(let j=b.y;j<b.y+b.h;j++)for(let i=b.x;i<b.x+b.w;i++)at(i,j).bi=-1;delete S.town.bl[b.id];for(const p of porters)if(p.job&&(p.job.src==b.id||p.job.dst==b.id))cancel(p);bus.emit('removed',b)}
 
 // ---------- queries ----------
-export function pop(){let p=0;for(const b of blds())if(b.k=='house')p+=b.p;const id=S.town.city;return id&&S.siegeDamage?.[id]?recovery(S,id,p||undefined).population:p}
+export function pop(){let p=0;for(const b of blds())if(b.k=='house')p+=b.p;const id=S.town.city;return id&&(S.siegeDamage?.[id]||S.civilLosses?.[id]||S.flight?.length)?recovery(S,id,p||undefined).population:p}
 export function count(k){let n=0;for(const b of blds())if(b.k==k&&done(b))n++;return n}
 const stores=()=>blds().filter(b=>B[b.k].kind=='store'&&done(b));
 export function total(g){let n=0;for(const b of stores())n+=b.st[g]||0;return n}

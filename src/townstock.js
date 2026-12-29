@@ -27,7 +27,7 @@ export function take(tw,g,n){stock(tw,g);S.tstock[tw.id][g]-=n}
 export function give(tw,g,n,cash){stock(tw,g);S.tstock[tw.id][g]+=n;purse(tw);S.tpurse[tw.id]-=cash}
 // what a town can still absorb of a good before it is glutted
 export function room(tw,g){const t=target(tw,g),cap=Math.round(Math.max(8,t*2)+(tw.dem&&tw.dem.includes(g)?40:10)*TIERS[tier(tw)].w);const d=S.deal,res=d&&!d.done&&d.to==tw.id&&d.g==g?Math.max(0,d.n-(d.sold||0)):0;return Math.max(res,cap-stock(tw,g))}
-export function monthly(){init();for(const tw of TOWNS){if(tw.home)continue;const m=S.tstock[tw.id];if(m)for(const g in m){const t=target(tw,g);const rate=m[g]<t&&S.siegeDamage?.[tw.id]?production(S,tw.id,g):1;
+export function monthly(){init();for(const tw of TOWNS){if(tw.home)continue;const m=S.tstock[tw.id];if(m)for(const g in m){const t=target(tw,g);const rate=m[g]<t&&(S.siegeDamage?.[tw.id]||S.flight?.length||S.civilLosses?.[tw.id])?production(S,tw.id,g):1;
  m[g]=Math.round(m[g]+rate*((t-m[g])*.3+(t>0&&m[g]<t?1:0)))}
  const P=TIERS[tier(tw)].purse*recovery(S,tw.id).prosperity;if(S.tpurse[tw.id]!=null)S.tpurse[tw.id]=Math.round(S.tpurse[tw.id]+(P-S.tpurse[tw.id])*.35)}}
 export function label(tw){const t=tier(tw);const p=purse(tw);return `${TIERS[t].n}${t=='hamlet'?', poor':t=='great'?', very rich':''} · merchants here can pay out about ${p} cash`}

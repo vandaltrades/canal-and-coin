@@ -1,3 +1,4 @@
+import {counts} from './displacement.js';
 import {damageKey,daysFor,jobs} from './siegeDamage.js';
 
 // Use the unrotated city survey for both the battle and the monthly accounts.
@@ -32,25 +33,28 @@ export function closed(S,b,id=S.town?.city){
 }
 export function recovery(S,id,base){
  const sites=jobs(S,id),survey=S.siegeCensus?.[id];
- let away=0,blocked=0,shut=0;
+ const {dead,away:travellers,guests,missing}=counts(S,id);
+ let away=travellers,blocked=0,shut=0;
  for(const j of sites){
   const remaining=Math.max(0,1-j.work/daysFor(j));
   if(j.kind==='house'){
-   away+=Math.ceil((j.residents??3)*remaining);
+   if(!j.evacuated)away+=Math.ceil((j.residents??3)*remaining);
    if(j.shop??/market|shop|stall|saddlery|bazaar|trade|inn|smith/i.test(j.name))shut++
   }else blocked+=j.damage*remaining*(j.kind==='gate'?.12:.07)
  }
- const capacity=base??survey?.people??Math.max(60,away);
- const displaced=Math.min(capacity,away),population=capacity-displaced;
+ const capacity=base??survey?.people??S.hostPopulation?.[id]??Math.max(60,away);
+ const survivors=Math.max(0,capacity-dead);
+ const displaced=Math.min(survivors,away),population=survivors-displaced+guests;
  const shops=Math.max(shut,survey?.shops??12);
- const staffed=capacity?population/capacity:1;
+ const staffed=capacity?(survivors-displaced)/capacity:1;
+ const strain=Math.min(.55,guests/Math.max(16,capacity)*.75+.09*missing);
  const open=shops-shut;
  // Shop receipts are part of existing holding income. A closed counter
  // contributes nothing until its final repair. Housing and access recover
  // progressively without creating any extra revenue at full health.
- const activity=(1-Math.min(.6,blocked))*(.25+.75*staffed);
+ const activity=(1-strain)*(1-Math.min(.6,blocked))*(.25+.75*staffed);
  const prosperity=activity*(shops ? .45+.55*open/shops : 1);
- return {capacity,population,displaced,shops,open,shut,prosperity,activity}
+ return {dead,guests,missing,capacity,population,displaced,shops,open,shut,prosperity,activity}
 }
 export function yields(S,e){
  const c=recovery(S,e.id),scale=n=>Math.round((n||0)*c.prosperity);

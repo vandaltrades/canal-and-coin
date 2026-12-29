@@ -25,7 +25,7 @@ export function escapeRoute(nav,door,fires){
 
 export function evacuation(scene,nav,targets){
  const running=[],pool=[],sites=targets.filter(t=>t.timber&&!t.ruined&&t.lot.residents);
- const state={running,total:0,last:null};
+ const state={running,total:0,dead:0,last:null};
  function rig(i){
   if(pool.length)return pool.pop();
   const a=person(scene,[9,3,11,2,7][i%5],0,0,0,i%5===3?.82:1.23);
@@ -39,12 +39,26 @@ export function evacuation(scene,nav,targets){
    const route=escapeRoute(nav,t.door,fires);
    for(let i=0;i<t.lot.residents;i++){
     const [x,z]=route[0];
-    running.push({x,z,route,next:1,phase:i,delay:i*.38,pace:3.8+(i%3)*.21});
+    running.push({home:t,exposure:0,x,z,route,next:1,phase:i,delay:i*.38,pace:3.8+(i%3)*.21});
     state.total++
    }
   }
   for(let i=running.length-1;i>=0;i--){
    const u=running[i];
+   // Doorway congestion is most dangerous after several roofs catch.
+   // Once clear of a fire, crossing open streets adds no exposure.
+   const b=u.home.timber;
+   if(u.delay>0)u.exposure+=dt*b.heat*(1+Math.min(2,sites.filter(t=>t.timber.heat>.4).length)*.28);
+   else for(const t of sites){
+    const fire=t.timber;
+    if(!fire.heat||Math.abs(u.x-fire.x)>fire.w*.5+.95||Math.abs(u.z-fire.z)>fire.d*.5+.95)continue;
+    u.exposure+=dt*fire.heat
+   }
+   if(u.exposure>=.32){
+    if(u.rig){u.rig.root.visible=false;pool.push(u.rig)}
+    u.home.lot.dead=(u.home.lot.dead||0)+1;
+    state.dead++;running.splice(i,1);continue
+   }
    if((u.delay-=dt)>0)continue;
    if(!u.rig){u.rig=rig(i);u.rig.root.visible=true}
    const {root,body,legs,arms}=u.rig;

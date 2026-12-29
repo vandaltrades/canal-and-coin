@@ -647,6 +647,13 @@ export function createVillage(){
     const a=actors.get(man);if(a)a.g.rotation.y=Math.PI/2
    }
    const city=recovery(S,S.visiting);
+   for(let k=0;k<city.guests&&district.traffic.length;k++){
+    const {l,r,y}=district.traffic[k%district.traffic.length],len=Math.max(0,r-l);
+    const f=(sc.time.now*.00043+k*1.32)%(2*len+1);
+    const x=l+.5+clamp(len+.25-Math.abs(f-len-.25),0,len);
+    show('refugee-'+k,{x:x*32,y:y*32+22},[9,5,3,7,2][k%5],'Refugee',
+     ()=>{ui.tab='realm';ui.refresh();window.autoPanel(false)},k%5===4?.66:.9)
+   }
    const density=city.capacity?city.population/city.capacity:1;
    const sparse=sc.capKey?.endsWith(':true');
    for(const route of district.freight){

@@ -1,3 +1,5 @@
+import {evacuate,reliefHTML} from './relief.js';
+import {position as flightPosition} from './displacement.js';
 import {mergeDamage} from './siegeDamage.js';
 import {civicReport,dispatch,repairsHTML} from './reconstruction.js';
 import * as GRADE from './grade.js';
@@ -295,7 +297,7 @@ function marketNews(){const N=MK.activeNews();let h='<h3>Market news</h3>'+(N.le
 function leadsList(){const L=R.leads();if(!L.length)return'<p class="hint">Listen in teahouses and town squares for rumours worth following.</p>';const n=R.mi();
  return L.map(l=>{const left=l.exp-n;if(l.kind=='market')return row(esc(l.title),'tip, '+left+' mo');const d=R.daysTo(l);return`<div class="row"><span>${esc(l.title)} <small>${left} mo left</small></span><span><button class="mini" data-act="goto" data-x="${l.x}" data-y="${l.y}">${d==null?'No way':'Go ('+d+' days)'}</button></span></div>`}).join('')}
 function rumor(){const r=[];if(S.jin>60)r.push('They say Jin riders have been seen crossing the Liao frontier.');for(const L of LAIRS)if(!S.lairs[L.id]){r.push('Travellers whisper about the '+L.n.toLowerCase()+'.');break}if(S.rep.outlaw<25)r.push('The bandit brothers curse your name over their wine.');if(S.rep.court>65)r.push('Word is the ministers speak well of you.');if(S.rep.people<35)r.push('People grumble about the prefect.');if(!S.zones[1])r.push('A tiger was seen in the hills north-west of town.');return esc(r[Math.floor(Math.random()*r.length)]||'Talk is of the price of rice.')}
-function townP(tw){const idx=TOWNS.indexOf(tw);let h=`<h2>${esc(tw.n)}</h2>${tw.home?'':`<p class="hint">${esc(TS.label(tw))}</p>`}<p>${esc(tw.d)}</p>`;
+function townP(tw){const idx=TOWNS.indexOf(tw);let h=`<h2>${esc(tw.n)}</h2>${tw.home?'':`<p class="hint">${esc(TS.label(tw))}</p>`}<p>${esc(tw.d)}</p>`+reliefHTML(esc,tw.id);
  if(tw.home)return h+`<p><button class="btn red" data-act="enter">Enter Qingshui</button></p>`;
  // v1.01 (Alvin: buy Song cities outright, at a price): shown first, for every Song town but the capital
  if(tw.own){const own=S.towns.includes(idx),g=(tw.pro||[]).find(x=>GN[x]),gn=g?(tw.tier=='hamlet'?2:tw.tier=='village'?3:6)+' '+GN[g].toLowerCase():'';
@@ -324,7 +326,7 @@ function jkBox(){const m=JK.monthsLeft(),seen=JK.EVENTS.filter(e=>S.jk&&S.jk[e.i
  h+=row('Your readiness',JK.readiness()+' / 100',JK.readiness()<50?'bad':'ok');if(seen.length)h+='<p class="hint">'+seen.map(e=>esc(e.t)).join('<br>')+'</p>';
  return h+(m>0?'<p class="hint">Readiness rises with defence against the Jin army, walls, influence, cash reserves, towns you hold and allies.</p>':'')}
 function powersFold(id){const o=ui.powersOpen;return`<button class="fold" data-act="fold" data-f="powers">${o?'&#9662;':'&#9656;'} Local powers: guilds, clans and gangs</button>`+(o?FA.html(id,esc,bar).replace(/<h3>Local powers<\/h3>/,''):'')}
-function realmP(){const pv=RL.summary();let h='<h2>The realm, '+S.y+'</h2>'+repairsHTML(esc)+drills()+`<p><button class="btn red" data-ec="open">Economy, stock and trade teams</button></p>`+(pv.length?'<h3>Your patron villages</h3>'+pv.map(p=>row(esc(p.n),GN[p.g]+' monthly'+((S.rpl[p.id]||{}).threat?' <b class="bad">bandits!</b>':''))).join(''):'<p class="hint">Hamlets, nomad camps and landmarks dot the map. Become a hamlet\'s patron and it sends food or materials home every month.</p>')+ARM.listHTML(esc)+GA.listHTML(esc)+JHU.listHTML(esc)+OP.legendHTML()+jkBox()+row('Jin threat',Math.round(S.jin)+'%',S.jin>75?'bad':'')+row('Next Jin army',jinPower())+row('Your defence',defense(),defense()<jinPower()?'bad':'ok');h+=`<button class="fold" data-act="fold" data-f="envoys">${ui.envoysOpen?'&#9662;':'&#9656;'} Envoy missions abroad${EN.missions().length?' ('+EN.missions().length+' under way)':''}</button>`+(ui.envoysOpen?EN.html(esc):'');
+function realmP(){const pv=RL.summary();let h='<h2>The realm, '+S.y+'</h2>'+reliefHTML(esc)+repairsHTML(esc)+drills()+`<p><button class="btn red" data-ec="open">Economy, stock and trade teams</button></p>`+(pv.length?'<h3>Your patron villages</h3>'+pv.map(p=>row(esc(p.n),GN[p.g]+' monthly'+((S.rpl[p.id]||{}).threat?' <b class="bad">bandits!</b>':''))).join(''):'<p class="hint">Hamlets, nomad camps and landmarks dot the map. Become a hamlet\'s patron and it sends food or materials home every month.</p>')+ARM.listHTML(esc)+GA.listHTML(esc)+JHU.listHTML(esc)+OP.legendHTML()+jkBox()+row('Jin threat',Math.round(S.jin)+'%',S.jin>75?'bad':'')+row('Next Jin army',jinPower())+row('Your defence',defense(),defense()<jinPower()?'bad':'ok');h+=`<button class="fold" data-act="fold" data-f="envoys">${ui.envoysOpen?'&#9662;':'&#9656;'} Envoy missions abroad${EN.missions().length?' ('+EN.missions().length+' under way)':''}</button>`+(ui.envoysOpen?EN.html(esc):'');
  const P=S.party;h+='<h3>Your party</h3>'+row('Hero',S.path=='wu'?25:10)+(S.hero.bonus?row('Companions',S.hero.bonus):'')+row('Yamen soldiers (x1)',P.yamen)+row('Biaoju escorts (x2)',P.biaoju)+row('Mercenaries (x3)',P.merc)+row('Army (x2)',P.army)+row('<b>Strength</b>','<b>'+strength()+'</b>');
  h+=SUP.realmHTML(esc,row)+'<h3>Towns</h3><p class="hint">Every Song town but Kaifeng can be bought outright: open it on the map.</p>'+TOWNS.filter(t=>!t.home).map(t=>{const own=S.towns.includes(TOWNS.indexOf(t));return`<div class="row"><span>${esc(t.n)} ${own?'<small class="ok">yours</small>':t.own&&!t.jin?'<small>'+fmt(priceOf(t.c,'cash'))+' to buy</small>':t.jin?'<small class="bad">Jin</small>':''}</span><span><button class="mini" data-act="goto" data-x="${t.x}" data-y="${t.y+1}">Travel</button></span></div>`}).join('');
  h+=marketNews();h+='<h3>Your caravans</h3>'+CV.convoys().map(c=>c.sup?row('Porters from '+esc((TOWNS.find(t=>t.id==c.from)||{n:'?'}).n),esc(c.lbl||'')+', '+CV.daysLeft(c)+' days'):row(esc(TOWNS.find(t=>t.id==c.to).n),(c.st=='out'?'going, ':'coming home, ')+CV.daysLeft(c)+' days')).join('')+TMS.teams().map(t=>row(esc(t.n),esc(TMS.status(t)))).join('')+`<p><button class="btn" data-act="cvform" ${S.visiting?'disabled':''}>Send a caravan from Qingshui</button> <button class="btn" data-ec="tab:teams">Trade teams</button></p>`;h+='<h3>Rumours you follow</h3>'+leadsList();{const M=TR.maps();h+='<h3>Treasure maps</h3>'+(M.length?M.map(id=>{const r=TR.RUINS.find(x=>x.id==id);return`<div class="row"><span>${esc(r.n)}</span><span><button class="mini" data-act="goto" data-x="${r.x}" data-y="${r.y}">Go</button></span></div>`}).join(''):'<p class="hint">Clear lairs and wild hills to find maps to old tombs and forts.</p>')}h+='<h3>Lairs</h3>'+LAIRS.map(L=>row(esc(L.n),S.lairs[L.id]?'<span class="ok">cleared</span>':'strength '+L.str)).join('');return h}
@@ -351,6 +353,7 @@ function command(title,stats,resolve,exercise=false){
   if(campaign&&result.damage?.length){
    S.siegeDamage??={};
    S.siegeCensus??={};S.siegeCensus[stats.city]=result.census;
+   evacuate(stats.city,result.damage);
    mergeDamage(S.siegeDamage[stats.city]??={},result.damage)
   }
   const html=resolve(result);
@@ -450,6 +453,15 @@ export function initUI(start){
  P.addEventListener('change',e=>{const t=e.target;if(t.dataset.act=='wpol')MA.setPolicy(t.value);if(t.dataset.act=='gguard'&&t.value!==''){ui.toast(MA.deploy(t.dataset.g,'guard',+t.value))}if(t.dataset.exp)S.exp[t.dataset.exp]=t.checked;if(t.id=='keep')S.keep=+t.value;if(t.id=='imp')S.imp=t.checked;if(t.id=='tax')S.tax=t.value/100;ui.refresh()});
  P.addEventListener('input',e=>{if(e.target.id=='tax'){S.tax=e.target.value/100;$('#taxv').textContent=e.target.value}});
  P.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,tw=heroTown();let msg='';
+  if(a==='trackFlight'){
+   const party=S.flight?.find(p=>p.id===+b.dataset.id);
+   if(!party)return;
+   if(ui.mode!=='realm'){ui.toast('Open the realm map to follow this group.');return}
+   const [x,z]=flightPosition(party);
+   const sc=window.game.scene.getScene('realm');
+   ui.setZoom(2);sc.cameras.main.stopFollow();sc.cameras.main.centerOn(x*32+16,z*32+16);
+   sc.watchFlight=party.id;return
+  }
   if(a==='repair'){msg=dispatch(b.dataset.city,b.dataset.site)}
   else if(a==='findRepair'){bus.emit('findRepair',b.dataset.site);return}
   else if(a=='pet'){msg=resolve(PETITIONS,S.petition,+b.dataset.o);S.petition=null}

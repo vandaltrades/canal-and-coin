@@ -399,7 +399,7 @@ function updateOrders(){
  const w=live.wings;
  const escape=panel.querySelector('[data-escape]');
  escape.hidden=!evac.total;
- if(evac.total)escape.textContent=(watch?'Leave view':'Civilians')+' · '+evac.total+' displaced';
+ if(evac.total)escape.textContent=(watch?'Leave view':'Civilians')+' · '+(evac.total-evac.dead)+' fleeing · '+evac.dead+' dead';
  panel.querySelectorAll('[data-group]').forEach((b,i)=>{
   b.classList.toggle('chosen',!single&&i===selected);
   b.querySelector('small').textContent=i===3?'':field.started?w[i].order:w[i].order+' · '+Math.floor(w[i].progress*100)+'%'

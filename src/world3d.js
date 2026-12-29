@@ -1,3 +1,4 @@
+import {roadCount,position as flightPosition} from './displacement.js';
 import {travelPhase,stride as animalStride} from './qmodels.js';
 import {waystation} from './wayside3d.js';
 import {equip,hitch,drawCart,gait} from './traffic3d.js';
@@ -382,6 +383,13 @@ function road(scene,sc){
   const lift=c?.town||c?.ecity?2.21:0;
   people.get(sc).g.position.y+=lift;ring.position.y+=lift+relief(u+.5,v+.5);
   activity(t,x,z,r);
+  for(const p of S.flight||[])if(!p.stay)for(let i=0;i<p.n;i++){
+   const [px,pz,dx,dz]=flightPosition(p,i*.52);
+   const key='flight-'+p.id+'-'+i,side=(p.id%2?.19:-.19)+(i%2?.06:-.06);
+   put(key,px+.5+side*dz,pz+.5-side*dx,[9,5,3,7,2][i%5],i%5===4?.43:.63);
+   const a=people.get(key);if(!a)continue;
+   a.g.userData.patrol={target:{x:px+.5,z:pz+.5,refugees:true},label:(p.back?'Returning home':'Refugees to '+TOWNS.find(t=>t.id===p.to)?.n)+' · '+p.n}
+  }
   for(const [,s] of sc.tmSpr||[])put(s,s.x/32,s.y/32-.25,11);
   for(const [id,s] of sc.cvSpr||[]){
    const c=!s.m.visible&&S.convoys?.find(c=>c.id===id);
@@ -445,6 +453,7 @@ export function world(renderer,mode,sc){
  const illuminate=lighting(scene,sun,amb,mode);
  const precipitation=realm?skyEffects(scene):null;
  const tick=realm?road(scene,sc):court?palace(scene,sc):shop(scene,sc);
+ const signs=new Map();
  const overlay=document.createElement('div'),bar=document.createElement('div'),label=document.createElement('span');
  overlay.style.cssText='position:absolute;inset:0;touch-action:none;z-index:1;cursor:pointer';
  bar.style.cssText='position:absolute;bottom:12px;right:48px;padding:6px 10px;background:#27160eee;color:#ffe3a7;border:1px solid #ab7434;border-radius:6px;display:flex;gap:12px;align-items:center';
@@ -456,7 +465,7 @@ export function world(renderer,mode,sc){
  btn('↶',()=>yaw-=Math.PI/6);btn('↷',()=>yaw+=Math.PI/6);
  btn('Reset view',()=>{yaw=0;pitch=initial;scale=1});
  bar.title='Right-drag or Shift-drag to rotate and tilt. Scroll to zoom.';
- if(realm){btn('Follow',()=>cm.startFollow(sc.heroC,true,.14,.14));btn('Atlas',()=>ui.setZoom(1))}
+ if(realm){btn('Follow',()=>{sc.watchFlight=null;cm.startFollow(sc.heroC,true,.14,.14)});btn('Atlas',()=>ui.setZoom(1))}
  else{if(court&&sc.prompt)btn('Approach emperor',()=>sc.prompt.emit('pointerdown'));btn('Return',()=>sc.leave())}
  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0);
  function ground(e){
@@ -509,12 +518,13 @@ export function world(renderer,mode,sc){
     yaw=drag.yaw-dx*.008;pitch=Math.min(1.49,Math.max(realm?.48:.215,drag.pitch+dy*.005));return
    }
    const u=dx*64*cam.right/w,v=dy*64*cam.top/h/Math.sin(pitch);
-   cm.stopFollow();cm.setScroll(drag.sx-u*Math.cos(yaw)-v*Math.sin(yaw),drag.sy+u*Math.sin(yaw)-v*Math.cos(yaw))
+   sc.watchFlight=null;cm.stopFollow();cm.setScroll(drag.sx-u*Math.cos(yaw)-v*Math.sin(yaw),drag.sy+u*Math.sin(yaw)-v*Math.cos(yaw))
   }
  };
  overlay.onpointerup=e=>{
   const d=drag;drag=null;if(!d||d.moved||ui.modalOpen)return;
   const p=ground(e);
+  if(realm&&p.refugees){ui.tab='realm';ui.refresh();window.autoPanel(false);return}
   if(realm&&p.cart&&e.button===0){bus.emit("cartClick");return}
   if(realm){sc.travelClick({button:e.button,event:e},{x:p.x*32,y:p.z*32});return}
   for(const hit of ray.intersectObjects(scene.children,true)){
@@ -549,7 +559,24 @@ export function world(renderer,mode,sc){
    }
    precipitation?.(time,weather(),x,z,cam.right+5);
    tick(time,x,z,Math.ceil(Math.hypot(cam.right,half/Math.sin(angle))+2),yaw);
-   if(realm)scene.userData.labels(overlay,cam);
+   if(realm){
+    scene.userData.labels(overlay,cam);
+    const seen=new Set();
+    for(const p of S.flight||[])if(!p.stay){
+     const [u,v]=flightPosition(p),pt=new T.Vector3(u+.5,relief(u+.5,v+.5)+1.23,v+.5).project(cam);
+     if(Math.abs(pt.x)>1||Math.abs(pt.y)>1)continue;
+     const total=roadCount(S.flight,p);if(!total)continue;
+     seen.add(p.id);
+     let span=signs.get(p.id);
+     if(!span){
+      span=document.createElement('span');signs.set(p.id,span);overlay.append(span);
+      span.style.cssText='position:absolute;pointer-events:none;transform:translate(-50%,-100%);padding:3px 7px;font:600 13px Georgia;background:#382319ed;color:#ffe7ac;border:1px solid #caa062;border-radius:3px'
+     }
+     span.textContent=(p.back?'Returning':'Refugees')+' · '+total;
+     span.style.left=(pt.x+1)*50+'%';span.style.top=(1-pt.y)*50+'%'
+    }
+    for(const [id,span] of signs)if(!seen.has(id)){span.remove();signs.delete(id)}
+   }
    if(!realm&&!court){
     const stock=sc.kind==='warehouse'&&sc.sourceBuilding?.st;
     label.textContent=sc.roomName+' · '+(stock?Object.values(stock).reduce((n,q)=>n+q,0)+' goods':(GN[sc.good]||sc.good)+' '+(sc.qty()??''))

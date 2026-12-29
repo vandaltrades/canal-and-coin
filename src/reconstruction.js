@@ -1,3 +1,4 @@
+import {returnFamily} from './displacement.js';
 import {recovery,yields} from './cityRecovery.js';
 import {S,log,bus} from './state.js';
 import {atHome,crewSize,blds,done} from './town.js';
@@ -42,19 +43,20 @@ export function rebuild(days){
    if(!j.paid||available--<=0)continue;
    j.work+=days;
    if(j.work+1e-8<daysFor(j))continue;
+   if(j.evacuated)returnFamily(S,id,j.key);
    delete city[j.key];
    if(j.shop)log(name(id)+' · '+j.name+' has reopened.');
    log(name(id)+' · '+j.name+' restored. Builder returned to Qingshui.');
    bus.emit('repairFinished',id)
   }
-  if(!Object.keys(city).length){delete S.siegeDamage[id];log(name(id)+' · All displaced residents have returned. Prosperity restored.')}
+  if(!Object.keys(city).length){delete S.siegeDamage[id];log(name(id)+' · Reconstruction complete.')}
  }
 }
 export function civicReport(id){
  const c=recovery(S,id),e=ECITIES.find(v=>v.id===id);
  const pay=e?yields(S,e):null;
  const percent=Math.round(c.prosperity*100);
- return '<div class="hint"><b>Prosperity '+percent+'%</b> · '+c.population+' residents · '+c.displaced+' displaced<br>'+
+ return '<div class="hint"><b>Prosperity '+percent+'%</b> · '+c.population+' residents · '+c.displaced+' displaced · '+c.dead+' dead<br>'+
   c.open+' of '+c.shops+' shops open'+(pay?' · '+pay.cash+' of '+e.inc+' cash per month':'')+
   '<progress style="width:100%;height:7px;accent-color:#708246" max="100" value="'+percent+'"></progress></div>'
 }
