@@ -1,3 +1,6 @@
+import {pitch} from './camp3d.js';
+import {roads as aidRoads,caption as aidCaption} from './camps.js';
+import {headcount,loads} from './reliefRoad.js';
 import {roadCount,position as flightPosition} from './displacement.js';
 import {travelPhase,stride as animalStride} from './qmodels.js';
 import {waystation} from './wayside3d.js';
@@ -227,12 +230,13 @@ function hills(group,x0,z0){
  const mat=new T.MeshLambertMaterial({vertexColors:true});mat.onBeforeCompile=painted;
  const mesh=new T.Mesh(geo,mat);mesh.receiveShadow=true;group.add(mesh)
 }
-function terrain(scene,x0,z0){
- const g=new T.Group(),stops=[];scene.add(g);begin(1+x0+z0*RW);hills(g,x0,z0);
+function terrain(scene,x0,z0,clearings){
+ const g=new T.Group(),stops=[];g.userData.clearing=clearings.some(([u,v])=>u>=x0-1&&u<=x0+8&&v>=z0-1&&v<=z0+8);scene.add(g);begin(1+x0+z0*RW);hills(g,x0,z0);
  for(let j=z0;j<z0+8;j++)for(let i=x0;i<x0+8;i++){
   const c=rat(i,j);if(!c)continue;
   const x=i+.5,z=j+.5,n=(i*17+j*37+i*j*11)%101;
   const water='RCLS'.includes(c.t);
+  if(!water&&!c.town&&!c.ecity&&!c.lair&&clearings.some(([a,b])=>Math.abs(a-i)<=1&&Math.abs(b-j)<=1))continue;
   const banks=[[0,1],[1,0],[-1,0],[0,-1]];
   if(!water&&!c.road&&!c.town&&!c.ecity){
    for(const [a,b] of banks){
@@ -328,6 +332,7 @@ function terrain(scene,x0,z0){
  return g
 }
 function road(scene,sc){
+ let campKey='';
  const tiles=new Map(),people=new Map(),activity=patrols(scene,sc,relief);
  floodplain(scene);
  begin(36);box(RW/2,-.4,RH/2,RW+80,.26,RH+80,0x308c8c);
@@ -340,9 +345,15 @@ function road(scene,sc){
  return (t,x,z,r,az)=>{
 
   const seen=new Set();
+  const clearings=aidRoads().filter(m=>m.camp).map(m=>m.path[0]);
+  const keyNow=clearings.join('|');
+  if(campKey!==keyNow){
+   for(const [key,g] of tiles)if(g.userData.clearing||clearings.some(([u,v])=>u>=key%RW-1&&u<=key%RW+8&&v>=Math.floor(key/RW)-1&&v<=Math.floor(key/RW)+8)){dispose(g);tiles.delete(key)}
+   campKey=keyNow
+  }
   for(let j=Math.floor((z-r)/8)*8;j<=z+r;j+=8)for(let i=Math.floor((x-r)/8)*8;i<=x+r;i+=8){
    if(i<0||j<0||i>=RW||j>=RH)continue;
-   const id=i+j*RW;seen.add(id);if(!tiles.has(id))tiles.set(id,terrain(scene,i,j))
+   const id=i+j*RW;seen.add(id);if(!tiles.has(id))tiles.set(id,terrain(scene,i,j,clearings))
   }
   for(const [id,g] of tiles)if(!seen.has(id)){dispose(g);tiles.delete(id)}
   for(const tile of tiles.values())for(const o of tile.children)if(o.userData.update&&ui.speed&&!ui.modalOpen)o.userData.update(t);
@@ -383,6 +394,34 @@ function road(scene,sc){
   const lift=c?.town||c?.ecity?2.21:0;
   people.get(sc).g.position.y+=lift;ring.position.y+=lift+relief(u+.5,v+.5);
   activity(t,x,z,r);
+  for(const m of aidRoads())if(m.camp||m.cart||m.follow){
+   const [u,v,dx,dz]=flightPosition(m),x=u+.5,z=v+.5;
+   if(Math.hypot(x-cx,z-cz)>r+3)continue;
+   const info={target:{x,z,refugees:true},label:aidCaption(m)};
+   if(m.camp){
+    const bag=S.campStock?.[m.to]||{},logs=bag.logs||0,food=loads({cargo:bag})-logs;
+    const key=m.id+'-'+m.n+'-'+food+'-'+logs;
+    live.add(key);
+    if(!people.has(key)){
+     const g=new T.Group();pitch(g,m.n,food,logs);scene.add(g);
+     g.position.set(x,relief(x,z)+.025,z);g.userData.patrol=info;people.set(key,{g})
+    }
+    for(let i=0;i<Math.min(6,m.n);i++){
+     const angle=t*.00044+i*2.4;
+     put(m.id+i,x+.56*Math.sin(angle),z+.25+.31*Math.cos(angle),[9,5,2,3][i%4],i%4===2?.32:.44)
+    }
+    continue
+   }
+   if(m.cart)put(m.id,x,z,'cart',.56);
+   if(people.has(m.id))people.get(m.id).g.userData.patrol=info;
+   for(let j=0;j<headcount(m);j++){
+    const row=Math.floor(j/2)*.42,side=(j%2?1:-1)*.55;
+    const [sx,sz,hx,hz]=flightPosition(m,row);
+    const key=m.id+'-'+j;
+    put(key,sx+.5+hz*side,sz+.5-hx*side,13,.53);
+    if(people.has(key))people.get(key).g.userData.patrol=info
+   }
+  }
   for(const p of S.flight||[])if(!p.stay)for(let i=0;i<p.n;i++){
    const [px,pz,dx,dz]=flightPosition(p,i*.52);
    const key='flight-'+p.id+'-'+i,side=(p.id%2?.19:-.19)+(i%2?.06:-.06);
@@ -562,18 +601,18 @@ export function world(renderer,mode,sc){
    if(realm){
     scene.userData.labels(overlay,cam);
     const seen=new Set();
-    for(const p of S.flight||[])if(!p.stay){
+    for(const p of aidRoads()){
      const [u,v]=flightPosition(p),pt=new T.Vector3(u+.5,relief(u+.5,v+.5)+1.23,v+.5).project(cam);
      if(Math.abs(pt.x)>1||Math.abs(pt.y)>1)continue;
-     const total=roadCount(S.flight,p);if(!total)continue;
+     const total=p.camp||p.cart||p.follow?1:roadCount(S.flight,p);if(!total)continue;
      seen.add(p.id);
      let span=signs.get(p.id);
      if(!span){
       span=document.createElement('span');signs.set(p.id,span);overlay.append(span);
       span.style.cssText='position:absolute;pointer-events:none;transform:translate(-50%,-100%);padding:3px 7px;font:600 13px Georgia;background:#382319ed;color:#ffe7ac;border:1px solid #caa062;border-radius:3px'
      }
-     span.textContent=(p.back?'Returning':'Refugees')+' · '+total;
-     span.style.left=(pt.x+1)*50+'%';span.style.top=(1-pt.y)*50+'%'
+     span.textContent=aidCaption(p,total);
+     span.style.left=(pt.x+1)*50+'%';span.style.top='calc('+(1-pt.y)*50+'% - '+(p.follow?26:0)+'px)'
     }
     for(const [id,span] of signs)if(!seen.has(id)){span.remove();signs.delete(id)}
    }

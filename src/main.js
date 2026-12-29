@@ -88,7 +88,7 @@ class Clock extends Phaser.Scene{constructor(){super('clock')}
   // on the realm map time is turn-based: it stands still until you move, then runs by the days the road takes
   if(ui.mode=='realm'){let days=walk(Math.min(.1,delta/1000));const walked=days;// v1.22: banners on the march (or at a siege) keep the days turning while the hero stands still
   if(!days&&(S.armies||[]).some(a=>a.path.length||a.order.k=='siege'))days=2.5*Math.min(.1,delta/1000)*Math.min(2,ui.speed);// v1.26: porters carrying goods between your towns keep the days turning too, so you see them walk
-  if(!days&&(CV.convoys().some(c=>c.sup)||S.flight?.some(p=>!p.stay)))days=1*Math.min(.1,delta/1000)*Math.min(2,ui.speed);if(!days)return;dt=days*MONTH_S/30;tickDay(days*DAY_S);// v1.16: the hour hand turns with the days on the road (it used to stop at the hour you left)
+  if(!days&&(CV.convoys().some(c=>c.sup)||S.reliefRuns?.length||S.flight?.some(p=>!p.stay)))days=1*Math.min(.1,delta/1000)*Math.min(2,ui.speed);if(!days)return;dt=days*MONTH_S/30;tickDay(days*DAY_S);// v1.16: the hour hand turns with the days on the road (it used to stop at the hour you left)
   bandsUpdate(days*.35);// v1.26: road encounters only find the hero on the move, not while he stands and watches the porters or banners
   const ek=walked?ENCM.tick(days):null;if(ek){hero.path=[];ui.modal(ENCM.html(ek))}if(!hero.path.length&&hero.goal)RM.afterStop()}
   reliefTick(dt*30/MONTH_S);

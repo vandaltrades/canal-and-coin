@@ -1,3 +1,4 @@
+import {deploy as deployEscort,supply as sendAid,roads as reliefRoads} from './camps.js';
 import {evacuate,reliefHTML} from './relief.js';
 import {position as flightPosition} from './displacement.js';
 import {mergeDamage} from './siegeDamage.js';
@@ -453,13 +454,18 @@ export function initUI(start){
  P.addEventListener('change',e=>{const t=e.target;if(t.dataset.act=='wpol')MA.setPolicy(t.value);if(t.dataset.act=='gguard'&&t.value!==''){ui.toast(MA.deploy(t.dataset.g,'guard',+t.value))}if(t.dataset.exp)S.exp[t.dataset.exp]=t.checked;if(t.id=='keep')S.keep=+t.value;if(t.id=='imp')S.imp=t.checked;if(t.id=='tax')S.tax=t.value/100;ui.refresh()});
  P.addEventListener('input',e=>{if(e.target.id=='tax'){S.tax=e.target.value/100;$('#taxv').textContent=e.target.value}});
  P.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,tw=heroTown();let msg='';
+  if(a==='aidGuard'||a==='aidSend'){
+   const {id,n,g,l}=b.dataset;
+   const result=a==='aidGuard'?deployEscort(id,+n):sendAid(id,+n,+g,+l);
+   save();ui.toast(result);ui.refresh();return
+  }
   if(a==='trackFlight'){
-   const party=S.flight?.find(p=>p.id===+b.dataset.id);
+   const party=reliefRoads().find(p=>String(p.id)===b.dataset.id);
    if(!party)return;
    if(ui.mode!=='realm'){ui.toast('Open the realm map to follow this group.');return}
    const [x,z]=flightPosition(party);
    const sc=window.game.scene.getScene('realm');
-   ui.setZoom(2);sc.cameras.main.stopFollow();sc.cameras.main.centerOn(x*32+16,z*32+16);
+   ui.setZoom(party.camp?3.5:party.cart?2.75:2);sc.cameras.main.stopFollow();sc.cameras.main.centerOn(x*32+16,z*32+16);
    sc.watchFlight=party.id;return
   }
   if(a==='repair'){msg=dispatch(b.dataset.city,b.dataset.site)}

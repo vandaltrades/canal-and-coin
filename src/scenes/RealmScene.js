@@ -1,3 +1,5 @@
+import {roads as aidRoads,caption as aidCaption} from '../camps.js';
+import {headcount} from '../reliefRoad.js';
 import {roadCount,position as flightPosition} from '../displacement.js';
 import {ride} from '../roadart.js';
 import {dress as atlasPiece} from '../architecture.js';
@@ -211,7 +213,7 @@ export default class RealmScene extends Phaser.Scene{
    const go=t.st=='go'&&moving,wt=t.st!='go'?(t.id%3-1)*10:0;const put=(img,back,kind,ox=0)=>{const p=TMS.where(t,back)||at;const px=p[0]*T+16+ox+wt,py=p[1]*T+28;const dx=p[2]||0,dy=p[3]||0;
      if(kind){const fr=face(kind,dx,dy,go,time+back*300);img.setTexture(fr.k).setFlipX(fr.flip)}else img.setFlipX(dx<0);img.setPosition(px,py).setDepth(py+1+(t.st!='go'?70:0));return[px,py,dx]};
    const[lx,ly]=put(s.m,0,'horsemerch');const[hx,hy,hd]=put(s.h,.35,null);const vertical=Math.abs(at[3])>Math.abs(at[2]);s.h.setTexture(vertical?(at[3]<0?'draft-up':'draft-down'):'draft-side');put(s.c,.6,null,0);{const ck=cartKey(t.cargo);const k=vertical?(at[3]<0?'wagon-up':'wagon-down'):ck&&this.textures.exists(ck)?ck:'l_cart';if(s.c.texture.key!=k)s.c.setTexture(k)}
-   s.e.forEach((img,i)=>put(img,.85+i*.3,'escort',((p.id%2?6:-6)+(i%2?2:-2))));if(s.flag){const p=s.e.length?s.e[0]:s.c;s.flag.setPosition(p.x+3,p.y-30).setDepth(p.depth+1)}
+   s.e.forEach((img,i)=>put(img,.85+i*.3,'escort',(i%2?5:-5)));if(s.flag){const p=s.e.length?s.e[0]:s.c;s.flag.setPosition(p.x+3,p.y-30).setDepth(p.depth+1)}
    s.f.setText(t.st=='off'?t.n+' (stood down)':t.st=='wait'?t.n+': waiting':(t.lbl||t.n)).setPosition(lx,ly-40).setDepth(9e5);s.x=lx;s.y=ly}
   for(const[id,s]of this.tmSpr)if(!live.has(id)){this.killTeam(s);this.tmSpr.delete(id)}}
  killTeam(s){for(const o of[s.m,s.h,s.c,s.f,s.flag,...s.e])if(o)o.destroy()}
@@ -232,7 +234,7 @@ export default class RealmScene extends Phaser.Scene{
  }
  update(time,delta){if(this.dead)return;
   const walking=new Set();
-  for(const p of S.flight||[])if(!p.stay){
+  for(const p of aidRoads()){
    walking.add(p.id);
    let group=this.flightSpr.get(p.id);
    if(!group){
@@ -241,6 +243,37 @@ export default class RealmScene extends Phaser.Scene{
    }
    const [x,y]=flightPosition(p);
    if(this.watchFlight===p.id)this.cameras.main.centerOn(x*32+16,y*32+16);
+   if(p.camp||p.cart||p.follow){
+    const X=x*32+16,Y=y*32+16;
+    group.sign.setPosition(X,Y-(p.follow?54:34)).setText(aidCaption(p));
+    if(p.camp){
+     if(!group.site){
+      const g=group.site=this.add.graphics().setPosition(X,Y).setDepth(Y+12);
+      g.fillStyle(0x4b351f,.35).fillEllipse(0,4,68,26);
+      for(const j of [-1,1]){
+       const x=j*15,y=j*5;
+       g.fillStyle(0x69452b).fillTriangle(x-18,y+9,x,y-19,x+19,y+9);
+       g.fillStyle(0xe5c492).fillTriangle(x-16,y+8,x,y-18,x+16,y+8);
+       g.fillStyle(0x69452b).fillTriangle(x-6,y+8,x,y-8,x+6,y+8)
+      }
+     }
+     continue
+    }
+    const [,,dx,dy]=flightPosition(p);
+    if(p.cart){
+     group.site??=this.add.image(X,Y,'l_cart');
+     group.site.setTexture(dy?(dy<0?'wagon-up':'wagon-down'):'l_cart').setFlipX(dx<0).setPosition(X,Y).setDepth(Y+12)
+    }
+    const n=headcount(p);
+    while(group.people.length>n)group.people.pop().destroy();
+    for(let i=0;i<n;i++){
+     const fr=face('soldier',dx,dy,ui.speed&&!ui.modalOpen,time+70*i);
+     const m=group.people[i]??=this.add.image(0,0,fr.k).setOrigin(.5,1).setScale(.72);
+     const side=i%2?17:-17,row=12*Math.floor(i/2);
+     m.setTexture(fr.k).setFlipX(fr.flip).setPosition(X+side*dy-row*dx,Y+9-side*dx-row*dy).setDepth(Y+20)
+    }
+    continue
+   }
    const total=roadCount(S.flight,p);
    group.sign.setVisible(total>0).setPosition(x*32+16,y*32-18).setText((p.back?'Returning ':'Refugees ')+total);
    while(group.people.length>p.n)group.people.pop().destroy();
@@ -252,7 +285,7 @@ export default class RealmScene extends Phaser.Scene{
    }
   }
   for(const [id,g] of this.flightSpr)if(!walking.has(id)){
-   g.sign.destroy();g.people.forEach(m=>m.destroy());this.flightSpr.delete(id);
+   g.site?.destroy();g.sign.destroy();g.people.forEach(m=>m.destroy());this.flightSpr.delete(id);
    if(this.watchFlight===id)this.watchFlight=null
   }
   // Build distant labels and border tiles within a small per-frame budget.

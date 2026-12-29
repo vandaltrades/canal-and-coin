@@ -47,7 +47,8 @@ export function recovery(S,id,base){
  const displaced=Math.min(survivors,away),population=survivors-displaced+guests;
  const shops=Math.max(shut,survey?.shops??12);
  const staffed=capacity?(survivors-displaced)/capacity:1;
- const strain=Math.min(.55,guests/Math.max(16,capacity)*.75+.09*missing);
+ const unsheltered=Math.max(0,guests-3*(S.campStock?.[id]?.logs||0));
+ const strain=Math.min(.55,(guests*.25+unsheltered*.5)/Math.max(16,capacity)+.09*missing);
  const open=shops-shut;
  // Shop receipts are part of existing holding income. A closed counter
  // contributes nothing until its final repair. Housing and access recover
