@@ -54,7 +54,7 @@ function feed(p){
 }
 export function reliefTick(days){
  if(!S.flight?.length&&!S.reliefRuns?.length&&!S.campStock)return;
- while(days>0){
+ while(days>0&&!S.roadBattle){
   const d=Math.min(.2,days);days-=d;
   advance(S,d,dayCost,feed,p=>log(p.n+(p.back?' residents returned to '+name(p.from):' refugees reached '+name(p.to))+'.'));
   roadTick(d)

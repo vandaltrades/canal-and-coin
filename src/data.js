@@ -117,7 +117,7 @@ export const PATHS={
 export {RW,RH};
 export const TOWNS=[
  {id:'yangzhou',n:'Yangzhou',...at(119.42,32.39),own:1,c:3000,inc:50,def:40,spr:'c_town',pro:['salt'],dem:['silk','tea'],act:['escort','merc'],d:'Salt city where the Grand Canal meets the Yangzi. On the front line against the Jin.'},
- {id:'jiankang',n:'Jiankang',...at(118.78,32.05),own:1,c:4000,inc:60,def:60,spr:'c_town',pro:['rice'],dem:['porcelain','salt'],act:['merc','lecture'],d:'Walled old capital guarding the Yangzi crossings.'},
+ {id:'jiankang',get n(){return S.y>=1129?'Jiankang':'Jiangning'},...at(118.78,32.05),own:1,c:4000,inc:60,def:60,spr:'c_town',pro:['rice'],dem:['porcelain','salt'],act:['merc','lecture'],d:'Walled old capital guarding the Yangzi crossings.'},
  {id:'suzhou',n:'Suzhou',...at(120.62,31.3),own:1,c:5000,inc:90,def:20,spr:'c_town',pro:['silk'],dem:['rice','salt','wine'],act:['escort','lecture'],d:'Silk city of canals and gardens.'},
  {id:'mingzhou',n:'Mingzhou',...at(121.55,29.87),own:1,c:6500,inc:110,def:20,spr:'c_port',pro:['arom','salt'],dem:['silk','porcelain'],act:['merc'],d:'Seaport for ships to Korea and Japan.'},
  {id:'quanzhou',n:'Quanzhou',...at(118.59,24.9),own:1,c:9000,inc:160,def:20,spr:'c_port',pro:['arom'],dem:['silk','porcelain','tea'],act:['escort','merc'],d:'Great southern port full of foreign merchants. Over the mountains, or the long coast road.'},
@@ -139,7 +139,7 @@ export const TOWNS=[
  {id:'shexian',n:'Shexian',...at(118.43,29.87),own:1,c:900,inc:10,def:5,tier:'village',spr:'c_village',pro:['tea','logs'],dem:['rice','salt'],act:[],d:'A Huizhou valley village of tea terraces, pine and ink makers.'},
  {id:'reedbank',n:'Reed Bank',...at(117.6,33.0),own:1,c:400,inc:4,def:2,tier:'hamlet',spr:'c_hamlet',pro:['fish'],dem:['rice','salt','logs'],act:[],d:'A few reed huts on the Huai. Fishermen with little to sell and less to spend.'},
  {id:'pineridge',n:'Pine Ridge',...at(115.2,31.0),own:1,c:350,inc:3,def:2,tier:'hamlet',spr:'c_hamlet',pro:['logs','game','hide'],dem:['salt','rice'],act:[],d:'Charcoal burners and hunters in the Dabie hills.'},
- {id:'saltmarsh',n:'Salt Marsh',...at(120.6,33.4),own:1,c:450,inc:5,def:2,tier:'hamlet',spr:'c_hamlet',pro:['salt'],dem:['rice','logs'],act:[],d:'Salt boilers on the grey Huainan shore, poor as the mud they work.'},
+ {id:'saltmarsh',n:'Salt Marsh',...at(119.94,33.39),own:1,c:450,inc:5,def:2,tier:'hamlet',spr:'c_hamlet',pro:['salt'],dem:['rice','logs'],act:[],d:'Salt boilers on the grey Huainan shore, poor as the mud they work.'},
  {id:'teacliff',n:'Tea Cliff',...at(117.9,27.8),own:1,c:380,inc:4,def:2,tier:'hamlet',spr:'c_hamlet',pro:['tea'],dem:['salt','rice'],act:[],d:'A cluster of farms on the Wuyi rock terraces, picking fine tea for others to sell.'},
  // v0.95 frontier: Song towns facing the Xia, the Tibetan tribes and the Liao. 'border' means a tea-for-horses market (que chang)
  {id:'lanzhou',n:'Lanzhou',...at(103.83,36.06),own:1,c:2500,inc:40,def:70,spr:'c_town',pro:['stock','hide'],dem:['tea','silk','salt'],act:['border','merc'],frontier:'tubo',d:'Song fortress on the Yellow River, won from the Xia in 1081. Tibetan and Uyghur traders bring horses to its tea market.'},

@@ -1,3 +1,4 @@
+import {atlas as songAtlas} from './songAtlas.js';
 import {deploy as deployEscort,supply as sendAid,roads as reliefRoads} from './camps.js';
 import {evacuate,reliefHTML} from './relief.js';
 import {position as flightPosition} from './displacement.js';
@@ -327,7 +328,7 @@ function jkBox(){const m=JK.monthsLeft(),seen=JK.EVENTS.filter(e=>S.jk&&S.jk[e.i
  h+=row('Your readiness',JK.readiness()+' / 100',JK.readiness()<50?'bad':'ok');if(seen.length)h+='<p class="hint">'+seen.map(e=>esc(e.t)).join('<br>')+'</p>';
  return h+(m>0?'<p class="hint">Readiness rises with defence against the Jin army, walls, influence, cash reserves, towns you hold and allies.</p>':'')}
 function powersFold(id){const o=ui.powersOpen;return`<button class="fold" data-act="fold" data-f="powers">${o?'&#9662;':'&#9656;'} Local powers: guilds, clans and gangs</button>`+(o?FA.html(id,esc,bar).replace(/<h3>Local powers<\/h3>/,''):'')}
-function realmP(){const pv=RL.summary();let h='<h2>The realm, '+S.y+'</h2>'+reliefHTML(esc)+repairsHTML(esc)+drills()+`<p><button class="btn red" data-ec="open">Economy, stock and trade teams</button></p>`+(pv.length?'<h3>Your patron villages</h3>'+pv.map(p=>row(esc(p.n),GN[p.g]+' monthly'+((S.rpl[p.id]||{}).threat?' <b class="bad">bandits!</b>':''))).join(''):'<p class="hint">Hamlets, nomad camps and landmarks dot the map. Become a hamlet\'s patron and it sends food or materials home every month.</p>')+ARM.listHTML(esc)+GA.listHTML(esc)+JHU.listHTML(esc)+OP.legendHTML()+jkBox()+row('Jin threat',Math.round(S.jin)+'%',S.jin>75?'bad':'')+row('Next Jin army',jinPower())+row('Your defence',defense(),defense()<jinPower()?'bad':'ok');h+=`<button class="fold" data-act="fold" data-f="envoys">${ui.envoysOpen?'&#9662;':'&#9656;'} Envoy missions abroad${EN.missions().length?' ('+EN.missions().length+' under way)':''}</button>`+(ui.envoysOpen?EN.html(esc):'');
+function realmP(){const pv=RL.summary();let h='<h2>The realm, '+S.y+'</h2>'+(ui.mode==='realm'?'<button class="btn" data-act="songAtlas">Imperial atlas</button>':'')+reliefHTML(esc)+repairsHTML(esc)+drills()+`<p><button class="btn red" data-ec="open">Economy, stock and trade teams</button></p>`+(pv.length?'<h3>Your patron villages</h3>'+pv.map(p=>row(esc(p.n),GN[p.g]+' monthly'+((S.rpl[p.id]||{}).threat?' <b class="bad">bandits!</b>':''))).join(''):'<p class="hint">Hamlets, nomad camps and landmarks dot the map. Become a hamlet\'s patron and it sends food or materials home every month.</p>')+ARM.listHTML(esc)+GA.listHTML(esc)+JHU.listHTML(esc)+OP.legendHTML()+jkBox()+row('Jin threat',Math.round(S.jin)+'%',S.jin>75?'bad':'')+row('Next Jin army',jinPower())+row('Your defence',defense(),defense()<jinPower()?'bad':'ok');h+=`<button class="fold" data-act="fold" data-f="envoys">${ui.envoysOpen?'&#9662;':'&#9656;'} Envoy missions abroad${EN.missions().length?' ('+EN.missions().length+' under way)':''}</button>`+(ui.envoysOpen?EN.html(esc):'');
  const P=S.party;h+='<h3>Your party</h3>'+row('Hero',S.path=='wu'?25:10)+(S.hero.bonus?row('Companions',S.hero.bonus):'')+row('Yamen soldiers (x1)',P.yamen)+row('Biaoju escorts (x2)',P.biaoju)+row('Mercenaries (x3)',P.merc)+row('Army (x2)',P.army)+row('<b>Strength</b>','<b>'+strength()+'</b>');
  h+=SUP.realmHTML(esc,row)+'<h3>Towns</h3><p class="hint">Every Song town but Kaifeng can be bought outright: open it on the map.</p>'+TOWNS.filter(t=>!t.home).map(t=>{const own=S.towns.includes(TOWNS.indexOf(t));return`<div class="row"><span>${esc(t.n)} ${own?'<small class="ok">yours</small>':t.own&&!t.jin?'<small>'+fmt(priceOf(t.c,'cash'))+' to buy</small>':t.jin?'<small class="bad">Jin</small>':''}</span><span><button class="mini" data-act="goto" data-x="${t.x}" data-y="${t.y+1}">Travel</button></span></div>`}).join('');
  h+=marketNews();h+='<h3>Your caravans</h3>'+CV.convoys().map(c=>c.sup?row('Porters from '+esc((TOWNS.find(t=>t.id==c.from)||{n:'?'}).n),esc(c.lbl||'')+', '+CV.daysLeft(c)+' days'):row(esc(TOWNS.find(t=>t.id==c.to).n),(c.st=='out'?'going, ':'coming home, ')+CV.daysLeft(c)+' days')).join('')+TMS.teams().map(t=>row(esc(t.n),esc(TMS.status(t)))).join('')+`<p><button class="btn" data-act="cvform" ${S.visiting?'disabled':''}>Send a caravan from Qingshui</button> <button class="btn" data-ec="tab:teams">Trade teams</button></p>`;h+='<h3>Rumours you follow</h3>'+leadsList();{const M=TR.maps();h+='<h3>Treasure maps</h3>'+(M.length?M.map(id=>{const r=TR.RUINS.find(x=>x.id==id);return`<div class="row"><span>${esc(r.n)}</span><span><button class="mini" data-act="goto" data-x="${r.x}" data-y="${r.y}">Go</button></span></div>`}).join(''):'<p class="hint">Clear lairs and wild hills to find maps to old tombs and forts.</p>')}h+='<h3>Lairs</h3>'+LAIRS.map(L=>row(esc(L.n),S.lairs[L.id]?'<span class="ok">cleared</span>':'strength '+L.str)).join('');return h}
@@ -365,7 +366,8 @@ function command(title,stats,resolve,exercise=false){
 bus.on('commandField',order=>{
  order.accepted=true;if(ui.modalOpen)return;
  command(order.name,order.stats,d=>{
-  order.resolve(d);
+  const report=order.resolve(d);
+  if(order.stats.aid){ui.refresh();return '<h3>Escort report</h3><p>'+esc(report)+'</p>'+leaveBattle}
   return '<h3>'+esc(d.reason)+'</h3><p>See the Chronicle for the army report.</p>'+leaveBattle
  })
 });
@@ -454,6 +456,7 @@ export function initUI(start){
  P.addEventListener('change',e=>{const t=e.target;if(t.dataset.act=='wpol')MA.setPolicy(t.value);if(t.dataset.act=='gguard'&&t.value!==''){ui.toast(MA.deploy(t.dataset.g,'guard',+t.value))}if(t.dataset.exp)S.exp[t.dataset.exp]=t.checked;if(t.id=='keep')S.keep=+t.value;if(t.id=='imp')S.imp=t.checked;if(t.id=='tax')S.tax=t.value/100;ui.refresh()});
  P.addEventListener('input',e=>{if(e.target.id=='tax'){S.tax=e.target.value/100;$('#taxv').textContent=e.target.value}});
  P.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,tw=heroTown();let msg='';
+  if(a==='songAtlas'){songAtlas(ui);return}
   if(a==='aidGuard'||a==='aidSend'){
    const {id,n,g,l}=b.dataset;
    const result=a==='aidGuard'?deployEscort(id,+n):sendAid(id,+n,+g,+l);

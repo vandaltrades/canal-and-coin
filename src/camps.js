@@ -1,9 +1,9 @@
-import {S,log} from './state.js';
+import {S,log,bus,save} from './state.js';
 import {TOWNS,LAIRS} from './data.js';
 import {FOOD,takeGood,total} from './town.js';
 import {rat,dayCost,cheapest,bands,removeBand} from './realm.js';
 import {position,counts} from './displacement.js';
-import {headcount,loads,march,turn,raid} from './reliefRoad.js';
+import {headcount,loads,march,turn,applyBattle} from './reliefRoad.js';
 import {give} from './townstock.js';
 
 const tw=id=>TOWNS.find(t=>t.id===id);
@@ -127,9 +127,40 @@ function ambush(p,guard,days){
   if(lair&&Math.random()<.18)strength=24+Math.floor(Math.random()*16)
  }
  if(!strength)return;
- const result=raid(S,p,guard,strength);
- if(b&&result.startsWith('Escorts'))removeBand(b);
- report(p,result);p.safe=4
+ const [,,dx,dz]=position(p);
+ S.roadBattle={party:p.id,guard:guard?.id,strength,x,y,dx,dz};
+ if(b)b.ambushed=p.id;
+ save();
+ return true
+}
+// The strategic clock stays stopped until the field commander reports back.
+// Only serialisable references go into saves. A reload redeploys the encounter.
+export function resumeAmbush(){
+ const a=S.roadBattle;
+ if(!a)return false;
+ const p=[...(S.flight||[]),...missions()].find(r=>r.id===a.party);
+ if(!p){delete S.roadBattle;return false}
+ const guard=missions().find(m=>m.id===a.guard);
+ const men={...guard?.men};
+ const you=Object.entries(men).reduce((s,[k,n])=>s+n*({cav:6,xbow:4,archer:4}[k]||3),0);
+ const stats={field:true,k:'bandit',x:a.x,y:a.y,str:a.strength,you,roster:[men],
+  aid:{cart:!!p.cart,count:p.cart?loads(p):p.n,dx:a.dx,dz:a.dz}};
+ bus.emit('commandField',{name:(p.cart?'Relief convoy':'Refugees')+' · '+tw(p.to).n,stats,
+  resolve:result=>{
+   if(S.roadBattle!==a)return;
+   const message=applyBattle(S,p,guard,result);
+   const band=bands.find(b=>b.ambushed===a.party);
+   if(band){
+    delete band.ambushed;
+    if(!result.enemyLeft||result.reason==='The bandits broke and fled')removeBand(band);
+    else band.str=Math.max(1,Math.round(result.enemyLeft*1.5))
+   }
+   report(p,message);p.safe=4;
+   if(p.cart&&!loads(p))turn(p);
+   if(!p.cart&&!p.n)S.flight=S.flight.filter(f=>f!==p);
+   delete S.roadBattle;save();return message
+  }});
+ return true
 }
 export function roadTick(days){
  for(const p of S.flight||[])if(!p.stay){
@@ -138,7 +169,7 @@ export function roadTick(days){
    march(m,days,dayCost,p.i);
    m.attached=m.i>=p.i;
   }
-  ambush(p,m?.attached?m:null,days)
+  if(ambush(p,m?.attached?m:null,days))return
  }
  if(S.flight?.some(p=>!p.n))S.flight=S.flight.filter(p=>p.n);
  for(const m of missions()){
@@ -150,7 +181,7 @@ export function roadTick(days){
   }
   march(m,days,dayCost);
   if(m.cart&&!m.back){
-   ambush(m,m,days);
+   if(ambush(m,m,days))return;
    if(!loads(m)){turn(m);continue}
   }
   if(m.i<m.path.length-1)continue;

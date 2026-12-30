@@ -1,3 +1,4 @@
+import {column} from './escortBattle.js';
 import {cavalryCommand} from './fieldCavalry.js';
 import {bindRoster} from './siegeOrders.js';
 const clamp=(x,l,h)=>Math.max(l,Math.min(x,h));
@@ -30,21 +31,30 @@ export function fieldBattle(stats,land){
    const j=horse?Math.floor(i/2):i,r=Math.floor(j/cols);
    const x=horse?wing*(width*.52+2+(j%cols)*1.6):j%cols-(cols-1)/2;
    const z=sign*(12+(bow?Math.ceil(foot.length/width)+3:horse?1:0)+r*(horse?2.3:1.1));
-   [u.px,u.pz]=land.snap(x,z,used);u.slot=[u.px,u.pz];u.facing=u.yaw
+   if(stats.aid){
+    const {dx,dz}=stats.aid,offset=side?-z+1:3+z-12;
+    [u.px,u.pz]=land.snap(dx*(x+(side?7:0))-dz*offset,dz*(x+(side?7:0))+dx*offset,used);
+    u.yaw=Math.atan2(side?dz:-dz,side?-dx:dx)
+   }else [u.px,u.pz]=land.snap(x,z,used);
+   u.slot=[u.px,u.pz];u.facing=u.yaw
   })
  }
  const start=sides.map(s=>s.length),s= {ranks,sides,start,alive:start.slice(),shots:[],time:0,started:false,breaks:0,stops:0,volleys:0,event:'',until:0};
+ const aid=s.column=stats.aid?column(stats.aid,land,used):null;
  const cavalry=s.cavalry=cavalryCommand(s,land);
  function detach(units){
   if(cavalry.leader&&[...units].some(u=>u.mounted&&!u.side))cavalry.release()
  }
  const force=[stats.you/Math.max(1,start[0]),stats.str/Math.max(1,start[1])];
- const power=clamp(Math.sqrt(force[0]/Math.max(.1,force[1])),.52,2.4);
+ const power=!start[0]?1:clamp(Math.sqrt(force[0]/Math.max(.1,force[1])),.52,2.4);
  function note(msg){s.event=msg;s.until=s.time+1.8}
  function finish(win,reason){
-  if(!s.result)s.result={win,reason,elapsed:s.time,loss:1-s.alive[0]/start[0],casualties:casualties(),breaks:s.breaks,volleys:s.volleys}
+  if(!s.result)s.result={win,reason,elapsed:s.time,loss:start[0]?1-s.alive[0]/start[0]:0,protectedLoss:aid?aid.count-aid.left():0,enemyLeft:s.alive[1],casualties:casualties(),breaks:s.breaks,volleys:s.volleys}
  }
- s.withdraw=()=>finish(false,'Withdrew from the field');
+ s.withdraw=()=>{
+  if(aid)for(const u of aid.units)if(!u.safe)u.hp=0;
+  finish(false,aid?'The column was abandoned':'Withdrew from the field')
+ };
  s.line=(units,x,z,dx=0,dz=0)=>{
   detach(units);
   const len=Math.hypot(dx,dz),tx=len>1?dx/len:1,tz=len>1?dz/len:0,slots=new Set();
@@ -67,7 +77,7 @@ export function fieldBattle(stats,land){
  function hurt(u,damage){
   if(u.hp<=0)return;
   u.hp-=damage;u.hit=s.time;
-  if(u.hp<=0){u.hp=0;u.fall=s.time;s.alive[u.side]--}
+  if(u.hp<=0){u.hp=0;u.fall=s.time;if(!u.protected)s.alive[u.side]--}
  }
  function lineOfSight(a,b){
   const d=dist(a,b),y=land.h(a.px,a.pz)+1,end=land.h(b.px,b.pz)+.8;
@@ -112,8 +122,9 @@ export function fieldBattle(stats,land){
   if(manual?.mounted&&manual!==cavalry.leader&&(dx||dz))cavalry.release();
   cavalry.update();
   s.time+=dt;zones.clear();
+  aid?.tick(dt);
   const living=ranks.filter(u=>u.hp>0);
-  for(const u of living){
+  for(const u of aid?living.concat(aid.units.filter(u=>u.hp)):living){
    const k=key(u.px,u.pz);if(!zones.has(k))zones.set(k,[]);zones.get(k).push(u)
   }
   for(let i=s.shots.length-1;i>=0;i--){
@@ -140,12 +151,12 @@ export function fieldBattle(stats,land){
     }
    });
    if(locked&&!foe){foe=locked;d=dist(u,foe)}
-   if(u.side&&s.time>(u.mounted?1.4:6)&&u.mode==='hold'&&(!foe||d>range))u.mode='pursue';
+   if(u.side&&s.time>(aid ? .8 : u.mounted?1.4:6)&&u.mode==='hold'&&(!foe||d>range))u.mode='pursue';
    if(u.mode==='pursue'&&(!foe||d>range)&&(!locked||locked.hp<=0)){
     if(!u.seek?.hp||s.time>u.refresh){
      u.refresh=s.time+.7+(u.i%7)*.04;
      let best=Infinity;
-     for(const v of sides[1-u.side])if(v.hp>0){
+     for(const v of aid&&u.side?sides[0].concat(aid.units):sides[1-u.side])if(v.hp>0){
       const r=(u.px-v.px)**2+(u.pz-v.pz)**2;if(r<best){best=r;u.seek=v}
      }
     }
@@ -204,6 +215,12 @@ export function fieldBattle(stats,land){
    if(land.open(u.px,z))u.pz=z;else u.vz=0;
    u.walk=speed>.24;u.stride+=dt*speed*4.3;u.rest=u.walk?0:u.rest+dt;
    if(u.walk&&u.stun<=0)u.yaw=Math.atan2(u.vx,u.vz)
+  }
+  if(aid){
+   if(!aid.left())finish(false,aid.cart?'All supplies were seized':'No refugees survived');
+   else if(!aid.units.some(u=>u.hp))finish(true,'The column reached safety');
+   else if(s.alive[1]<=Math.floor(start[1]*.14))finish(true,'The bandits broke and fled');
+   return
   }
   for(const side of [0,1])if(s.alive[side]<=Math.floor(start[side]*.14)){finish(!!side,side?'The enemy line has routed':'Your force has routed');return}
   if(s.time>=240)finish(false,'Your troops withdrew at the end of the engagement')

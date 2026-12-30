@@ -1,3 +1,4 @@
+import {resumeAmbush} from './camps.js';
 import {reliefTick} from './relief.js';
 import {rebuild} from './reconstruction.js';
 import landscape from './landscape.webp';
@@ -84,7 +85,7 @@ setInterval(routeBar,250);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#route [data-rt]');if(!b)return;if(b.dataset.rt=='go'){if(!ui.speed){ui.speed=1;ui.refresh()}const m=RM.resume();if(m)ui.toast(m)}else{RM.cancelRoute()}routeBar()});
 addEventListener('keydown',e=>{if((e.key=='c'||e.key=='C')&&ui.mode=='realm'&&!ui.modalOpen&&hero.held&&e.target.tagName!='INPUT'){const m=RM.resume();if(m)ui.toast(m)}});
 class Clock extends Phaser.Scene{constructor(){super('clock')}
- update(t,delta){if(!S.town||ui.modalOpen||!ui.speed||ui.mode==='court'||ui.mode==='venue')return;let dt=Math.min(.1,delta/1000)*ui.speed;
+ update(t,delta){if(!S.town||ui.modalOpen||S.roadBattle&&resumeAmbush()||!ui.speed||ui.mode==='court'||ui.mode==='venue')return;let dt=Math.min(.1,delta/1000)*ui.speed;
   // on the realm map time is turn-based: it stands still until you move, then runs by the days the road takes
   if(ui.mode=='realm'){let days=walk(Math.min(.1,delta/1000));const walked=days;// v1.22: banners on the march (or at a siege) keep the days turning while the hero stands still
   if(!days&&(S.armies||[]).some(a=>a.path.length||a.order.k=='siege'))days=2.5*Math.min(.1,delta/1000)*Math.min(2,ui.speed);// v1.26: porters carrying goods between your towns keep the days turning too, so you see them walk
@@ -92,6 +93,7 @@ class Clock extends Phaser.Scene{constructor(){super('clock')}
   bandsUpdate(days*.35);// v1.26: road encounters only find the hero on the move, not while he stands and watches the porters or banners
   const ek=walked?ENCM.tick(days):null;if(ek){hero.path=[];ui.modal(ENCM.html(ek))}if(!hero.path.length&&hero.goal)RM.afterStop()}
   reliefTick(dt*30/MONTH_S);
+  if(S.roadBattle)return;
   rebuild(dt*30/MONTH_S);
   jinTick(dt,ui.mode=='town'&&!S.visiting);CV.tick(dt*30/MONTH_S);TM.tick(dt*30/MONTH_S);OWN.tick(dt*30/MONTH_S);SUP.tick(dt);ARMM.tick(dt*30/MONTH_S);JHM.tick(dt*30/MONTH_S);if(!S.visiting)econ(dt);S.mt=(S.mt||0)+dt;if(S.mt>=MONTH_S){S.mt=0;monthTick()}}}
 {const v=document.getElementById('ver');if(v)v.textContent=__VERSION__;

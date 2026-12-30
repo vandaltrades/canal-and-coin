@@ -22,12 +22,14 @@ const inPoly=(px,py,poly)=>{let ins=false;for(let i=0,j=poly.length-1;i<poly.len
 const segD=(px,py,[ax,ay],[bx,by])=>{const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy;let t=l?((px-ax)*dx+(py-ay)*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-ax-t*dx,py-ay-t*dy)};
 const tp=pts=>pts.map(([lo,la])=>GEO.P(lo,la));
 export function genRealm(){RT.length=0;const g=rnd(20240);for(let i=0;i<RW*RH;i++)RT.push({t:'P',v:Math.floor(g()*4),reg:0});
+ // Resolve the two half-cell ties where 2x2 gates otherwise share a tile.
+ TOWNS.find(t=>t.id==='wuzhen').y=Math.floor(GEO.ty(30.74))-1;
+ TOWNS.find(t=>t.id==='daizhou').x=Math.ceil(GEO.tx(112.86))-1;
  const sea=tp(GEO.SEA),isles=GEO.ISLES.map(i=>({p:tp(i.pts),realm:i.realm})),xia=tp(GEO.XIA);
- const [,liaoY]=GEO.P(0,GEO.LIAO_LAT),[liaoX]=GEO.P(111.5,0);
  for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const c=A(x,y),px=x+.5,py=y+.5,lon=GEO.lonAt(px),lat=GEO.latAt(py);
   if(inPoly(px,py,sea)){c.t='S';for(const i of isles)if(inPoly(px,py,i.p)){c.t='P';c.realm=i.realm}continue}
   // neighbour lands keep real terrain (steppe 'N' where it is dry), marked with whose they are
-  if(inPoly(px,py,xia)){c.t=lat>39.6||lon<103?'N':'P';c.realm='xia'}else if(GEO.JINLAND(lon,lat)){c.realm='jin'}else if(GEO.STEPPE(lon,lat)){c.t='N';c.realm='liao'}else if(py<liaoY&&px>liaoX){c.realm='liao'}else if(GEO.DALI(lon,lat)){c.t='N';c.realm='dali'}else if(GEO.TUBO(lon,lat)){c.t=g()<.5?'m':'H';c.realm='tubo'}}
+  if(inPoly(px,py,xia)){c.t=lat>39.6||lon<103?'N':'P';c.realm='xia'}else if(GEO.JINLAND(lon,lat)){c.realm='jin'}else if(GEO.STEPPE(lon,lat)){c.t='N';c.realm='liao'}else if(GEO.LIAOLAND(lon,lat)){c.realm='liao'}else if(GEO.DALI(lon,lat)){c.t='N';c.realm='dali'}else if(GEO.TUBO(lon,lat)){c.t=g()<.5?'m':'H';c.realm='tubo'}}
  // mountains: a wild band along each range with impassable peaks along the spine, broken by passes
  for(const r of GEO.RANGES){const pts=tp(r);for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const c=A(x,y);if(c.t=='S'||c.realm=='dali')continue;let d=1e9;for(let i=0;i<pts.length-1;i++)d=Math.min(d,segD(x+.5,y+.5,pts[i],pts[i+1]));
    const n=vn(x*9,y*9,30,5);d+=(n-.5)*1.4;if(d<.75&&n>.42)c.t='M';else if(d<2&&c.t!='M')c.t='m'}}
@@ -56,6 +58,8 @@ export function genRealm(){RT.length=0;const g=rnd(20240);for(let i=0;i<RW*RH;i+
  const inT=[TOWNS[0]];while(inT.length<TOWNS.length){let best=null;for(const a of inT)for(const b of TOWNS)if(!inT.includes(b)&&(!best||dd(a,b)<best[2]))best=[a,b,dd(a,b)];links.add(key(best[0],best[1]));inT.push(best[1])}
  for(const a of TOWNS){const b=TOWNS.filter(t=>t!=a).sort((p,q)=>dd(a,p)-dd(a,q))[0];links.add(key(a,b))}
  const T=id=>TOWNS.find(t=>t.id==id);
+ // Keep freight routes between the capital and the regional seats connected.
+ for(const [a,b] of [['kaifeng','daming'],['kaifeng','luoyang'],['kaifeng','yangzhou'],['daming','xiongzhou'],['yangzhou','suzhou'],['suzhou','linan']])links.add(key(T(a),T(b)));
  for(const l of links){const[ta,tb]=l.split('|').map(T);const path=cheapest([ta.x,ta.y],[tb.x,tb.y],cost);if(path)for(const[x,y]of path){const c=A(x,y);if(c.t!='T')c.road=1}}
  // foreign cities: their own tiles, and a road from each to the nearest town or city already on the network (through their own lands)
  for(const e of ECITIES)for(let y=e.y;y<e.y+2;y++)for(let x=e.x;x<e.x+2;x++){const c=A(x,y);c.ecity=e.id;c.t='P'}

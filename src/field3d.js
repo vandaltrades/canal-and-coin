@@ -1,3 +1,4 @@
+import {equip,drawCart} from './traffic3d.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import * as Q from './qmodels.js';
@@ -156,6 +157,11 @@ export function fieldView(canvas,host,stats,land,complete){
  let selection=new Set(sides[0]),follow=null,paused=false,speed=1,done=false;
  function view(u){
   follow=u;const x=u?.px||0,z=u?.pz||0,y=land.h(x,z);
+  if(!u&&stats.aid){
+   const [a,b]=sim.column.exit;
+   orbit.target.set(a*.21,y+.6,b*.21);
+   cam.position.set(-stats.aid.dx*39,y+36,-stats.aid.dz*39);orbit.update();return
+  }
   const wing=u&&u===sim.cavalry.leader;
   const range=wing?Math.max(19,sim.cavalry.depth*2.14):7;
   orbit.target.set(x,y+.6,z);cam.position.set(x,y+(u?range:44),z+(u?wing?range*.78:10:53));orbit.update()
@@ -174,6 +180,26 @@ export function fieldView(canvas,host,stats,land,complete){
  panel.style.cssText='position:absolute;top:72px;left:15px;padding:13px 15px;width:190px;background:#231a11e6;border:1px solid #ac8552;color:#f2dfba;font:14px/1.45 Georgia;pointer-events:none';
  panel.innerHTML='<small style="color:#e8bd70">FIELD COMMAND · '+land.x+', '+land.y+'</small><div class="unit"></div><hr style="border:0;border-top:1px solid #80613c">Click a soldier or drag a box.<br>Right-drag to draw ranks.<br>Right-click to move or attack.<br>WASD steers one soldier.<br>L leads the cavalry.<br>G regroups survivors.<br>Middle drag rotates the view.<br>Space pauses the battle.';
  host.append(panel);
+ const aid=sim.column;
+ let waypoint=false;
+ if(aid){
+  const [x,z]=aid.exit;
+  const safe=new T.Mesh(new T.RingGeometry(2.5,2.8,48).rotateX(-PI/2),new T.MeshBasicMaterial({color:0x70ffac,side:T.DoubleSide}));
+  safe.position.set(x,land.h(x,z)+.14,z);scene.add(safe);
+  const beacon=new T.Group();scene.add(beacon);beacon.position.set(x,land.h(x,z),z);
+  tube([0,0,0],[0,4.3,0],.066,0x734823);
+  box(.82,3.5,0,1.64,1.18,.06,0x178356);box(.82,3.5,0,.63,.65,.085,0xffdf80);Q.finish(beacon);
+  for(const [i,u] of aid.units.entries()){
+   const g=u.model=new T.Group();scene.add(g);
+   if(aid.cart){g.scale.setScalar(1.45);u.cart=equip(g,{seed:1})}
+   else u.person=Q.person(g,[9,3,11,2,7][i%5],0,0,0,i%5===3?.86:1.24);
+   g.traverse(o=>{if(o.isMesh)o.material.onBeforeCompile=()=>{}})
+  }
+  panel.innerHTML='<small style="color:#e8bd70">ROAD AMBUSH · '+land.x.toFixed(1)+', '+land.y.toFixed(1)+'</small><div class="unit"></div><div class="count" style="color:#a5f7be"></div><hr>Reach the green flag or rout the bandits.<br>Click a guard. WASD steers.<br>Right-click to move or attack. Right-drag for ranks.<br>Route sets a waypoint for the column.<br>Space pauses.';
+  controls.insertAdjacentHTML('beforeend','<button data-f="10">Run to safety</button> <button data-f="11">Hold column</button> <button data-f="12">Route</button>');
+  controls.children[7].textContent='Abandon';
+  if(!sides[0].length)for(const i of [0,1,2,3])controls.children[i].hidden=true
+ }
  const drag=document.createElement('div');drag.style.cssText='position:absolute;pointer-events:none;background:#efd67724;border:1px solid #ffe9a3;display:none;transform-origin:left center';host.append(drag);
  const keys=new Set(),types=['','foot','bow','horse'];
  let down=null;
@@ -198,7 +224,14 @@ export function fieldView(canvas,host,stats,land,complete){
   if(i===4)view(null);
   if(i===5){paused=!paused;controls.children[i].textContent=paused?'Resume':'Pause'}
   if(i===6){speed=3-speed;controls.children[i].textContent=speed+'×'}
-  if(i===7)sim.withdraw();
+  if(i===7){
+   if(!aid||controls.children[7].dataset.confirm)sim.withdraw();
+   else{paused=true;controls.children[5].textContent='Resume';controls.children[7].dataset.confirm=1;controls.children[7].textContent='Confirm loss'}
+  }else if(aid){
+   delete controls.children[7].dataset.confirm;controls.children[7].textContent='Abandon';
+   waypoint=i===12;controls.children[12].classList.toggle('chosen',waypoint);
+   if(i===10||i===11){aid.move(i===10?aid.exit:null);sim.started=true}
+  }
   if(i===8||i===9)lead(i===9)
  }
  controls.onclick=e=>{if(e.target.dataset.f!=null)action(+e.target.dataset.f)};
@@ -244,6 +277,11 @@ export function fieldView(canvas,host,stats,land,complete){
   if(!down)return;
   const [x,y,right]=down,X=e.clientX,Y=e.clientY,box=Math.hypot(x-X,y-Y)>6;
   down=null;drag.style.display='none';
+  if(waypoint){
+   const target=world(X,Y);
+   if(target){aid.move(target);sim.started=true;waypoint=false;controls.children[12].classList.remove('chosen')}
+   return
+  }
   let best=Infinity,pick=null;
   const group=[];
   for(const u of ranks)if(u.hp){
@@ -260,6 +298,19 @@ export function fieldView(canvas,host,stats,land,complete){
   }
  };
  function render(){
+  if(aid){
+   $('.count').textContent=(aid.cart?'Supplies ':'Refugees ')+aid.left()+'/'+aid.count+' · '+(waypoint?'Click terrain':aid.order);
+   for(const u of aid.units){
+    const g=u.model;g.visible=u.hp>0;if(!g.visible)continue;
+    const d=Math.hypot(u.px-g.position.x,u.pz-g.position.z);
+    g.position.set(u.px,land.h(u.px,u.pz)+.04,u.pz);g.rotation.y=u.yaw-PI/2;
+    if(u.cart)drawCart(u.cart,d,1.45,sim.time);
+    else for(let j=0;j<2;j++){
+     const swing=d>.001?sin(u.stride)*(j?1:-1):0;
+     u.person.legs[j].rotation.z=.67*swing;u.person.arms[j].rotation.z=-.54*swing
+    }
+   }
+  }
   for(const m of batches)m.units.length=0;
   for(const rig of horses)rig?.reset();cam.updateMatrixWorld();clip.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
   for(const u of ranks){
@@ -331,7 +382,7 @@ export function fieldView(canvas,host,stats,land,complete){
   }
   orbit.update();render();
   for(const v of selection)if(!v.hp)selection.delete(v);
-  phase.textContent=paused?'Paused':!sim.started?'Give an order':sim.time<sim.until?sim.event:Math.ceil(240-sim.time)+'s';
+  phase.textContent=paused?'Paused':!sim.started?'Give an order':sim.time<sim.until?sim.event:aid?'Protect the column':Math.ceil(240-sim.time)+'s';
   const unit=single();
   const leading=cavalry.leader&&unit===cavalry.leader;
   leadButton.classList.toggle('chosen',!!leading);
@@ -344,7 +395,8 @@ export function fieldView(canvas,host,stats,land,complete){
   $('.unit').textContent=unit?(unit.hero?'Commander':unit.type==='horse'?'Cavalry':unit.type==='bow'?'Archer':'Infantry')+' · '+Math.ceil(100*unit.hp/unit.max)+'% HP':selection.size+' selected';
   mark.textContent=unit?.mounted?'Speed '+Math.hypot(unit.vx,unit.vz).toFixed(1)+' m/s · '+(unit.breaks?unit.breaks+' breaks by this rider':'Ride into a flank at speed')+' · Avoid braced spears':sim.breaks+' formations broken · '+sim.volleys+' arrows fired';
   }
-  $('#btl-you').textContent='Your troops '+sim.alive[0];$('#btl-foe').textContent='Enemy '+sim.alive[1];
+  if(aid)mark.textContent='Green flag · '+(aid.cart?'Cart':'Families')+' to safety · '+aid.left()+' of '+aid.count+' remaining';
+  $('#btl-you').textContent=(aid?'Escorts ':'Your troops ')+sim.alive[0];$('#btl-foe').textContent=(aid?'Bandits ':'Enemy ')+sim.alive[1];
   if(sim.result){close();complete(sim.result);return}
   frame=requestAnimationFrame(tick)
  }

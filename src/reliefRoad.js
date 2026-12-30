@@ -22,21 +22,19 @@ function subtract(items,n){
   if(!n)break
  }
 }
-export function raid(S,p,guard,strength){
- const power=Object.entries(guard?.men||{}).reduce((a,[k,n])=>a+n*({cav:6,xbow:4,archer:4,spear:3,gar:3}[k]||3),0);
- if(power>=strength)return 'Escorts drove off the bandits.';
- const losses=Math.min(headcount(guard||{}),Math.ceil((strength-power)/10));
- if(losses)subtract(guard.men,losses);
- const prefix=losses?losses+' guards lost. ':'';
- const fraction=Math.min(.75,(strength-power)/90);
- if(p.cart){
-  const lost=Math.ceil(loads(p)*fraction);
-  subtract(p.cargo,lost);
-  return prefix+lost+' relief supplies stolen.'
+export function applyBattle(S,p,guard,outcome){
+ const men=guard?.men||{};
+ let lost=0;
+ for(const [key,n] of Object.entries(outcome.casualties[0])){
+  const k= Math.min(n,men[key]||0);
+  if(k){men[key]-=k;lost+=k}
  }
- const dead=Math.min(p.n,Math.ceil(p.n*fraction));
- subtract(p.families,dead);p.n-=dead;
- S.civilLosses??={};
- S.civilLosses[p.from]=(S.civilLosses[p.from]||0)+dead;
- return prefix+dead+(dead===1?' civilian killed.':' civilians killed.')
+ const n=Math.min(outcome.protectedLoss,p.cart?loads(p):p.n);
+ if(p.cart)subtract(p.cargo,n);
+ else{
+  subtract(p.families,n);
+  p.n-=n;S.civilLosses??={};
+  S.civilLosses[p.from]=(S.civilLosses[p.from]||0)+n
+ }
+ return outcome.reason+'. '+lost+' guards lost · '+n+(p.cart?' supplies lost.':' civilians lost.')
 }
