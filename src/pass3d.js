@@ -5,9 +5,25 @@ import {ink} from './territory.js';
 export function gateway(g,p,secured,contested=false){
  begin(13+p.x*14+p.y*36);
  const color=parseInt(ink[secured?'song':p.r].slice(1),16),wood=0x713721,stone=0x968369;
- const fort=p.kind==='Fort',pass=p.kind==='Pass';
+ const level=p.level||0,fort=p.kind==='Fort'||level>=2,pass=p.kind==='Pass';
  for(const side of [-1,1]){
   const a=side*.44;
+  if(level){
+   const start=(pass?7:fort?5:0);
+   for(let j=start;j<start+level*2;j++){
+    const x=side*(.64+j*.126);
+    box(x,-.17,0,.13,.62,.27,level===1?wood:stone);
+    if(j%2===0)box(x,.45,0,.105,.14,.24,level===1?wood:0xc4b197)
+   }
+   const x=side*(.64+(start+level*2-1)*.126);
+   box(x,-.16,0,.29,.93,.36,level===1?wood:stone);
+   tube([x,.77,0],[x,1.42,0],.019,wood);
+   box(x-side*.12,1.13,0,.26,.24,.03,0xa63823);
+   if(level===3){
+    box(x,.75,0,.37,.32,.39,wood);
+    roof(x,1.07,0,.57,.58,.2,false,0x365060)
+   }
+  }
   box(a,-.13,0,.27,.7,.42,stone);
   box(a,.57,0,.31,.085,.45,0x4d4c42);
   box(a,.62,0,.114,.3,.11,wood);

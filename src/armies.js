@@ -1,3 +1,4 @@
+import {feedPosts} from './fortWorks.js';
 import {crossing,nextPatrol} from './border.js';
 import {apportion} from './siegeOrders.js';
 // armies.js (v0.95, Alvin): besides following you, men at the garrison can be formed into armies under a banner.
@@ -78,11 +79,12 @@ export function order(id,k,tid){const a=list().find(x=>x.id==id);if(!a)return'';
  return`The ${a.n} marches ${isRaid(t.k)?'to attack the':'for'} ${t.n}: about ${days} days.${isRaid(t.k)?` Defenders about ${t.str}, your strength ${str(a)}.`:''}${t.k=='siege'?` ${WAR.ONAME[WAR.owner(WAR.ec(tid))]} is now at war with you.`:''}`}
 export function policy(id,pol){const a=list().find(x=>x.id==id);if(a)a.pol=pol;return''}
 // days pass for every army: march, then besiege
-export function tick(days){if(!S.armies||!S.armies.length)return;for(const a of list().slice()){a.acc+=days;
+export function tick(days){feedPosts(days);if(!S.armies||!S.armies.length)return;for(const a of list().slice()){a.acc+=days;
  while(a.path.length){const[nx,ny]=a.path[0];const c=dayCost(nx,ny);if(a.acc<c)break;
  if(crossing(a,[a.x,a.y],[nx,ny],true)){a.acc=0;break}
  a.acc-=c;a.x=nx;a.y=ny;a.path.shift()}
  if(a.path.length)continue;a.acc=Math.min(a.acc,2);
+ if(a.order.k==='garrison'){a.acc=0;continue}
  if(a.order.k==='patrol'){nextPatrol(a);continue}
  if(a.order.k=='siege'){a.days+=days;if(a.days>=10)assault(a)}
  else if(a.order.k=='retake'){a.days+=days;if(a.days>=10)JH.retake(a,a.order.id)}

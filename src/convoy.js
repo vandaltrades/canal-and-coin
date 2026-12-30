@@ -1,3 +1,4 @@
+import {unload} from './fortWorks.js';
 import {crossing,preview} from './border.js';
 import * as PA from './pacts.js';
 // convoy.js: trade caravans you send out from Qingshui. Pick a town, a route, an escort and the cargo;
@@ -43,7 +44,7 @@ const stepRisk=(c,x,y)=>c.water?SH.wrisk(x,y,c.wind=='against',c.boat):riskOf(x,
 export function tick(days){if(!convoys().length)return;for(const c of convoys().slice()){let d=days;
   while(d>0&&c.st!='done'){const k=Math.floor(c.i),nx=c.path[Math.min(c.path.length-1,k+1)],cost=stepCost(c,nx[0],nx[1]);if(c.i===k&&!c.water&&crossing(c,c.path[k],nx))break;const step=Math.min(d,(1-(c.i-k))*cost);c.i+=step/cost;if(c.i>=k+1-1e-9){c.i=k+1;delete c.clearance}d-=step;
    if(Math.random()<stepRisk(c,nx[0],nx[1])*step){if(c.water&&rat(nx[0],nx[1]).t=='S'&&Math.random()<(c.wind=='against'?.5:.25))storm(c);else ambush(c)}
-   if(c.i>=c.path.length-1){c.i=c.path.length-1;if(c.sup){c.st='done';bus.emit('supArrive',c)}else if(c.st=='out')arrive(c);else{c.st='done';const tw=TOWNS.find(t=>t.id==c.to);log(`Your caravan is home from ${tw.n}${c.take?' with '+c.take+' cash':''}.`);bus.emit('toast','Caravan home from '+tw.n+(c.take?': +'+c.take+' cash':''))}}}}
+   if(c.i>=c.path.length-1){c.i=c.path.length-1;if(c.works){c.st='done';unload(c)}else if(c.sup){c.st='done';bus.emit('supArrive',c)}else if(c.st=='out')arrive(c);else{c.st='done';const tw=TOWNS.find(t=>t.id==c.to);log(`Your caravan is home from ${tw.n}${c.take?' with '+c.take+' cash':''}.`);bus.emit('toast','Caravan home from '+tw.n+(c.take?': +'+c.take+' cash':''))}}}}
  S.convoys=convoys().filter(c=>c.st!='done');bus.emit('convoys')}
 function arrive(c){const tw=TOWNS.find(t=>t.id==c.to);bus.emit('convoySold',tw.id,{...c.cargo});let take=0,parts=[];for(const g in c.cargo){if(!c.cargo[g])continue;const v=Math.round(priceAt(tw,g)*.9*c.cargo[g]);take+=v;MK.impact(tw.id,g,-c.cargo[g]);parts.push(qty(c.cargo[g],g))}
  c.cargo={};c.take+=take;S.coin+=take;S.traded=(S.traded||0)+take;S.convoyDone=(S.convoyDone||0)+1;c.st='back';c.path.reverse();c.i=0;

@@ -1,3 +1,4 @@
+import {works} from './fortWorks.js';
 import {gateway} from './pass3d.js';
 import {frontierPosts,fortState,defenders} from './border.js';
 import {frontier} from './frontier3d.js';
@@ -406,11 +407,11 @@ function road(scene,sc){
   for(const p of frontierPosts().posts){
    const X=p.x+.5,Z=p.y+.5;
    if(Math.hypot(X-cx,Z-cz)>r+2)continue;
-   const held=!!fortState(p)?.taken,key='gate-'+p.id+held;
+   const held=!!fortState(p)?.taken,level=works(p)?.level||0,key='gate-'+p.id+held+level;
    const info={target:{x:X,z:Z,post:p.id},label:p.name};
    live.add(key);
    if(!people.has(key)){
-    const g=new T.Group();gateway(g,p,held);scene.add(g);
+    const g=new T.Group();gateway(g,{...p,level},held);scene.add(g);
     g.position.set(X,relief(X,Z)+.02,Z);g.userData.patrol=info;
     g.rotation.y=Math.atan2(p.b[0]-p.a[0],p.b[1]-p.a[1]);
     g.scale.setScalar(.72);people.set(key,{g})
@@ -654,7 +655,7 @@ export function world(renderer,mode,sc){
    }
    if(!realm&&!court){
     const stock=sc.kind==='warehouse'&&sc.sourceBuilding?.st;
-    label.textContent=sc.roomName+' · '+(stock?Object.values(stock).reduce((n,q)=>n+q,0)+' goods':(GN[sc.good]||sc.good)+' '+(sc.qty()??''))
+    label.textContent=['manor','house'].includes(sc.kind)?sc.roomName:sc.roomName+' · '+(stock?Object.values(stock).reduce((n,q)=>n+q,0)+' goods':(GN[sc.good]||sc.good)+' '+(sc.qty()??''))
    }
    scene.userData.pixelHeight=canvas.height;illuminate(time,cam);scene.userData.reflect?.(renderer,cam,time);present(renderer,scene,cam)
   }

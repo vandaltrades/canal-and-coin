@@ -43,7 +43,7 @@ export function furnish(parent,{w,d,kind,building,venue,roles,live=true}){
  function bind(o,label,fn){
   o.userData.click=fn;o.userData.hit={label,action:fn}
  }
- const details=()=>hall?ui.show({type:'inside',id:building.id}):ui.toast(venue.roomName+' · '+(GN[venue.good]||venue.good));
+ const details=()=>home&&source?ui.show({type:'building',id:source.id}):hall?ui.show({type:'inside',id:building.id}):ui.toast(venue.roomName+' · '+(GN[venue.good]||venue.good));
  const inspect=(o,title,get)=>{
   const label=title();bind(o,label,()=>{
    const g=get(),n=source?source.st?.[g]??source.inv?.[g]:venue.qty();
@@ -64,7 +64,37 @@ export function furnish(parent,{w,d,kind,building,venue,roles,live=true}){
   for(const margin of [.052,.094])box(side*(runner/2-margin),floor+.016,0,.017,.007,d-.12,brass);
   for(let i=0;i<Math.floor(d/.37);i++)box(side*(runner*.5-.135),floor+.018,back+.21+i*.37,.061,.012,.061,0xe2bd7e)
  }
- for(const s of sides){
+ if(home){
+  // Keep the entrance and the centre aisle open for household members.
+  const x=tableX,z=front*.46;
+  table(x,z,w*.245,.59,floor,.31,0x305349);
+  for(const side of sides){
+   box(x,floor,z+side*.51,.42,.073,.33,0x396157);
+   box(x,floor+.074,z+side*.51,.34,.012,.26,0xcda35d);
+   tube([x+side*.15,floor+.31,z+.13],[x+side*.15,floor+.39,z+.13],.047,paper,10,.062)
+  }
+  clump(x,floor+.39,z-.06,.106,.091,.101,0x639089);
+  tube([x,floor+.47,z-.06],[x,floor+.5,z-.06],.074,brass,10);
+  for(const side of sides){
+   const cx=side*w*.28;
+   for(let i=-1;i<=1;i++){
+    const px=cx+i*w*.096,pz=back+.32+Math.abs(i)*.068;
+    box(px,floor,pz,w*.1,1.42*scale,.05,wood);
+    box(px,floor+.21*scale,pz+.031,w*.087,1.12*scale,.022,paper);
+    for(let k=0;k<3;k++)clump(px+(k-1)*.05,floor+(.39+k*.07)*scale,pz+.05,w*.029,.21*scale,.018,k===2?0x486c61:0x789786);
+    clump(px,floor+1.08*scale,pz+.055,.071,.071,.012,0xb74e33)
+   }
+   table(cx,back+.72,w*.22,.33,floor,.43,wood);
+   if(side<0)lantern(cx,floor+.63,back+.72,.143);
+   else{
+    clump(cx,floor+.58,back+.72,.13,.19,.12,0x487a78);
+    for(let i=-2;i<=2;i++){
+     const end=[cx+i*.098,floor+.93+.063*Math.cos(i*2),back+.72+i*.027];
+     tube([cx,floor+.64,back+.72],end,.013,ink,5);clump(...end,.065,.048,.057,0xd77c78)
+    }
+   }
+  }
+ }else for(const s of sides){
   const x=s*tableX;
   table(x,benchZ,Math.min(w*.312,1.68),.523*scale,floor,benchY,hue);
   // Fixtures sit on the ends of the counter, clear of the moving load.
@@ -80,7 +110,7 @@ export function furnish(parent,{w,d,kind,building,venue,roles,live=true}){
   }
  }
  finish(parent);
- for(const s of sides){
+ if(!home)for(const s of sides){
   const center=s*(span.inner+span.width/2);
   for(const dx of sides)box(center+dx*(span.width*.5+.028),floor,shelfZ,.058,1.41*scale,.425*scale,wood);
   for(const y of [...level,1.337*scale]){
@@ -126,9 +156,17 @@ export function furnish(parent,{w,d,kind,building,venue,roles,live=true}){
     tube([x,1.28*scale,-.2+j*.214],[x,1.523*scale,-.2+j*.214],.073,0xa4adb5,6,.003)
    }
   }else if(home&&side<0){
-   box(x+.11,floor,0,.624,.209,1.36,wood);box(x+.11,floor+.21,0,.593,.12,1.31,0xe9c990);
-   box(x+.11,floor+.329,-.43,.48,.085,.241,paper);
-   box(x+.11,floor+.327,.279,.59,.052,.713,hue)
+   const bedX=hall?x+.11:x+1.24;
+   for(const i of sides)for(const j of sides)box(bedX+i*.344,floor,j*.68,.046,1.23,.046,ink);
+   box(bedX,floor+1.22,0,.75,.063,1.45,wood);
+   box(bedX,floor+1.16,0,.76,.061,1.46,brass);
+   for(const j of sides)box(bedX,floor+.39,j*.67,.7,.78,.04,hue);
+   box(bedX-.32,floor+.33,0,.043,.86,1.34,hue);
+   box(bedX,floor,0,.624,.209,1.36,wood);box(bedX,floor+.21,0,.593,.12,1.31,0xe9c990);
+   box(bedX,floor+.329,-.43,.48,.085,.241,paper);
+   box(bedX,floor+.327,.279,.59,.052,.713,hue)
+  }else if(home){
+   box(x-.06,floor,-.37,.44,.38,.86,wood);box(x-.06,floor+.38,-.37,.47,.07,.9,ink);box(x-.29,floor+.31,-.37,.033,.106,.112,brass)
   }else if(food||kind==='craft'&&side<0){
    tube([x,floor,0],[x,floor+.369,0],.213,0x4b4140,12,.18);
    clump(x,floor+.386,0,.174,.082,.174,0xf08828);
@@ -143,7 +181,7 @@ export function furnish(parent,{w,d,kind,building,venue,roles,live=true}){
   }
  }
  const fixture=finish(parent);bind(fixture,hall?B[kind].n:venue.roomName,details);
- const tick=live?makeCrew(parent,{floor,scale,columns,benchZ,shelfZ,span,level,benchY,tableX,single:w<3.8},{
+ const tick=live&&!home?makeCrew(parent,{floor,scale,columns,benchZ,shelfZ,span,level,benchY,tableX,single:w<3.8},{
   inspect,counts:stock,warehouse,roles:roles|| (military?[13,13]:court?[6,6]:food?[11,9]:warehouse?[5,5]:[11,3]),
   staff:(root,i,current)=>bind(root,warehouse?'Warehouse porter':military?'Quartermaster':court?'Clerk':'Attendant',()=>{
    const g=current();if(g&&source)ui.toast((GN[g]||g)+' · '+(stock()[g]||0)+' in room');

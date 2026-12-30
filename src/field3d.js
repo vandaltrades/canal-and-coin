@@ -73,7 +73,7 @@ export function fieldView(canvas,host,stats,land,complete){
  const earth=landscape(scene,land),ray=new T.Raycaster(),point=new T.Vector3();
  if(stats.gate){
   const g=new T.Group(),{a,b}=stats.gate;
-  gateway(g,stats.gate,false,true);g.scale.setScalar(5.5);
+  gateway(g,stats.gate,!!stats.gate.defending,true);g.scale.setScalar(5.5);
   g.position.y=.07;g.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1]);
   g.traverse(m=>{if(m.isMesh)m.material.onBeforeCompile=()=>{}});
   scene.add(g)
@@ -152,7 +152,11 @@ export function fieldView(canvas,host,stats,land,complete){
    const weapon=batch(n);
    tube([0,-.419,0],[0,0,0],.06,0x322828,6,.08);box(0,-.435,.032,.14,.082,.18,0x252022);
    const boots=batch(2*n);
-   tube([0,.1,0],[0,.82,0],.19,coat,6);tube([0,.82,0],[0,1.2,0],.19,0x343339,6,.1);tube([.17,.2,0],[.17,1.74,.25],.02,0x583722,4);
+   tube([0,.32,0],[0,.82,0],.214,coat,6,.17);
+   tube([0,.82,0],[0,1.04,0],.16,0xdc9f75,6);
+   tube([0,1.01,0],[0,1.18,0],bow?.275:.204,bow?0xd4a253:0x343339,7,.09);
+   if(bow)box(-.15,.55,-.17,.12,.46,.13,0x704425);
+   else tube([.17,.2,0],[.17,1.74,.25],.02,0x583722,4);
    const far=batch(n);far.castShadow=false;
    for(const u of group)Object.assign(u,{body,weapon,boots,far})
   }
@@ -190,7 +194,7 @@ export function fieldView(canvas,host,stats,land,complete){
  leadButton.hidden=rallyButton.hidden=!cavalry.riders.length;
  const panel=document.createElement('div');
  panel.style.cssText='position:absolute;top:72px;left:15px;padding:13px 15px;width:190px;background:#231a11e6;border:1px solid #ac8552;color:#f2dfba;font:14px/1.45 Georgia;pointer-events:none';
- panel.innerHTML='<small style="color:#e8bd70">FIELD COMMAND · '+land.x+', '+land.y+'</small><div class="unit"></div><hr style="border:0;border-top:1px solid #80613c">Click a soldier or drag a box.<br>Right-drag to draw ranks.<br>Right-click to move or attack.<br>WASD steers one soldier.<br>L leads the cavalry.<br>G regroups survivors.<br>Middle drag rotates the view.<br>Space pauses the battle.';
+ panel.innerHTML='<small style="color:#e8bd70">FIELD COMMAND · '+land.x+', '+land.y+(stats.gate?.defending?' · Hold the pass':'')+'</small><div class="unit"></div><hr style="border:0;border-top:1px solid #80613c">Click a soldier or drag a box.<br>Right-drag to draw ranks.<br>Right-click to move or attack.<br>WASD steers one soldier.<br>L leads the cavalry.<br>G regroups survivors.<br>Middle drag rotates the view.<br>Space pauses the battle.';
  host.append(panel);
  const aid=sim.column;
  let waypoint=false;
@@ -337,12 +341,12 @@ export function fieldView(canvas,host,stats,land,complete){
    dummy.scale.setScalar(u.mounted?.92:u.hero?1.14:1);
    dummy.rotation.set(1.51*dead+.13*thrust,u.yaw-(u.mounted?PI/2:0),u.stun>0?.46:0,'YXZ');dummy.updateMatrix();
    if(u.mounted){horses[u.side].draw(u,dummy.matrix,far);continue}
-   if(far){put(u.far,u,dummy.matrix);continue}
-   put(u.body,u,dummy.matrix);
+   put(far?u.far:u.body,u,dummy.matrix);
    for(const j of [-1,1]){
     part.position.set(j*.092,.44,0);part.rotation.set(j*swing*.7,0,0);part.updateMatrix();
     put(u.boots,u,matrix.multiplyMatrices(dummy.matrix,part.matrix))
    }
+   if(far)continue;
    part.position.set(.194,.67,.17);part.rotation.set(u.type==='bow'?.11:.26+(u.rest>.85?.56:0)+thrust*.67,0,0);part.updateMatrix();
    put(u.weapon,u,matrix.multiplyMatrices(dummy.matrix,part.matrix))
   }

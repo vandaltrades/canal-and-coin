@@ -1,3 +1,4 @@
+import {site,works,posted,sendWorks,worksHTML} from './fortWorks.js';
 import {S,bus,log,save} from './state.js';
 import {RW,RH} from './geo.js';
 import {rat,cheapest,dayCost,passable} from './realm.js';
@@ -16,6 +17,9 @@ export function frontierPosts(){
    p.name=(site?title(site):names[p.r])+' '+p.kind
   }
   for(const a of [...(S.armies||[]),...carriers()]){
+   if(a.order?.k==='garrison'&&!network.posts.some(p=>site(p)===a.order.id)){
+    a.path=[];a.order={k:'idle'};log(a.n+' encamped after the frontier moved.')
+   }
    if(a.halt&&!network.posts.some(p=>p.id===a.halt))delete a.halt;
    if(a.order?.k==='patrol'&&!network.posts.some(p=>p.id===a.order.id)){
     a.path=[];a.order={k:'idle'}
@@ -67,18 +71,19 @@ export function nextPatrol(a){
  const points=[[1,0],[0,1],[-1,0],[0,-1]].map(([i,j])=>[x+i,y+j]).filter(q=>last.at(...q)==='song'&&passable(...q)&&!rat(...q).town);
  if(points.length){a.order.leg=((a.order.leg||0)+1)%points.length;a.path=[points[a.order.leg]]}
 }
-export function assign(a,p){
+export function assign(a,p,garrison=false){
  if(!a||!ARM.size(a))return 'Choose a manned banner.';
  if(p.l!=='song')return 'A Song approach is required.';
  const path=cheapest([a.x,a.y],p.a,(c,x,y)=>last.at(x,y)==='song'&&(!'SRCL'.includes(c.t)||c.road)?dayCost(x,y):1e9);
  if(!path)return 'No friendly road to that crossing.';
- a.order={k:'patrol',id:p.id,n:p.name};a.path=path.slice(1);a.acc=0;a.days=0;delete a.halt;
- return a.n+' ordered to patrol '+p.name+'.'
+ a.order={k:garrison?'garrison':'patrol',id:garrison?site(p):p.id,n:p.name};a.path=path.slice(1);a.acc=0;a.days=0;delete a.halt;
+ return a.n+(garrison?' ordered to garrison ':' ordered to patrol ')+p.name+'.'
 }
 export function interception(h){
  if(h.side!=='jin'||h.doing!=='march')return null;
- const post=frontierPosts().posts.find(p=>p.r==='jin'&&Math.hypot(h.x-p.x,h.y-p.y)<2.6&&patrol(p).length);
- return post?{post,banners:patrol(post)}:null
+ const near=frontierPosts().posts.filter(p=>p.r==='jin'&&Math.hypot(h.x-p.x,h.y-p.y)<2.6);
+ const post=near.find(p=>posted(p).length)||near.find(p=>patrol(p).length);
+ return post?{post,banners:[...posted(post),...patrol(post)]}:null
 }
 export function applyLosses(a,dead){
  for(const [k,n] of Object.entries(dead))a.men[k]=Math.max(0,(a.men[k]||0)-n);
@@ -120,6 +125,13 @@ export function frontierOrder(data){
  const u=[...ARM.list(),...carriers()].find(a=>key(a)===data.unit);
  const army=ARM.list().includes(u);
  if(data.op==='view'){bus.emit('findCrossing',p);return ''}
+ if(p.l==='song'){
+  if(data.op==='build'||data.op==='provision')return sendWorks(p,data.op==='provision');
+  if(data.op==='station'&&army&&works(p)?.level)return assign(u,p,true);
+  if(data.op==='recall'&&army&&u.order.k==='garrison'&&u.order.id===site(p)){
+   u.order={k:'idle'};u.path=[];delete u.halt;return 'Banner encamped.'
+  }
+ }
  if(!u)return 'That unit has moved.';
  if(data.op==='patrol'&&army)return assign(u,p);
  if(data.op==='release'&&army&&u.order.id===p.id){u.order={k:'idle'};u.path=[];return 'Patrol recalled to camp.'}
@@ -150,9 +162,13 @@ export function borderHTML(esc){
   h+='<p><b>'+esc(u.n||('Cart '+u.id))+'</b> · Waiting<br>'+
    (army?button(p,hostile(p)?'Fight for passage':'Declare war and attack','fight',u)+' '+button(p,'Halt','halt',u):hostile(p)?'Secure the post to cross.':button(p,'Pay '+fee(p,u)+' cash','pay',u))+' '+button(p,'Detour','divert',u)+'</p>'
  }
+ if(p.l==='song')h+=worksHTML(p,button);
  if(p.l==='song')for(const a of ARM.list()){
+  if(a.order.k==='garrison'&&a.order.id===site(p)){
+   h+='<div>'+esc(a.n)+' · '+ARM.size(a)+(a.path.length?' marching':' stationed')+' '+button(p,'Recall','recall',a)+'</div>';continue
+  }
   const sent=a.order.k==='patrol'&&a.order.id===p.id;
-  h+='<div>'+esc(a.n)+' · '+ARM.size(a)+' '+button(p,sent?'End patrol':'Send patrol',sent?'release':'patrol',a)+'</div>'
+  h+='<div>'+esc(a.n)+' · '+ARM.size(a)+' '+button(p,sent?'End patrol':'Send patrol',sent?'release':'patrol',a)+(works(p)?.level?' '+button(p,'Garrison','station',a):'')+'</div>'
  }
- return h+'<details><summary>All crossings · '+posts.length+'</summary><p>Patrols waive inspections and intercept invading Jin armies. Defeat a post to open the road during war.</p>'+posts.map(q=>'<div>'+view(q)+' '+names[q.r]+'</div>').join('')+'</details>'
+ return h+'<details><summary>All crossings · '+posts.length+'</summary><p>Patrols waive inspections and intercept invading Jin armies. Defeat a post to open the road during war.</p>'+posts.map(q=>'<div>'+view(q)+' '+names[q.r]+(works(q)?.level?' · '+'Lv '+works(q).level:'')+'</div>').join('')+'</details>'
 }

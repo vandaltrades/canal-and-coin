@@ -1,3 +1,4 @@
+import {works,defense,site} from './fortWorks.js';
 import {interception,applyLosses} from './border.js';
 // jinhost.js (v1.31, Alvin: "still seeing relative peace. the jin should be massing armies to attack kaifeng and
 // other towns once the timeline is met"). The Jin armies of the Jingkang timeline are real hosts on the realm map.
@@ -85,9 +86,18 @@ export function tick(days){const H=live();if(!H.length)return;
   const {post,banners}=hit;
   const entry=h.id==='raid'?(S.jhRaid??={}):st(h.id);
   if(entry.crossed===post.id)continue;
-  bus.emit('commandField',{name:post.name+' · '+h.n,stats:{field:true,frontier:true,gate:post,k:'jin',x:post.x,y:post.y,
-   str:h.str,foe:h.men,you:banners.reduce((n,a)=>n+ARM.str(a),0),roster:banners.map(a=>({...a.men}))},
+  const level=works(post)?.level||0,bonus=defense(post);
+  const gate={...post,level,defending:true};
+  let resolved=false;
+  bus.emit('commandField',{name:'Defend '+post.name+' · '+h.n,stats:{field:true,frontier:true,gate,k:'jin',x:post.x,y:post.y,
+   str:h.str,foe:h.men,lossMul:1/bonus,you:banners.reduce((n,a)=>n+ARM.str(a),0),roster:banners.map(a=>({...a.men}))},
    resolve:r=>{
+    if(resolved)return;
+    resolved=true;
+    if(!r.win&&level){
+     const f=works(post);f.level--;f.rice=0;
+     for(const a of ARM.list())if(a.order.k==='garrison'&&a.order.id===site(post)){a.order={k:'idle'};a.path=[]}
+    }
     entry.crossed=post.id;entry.cool=nowM()+.2;
     const win=battle(h,banners,r);save();
     return win?h.n+' was stopped at '+post.name+'.':h.n+' broke through '+post.name+'.'
@@ -95,14 +105,14 @@ export function tick(days){const H=live();if(!H.length)return;
   return
  }
  for(const g of H.filter(x=>x.side=='song'))for(const h of H.filter(x=>x.side=='jin')){if(Math.hypot(g.x-h.x,g.y-h.y)>2)continue;const s=st(g.id);if((s.cool||0)>nowM())continue;s.cool=nowM()+.25;clash(g,h)}
- for(const h of H){if(h.side!='jin')continue;const bans=ARM.list().filter(a=>Math.hypot(a.x-h.x,a.y-h.y)<=1.5);if(!bans.length)continue;
+ for(const h of H){if(h.side!='jin')continue;const bans=ARM.list().filter(a=>!['garrison','patrol'].includes(a.order.k)&&Math.hypot(a.x-h.x,a.y-h.y)<=1.5);if(!bans.length)continue;
   const s=h.id=='raid'?(S.jhRaid=S.jhRaid||{}):st(h.id);if((s.cool||0)>nowM())continue;s.cool=nowM()+.1;battle(h,bans)}}
 export function html(id,esc){const h=live().find(x=>x.id==id);if(!h)return'<p>That army is gone.</p>';const near=ARM.list().filter(a=>Math.hypot(a.x-h.x,a.y-h.y)<=6);
  return`<h2>Jin ${esc(h.n)}</h2><p class="hint">Under ${esc(h.cmd)}. About ${h.men.toLocaleString()} men, horse and foot.</p><p>Now ${what(h)}.${h.arrive?` Arrives in about ${Math.max(1,Math.round((h.arrive-nowM())*30))} days.`:''}</p><p>Strength <b>${h.str}</b>. Your banners nearby: ${near.length?near.map(a=>esc(a.n)+' ('+ARM.str(a)+')').join(', '):'none'}.</p><p class="hint">Select your banners and click this army to march on it: banners within a league of it attack together. Break it and this part of history will not happen.</p><button class="btn" data-close>Close</button>`}
 export function listHTML(esc){const H=live();if(!H.length)return'';return'<h3>Jin armies</h3>'+H.map(h=>`<div class="plan"><div><b>${esc(h.n)}</b> <small>${esc(h.cmd)}, strength ${h.str}, ${what(h)}</small></div><button class="mini" data-jh-find="${h.id}">Find</button></div>`).join('')}
 
 // a Song army meets a Jin host. Your banners within three leagues march to the sound of the drums and fight beside it.
-function clash(g,h){const bans=ARM.list().filter(a=>Math.hypot(a.x-g.x,a.y-g.y)<=3);const mine=bans.reduce((t,a)=>t+ARM.str(a),0);const you=g.str+mine,r=you/Math.max(1,h.str),p=r*r/(1+r*r),win=Math.random()<p;
+function clash(g,h){const bans=ARM.list().filter(a=>!['garrison','patrol'].includes(a.order.k)&&Math.hypot(a.x-g.x,a.y-g.y)<=3);const mine=bans.reduce((t,a)=>t+ARM.str(a),0);const you=g.str+mine,r=you/Math.max(1,h.str),p=r*r/(1+r*r),win=Math.random()<p;
  const bleed=Math.min(.35,.18*r);if(h.id!='raid'){const s=st(h.id);s.loss=Math.min(.6,(s.loss||0)+(win?0:bleed))}
  let lost=0;const lf=win?Math.max(.05,.3-.2*r):Math.min(.6,.25+.12/r);for(const a of bans){const n=Math.round(ARM.size(a)*lf);ARM.loseMen(a.id,n);lost+=n}
  if(win){if(h.id=='raid')delete S.jinMarch;else{st(h.id).broken=1;st(h.id).when=nowM()}for(const a of bans)if(ARM.list().includes(a))VET.bannerWin(a,3);if(bans.length){S.merit=(S.merit||0)+10;S.rep.court=Math.min(100,(S.rep.court||50)+12)}}

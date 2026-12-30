@@ -35,7 +35,7 @@ export function survey(x,y,total,gate){
  const wall=new Uint8Array(size);
  if(gate){
   const dx=gate.b[0]-gate.a[0],dz=gate.b[1]-gate.a[1];
-  const span=gate.kind==='Pass'?8:gate.kind==='Fort'?7:3;
+  const span=(gate.kind==='Pass'?8:gate.kind==='Fort'||gate.level>=2?7:3)+Math.round((gate.level||0)*1.4);
   for(let i=-span;i<=span;i++)for(let j=-1;j<=1;j++){
    const k=idx(-dz*i+dx*j,dx*i+dz*j);
    if(Math.abs(i)>=2)wall[k]=1;

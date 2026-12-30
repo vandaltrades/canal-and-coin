@@ -297,10 +297,11 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
   {const hx=Math.round(this.hp.x),hy=Math.round(this.hp.y),bob=Math.sin(this.time.now/260)*2;const show=true;this.hring.setPosition(hx,hy-2).setDepth(this.hp.y-1).setVisible(show);this.hmark.setPosition(hx,hy-55+bob).setDepth(9e5-3).setVisible(show)}
   {const fr=(this.heroFX&&FX.frame(this.heroFX,'hero',this.time.now))||face(heroKey(S),this.lastMv[0],this.lastMv[1],moving,this.walkT=(this.walkT||0)+dt*1000*Math.max(.6,sp/MAX));this.heroS.setTexture(fr.k).setFlipX(fr.flip);const hf=this.heroFX;if(hf&&(hf.atk||hf.rec)){const[ox,oy,oa]=FX.offset(hf,this.time.now);this.heroS.setPosition(Math.round(ox),Math.round(oy)).setAngle(oa)}else if(this.heroS.x||this.heroS.y||this.heroS.angle)this.heroS.setPosition(0,0).setAngle(0)}
   const tx=Math.floor(this.hp.x/T),ty=Math.floor((this.hp.y-4)/T);S.hero.x=tx;S.hero.y=ty;
-  if(moving){const l=this.trail[this.trail.length-1];if(!l||Math.hypot(l[0]-this.hp.x,l[1]-this.hp.y)>10){this.trail.push([this.hp.x,this.hp.y]);if(this.trail.length>20)this.trail.shift()}}
-  const nf=Math.min(4,Math.ceil((S.party.yamen+S.party.biaoju+S.party.merc+S.party.army)/10));this.follow.forEach((f,i)=>{const p=this.trail[this.trail.length-3-i*3];f.setVisible(i<nf&&!!p);if(p){f.setPosition(Math.round(p[0]),Math.round(p[1])).setDepth(p[1]);{const q=this.trail[this.trail.length-2-i*3]||p;const fr=face('soldier',q[0]-p[0],q[1]-p[1],moving,this.time.now+i*70);f.setTexture(fr.k).setFlipX(fr.flip)}}});
+  const cellHere=at(tx,ty),inHall=cellHere&&cellHere.bi>=0&&BIG[bld(cellHere.bi).k];
+  if(moving&&!inHall){const l=this.trail[this.trail.length-1];if(!l||Math.hypot(l[0]-this.hp.x,l[1]-this.hp.y)>10){this.trail.push([this.hp.x,this.hp.y]);if(this.trail.length>20)this.trail.shift()}}
+  const nf=Math.min(4,Math.ceil((S.party.yamen+S.party.biaoju+S.party.merc+S.party.army)/10));this.follow.forEach((f,i)=>{const p=this.trail[this.trail.length-3-i*3];f.setVisible(i<nf&&!!p);if(p){f.setPosition(Math.round(p[0]),Math.round(p[1])).setDepth(p[1]);{const q=this.trail[this.trail.length-2-i*3]||p;const fr=face('soldier',q[0]-p[0],q[1]-p[1],moving&&!inHall,this.time.now+i*70);f.setTexture(fr.k).setFlipX(fr.flip)}}});
   // inside a hall?
-  const c=at(tx,ty);const inside=c&&c.bi>=0&&BIG[bld(c.bi).k]?bld(c.bi):null;if((inside&&inside.id)!=(this.inside&&this.inside.id)){this.inside=inside;bus.emit('inside',inside)}
+  const c=cellHere;const inside=inHall?bld(c.bi):null;if((inside&&inside.id)!=(this.inside&&this.inside.id)){this.inside=inside;bus.emit('inside',inside)}
   for(const id in this.vis){const v=this.vis[id];if(v.roof){const want=this.inside&&this.inside.id==id?0:1;if(want&&v.closed&&v.roof.alpha===1)continue;v.closed=!!want;v.roof.alpha=Math.abs(want-v.roof.alpha)<.005?want:v.roof.alpha+(want-v.roof.alpha)*Math.min(1,dt*8);v.inner.alpha=Math.min(1,(1-v.roof.alpha)/.8);for(let i=0;v['in'+i];i++)v['in'+i].alpha=v.inner.alpha;v.pile.alpha=v.inner.alpha;if(v.bay)v.bay.alpha=v.roof.alpha;for(let j=0;v['fv'+j];j++)v['fv'+j].alpha=v.roof.alpha;if(v.inner.alpha>.05)this.hallLife(id,v,this.time.now);else for(const q in v)if(q.startsWith('nt'))v[q].setAlpha(0)}}
   if(!this.leaving&&(tx<=0||ty<=0||tx>=W-1||ty>=H-1)){this.leaving=1;this.time.delayedCall(1,()=>bus.emit('leaveTown'))}}
  // people inside halls come alive when you look in (Alvin): soldiers drill with the spear, disciples spar in pairs,
@@ -479,7 +480,13 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
  squadParts(){const P=S.party,t=S.troops||{};return[['Yamen soldiers',P.yamen],['Army',P.army],['Trained troops',(t.archer||0)+(t.spear||0)+(t.xbow||0)+(t.cav||0)],['Retainers',P.priv],['Mercenaries',P.merc],['Escorts',P.biaoju]].filter(x=>x[1]>0)}
  squadUpdate(time){const n=this.squadParts().reduce((a,x)=>a+x[1],0);const hide=!n||S.visiting||this.raid||(this.wild&&this.wild.squadOut);
   if(!this.sq){this.sq={img:this.add.image(0,0,'c_soldier_down0').setOrigin(.5,1),flag:this.add.image(0,0,'fx_banner').setOrigin(0,1),txt:this.add.text(0,0,'',{fontFamily:'Nunito',fontSize:'10px',fontStyle:'bold',color:'#fff4d8',backgroundColor:'rgba(122,40,24,.9)',padding:{x:3,y:1}}).setOrigin(.5,1).setResolution(3),x:this.hp.x,y:this.hp.y}}
-  const q=this.sq;for(const o of[q.img,q.flag,q.txt])o.setVisible(!hide);if(hide){q.x=this.hp.x;q.y=this.hp.y;return}
+  const q=this.sq;for(const o of[q.img,q.flag,q.txt])o.setVisible(!hide);if(hide&&!this.inside){q.x=this.hp.x;q.y=this.hp.y;return}
+  if(this.inside){
+   const [x,y]=town.door(this.inside)||[this.inside.x,this.inside.y+this.inside.h];
+   q.x=x*T+16;q.y=y*T+24;
+   q.img.setPosition(q.x,q.y).setDepth(q.y);q.flag.setPosition(q.x+5,q.y-30).setDepth(q.y+.1);q.txt.setPosition(q.x,q.y-45).setDepth(q.y+.2);
+   return
+  }
   const lm=this.lastMv||[0,1],L=Math.hypot(lm[0],lm[1])||1,tx=this.hp.x-lm[0]/L*22,ty=this.hp.y-lm[1]/L*12+2;const dx=tx-q.x,dy=ty-q.y,d=Math.hypot(dx,dy);if(d>1){const k=Math.min(1,.12+d/200);q.x+=dx*k;q.y+=dy*k}
   const fr=face('soldier',dx||lm[0],dy||lm[1],d>2,time);q.img.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(q.x),Math.round(q.y)).setDepth(q.y);q.flag.setPosition(Math.round(q.x+5),Math.round(q.y-30)).setDepth(q.y+.1);
   q.txt.setText('×'+n).setPosition(Math.round(q.x),Math.round(q.y-45)).setDepth(9e5)}
@@ -525,7 +532,7 @@ if((c.t=='H'||c.t=='K')&&!c.road&&c.bi<0)return false;if(c.bi>=0){const b=bld(c.
    if(st){const free=B[st.k].cap-Object.values(st.st).reduce((a,n)=>a+n,0);this.cartT=time+2500;
     if(free<=0){ui.toast(`The ${B[st.k].n.toLowerCase()} is full. Try another store.`)}
     else{const moved=this.unloadInto(st,0);if(moved){ui.toast(`Unloading ${moved} loads into the ${B[st.k].n.toLowerCase()}.`);ui.refresh()}else if(S.deal&&!S.deal.done)ui.toast(`This cargo is promised to a buyer in ${(TOWNS.find(t=>t.id==S.deal.to)||{}).n||'another town'}.`)}}}
-  if(time%500<20&&!S.visiting)CT.collect();this.train.sync(this.unloading||S.unloadNow||CT.cargoOf()>0?CT.shown(true):0);this.train.update(this.hp.x,this.hp.y,time,this.hpath.length>0||!!this.moving)}
+  if(time%500<20&&!S.visiting)CT.collect();this.train.sync(this.unloading||S.unloadNow||CT.cargoOf()>0?CT.shown(true):0);if(!this.inside)this.train.update(this.hp.x,this.hp.y,time,this.hpath.length>0||!!this.moving)}
  // move cargo into one store (anywhere when any=1); goods promised on the merchant's first venture stay aboard
  unloadInto(dst,any){let moved=0;const keep=S.deal&&!S.deal.done?S.deal.g:null;const hx=Math.floor(this.hp.x/T),hy=Math.floor(this.hp.y/T);
   const only=any?S.unloadG:null;if(any)S.unloadG=null;const tl=any?{}:(S.tradeLoad||{});if(any){if(only){if(S.tradeLoad)delete S.tradeLoad[only]}else S.tradeLoad={}}for(const g in S.cargo){if(g==keep||only&&g!=only)continue;while(S.cargo[g]>Math.min(tl[g]||0,S.cargo[g])){let ok=false;const room=B[dst.k].perGood?town.roomFor(dst,g):B[dst.k].cap-Object.values(dst.st).reduce((a,n)=>a+n,0);if(room>0){dst.st[g]=(dst.st[g]||0)+1;warehouseEvent(dst,g,false);ok=true}else if(any)ok=town.addGood(g,1);if(!ok)break;S.cargo[g]--;moved++;
