@@ -1,3 +1,4 @@
+import {crossing} from './border.js';
 import {S,log,bus,save} from './state.js';
 import {TOWNS,LAIRS} from './data.js';
 import {FOOD,takeGood,total} from './town.js';
@@ -179,7 +180,8 @@ export function roadTick(days){
    if(p)continue;
    m.attached=false;turn(m)
   }
-  march(m,days,dayCost);
+  march(m,days,dayCost,m.path.length-1,m.cart?crossing:null);
+  if(m.halt)continue;
   if(m.cart&&!m.back){
    if(ambush(m,m,days))return;
    if(!loads(m)){turn(m);continue}

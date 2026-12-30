@@ -1,3 +1,4 @@
+import {crossing,nextPatrol} from './border.js';
 import {apportion} from './siegeOrders.js';
 // armies.js (v0.95, Alvin): besides following you, men at the garrison can be formed into armies under a banner.
 // A bannered army has its own commander and marches on the realm map without you: to a town, to hold a city,
@@ -42,7 +43,7 @@ function take(a,k,n){if(n<=0)return 0;a.xp=VET.blend(a.xp,size(a),k=='disc'?3:VE
 // v1.29: bought garrison soldiers join your trained troops; borrowed ones go back to their own garrison
 function giveBack(a,k,n){if(n<=0)return;if(k=='disc'){const ids=(a.discs||[]).splice(0,n);MA.fromBanner(ids)}else if(/^l(archer|spear|xbow|cav)$/.test(k))GA().standDown({men:{[k]:n}});else if(REG(k)){S.troops=S.troops||{archer:0,spear:0,xbow:0,cav:0};S.troops[k]=(S.troops[k]||0)+n}else P()[k]=(P()[k]||0)+n}
 // the named sergeants who fell: the banner's disc count went down in a fight
-function trimDisc(a){const L=a.discs||[];const keep=a.men.disc||0;if(L.length>keep){const dead=MA.killGrads(L.splice(keep));if(dead.length)log(`Fallen under the ${a.n}: ${dead.join(', ')}.`)}}
+export function trimDisc(a){const L=a.discs||[];const keep=a.men.disc||0;if(L.length>keep){const dead=MA.killGrads(L.splice(keep));if(dead.length)log(`Fallen under the ${a.n}: ${dead.join(', ')}.`)}}
 export function form(n){n=Math.floor(+n);if(S.visiting)return'Raise banners in your own town.';if(list().filter(b=>!b.from).length>=cap())return`One banner army per garrison: build another garrison to raise more.`;
  if(n<20)return'A banner army needs at least 20 men.';if(spare()<n)return`You have only ${spare()} men who can march under a banner.`;
  const home=TOWNS.find(t=>t.home);const[x,y]=home.gate;const a=newBanner(x,y,{});list().pop();
@@ -73,13 +74,16 @@ export function order(id,k,tid){const a=list().find(x=>x.id==id);if(!a)return'';
  const t=targets(a).find(x=>x.id==tid);if(!t)return'';const goal=t.k=='siege'||t.k=='city'||isRaid(t.k)?[t.x,t.y]:(TOWNS.find(x=>x.id==tid).gate||[t.x,t.y+2]);if(t.k=='retake'&&a.order.k=='retake'&&a.order.id!=tid)a.days=0;
  const path=cheapest([a.x,a.y],goal,cost);if(!path)return`No way for an army to reach ${t.n}.`;
  if(t.k=='siege'){const e=WAR.ec(tid),o=WAR.owner(e);if(!WAR.atWar(o))WAR.declare(e);}
- a.path=path.slice(1);a.order={k:t.k,id:tid,n:t.n};a.days=0;const days=Math.round(path.reduce((s,[x,y])=>s+dayCost(x,y),0));
+ delete a.halt;a.path=path.slice(1);a.order={k:t.k,id:tid,n:t.n};a.days=0;const days=Math.round(path.reduce((s,[x,y])=>s+dayCost(x,y),0));
  return`The ${a.n} marches ${isRaid(t.k)?'to attack the':'for'} ${t.n}: about ${days} days.${isRaid(t.k)?` Defenders about ${t.str}, your strength ${str(a)}.`:''}${t.k=='siege'?` ${WAR.ONAME[WAR.owner(WAR.ec(tid))]} is now at war with you.`:''}`}
 export function policy(id,pol){const a=list().find(x=>x.id==id);if(a)a.pol=pol;return''}
 // days pass for every army: march, then besiege
 export function tick(days){if(!S.armies||!S.armies.length)return;for(const a of list().slice()){a.acc+=days;
- while(a.path.length){const[nx,ny]=a.path[0];const c=dayCost(nx,ny);if(a.acc<c)break;a.acc-=c;a.x=nx;a.y=ny;a.path.shift()}
+ while(a.path.length){const[nx,ny]=a.path[0];const c=dayCost(nx,ny);if(a.acc<c)break;
+ if(crossing(a,[a.x,a.y],[nx,ny],true)){a.acc=0;break}
+ a.acc-=c;a.x=nx;a.y=ny;a.path.shift()}
  if(a.path.length)continue;a.acc=Math.min(a.acc,2);
+ if(a.order.k==='patrol'){nextPatrol(a);continue}
  if(a.order.k=='siege'){a.days+=days;if(a.days>=10)assault(a)}
  else if(a.order.k=='retake'){a.days+=days;if(a.days>=10)JH.retake(a,a.order.id)}
  // v1.46: at a lair or the marsh fortress the banner attacks at once, waiting up to five days for banners still on the way
@@ -161,7 +165,7 @@ export function atHome(a){const home=TOWNS.find(t=>t.home);return !a.path.length
 export function moveTo(id,x,y){const a=list().find(b=>b.id==id);if(!a)return'';const c=rat(x,y);
  if(c&&c.ecity)return order(id,'go',c.ecity);if(c&&c.lair&&!(S.lairs||{})[c.lair])return order(id,'go',c.lair);if(c&&c.fort&&fortT())return order(id,'go','fort');if(c&&c.town){const t=TOWNS.find(t=>t.id==c.town);if(t&&t.tier!='hamlet')return order(id,'go',t.id)}
  if(a.order.k=='siege'&&a.days>0)a.days=0;const path=cheapest([a.x,a.y],[x,y],cost);if(!path)return`The ${a.n} cannot reach that spot (sea, peaks or a river without a bridge).`;
- a.path=path.slice(1);a.order={k:'go',id:null,n:'the field'};a.days=0;return''}
+ delete a.halt;a.path=path.slice(1);a.order={k:'go',id:null,n:'the field'};a.days=0;return''}
 // men change banners only when the two armies stand within a league of each other
 export const close=(a,b)=>Math.abs(a.x-b.x)<=1&&Math.abs(a.y-b.y)<=1;
 export function friends(id){const a=list().find(b=>b.id==id);return a?list().filter(b=>b!==a&&close(a,b)):[]}

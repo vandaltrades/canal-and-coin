@@ -3,7 +3,7 @@ import {relief} from './world3d.js';
 
 // Sample the same continuous height function and road centres as the realm.
 // The tactical grid uses metres, with 14 metres to one strategic tile.
-export function survey(x,y,total){
+export function survey(x,y,total,gate){
  const radius=Math.max(56,Math.ceil(Math.sqrt(total)*1.9+24)),w=radius*2+1;
  const size=w*w,origin=radius*w+radius;
  const height=new Float32Array(size),kind=new Uint8Array(size),valid=new Uint8Array(size);
@@ -32,6 +32,18 @@ export function survey(x,y,total){
   if(kind[n]!==3&&a*a+b*b<best){best=a*a+b*b;seed=n}
  }
  if(!Number.isFinite(best))throw Error('No passable land at encounter');
+ const wall=new Uint8Array(size);
+ if(gate){
+  const dx=gate.b[0]-gate.a[0],dz=gate.b[1]-gate.a[1];
+  const span=gate.kind==='Pass'?8:gate.kind==='Fort'?7:3;
+  for(let i=-span;i<=span;i++)for(let j=-1;j<=1;j++){
+   const k=idx(-dz*i+dx*j,dx*i+dz*j);
+   if(Math.abs(i)>=2)wall[k]=1;
+   else kind[k]=1;
+   height[k]=.07
+  }
+  seed=origin
+ }
  const queue=new Int32Array(size),steps=[1,-1,w,-w];
  function flood(start,out){
   out[start]=1;queue[0]=start;
@@ -39,7 +51,7 @@ export function survey(x,y,total){
    const at=queue[j];
    for(const d of steps){
     const n=at+d;
-    if(n<0||n>=size||!((n+1)%w)||!(n%w)||kind[n]===3||out[n])continue;
+    if(n<0||n>=size||!((n+1)%w)||!(n%w)||kind[n]===3||wall[n]||out[n])continue;
     out[n]=out[at]+1;queue[end++]=n
    }
   }
@@ -73,5 +85,5 @@ export function survey(x,y,total){
   for(const off of steps)if(d[from+off]&&d[from+off]<d[next])next=from+off;
   return [next%w-radius,Math.floor(next/w)-radius]
  }
- return {x,y,radius,w,kind,height,h,open,snap,detour,tile:(a,b)=>kind[idx(a,b)]}
+ return {x,y,radius,w,kind,height,wall:(a,b)=>wall[idx(a,b)],h,open,snap,detour,tile:(a,b)=>kind[idx(a,b)]}
 }

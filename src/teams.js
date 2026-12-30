@@ -1,3 +1,4 @@
+import {crossing} from './border.js';
 // teams.js (v1.27, Alvin: "buy an escort and merchant team to automate the buy and sell assignments").
 // A hired merchant factor with carts and an escort runs a standing route on the realm map: buy at one market,
 // carry the loads by road, sell at the other, come back (trading on the way back too if told to), and repeat.
@@ -40,7 +41,7 @@ export function assign(id,o){const t=teams().find(x=>x.id==id);if(!t)return'No s
  if(moved&&t.st=='wait'){t.wait=0}log(`${t.n} now trades ${A.n} to ${B.n}${t.g=='auto'?'':' in '+GN[t.g].toLowerCase()}.`);bus.emit('teams');return''}
 export function escort(id,k){const t=teams().find(x=>x.id==id),e=ESC[k];if(!t||!e)return'';if(t.esc==k)return'';const c=Math.max(0,e.hire-ESC[t.esc].hire);if(S.coin<c)return`That escort costs ${c} cash more.`;S.coin-=c;t.esc=k;bus.emit('teams');return''}
 export function carts(id){const t=teams().find(x=>x.id==id);if(!t)return'';if(t.cap>=MAXCAP)return'This team cannot manage more carts.';if(S.coin<CARTCOST)return`Another cart and horse cost ${CARTCOST} cash.`;S.coin-=CARTCOST;t.cap+=CARTUP;bus.emit('teams');return''}
-export function pause(id){const t=teams().find(x=>x.id==id);if(!t)return'';if(t.st=='off'){t.st='wait';t.wait=0;t.why='Back to work';if(t.unpaid&&S.coin<wage(t))return'You still cannot pay their wages.';t.unpaid=0}else{t.st='off';t.why='Stood down by you'}bus.emit('teams');return''}
+export function pause(id){const t=teams().find(x=>x.id==id);if(!t)return'';if(t.st=='off'){t.st=t.halt?'go':'wait';t.wait=0;t.why='Back to work';if(t.unpaid&&S.coin<wage(t))return'You still cannot pay their wages.';t.unpaid=0}else{t.st='off';t.why='Stood down by you'}bus.emit('teams');return''}
 export function dismiss(id){const t=teams().find(x=>x.id==id);if(!t)return'';const h=TOWNS.find(x=>x.home);let back=0;for(const g in t.cargo){if(t.cargo[g]>0&&atHome(()=>addGood(g,t.cargo[g])))back+=t.cargo[g]}
  S.teams=teams().filter(x=>x!=t);log(`${t.n} was paid off${back?` and the ${back} loads on the carts went into your Qingshui stores`:''}.`);bus.emit('teams');return''}
 
@@ -68,7 +69,7 @@ function sellAt(t,Y){let cash=0,parts=[],kept=0;for(const g in t.cargo){let n=t.
  if(parts.length){t.trips++;log(`${t.n} ${Y.home?'brought home':'sold'} ${parts.join(', ')} ${Y.home?'to the Qingshui stores':'in '+Y.n+' for '+cash+' cash'}.`);if(cash)bus.emit('toast',`${t.n} sold in ${Y.n}: +${cash} cash`)}
  return kept}
 function legTo(t,X,Y){const p=realmPath(gate(X),gate(Y));if(!p){t.st='wait';t.wait=10;t.why=`No road from ${X.n} to ${Y.n}`;return}
- t.path=[gate(X),...p];t.i=0;t.st='go';t.dest=Y.id;t.at=null;if(!loads(t.cargo))t.lbl=`${t.n}: to ${Y.n}`;t.why=''}
+ delete t.halt;delete t.clearance;t.path=[gate(X),...p];t.i=0;t.st='go';t.dest=Y.id;t.at=null;if(!loads(t.cargo))t.lbl=`${t.n}: to ${Y.n}`;t.why=''}
 // the team has reached a market (or is waiting at one)
 function reach(t,X){t.at=X.id;t.path=[gate(X)];t.i=0;const A=tw(t.from),B=tw(t.to);if(!A||!B||(!A.home&&!PA.has(A.id))||(!B.home&&!PA.has(B.id))){t.st='wait';t.wait=15;t.why='A contract on this route has lapsed';return}
  if(loads(t.cargo)&&(X==A||X==B))sellAt(t,X);
@@ -82,7 +83,7 @@ function ambush(t){const bs=30+Math.floor(Math.random()*60)+(S.y-1120)*8;const e
  log(`Bandits robbed ${nm}'s carts: ${lost} loads lost. A stronger escort or cleared lairs near the road would keep them safe.`);bus.emit('toast',`${nm} was robbed: ${lost} loads lost`)}
 export function tick(days){if(!S.teams||!S.teams.length||days<=0)return;for(const t of S.teams.slice()){if(t.st=='off')continue;let d=days;
  if(t.st=='wait'){t.wait-=d;if(t.wait<=0){const X=tw(t.at)||TOWNS.find(x=>x.home);reach(t,X)}continue}
- while(d>0&&t.st=='go'){const k=Math.floor(t.i),nx=t.path[Math.min(t.path.length-1,k+1)],cost=dayCost(nx[0],nx[1]);const step=Math.min(d,(1-(t.i-k))*cost);t.i+=step/cost;d-=step;
+ while(d>0&&t.st=='go'){const k=Math.floor(t.i),nx=t.path[Math.min(t.path.length-1,k+1)],cost=dayCost(nx[0],nx[1]);if(t.i===k&&crossing(t,t.path[k],nx))break;const step=Math.min(d,(1-(t.i-k))*cost);t.i+=step/cost;if(t.i>=k+1-1e-9){t.i=k+1;delete t.clearance}d-=step;
   if(Math.random()<CV.riskOf(nx[0],nx[1])*step)ambush(t);
   if(t.i>=t.path.length-1){t.i=t.path.length-1;reach(t,tw(t.dest));break}}}
  bus.emit('teams')}

@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {crossings,passage} from '../src/crossings.js';
+import {march} from '../src/reliefRoad.js';
+const cell=(x,y)=>x>=0&&y>=0&&x<10&&y<17?{t:y===10?'M':y===15?'S':'P',road:y===1}:null;
+const map={at:(x,y)=>x<5?'song':'jin',district:()=> 'test'};
+const net=crossings(map,10,17,cell);
+const fort=net.at([4,1],[5,1]);
+assert.equal(fort.kind,'Fort');
+assert.equal(net.at([5,1],[4,1]),fort);
+assert.equal(net.at([4,10],[5,10]).kind,'Pass');
+assert.ok(net.posts.some(p=>p.kind==='Checkpoint'));
+assert.equal(net.at([4,15],[5,15]),undefined);
+assert.equal(net.at([0,0],[1,0]),undefined);
+assert.equal(passage(null,fort,true,true,false,true),'challenge');
+assert.equal(passage(null,fort,false,true,false,false),'inspection');
+assert.equal(passage(null,fort,false,true,false,true),null);
+assert.equal(passage(null,fort,false,true,true,true),'blockade');
+assert.equal(passage(null,fort,false,false,true,false),null);
+assert.equal(passage({taken:true},fort,true,true,true,false),null);
+const cart={path:[[3,1],[4,1],[5,1],[6,1]],cart:true,i:0};
+march(cart,10,()=>1,3,(m,a,b)=>net.at(a,b));
+assert.equal(cart.i,1);
+const restored=JSON.parse(JSON.stringify(cart));
+march(restored,10,()=>1,3,()=>false);
+assert.equal(restored.i,3);
+assert.equal(crossings({...map,at:()=> 'song'},10,17,cell).posts.length,0);
+console.log('Forts, pass coverage, patrols, tolls, blockade, clearance and border removal passed')

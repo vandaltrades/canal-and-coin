@@ -1,3 +1,4 @@
+import {interception,applyLosses} from './border.js';
 // jinhost.js (v1.31, Alvin: "still seeing relative peace. the jin should be massing armies to attack kaifeng and
 // other towns once the timeline is met"). The Jin armies of the Jingkang timeline are real hosts on the realm map.
 // From late 1124 they gather at Yanjing and Datong, growing month by month. In the tenth month of 1125 they march:
@@ -7,7 +8,7 @@
 // your town (S.jinMarch) is shown as a host on the road too.
 // A host's place follows the calendar, so it is always in step with the timeline's events. Your banners (or your
 // own following) can meet a host in the field: break it and that part of history does not happen.
-import {S,bus,log} from './state.js';
+import {S,bus,log,save} from './state.js';
 import {TOWNS,MONTH_S} from './data.js';
 import {rat,cheapest,dayCost} from './realm.js';
 import * as ARM from './armies.js';
@@ -68,17 +69,31 @@ var fallFn=null;export function setFall(f){fallFn=f}
 export function monthly(){for(const h of HOSTS()){if(broken(h.id))continue;for(const L of h.legs)if(L.fall&&nowM()>=L.fall&&!st(h.id)['f'+L.sg]){st(h.id)['f'+L.sg]=1;if(fallFn)fallFn([L.sg]);log(`${TN(L.sg)} falls to the Jin ${h.n}.`);ST.post(`${TN(L.sg)} falls`,`<h2>${TN(L.sg)} falls to the Jin</h2><p>After months of siege the ${h.n} under ${h.cmd} has stormed ${TN(L.sg)}. Its banners fly black now.</p><button class="btn" data-close>Close</button>`)}}}
 
 // battle: banners within a league of a host fight it (several banners together); or your own following attacks it
-function battle(h,bans){const you=bans.reduce((t,a)=>t+ARM.str(a),0),r=you/Math.max(1,h.str),p=r*r/(1+r*r),win=Math.random()<p;
- const lossF=win?Math.max(.05,.35-.2*r):Math.min(.75,.3+.15/r);let lost=0;for(const a of bans){const n=Math.round(ARM.size(a)*lossF);ARM.loseMen(a.id,n);lost+=n}
+function battle(h,bans,decision){const you=bans.reduce((t,a)=>t+ARM.str(a),0),r=you/Math.max(1,h.str),p=r*r/(1+r*r),win=decision?decision.win:Math.random()<p;
+ const lossF=win?Math.max(.05,.35-.2*r):Math.min(.75,.3+.15/r);let lost=0;for(const a of bans){if(decision){const dead=decision.casualties[bans.indexOf(a)];applyLosses(a,dead);lost+=Object.values(dead).reduce((s,v)=>s+v,0);continue}const n=Math.round(ARM.size(a)*lossF);ARM.loseMen(a.id,n);lost+=n}
  const names=bans.map(a=>a.n).join(' and ')||'your following';const odds=`${Math.round(p*100)}% odds, your ${you} against ${h.str}`;
  if(h.id=='raid'){if(win){delete S.jinMarch;S.jinBeaten=(S.jinBeaten||0)+1;S.jin=30}else S.jinMarch.str=Math.round(S.jinMarch.str*.85)}
  else if(win){st(h.id).broken=1;S.jh[h.id].when=nowM()}else st(h.id).loss=Math.min(.6,(st(h.id).loss||0)+.12*r);
  if(win){for(const a of bans)if(ARM.list().includes(a))VET.bannerWin(a,3);S.wins=(S.wins||0)+1;S.merit=(S.merit||0)+8;S.qfame=(S.qfame||0)+15;S.rep.court=Math.min(100,(S.rep.court||50)+10)}
  const txt=win?`<h2>The ${h.n} is broken</h2><p>${names} met the Jin in the field at ${odds}. ${lost} of your men fell, but ${h.cmd}'s army scatters north in ruin.${h.id=='east'?' Without Wolibu\'s horsemen, Kaifeng will not be ringed.':h.id=='raid'?' Qingshui is safe.':''} The court hears your name.</p>`
   :`<h2>Thrown back by the ${h.n}</h2><p>${names} attacked at ${odds} and were beaten. ${lost} men fell. The Jin lost men too and march on.</p>`;
- log(win?`The ${h.n} is broken by ${names}.`:`${names} were beaten by the ${h.n}.`);ST.post(win?'A Jin army broken':'Beaten by the Jin',txt+'<button class="btn red" data-close>Continue</button>');bus.emit('realmChanged');return win}
+ log(win?`The ${h.n} is broken by ${names}.`:`${names} were beaten by the ${h.n}.`);if(!decision)ST.post(win?'A Jin army broken':'Beaten by the Jin',txt+'<button class="btn red" data-close>Continue</button>');bus.emit('realmChanged');return win}
 // banners that come within a league of a host engage it (once a day at most)
 export function tick(days){const H=live();if(!H.length)return;
+ for(const h of H){
+  const hit=interception(h);if(!hit)continue;
+  const {post,banners}=hit;
+  const entry=h.id==='raid'?(S.jhRaid??={}):st(h.id);
+  if(entry.crossed===post.id)continue;
+  bus.emit('commandField',{name:post.name+' · '+h.n,stats:{field:true,frontier:true,gate:post,k:'jin',x:post.x,y:post.y,
+   str:h.str,foe:h.men,you:banners.reduce((n,a)=>n+ARM.str(a),0),roster:banners.map(a=>({...a.men}))},
+   resolve:r=>{
+    entry.crossed=post.id;entry.cool=nowM()+.2;
+    const win=battle(h,banners,r);save();
+    return win?h.n+' was stopped at '+post.name+'.':h.n+' broke through '+post.name+'.'
+   }});
+  return
+ }
  for(const g of H.filter(x=>x.side=='song'))for(const h of H.filter(x=>x.side=='jin')){if(Math.hypot(g.x-h.x,g.y-h.y)>2)continue;const s=st(g.id);if((s.cool||0)>nowM())continue;s.cool=nowM()+.25;clash(g,h)}
  for(const h of H){if(h.side!='jin')continue;const bans=ARM.list().filter(a=>Math.hypot(a.x-h.x,a.y-h.y)<=1.5);if(!bans.length)continue;
   const s=h.id=='raid'?(S.jhRaid=S.jhRaid||{}):st(h.id);if((s.cool||0)>nowM())continue;s.cool=nowM()+.1;battle(h,bans)}}

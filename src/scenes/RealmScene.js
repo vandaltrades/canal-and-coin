@@ -1,3 +1,4 @@
+import {frontierPosts,fortState} from '../border.js';
 import {territory,names as realmNames,title as seatTitle} from '../territory.js';
 import {roads as aidRoads,caption as aidCaption} from '../camps.js';
 import {headcount} from '../reliefRoad.js';
@@ -77,6 +78,8 @@ export default class RealmScene extends Phaser.Scene{
    // v1.22: with banners selected, a click on the map is their order; a click on the hero hands control back
    if(AS.sel().length){if(x==S.hero.rx&&(y==S.hero.ry||y==S.hero.ry-1)){AS.clear();return}AS.march(x,y);this.dest.setPosition(x*T,y*T).setVisible(true);return}
    // v1.07: when more than one place shares the tile, ask which one you mean instead of guessing
+   const gate=frontierPosts().posts.find(q=>Math.hypot(q.x+.5-w.x/T,q.y+.5-w.y/T)<.32);
+   if(gate){bus.emit('inspectCrossing',gate.id);return}
    const opts=[];if(c.town){const tw=TOWNS.find(t=>t.id==c.town);opts.push({k:'town',n:tw.n,x:tw.x,y:tw.y+1})}if(c.ecity){const e=WAR.ec(c.ecity);opts.push({k:'ecity',n:e.n||'the city',x:e.x,y:e.y+1})}
    if(c.lair){const L=LAIRS.find(l=>l.id==c.lair);opts.push({k:'lair',n:L?L.n:'the lair',x,y})}if(c.fort)opts.push({k:'fort',n:'the outlaw fortress',x,y});if(c.ruin)opts.push({k:'ruin',n:(TR.RUINS.find(r=>r.id==c.ruin)||{}).n||'the ruin',x,y});
    if(c.site)opts.push({k:'site',n:'your outpost',x,y});{const ld=(S.leads||[]).find(l=>l.kind!='market'&&l.x==x&&l.y==y);if(ld)opts.push({k:'lead',n:ld.title||'a rumour',x,y})}
@@ -192,6 +195,10 @@ export default class RealmScene extends Phaser.Scene{
    const countryNames=new Set();
    const LBL=[['WESTERN XIA',105.2,40.2,'#e8c880'],['LIAO',113.5,42.6,'#b8c8e0'],['JIN',121.6,42.9,'#f0b0a0'],['QINGTANG TRIBES',99.5,34.0,'#d0b8e0'],['DALI',103.8,24.6,'#b8e0b8'],['GREAT SONG',113.5,31.6,'#fff0c0']];
    for(const[t,lo,la,c]of LBL)this.pendingArt.push(()=>{const[px,py]=P(lo,la),realm=this.chart.at(Math.floor(px),Math.floor(py));if(countryNames.has(realm)||realm==='sea')return;countryNames.add(realm);this.over['lb'+t]=this.add.text(px*T,py*T,realm==='song'?'GREAT SONG':realmNames[realm].toUpperCase(),{fontFamily:'serif',fontSize:'44px',fontStyle:'bold',color:c,stroke:'#2b1b14',strokeThickness:6}).setOrigin(.5).setAlpha(.55).setDepth(9e5-9).setResolution(2)})}
+  for(const p of frontierPosts().posts){
+   const x=(p.x+.5)*T,y=(p.y+.5)*T;
+   this.over['crossing-'+p.id]=this.add.text(x,y,p.kind==='Fort'?'城':p.kind==='Pass'?'關':'哨',{fontSize:'13px',color:'#ffdd89',backgroundColor:fortState(p)?.taken?'#245c3e':'#552711',padding:{x:3,y:2}}).setOrigin(.5).setDepth(900003).setResolution(2)
+  }
   for(const L of LAIRS){if(S.lairs[L.id]||L.k!=='bandit')continue;this.over['l'+L.id]=this.add.image(L.x*T+16,(L.y+1)*T,'outlaw-camp').setOrigin(.5,1).setDepth((L.y+1)*T);
    // v1.17 (Alvin: no tiger-den marker on the realm map): every lair is named on the map, in red, like the towns
    this.over['ln'+L.id]=this.add.text(L.x*T+16,(L.y+1)*T+2,L.n.split(/ (of|at|in) the | of | at | in /)[0],{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:'#ffb4a0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,0).setDepth(9e5).setResolution(3)}}

@@ -1,3 +1,4 @@
+import {crossing,preview} from './border.js';
 import * as PA from './pacts.js';
 // convoy.js: trade caravans you send out from Qingshui. Pick a town, a route, an escort and the cargo;
 // the caravan walks the realm map on its own, may be robbed on the way, sells at the far market and comes home.
@@ -40,7 +41,7 @@ function sendWater(o,tw,boat,wr){const es=ESCORT[o.escort];const cost=es.cost+wr
 const stepCost=(c,x,y)=>c.water?SH.wcost(x,y,c.boat)*(rat(x,y)&&rat(x,y).t=='S'?c.mult||1:1):dayCost(x,y);
 const stepRisk=(c,x,y)=>c.water?SH.wrisk(x,y,c.wind=='against',c.boat):riskOf(x,y);
 export function tick(days){if(!convoys().length)return;for(const c of convoys().slice()){let d=days;
-  while(d>0&&c.st!='done'){const k=Math.floor(c.i),nx=c.path[Math.min(c.path.length-1,k+1)],cost=stepCost(c,nx[0],nx[1]);const step=Math.min(d,(1-(c.i-k))*cost);c.i+=step/cost;d-=step;
+  while(d>0&&c.st!='done'){const k=Math.floor(c.i),nx=c.path[Math.min(c.path.length-1,k+1)],cost=stepCost(c,nx[0],nx[1]);if(c.i===k&&!c.water&&crossing(c,c.path[k],nx))break;const step=Math.min(d,(1-(c.i-k))*cost);c.i+=step/cost;if(c.i>=k+1-1e-9){c.i=k+1;delete c.clearance}d-=step;
    if(Math.random()<stepRisk(c,nx[0],nx[1])*step){if(c.water&&rat(nx[0],nx[1]).t=='S'&&Math.random()<(c.wind=='against'?.5:.25))storm(c);else ambush(c)}
    if(c.i>=c.path.length-1){c.i=c.path.length-1;if(c.sup){c.st='done';bus.emit('supArrive',c)}else if(c.st=='out')arrive(c);else{c.st='done';const tw=TOWNS.find(t=>t.id==c.to);log(`Your caravan is home from ${tw.n}${c.take?' with '+c.take+' cash':''}.`);bus.emit('toast','Caravan home from '+tw.n+(c.take?': +'+c.take+' cash':''))}}}}
  S.convoys=convoys().filter(c=>c.st!='done');bus.emit('convoys')}
@@ -61,7 +62,7 @@ export const daysLeft=c=>{let d=0;for(let k=Math.floor(c.i)+1;k<c.path.length;k+
 
 // the sending form
 export function formHTML(sel){const towns=TOWNS.filter(t=>!t.home&&!t.jin&&PA.has(t.id));if(!towns.length)return'<h2>Send a caravan</h2><p>You hold no trade contracts yet. Travel to a neighbouring town and sign one with its merchant guild, then caravans can be sent there.</p><p><button class="btn" data-close>Close</button></p>';const to=TOWNS.find(t=>t.id==sel.to)||towns[0];sel.to=to.id;const r=routes(to);
- const opt=(k,p,n)=>p?`<label class="rad"><input type="radio" name="route" value="${k}" ${sel.route==k?'checked':''}> ${n}: ${pathDays(p)} days, risk about ${routeRisk(p)}%</label>`:'';
+ const opt=(k,p,n)=>p?`<label class="rad"><input type="radio" name="route" value="${k}" ${sel.route==k?'checked':''}> ${n}: ${pathDays(p)} days, risk about ${routeRisk(p)}% ${preview([home().gate,...p])}</label>`:'';
  let h=`<h2>Send a caravan</h2><p class="hint">Loads come out of your Qingshui stores. A caravan carries up to ${CAP} loads and sells at the far market at 90% of its price.</p>`;
  h+=`<p>To <select data-cv="to">${towns.map(t=>`<option value="${t.id}" ${t.id==to.id?'selected':''}>${t.n}</option>`).join('')}</select></p>`;
  h+='<h3>Route</h3>'+opt('road',r.road,'The fastest road')+opt('cut',r.cut,'The safer way round');

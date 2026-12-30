@@ -91,7 +91,7 @@ export async function playField(stats,resolve){
   if(!host.isConnected)return;
   stats.enemy??=enemyRanks(stats.k,stats.str,stats.foe);
   const total=[...stats.roster,stats.enemy].reduce((n,g)=>n+Object.values(g).reduce((a,b)=>a+b,0),0);
-  const land=survey(stats.x??S.hero.rx,stats.y??S.hero.ry,total);
+  const land=survey(stats.x??S.hero.rx,stats.y??S.hero.ry,total,stats.gate);
   fieldView(canvas,host,stats,land,finish)
  }catch(e){console.error('Field deployment',e);finish({error:true})}
 }

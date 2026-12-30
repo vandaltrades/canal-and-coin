@@ -1,3 +1,5 @@
+import {gateway} from './pass3d.js';
+import {frontierPosts,fortState,defenders} from './border.js';
 import {frontier} from './frontier3d.js';
 import {territory,names as stateNames,title as seatTitle} from './territory.js';
 import {atlas as imperialAtlas} from './songAtlas.js';
@@ -401,6 +403,27 @@ function road(scene,sc){
   const lift=c?.town||c?.ecity?2.21:0;
   people.get(sc).g.position.y+=lift;ring.position.y+=lift+relief(u+.5,v+.5);
   activity(t,x,z,r);
+  for(const p of frontierPosts().posts){
+   const X=p.x+.5,Z=p.y+.5;
+   if(Math.hypot(X-cx,Z-cz)>r+2)continue;
+   const held=!!fortState(p)?.taken,key='gate-'+p.id+held;
+   const info={target:{x:X,z:Z,post:p.id},label:p.name};
+   live.add(key);
+   if(!people.has(key)){
+    const g=new T.Group();gateway(g,p,held);scene.add(g);
+    g.position.set(X,relief(X,Z)+.02,Z);g.userData.patrol=info;
+    g.rotation.y=Math.atan2(p.b[0]-p.a[0],p.b[1]-p.a[1]);
+    g.scale.setScalar(.72);people.set(key,{g})
+   }
+   const dx=p.b[0]-p.a[0],dz=p.b[1]-p.a[1];
+   const count=Math.min(3,defenders(p));
+   for(let i=0;i<count;i++){
+    const along=.48+.45*Math.sin(t*.0011+i*.29+p.x),side=(i-1)*.33;
+    const k=key+'-'+i;
+    put(k,X+dx*along+dz*side,Z+dz*along-dx*side,p.r==='jin'?19:p.r==='liao'?18:13,.38);
+    if(people.has(k))people.get(k).g.userData.patrol=info
+   }
+  }
   for(const m of aidRoads())if(m.camp||m.cart||m.follow){
    const [u,v,dx,dz]=flightPosition(m),x=u+.5,z=v+.5;
    if(Math.hypot(x-cx,z-cz)>r+3)continue;
@@ -507,6 +530,7 @@ export function world(renderer,mode,sc){
  let yaw=0,pitch=initial;
  btn('↶',()=>yaw-=Math.PI/6);btn('↷',()=>yaw+=Math.PI/6);
  btn('Reset view',()=>{yaw=0;pitch=initial;scale=1});
+ if(realm&&S.armies?.length)bar.style.bottom='78px';
  bar.title='Right-drag or Shift-drag to rotate and tilt. Scroll to zoom.';
  if(realm){btn('Follow',()=>{sc.watchFlight=null;cm.startFollow(sc.heroC,true,.14,.14)});btn('Borders ✓',()=>{borderButton.textContent=scene.userData.frontier.toggle()?'Borders ✓':'Borders'});
  const borderButton=bar.lastElementChild;btn('Atlas',()=>imperialAtlas(ui,2));btn('Map',()=>ui.setZoom(1))}
@@ -572,6 +596,7 @@ export function world(renderer,mode,sc){
   const d=drag;drag=null;if(!d||d.moved||ui.modalOpen)return;
   const seat=realm&&d.seat&&territory().sites.find(t=>t.id===d.seat);
   const p=seat?{x:seat.x+.75,z:seat.y+1.25}:ground(e);
+  if(realm&&p.post&&e.button===0&&!ui.asel?.length){bus.emit('inspectCrossing',p.post);return}
   if(realm&&p.refugees){ui.tab='realm';ui.refresh();window.autoPanel(false);return}
   if(realm&&p.cart&&e.button===0){bus.emit("cartClick");return}
   if(realm){sc.travelClick({button:e.button,event:e},{x:p.x*32,y:p.z*32});return}

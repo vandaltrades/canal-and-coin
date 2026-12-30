@@ -1,3 +1,4 @@
+import {frontierPosts,fortState,selectPost} from './border.js';
 import {P,RW,RH,RIVERS,CANALS,LAKES,RANGES,SEA,ISLES} from './geo.js';
 import {rat} from './realm.js';
 import {TOWNS} from './data.js';
@@ -8,7 +9,7 @@ import {S} from './state.js';
 // The atlas uses the campaign projection and the very same land and road cells.
 // Keep sub-tile river bends for legibility at the whole-realm scale.
 export function atlas(ui,zoom=2){
- ui.modal('<div style="display:flex;align-items:center;gap:1em"><b>Imperial atlas · '+S.y+'</b><small>Click the map to explore · North up</small><button style="margin-left:auto" class="btn" data-close>Close</button></div><canvas id="song-atlas" width="1600" height="1312" style="width:100%;display:block;cursor:crosshair"></canvas><small>Ochre routes · Blue rivers · Jade canals · Dotted frontiers · Rings mark campaign centres</small>');
+ ui.modal('<div style="display:flex;align-items:center;gap:1em"><b>Imperial atlas · '+S.y+'</b><small>Click the map to explore · North up</small><button style="margin-left:auto" class="btn" data-close>Close</button></div><canvas id="song-atlas" width="1600" height="1312" style="width:100%;display:block;cursor:crosshair"></canvas><small>Ochre routes · Blue rivers · Jade canals · Dotted frontiers · Diamonds mark crossings</small>');
  const canvas=document.querySelector('#song-atlas'),card=canvas.closest('.card');
  const style=card.style.cssText;card.style.width='min(96vw, 96vh)';card.style.maxWidth='96vw';
  const done=()=>{card.style.cssText=style;observer.disconnect()};
@@ -62,6 +63,13 @@ export function atlas(ui,zoom=2){
  trace(c,map,10);
  c.strokeStyle='#562818';c.lineWidth=1.8;c.setLineDash([3,2.6]);c.stroke();c.setLineDash([]);
  const boxes=[];
+ const gates=frontierPosts().posts;
+ for(const p of gates){
+  const x=(p.x+.5)*10,y=(p.y+.5)*10;
+  c.fillStyle=fortState(p)?.taken?'#247147':'#592d18';
+  c.strokeStyle='#ffda8a';c.lineWidth=1.3;
+  c.beginPath();c.moveTo(x,y-4);c.lineTo(x+4,y);c.lineTo(x,y+4);c.lineTo(x-4,y);c.closePath();c.fill();c.stroke()
+ }
  function label(x,y,name,size,ink,angle=0){
   c.save();c.translate(x,y);c.rotate(angle);c.font='bold '+size+'px Georgia';c.textAlign='center';c.textBaseline='middle';c.strokeStyle='#f2e1b9';c.lineWidth=2.7;c.strokeText(name,0,0);c.fillStyle=ink;c.fillText(name,0,0);c.restore()
  }
@@ -92,7 +100,10 @@ export function atlas(ui,zoom=2){
  }
  canvas.onclick=e=>{
   const box=canvas.getBoundingClientRect(),x=(e.clientX-box.left)/box.width*RW,y=(e.clientY-box.top)/box.height*RH;
+  const gate=gates.find(p=>Math.hypot(p.x+.5-x,p.y+.5-y)<.48);
+  if(gate)selectPost(gate.id);
   done();ui.close();
-  const sc=window.game.scene.getScene('realm');sc.watchFlight=null;ui.setZoom(zoom);sc.cameras.main.stopFollow();sc.cameras.main.centerOn(x*32,y*32)
+  const sc=window.game.scene.getScene('realm');sc.watchFlight=null;ui.setZoom(zoom);sc.cameras.main.stopFollow();sc.cameras.main.centerOn(x*32,y*32);
+  if(gate){ui.tab='realm';ui.refresh();window.autoPanel(false)}
  }
 }

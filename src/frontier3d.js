@@ -1,3 +1,5 @@
+import {frontierPosts,fortState} from './border.js';
+import {bus} from './state.js';
 import * as T from 'three';
 import {RW,RH,P} from './geo.js';
 import {rat} from './realm.js';
@@ -61,6 +63,7 @@ export function frontier(scene){
  const visible={value:1},mapUniform={value:texture};
  let last;
  const vector=new T.Vector3(),tags=new Map(),waters=waterLabels();
+ const labels=new Map();
  const api={
   shade(shader){
    shader.uniforms.realmChart=mapUniform;shader.uniforms.bordersOn=visible;
@@ -118,6 +121,30 @@ export function frontier(scene){
     }
     tag.style.left=x+'px';tag.style.top=y+'px'
    }
+   const seen=new Set();
+   for(const p of frontierPosts().posts){
+    vector.set(p.x+.5,1.64,p.y+.5).project(cam);
+    const x=(1+vector.x)*w/2;
+    let y=(1-vector.y)*h/2;
+    if(!visible.value||x<35||x>w-35||y<26||y>h-60)continue;
+    const origin=y;
+    while(used.some(([a,b])=>Math.abs(x-a)<95&&Math.abs(y-b)<30))y-=31;
+    if(y<26||origin-y>94)continue;
+    used.push([x,y]);seen.add(p.id);
+    let tag=labels.get(p.id);
+    if(!tag){
+     tag=document.createElement('button');labels.set(p.id,tag);overlay.append(tag);
+     tag.dataset.gate=p.id;tag.title=p.name;
+     tag.style.cssText='position:absolute;transform:translate(-50%,-100%);cursor:pointer;white-space:nowrap;color:#ffe2a1;border:1px solid #ddaf63;padding:2px 6px;border-radius:3px;font:600 12px Georgia';
+     tag.onclick=()=>bus.emit('inspectCrossing',p.id)
+    }
+    const held=fortState(p)?.taken;
+    tag.style.background=held?'#286348':'#352114e8';
+    const text=(held?'Open · ':'')+p.kind;
+    if(tag.textContent!==text)tag.textContent=text;
+    tag.style.left=x+'px';tag.style.top=y+'px'
+   }
+   for(const [key,tag] of labels)if(!seen.has(key)){tag.remove();labels.delete(key)}
    for(const m of waters){
     vector.set(m.point[0],0,m.point[1]).project(cam);
     const x=(1+vector.x)*w/2,y=(1-vector.y)*h/2;

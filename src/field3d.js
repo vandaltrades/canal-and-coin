@@ -1,3 +1,4 @@
+import {gateway} from './pass3d.js';
 import {equip,drawCart} from './traffic3d.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
@@ -70,6 +71,13 @@ export function fieldView(canvas,host,stats,land,complete){
  orbit.mouseButtons={LEFT:null,MIDDLE:T.MOUSE.ROTATE,RIGHT:null};
  orbit.minDistance=5;orbit.maxDistance=land.radius*1.9;orbit.maxPolarAngle=1.36;
  const earth=landscape(scene,land),ray=new T.Raycaster(),point=new T.Vector3();
+ if(stats.gate){
+  const g=new T.Group(),{a,b}=stats.gate;
+  gateway(g,stats.gate,false,true);g.scale.setScalar(5.5);
+  g.position.y=.07;g.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1]);
+  g.traverse(m=>{if(m.isMesh)m.material.onBeforeCompile=()=>{}});
+  scene.add(g)
+ }
  const dummy=new T.Object3D(),part=new T.Object3D(),matrix=new T.Matrix4(),clip=new T.Frustum(),sphere=new T.Sphere(new T.Vector3(),2);
  const batches=[];
  function make(geo,n,material){
@@ -157,6 +165,10 @@ export function fieldView(canvas,host,stats,land,complete){
  let selection=new Set(sides[0]),follow=null,paused=false,speed=1,done=false;
  function view(u){
   follow=u;const x=u?.px||0,z=u?.pz||0,y=land.h(x,z);
+  if(!u&&stats.gate){
+   const {a,b}=stats.gate;
+   orbit.target.set(0,.65,0);cam.position.set((a[0]-b[0])*45,42,(a[1]-b[1])*45);orbit.update();return
+  }
   if(!u&&stats.aid){
    const [a,b]=sim.column.exit;
    orbit.target.set(a*.21,y+.6,b*.21);

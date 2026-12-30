@@ -35,6 +35,10 @@ export function fieldBattle(stats,land){
     const {dx,dz}=stats.aid,offset=side?-z+1:3+z-12;
     [u.px,u.pz]=land.snap(dx*(x+(side?7:0))-dz*offset,dz*(x+(side?7:0))+dx*offset,used);
     u.yaw=Math.atan2(side?dz:-dz,side?-dx:dx)
+   }else if(stats.gate){
+    const {a,b}=stats.gate,dx=b[0]-a[0],dz=b[1]-a[1];
+    [u.px,u.pz]=land.snap(-dz*x-dx*z,dx*x-dz*z,used);
+    u.yaw=Math.atan2(dx*sign,dz*sign)
    }else [u.px,u.pz]=land.snap(x,z,used);
    u.slot=[u.px,u.pz];u.facing=u.yaw
   })
@@ -83,7 +87,7 @@ export function fieldBattle(stats,land){
   const d=dist(a,b),y=land.h(a.px,a.pz)+1,end=land.h(b.px,b.pz)+.8;
   for(let j=2;j<d;j+=2){
    const t=j/d,x=a.px+(b.px-a.px)*t,z=a.pz+(b.pz-a.pz)*t;
-   if(land.h(x,z)>y+(end-y)*t+9*t*(1-t))return false
+   if(land.h(x,z)+(land.wall?.(x,z)?4:0)>y+(end-y)*t+9*t*(1-t))return false
   }
   return true
  }
