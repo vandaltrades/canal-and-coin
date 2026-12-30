@@ -1,3 +1,4 @@
+import {territory,names as realmNames,title as seatTitle} from '../territory.js';
 import {roads as aidRoads,caption as aidCaption} from '../camps.js';
 import {headcount} from '../reliefRoad.js';
 import {roadCount,position as flightPosition} from '../displacement.js';
@@ -101,10 +102,10 @@ export default class RealmScene extends Phaser.Scene{
   };
   this.events.on('wake',resume);
   this.events.once('shutdown',()=>this.events.off('wake',resume));
-  const offs=[bus.on('month',()=>{if(this.season!=seasonOf(S.m))invalidate()}),bus.on('lairCleared',invalidate),bus.on('realmChanged',invalidate),bus.on('findArmy',id=>this.findArmy(id)),bus.on('findHost',id=>this.findHost(id)),bus.on('leads',()=>{for(const r of TR.RUINS)if(this.over['r'+r.id])this.over['r'+r.id].setAlpha(TR.explored(r.id)?.55:1)})];this.events.once('shutdown',()=>offs.forEach(f=>f&&f()));if(ui.findHost){const id=ui.findHost;ui.findHost=null;this.time.delayedCall(300,()=>this.findHost(id))}if(ui.findArmy){const id=ui.findArmy;ui.findArmy=null;this.time.delayedCall(300,()=>{this.drawArmies(this.time.now);this.findArmy(id)})}
+  const offs=[bus.on('month',()=>{if(this.season!=seasonOf(S.m)||this.chart!==territory())invalidate()}),bus.on('lairCleared',invalidate),bus.on('realmChanged',invalidate),bus.on('findArmy',id=>this.findArmy(id)),bus.on('findHost',id=>this.findHost(id)),bus.on('leads',()=>{for(const r of TR.RUINS)if(this.over['r'+r.id])this.over['r'+r.id].setAlpha(TR.explored(r.id)?.55:1)})];this.events.once('shutdown',()=>offs.forEach(f=>f&&f()));if(ui.findHost){const id=ui.findHost;ui.findHost=null;this.time.delayedCall(300,()=>this.findHost(id))}if(ui.findArmy){const id=ui.findArmy;ui.findArmy=null;this.time.delayedCall(300,()=>{this.drawArmies(this.time.now);this.findArmy(id)})}
   bus.emit('scene','realm')}
  isWater(c){return c&&(c.t=='R'||c.t=='C'||c.t=='L')}
- redraw(){this.pendingArt=[];this.needsMap=false;this.season=seasonOf(S.m);const s=this.season;realmStart(this.textures);
+ redraw(){this.chart=territory();this.pendingArt=[];this.needsMap=false;this.season=seasonOf(S.m);const s=this.season;realmStart(this.textures);
   RL.tag();for(const k in this.over)this.over[k].destroy();this.over={};
   const atlas=this.textures.get('landscape');
   if(!atlas.has('land0'))for(let i=0;i<16;i++){
@@ -163,7 +164,7 @@ export default class RealmScene extends Phaser.Scene{
    if(bridges<9&&c.road&&(c.t=='R'||c.t=='C')&&(x*7+y*11)%13==0){const im=this.add.image(x*T+16,(y+1)*T,'q3-realm','bridge').setOrigin(.5,1).setDisplaySize(82,53).setDepth((y+1)*T-1);this.over['bridge'+x+'_'+y]=im;bridges++}
    if(junks<8&&c.t=='S'&&!c.road&&(x*19+y*23)%61==0){const im=this.add.image(x*T+16,(y+1)*T,'q3-realm','junks').setOrigin(.5,1).setDisplaySize(88,63).setDepth((y+1)*T-1);this.over['junk'+x+'_'+y]=im;this.realmMotifs.push({im,y:im.y,phase:x+y});junks++}}
   for(const tw of TOWNS){const im=settlement(this,tw,T);this.over['t'+tw.id]=im;if(tw.id=='kaifeng'&&(S.fallen||[]).includes('kaifeng')){im.setTint(0x8c8175);this.over['fall'+tw.id]=this.add.image(tw.x*T+32,(tw.y+2)*T,'q3-realm','ruins').setOrigin(.5,1).setDisplaySize(92,72).setDepth((tw.y+2)*T+1).setAlpha(.75)}const idx=TOWNS.indexOf(tw);if(S.towns.includes(idx)||tw.home)this.over['f'+tw.id]=this.add.image(tw.x*T+50,tw.y*T-6,'sp_flag').setOrigin(0,1).setDepth((tw.y+2)*T+2);
-   const name=()=>{this.over['n'+tw.id]=this.add.image(tw.x*T+32,(tw.y+2)*T+2,nameTex(this,tw.n,tw.jin?'#f4c0b0':'#fff')).setOrigin(.5,0).setDepth(9e5).setScale(1/3)};
+   const name=()=>{this.over['n'+tw.id]=this.add.image(tw.x*T+32,(tw.y+2)*T+2,nameTex(this,seatTitle(tw),tw.jin?'#f4c0b0':'#fff')).setOrigin(.5,0).setDepth(9e5).setScale(1/3)};
    if(Math.hypot(tw.x-S.hero.rx,tw.y-S.hero.ry)<22)name();else this.pendingArt.push(name)}
   GA.draw(this,T,this.over);
   for(const r of TR.ruinTiles()){this.over['r'+r.id]=this.add.image(r.x*T+16,(r.y+1)*T,'sp_ruin').setOrigin(.5,1).setDepth((r.y+1)*T).setAlpha(TR.explored(r.id)?.55:1)}
@@ -180,7 +181,7 @@ export default class RealmScene extends Phaser.Scene{
    if(Math.hypot(e.x-S.hero.rx,e.y-S.hero.ry)<22)name();else this.pendingArt.push(name)}
   // borders of the neighbour states (v0.95): a dashed line in each state's colour, and its name across its land
   {const segs=[];const g={lineStyle:(w,c,a)=>{g.w=w;g.c=c;g.a=a},lineBetween:(x1,y1,x2,y2)=>segs.push([g.w,g.c,g.a,x1,y1,x2,y2])};const COL={xia:0xd8b060,liao:0x6a8ab0,jin:0x2a2a30,tubo:0x9a6ab0,dali:0x5aa070};
-   const who=(x,y)=>{const c=rat(x,y);if(!c||c.t=='S')return null;return c.ecity?WAR.realmOf(c.ecity):c.t=='T'?'':(c.realm=='liuqiu'?null:c.realm||'')};
+   const who=(x,y)=>{const r=this.chart.at(x,y);return r==='sea'||r==='liuqiu'?null:r==='song'?'':r};
    for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const a=who(x,y);if(a==null)continue;for(const[dx,dy]of[[1,0],[0,1]]){const b=who(x+dx,y+dy);if(b==null||a==b)continue;const r=a||b;const col=COL[a&&b?a:r]??0xffffff;for(const[w,cc,al]of[[8,0x2b1b14,.55],[4,col,1]]){g.lineStyle(w,cc,al);if(dx)g.lineBetween((x+1)*T,y*T+6,(x+1)*T,(y+1)*T-6);else g.lineBetween(x*T+6,(y+1)*T,(x+1)*T-6,(y+1)*T)}}}
    // v1.14 perf: the border lines are baked into 512px canvas tiles (a live Graphics with thousands of lines was rebuilt every frame)
    {const TS=512,sig=segs.length+':'+segs.reduce((h,q)=>(h*31+q[1]+q[3]*7+q[4]*13)>>>0,0),bk={};
@@ -188,8 +189,9 @@ export default class RealmScene extends Phaser.Scene{
     for(const id in bk)this.pendingArt.push(()=>{const k='rb_'+id;const[i,j]=id.split('_').map(Number);if(this.textures.exists(k)&&this.textures.get(k).customData&&this.textures.get(k).customData.sig==sig){}else{if(this.textures.exists(k))this.textures.remove(k);const ct=this.textures.createCanvas(k,TS,TS),c=ct.getContext();c.lineCap='butt';
       for(const q of bk[id]){c.lineWidth=q[0];c.strokeStyle='rgba('+(q[1]>>16&255)+','+(q[1]>>8&255)+','+(q[1]&255)+','+q[2]+')';c.beginPath();c.moveTo(q[3]-i*TS,q[4]-j*TS);c.lineTo(q[5]-i*TS,q[6]-j*TS);c.stroke()}ct.customData={sig};ct.refresh()}
      this.over['bd'+id]=this.add.image(i*TS,j*TS,k).setOrigin(0).setDepth(9e5-10)})}
+   const countryNames=new Set();
    const LBL=[['WESTERN XIA',105.2,40.2,'#e8c880'],['LIAO',113.5,42.6,'#b8c8e0'],['JIN',121.6,42.9,'#f0b0a0'],['QINGTANG TRIBES',99.5,34.0,'#d0b8e0'],['DALI',103.8,24.6,'#b8e0b8'],['GREAT SONG',113.5,31.6,'#fff0c0']];
-   for(const[t,lo,la,c]of LBL)this.pendingArt.push(()=>{const[px,py]=P(lo,la);this.over['lb'+t]=this.add.text(px*T,py*T,t,{fontFamily:'serif',fontSize:'44px',fontStyle:'bold',color:c,stroke:'#2b1b14',strokeThickness:6}).setOrigin(.5).setAlpha(.55).setDepth(9e5-9).setResolution(2)})}
+   for(const[t,lo,la,c]of LBL)this.pendingArt.push(()=>{const[px,py]=P(lo,la),realm=this.chart.at(Math.floor(px),Math.floor(py));if(countryNames.has(realm)||realm==='sea')return;countryNames.add(realm);this.over['lb'+t]=this.add.text(px*T,py*T,realm==='song'?'GREAT SONG':realmNames[realm].toUpperCase(),{fontFamily:'serif',fontSize:'44px',fontStyle:'bold',color:c,stroke:'#2b1b14',strokeThickness:6}).setOrigin(.5).setAlpha(.55).setDepth(9e5-9).setResolution(2)})}
   for(const L of LAIRS){if(S.lairs[L.id]||L.k!=='bandit')continue;this.over['l'+L.id]=this.add.image(L.x*T+16,(L.y+1)*T,'outlaw-camp').setOrigin(.5,1).setDepth((L.y+1)*T);
    // v1.17 (Alvin: no tiger-den marker on the realm map): every lair is named on the map, in red, like the towns
    this.over['ln'+L.id]=this.add.text(L.x*T+16,(L.y+1)*T+2,L.n.split(/ (of|at|in) the | of | at | in /)[0],{fontFamily:'Nunito',fontSize:'11px',fontStyle:'bold',color:'#ffb4a0',stroke:'#2b1b14',strokeThickness:3}).setOrigin(.5,0).setDepth(9e5).setResolution(3)}}

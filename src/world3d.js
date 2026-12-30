@@ -1,3 +1,6 @@
+import {frontier} from './frontier3d.js';
+import {territory,names as stateNames,title as seatTitle} from './territory.js';
+import {atlas as imperialAtlas} from './songAtlas.js';
 import {pitch} from './camp3d.js';
 import {roads as aidRoads,caption as aidCaption} from './camps.js';
 import {headcount,loads} from './reliefRoad.js';
@@ -227,7 +230,9 @@ function hills(group,x0,z0){
  geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
  geo.setAttribute('finishId',new T.Uint8BufferAttribute(new Uint8Array(verts.length/3).fill(9),1));
- const mat=new T.MeshLambertMaterial({vertexColors:true});mat.onBeforeCompile=painted;
+ const mat=new T.MeshLambertMaterial({vertexColors:true});
+ const chart=group.parent.userData.frontier;
+ mat.onBeforeCompile=shader=>{painted(shader);chart.shade(shader)};
  const mesh=new T.Mesh(geo,mat);mesh.receiveShadow=true;group.add(mesh)
 }
 function terrain(scene,x0,z0,clearings){
@@ -289,7 +294,7 @@ function terrain(scene,x0,z0,clearings){
   const tw=TOWNS.find(t=>t.x===i&&t.y===j);
   if(tw||c.ecity&&rat(i-1,j)?.ecity!==c.ecity&&rat(i,j-1)?.ecity!==c.ecity){
    const id=tw?.id||c.ecity,profile=locality(id);
-   const town=new T.Group();g.add(town);town.position.set(i+1,.04,j+1);town.scale.setScalar(profile ? .202+.039*profile.rank:.38);town.scale.y*=profile?1.13:1.19;town.userData.mapTown=true;
+   const town=new T.Group();g.add(town);town.position.set(i+1,.04,j+1);town.scale.setScalar(profile ? .202+.039*profile.rank:.38);town.scale.y*=profile?1.13:1.19;town.userData.mapTown=true;town.userData.seat=id;
    finish(g,false);begin(i+j*37);
    tube([0,-.12,0],[0,.125,0],2.97,0x9f966b,12,2.61);
    for(let j=0;j<16;j++){
@@ -334,7 +339,7 @@ function terrain(scene,x0,z0,clearings){
 function road(scene,sc){
  let campKey='';
  const tiles=new Map(),people=new Map(),activity=patrols(scene,sc,relief);
- floodplain(scene);
+ frontier(scene);floodplain(scene);
  begin(36);box(RW/2,-.4,RH/2,RW+80,.26,RH+80,0x308c8c);
  const sea=finish(scene,false);waterways(scene,sea,RW,RH,(x,z)=>{
   const c=rat(x,z);return c&&!c.town&&!c.ecity&&'RCLS'.includes(c.t)&&c
@@ -344,6 +349,7 @@ function road(scene,sc){
  let pathKey='';
  return (t,x,z,r,az)=>{
 
+  scene.userData.frontier.update();
   const seen=new Set();
   const clearings=aidRoads().filter(m=>m.camp).map(m=>m.path[0]);
   const keyNow=clearings.join('|');
@@ -357,6 +363,7 @@ function road(scene,sc){
   }
   for(const [id,g] of tiles)if(!seen.has(id)){dispose(g);tiles.delete(id)}
   for(const tile of tiles.values())for(const o of tile.children)if(o.userData.update&&ui.speed&&!ui.modalOpen)o.userData.update(t);
+  scene.userData.frontier.flags(tiles,t);
   scene.userData.beginWater();
   const live=new Set();
   const cx=x,cz=z;
@@ -484,18 +491,15 @@ export function world(renderer,mode,sc){
  const amb=new T.HemisphereLight(0xfff6de,0xb2a6bd,1.66),sun=new T.DirectionalLight(0xffebc4,2);
  scene.add(amb,sun,sun.target);scene.background=new T.Color(realm?0x399892:0x321e1b);
  sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:.1,far:70});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(1536,1536);sun.shadow.normalBias=.018;
- if(realm)cmInit();
- function cmInit(){
-  const [x,y]=heroPos();
-  sc.cameras.main.centerOn(x*32+16,y*32+16)
- }
+ // The realm camera already tracks the hero unless the player pans or picks an atlas location.
  const illuminate=lighting(scene,sun,amb,mode);
  const precipitation=realm?skyEffects(scene):null;
  const tick=realm?road(scene,sc):court?palace(scene,sc):shop(scene,sc);
  const signs=new Map();
  const overlay=document.createElement('div'),bar=document.createElement('div'),label=document.createElement('span');
  overlay.style.cssText='position:absolute;inset:0;touch-action:none;z-index:1;cursor:pointer';
- bar.style.cssText='position:absolute;bottom:12px;right:48px;padding:6px 10px;background:#27160eee;color:#ffe3a7;border:1px solid #ab7434;border-radius:6px;display:flex;gap:12px;align-items:center';
+ bar.style.cssText='position:absolute;bottom:12px;right:52px;max-width:calc(100% - 66px);flex-wrap:wrap;justify-content:flex-end;padding:6px 10px;background:#27160eee;color:#ffe3a7;border:1px solid #ab7434;border-radius:6px;display:flex;gap:6px;align-items:center';
+ label.style.cssText='max-width:155px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
  overlay.append(bar);bar.append(label);
  function btn(name,fn){const b=document.createElement('button');b.className='btn';b.textContent=name;b.onclick=fn;bar.append(b)}
  const cm=sc.cameras.main;
@@ -504,7 +508,8 @@ export function world(renderer,mode,sc){
  btn('↶',()=>yaw-=Math.PI/6);btn('↷',()=>yaw+=Math.PI/6);
  btn('Reset view',()=>{yaw=0;pitch=initial;scale=1});
  bar.title='Right-drag or Shift-drag to rotate and tilt. Scroll to zoom.';
- if(realm){btn('Follow',()=>{sc.watchFlight=null;cm.startFollow(sc.heroC,true,.14,.14)});btn('Atlas',()=>ui.setZoom(1))}
+ if(realm){btn('Follow',()=>{sc.watchFlight=null;cm.startFollow(sc.heroC,true,.14,.14)});btn('Borders ✓',()=>{borderButton.textContent=scene.userData.frontier.toggle()?'Borders ✓':'Borders'});
+ const borderButton=bar.lastElementChild;btn('Atlas',()=>imperialAtlas(ui,2));btn('Map',()=>ui.setZoom(1))}
  else{if(court&&sc.prompt)btn('Approach emperor',()=>sc.prompt.emit('pointerdown'));btn('Return',()=>sc.leave())}
  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0);
  function ground(e){
@@ -524,7 +529,7 @@ export function world(renderer,mode,sc){
     for(const o of group.children)if(o.userData.patrol&&Math.hypot(o.position.x-p.x,o.position.z-p.z)<3&&ray.intersectObject(o,true).length){
      const {target,label}=o.userData.patrol;return {...target,label}
     }
-    for(const o of group.children)if(o.userData.mapTown&&Math.abs(o.position.x-p.x)<1.35&&Math.abs(o.position.z-p.z)<3.1&&ray.intersectObject(o,true).length){
+    for(const o of group.children)if(o.userData.mapTown&&Math.hypot(o.position.x-p.x,o.position.z-p.z)<5.5&&ray.intersectObject(o,true).length){
      return new T.Vector3(o.position.x-.25,0,o.position.z+.25)
     }
    }
@@ -540,15 +545,18 @@ export function world(renderer,mode,sc){
  overlay.oncontextmenu=e=>e.preventDefault();
  overlay.onwheel=e=>{e.preventDefault();if(ui.modalOpen)return;const k=e.deltaY<0?1.25:.8;if(realm)ui.setZoom(ui.zoom*k);else scale=Math.max(.7,Math.min(2.1,scale*k))};
  overlay.onpointerdown=e=>{
-  if(ui.modalOpen||e.target!==overlay)return;
-  overlay.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,sx:cm.scrollX,sy:cm.scrollY,yaw,pitch,orbit:!realm||e.button===2||e.shiftKey}
+  if(ui.modalOpen||e.target!==overlay&&!e.target.dataset.seat)return;
+  overlay.setPointerCapture(e.pointerId);drag={seat:e.target.dataset.seat,x:e.clientX,y:e.clientY,sx:cm.scrollX,sy:cm.scrollY,yaw,pitch,orbit:!realm||e.button===2||e.shiftKey}
  };
  overlay.onpointercancel=()=>drag=null;
  overlay.onpointermove=e=>{
   if(!drag&&!realm)return;
   if(!drag){
    const p=ground(e),c=rat(Math.floor(p.x),Math.floor(p.z));
-   label.textContent=p.label||TOWNS.find(t=>t.id===c?.town)?.n||c?.ecity||'Imperial roads';return
+   const map=territory(),i=Math.floor(p.x),j=Math.floor(p.z),r=map.at(i,j);
+   const site=map.sites.find(t=>t.id===(e.target.dataset.seat||c?.town||c?.ecity||map.district(i,j)));
+   if(e.target.dataset.seat&&site){label.textContent=seatTitle(site)+' · '+stateNames[map.owners.get(site.id)];return}
+   label.textContent=p.label||(site&&r!=='sea'?seatTitle(site)+' · ':'')+stateNames[r];return
   }
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(Math.hypot(dx,dy)>5||drag.moved){
@@ -562,7 +570,8 @@ export function world(renderer,mode,sc){
  };
  overlay.onpointerup=e=>{
   const d=drag;drag=null;if(!d||d.moved||ui.modalOpen)return;
-  const p=ground(e);
+  const seat=realm&&d.seat&&territory().sites.find(t=>t.id===d.seat);
+  const p=seat?{x:seat.x+.75,z:seat.y+1.25}:ground(e);
   if(realm&&p.refugees){ui.tab='realm';ui.refresh();window.autoPanel(false);return}
   if(realm&&p.cart&&e.button===0){bus.emit("cartClick");return}
   if(realm){sc.travelClick({button:e.button,event:e},{x:p.x*32,y:p.z*32});return}
@@ -578,7 +587,7 @@ export function world(renderer,mode,sc){
  el.append(overlay);cm.visible=false;renderer.shadowMap.needsUpdate=true;
  label.textContent=realm?'Imperial roads':court?sc.court.name:sc.roomName;
  return {
-  hide(){overlay.remove();canvas.style.display='none';cm.visible=true;dispose(scene)},
+  hide(){overlay.remove();canvas.style.display='none';cm.visible=true;scene.userData.frontier?.dispose();dispose(scene)},
   render(time){
    if(w!==el.clientWidth||h!==el.clientHeight){
     w=el.clientWidth;h=el.clientHeight;if(!w||!h)return;
@@ -599,6 +608,8 @@ export function world(renderer,mode,sc){
    precipitation?.(time,weather(),x,z,cam.right+5);
    tick(time,x,z,Math.ceil(Math.hypot(cam.right,half/Math.sin(angle))+2),yaw);
    if(realm){
+    cam.updateMatrixWorld();
+    scene.userData.frontier.labels(overlay,cam);
     scene.userData.labels(overlay,cam);
     const seen=new Set();
     for(const p of aidRoads()){

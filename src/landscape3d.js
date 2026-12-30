@@ -86,6 +86,7 @@ export function floodplain(scene){
    loam*=.94+.24*(noiseB.g-.5)+.11*noiseB.b;
    diffuseColor.rgb=loam;
    float patina=`)
+  scene.userData.frontier?.shade(shader)
  };
  mat.addEventListener('dispose',()=>{field.dispose();path.dispose()});
  const plane=new T.Mesh(geometry,mat);plane.position.set(RW/2,0,RH/2);plane.receiveShadow=true;scene.add(plane)
