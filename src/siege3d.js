@@ -413,7 +413,7 @@ function updateOrders(){
  panel.querySelector('[data-lead]').textContent=column.leader?'Release · L':'Lead · L';
  const subject=column.leader&&single===column.leader?
  'Riders '+column.ready+'/'+column.total+' · '+Math.max(0,Math.ceil(single.hp*100/single.maxHp))+'% HP · '+(!inside?'Gate '+Math.floor(live.gate*100)+'%':column.parked?'Rallying · W to ride':Math.round(column.distance(single)*.95)+' m to court · '+column.breaks+' breaks'):single?(single.mounted?'Cavalry ':'Infantry ')+(single.i+1)+' · '+(single.drive?'Moving':single.command)+' · '+Math.ceil(single.hp*100/single.maxHp)+'% HP · WASD':'';
- panel.querySelector('.readout').textContent=subject||((inside?field.nav.court.name:'Gate damage')+' '+Math.floor(100*(inside?live.inside:live.gate))+'% · '+Math.ceil((inside?360:110)-live.elapsed)+'s');
+ panel.querySelector('.readout').textContent=subject||((inside?field.nav.court.name:'Gate damage')+' '+Math.floor(100*(inside?live.inside:live.gate))+'% · '+Math.floor(live.elapsed/60)+':'+String(Math.floor(live.elapsed)%60).padStart(2,'0'));
  status.textContent=live.result?.reason||(focus?'Wall damage '+Math.round(focus.damage*100)+'%':burning?'Buildings burning · '+burning:!live.started?'Choose an order':inside?(field.control?'Holding court '+Math.floor(field.control)+'/4s':'Street battle'):live.heat>.05?'Gate burning':live.pressure>.15?'Defenders suppressed':'Under fire')
 }
 controls.innerHTML=['Gate','City','Valley','Breach','Pause','1×'].map(v=>'<button type="button">'+v+'</button>').join('');

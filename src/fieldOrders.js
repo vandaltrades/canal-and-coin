@@ -53,6 +53,7 @@ export function fieldBattle(stats,land){
  }
  const start=sides.map(s=>s.length),s= {ranks,sides,start,gate:stats.gate,alive:start.slice(),shots:[],time:0,started:false,breaks:0,stops:0,volleys:0,event:'',until:0};
  const aid=s.column=stats.aid?column(stats.aid,land,used):null;
+ const approach=!aid&&land.routes?.(),heading=[0,0];
  const cavalry=s.cavalry=cavalryCommand(s,land);
  function detach(units){
   if(cavalry.leader&&[...units].some(u=>u.mounted&&!u.side))cavalry.release()
@@ -98,7 +99,7 @@ export function fieldBattle(stats,land){
  function hurt(u,damage){
   if(u.hp<=0)return;
   u.hp-=damage;u.hit=s.time;
-  if(u.hp<=0){u.hp=0;u.fall=s.time;if(!u.protected){s.alive[u.side]--;if(large)alive[u.i]=0}}
+  if(u.hp<=0){u.hp=0;u.fall=s.time;if(!u.protected){s.alive[u.side]--;if(large){alive[u.i]=0;if(space)space[tile(u.px,u.pz)]--}}}
  }
  function lineOfSight(a,b){
   const d=dist(a,b),y=land.h(a.px,a.pz)+1,end=land.h(b.px,b.pz)+.8;
@@ -119,6 +120,11 @@ export function fieldBattle(stats,land){
  const cell=(x,z)=>offset+Math.floor(x*.5)+Math.floor(z*.5)*stride;
  // Compact collision data keeps the inner neighbour scan out of the
  // renderer's per-soldier object graphs. Indices remain stable on death.
+ // Reserve physical room during the step, so a whole file cannot
+ // simultaneously enter the same narrow patch of bank. No roster limit.
+ const width=land.w||2*extent+1,mid=Math.floor(width/2)*(width+1);
+ const space=large&&land.w?new Uint32Array(width*width):null;
+ const tile=(x,z)=>mid+Math.round(x)+width*Math.round(z);
  const nRanks=large?ranks.length:0;
  const px=new Float64Array(nRanks),pz=new Float64Array(nRanks);
  const mounted=new Uint8Array(nRanks),alive=new Uint8Array(nRanks).fill(1);
@@ -153,7 +159,7 @@ export function fieldBattle(stats,land){
   cache.set(k,target);return target
  }
  function indexRanks(){
-  heads.fill(0);turn++;
+  heads.fill(0);space?.fill(0);turn++;
   for(const map of archery)for(const list of map.values())list.length=0;
   if(turn%18===1){goals[0].clear();goals[1].clear()}
   threat[0].fill(0);threat[1].fill(0);
@@ -162,6 +168,7 @@ export function fieldBattle(stats,land){
    let list=map.get(id);if(!list){list=[];list.x=Math.floor(u.px/16)*16+8;list.z=Math.floor(u.pz/16)*16+8;map.set(id,list)}
    list.push(u);
    px[u.i]=u.px;pz[u.i]=u.pz;
+   if(space)space[tile(u.px,u.pz)]++;
    const k=cell(u.px,u.pz);next[u.i]=heads[k];heads[k]=u.i+1;
    if(list.length===1){
     const mask=threat[1-u.side],k=zoneId(u.px,u.pz);
@@ -246,6 +253,7 @@ export function fieldBattle(stats,land){
   s.time+=dt;zones.clear();
   aid?.tick(dt);
   const living=large?ranks:ranks.filter(u=>u.hp>0);
+  if(approach)approach.update(s.time,sides[1],sides[0]);
   if(large)indexRanks();else for(const u of aid?living.concat(aid.units.filter(u=>u.hp)):living){
    const k=key(u.px,u.pz);if(!zones.has(k))zones.set(k,[]);zones.get(k).push(u)
   }
@@ -268,7 +276,7 @@ export function fieldBattle(stats,land){
    const rear=large&&!driven&&!lead&&!locked&&!escort&&u.stun<=0&&!(danger&(bow?2:1));
    if(large&&bow&&u.cool>0&&u.mode==='hold'&&!u.side&&speed===0&&!driven&&!(danger&1)){u.rest+=dt;continue}
    if(rear&&u.mode==='hold'&&speed===0&&(!u.side||s.time<=(u.mounted?1.4:6))){u.rest+=dt;continue}
-   if(rear&&u.mode==='pursue'&&u.seek?.hp&&(turn+u.i)%5!==0){
+   if(rear&&u.mode==='pursue'&&u.seek?.hp&&!u.detour&&(turn+u.i)%5!==0){
     u.steerTime+=dt;travel(u,dt,speed,u.ax,u.az);continue
    }
    // During reload a stationary archer needs local collisions only.
@@ -295,7 +303,9 @@ export function fieldBattle(stats,land){
    if(u.mode==='pursue'&&(!foe||d>range)&&(!locked||locked.hp<=0)){
     if(!u.seek?.hp||s.time>u.refresh){
      u.refresh=s.time+.7+(u.i%7)*.04;
-     if(large)u.seek=objective(u);
+     const reachable=u.side&&approach?ranks[approach.target(u)]:null;
+     if(reachable?.hp)u.seek=reachable;
+     else if(large)u.seek=objective(u);
      else{
      let best=Infinity;
      for(const v of aid&&u.side?sides[0].concat(aid.units):sides[1-u.side])if(v.hp>0){
@@ -340,10 +350,14 @@ export function fieldBattle(stats,land){
      }
      if(mag>0){
       ax/=mag;az/=mag;
-      if(!driven&&(!land.open(u.px+ax,u.pz+az)||u.detour>s.time)){
-       if(!land.open(u.px+ax,u.pz+az))u.detour=s.time+.95;
+      const pursuit=u.side&&approach&&!locked&&u.mode==='pursue'&&!driven;
+      if(pursuit&&(d>5||!land.open(u.px+ax,u.pz+az))&&approach.guide(u,heading,space)){
+       const length=Math.sqrt(heading[0]**2+heading[1]**2)||1;
+       ax=heading[0]/length;az=heading[1]/length;u.detour=null
+      }else if(!driven&&(!land.open(u.px+ax,u.pz+az)||u.detour>s.time)){
+       if(!land.open(u.px+ax,u.pz+az))u.detour=s.time+Math.max(.95,mag/pace);
        const dest=escort||u.mode==='move'?u.slot:[foe.px,foe.pz];
-       const [x,z]=land.detour(u.px,u.pz,...dest);const len=Math.hypot(x-u.px,z-u.pz)||1;ax=(x-u.px)/len;az=(z-u.pz)/len
+       const [x,z]=land.detour(u.px,u.pz,...dest,!!locked);const len=Math.hypot(x-u.px,z-u.pz)||1;ax=(x-u.px)/len;az=(z-u.pz)/len
       }
      }
      const slope=land.h(u.px+ax,u.pz+az)-land.h(u.px,u.pz);
@@ -357,9 +371,23 @@ export function fieldBattle(stats,land){
    travel(u,dt,speed,sepX,sepZ)
   }
   function travel(u,dt,speed,sepX,sepZ){
-   const x=u.px+dt*(u.vx+sepX*3),z=u.pz+dt*(u.vz+sepZ*3);
-   if(land.open(x,u.pz))u.px=x;else u.vx=0;
-   if(land.open(u.px,z))u.pz=z;else u.vz=0;
+   // Do not let accumulated crowd pressure catapult a soldier across
+   // a river or wall. Apply only a bounded separation velocity.
+   const pressure=sepX*sepX+sepZ*sepZ;
+   if(pressure>.16&&u.stun<=0){
+    const into=-(u.vx*sepX+u.vz*sepZ);
+    if(into>0){
+     const brake=into/pressure*Math.min(.95,pressure*.85);
+     u.vx+=brake*sepX;u.vz+=brake*sepZ
+    }
+   }
+   const push=3/Math.max(1,Math.abs(sepX),Math.abs(sepZ));
+   const x=u.px+dt*(u.vx+sepX*push),z=u.pz+dt*(u.vz+sepZ*push);
+   const old=space?tile(u.px,u.pz):0;
+   if(space)space[old]--;
+   if(land.open(x,u.pz)&&(!space||space[tile(x,u.pz)]<2))u.px=x;else u.vx=0;
+   if(land.open(u.px,z)&&(!space||space[tile(u.px,z)]<2))u.pz=z;else u.vz=0;
+   if(space)space[tile(u.px,u.pz)]++;
    if(large){px[u.i]=u.px;pz[u.i]=u.pz}
    u.walk=speed>.24;u.stride+=dt*speed*4.3;u.rest=u.walk?0:u.rest+dt;
    if(u.walk&&u.stun<=0)u.yaw=Math.atan2(u.vx,u.vz)
@@ -371,7 +399,7 @@ export function fieldBattle(stats,land){
    return
   }
   for(const side of [0,1])if(s.alive[side]<=Math.floor(start[side]*.14)){finish(!!side,side?'The enemy line has routed':'Your force has routed');return}
-  if(s.time>=240)finish(false,'Your troops withdrew at the end of the engagement')
+
  };
  return s
 }

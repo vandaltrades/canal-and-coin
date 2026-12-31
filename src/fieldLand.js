@@ -1,3 +1,4 @@
+import {battleRoutes} from './battleRoutes.js';
 import {rat} from './realm.js';
 import {relief} from './world3d.js';
 
@@ -57,7 +58,9 @@ export function survey(x,y,total,gate){
   }
  }
  const connected=new Int32Array(size);flood(seed,connected);
- for(let i=0;i<size;i++)valid[i]=connected[i]?1:0;
+ for(let j=2;j<w-2;j++)for(let i=2;i<w-2;i++){
+  const k=j*w+i;valid[k]=connected[k]?1:0
+ }
  const open=(a,b)=>Math.abs(a)<radius-1&&Math.abs(b)<radius-1&&!!valid[idx(a,b)];
  const clamp=a=>Math.max(1-radius,Math.min(radius-1,a));
  function h(a,b){
@@ -131,15 +134,16 @@ export function survey(x,y,total,gate){
   slotOf[k]=(z&31)*32+(x&31)
  }
  const spacing=total>2000?16:6;
- function detour(a,b,p,q){
+ function detour(a,b,p,q,exact=false){
   // Share routes across nearby formation slots when crossing a bank.
-  const far=(a-p)**2+(b-q)**2>(spacing===6?64:196);
+  const far=!exact&&(a-p)**2+(b-q)**2>(spacing===6?64:196);
   const x=far?Math.round(p/spacing)*spacing:Math.round(p),z=far?Math.round(q/spacing)*spacing:Math.round(q);
   const id=idx(clamp(x),clamp(z));
   let key=targets.get(id);
   if(key===undefined){key=idx(...snap(x,z));targets.set(id,key)}
   const from=idx(a,b);
-  if(key===from)return [a,b];
+  if(key===from&&far)return detour(a,b,...snap(p,q),true);
+  if(key===from)return [p,q];
   // Expand only as far as the requesting soldier. Keep the unvisited
   // frontier of this search for the next soldier heading to the same tile.
   let path=paths.get(key);
@@ -181,5 +185,5 @@ export function survey(x,y,total,gate){
   const next=from+(steps[back-1]||0);
   return [next%w-radius,Math.floor(next/w)-radius]
  }
- return {x,y,radius,w,kind,height,wall:(a,b)=>wall[idx(a,b)],h,open,snap,detour,tile:(a,b)=>kind[idx(a,b)]}
+ return {x,y,radius,w,kind,height,routes:()=>battleRoutes(w,valid,idx),wall:(a,b)=>wall[idx(a,b)],h,open,snap,detour,tile:(a,b)=>kind[idx(a,b)]}
 }

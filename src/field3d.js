@@ -192,7 +192,33 @@ export function fieldView(canvas,host,stats,land,complete){
    tube([0,1.01,0],[0,1.18,0],bow?.275:.204,bow?0xd4a253:0x343339,7,.09);
    if(bow)box(-.15,.55,-.17,.12,.46,.13,0x704425);
    else tube([.17,.2,0],[.17,1.74,.25],.02,0x583722,4);
+   // Distant infantry use a single instance transform. Rotate both legs
+   // on the GPU with the same stride as the close-up articulated model.
+   for(const sign of [-1,1]){
+    const x=sign*.092;
+    tube([x,.021,0],[x,.44,0],.06,0x322828,5,.08);
+    box(x,.005,.032,.14,.082,.18,0x252022)
+   }
    const far=batch(n);far.castShadow=false;
+   const pos=far.geometry.attributes.position,legs=new Float32Array(pos.count);
+   // Leg geometry is appended last, all below the hip. The preceding
+   // quiver and staff both end with a vertex above the hip.
+   for(let i=pos.count-1;i>=0;i--){
+    const y=pos.getY(i);
+    if(y>.441)break;
+    if(y<.1||Math.abs(y-.44)<.001)legs[i]=Math.sign(pos.getX(i))
+   }
+   far.geometry.setAttribute('legSide',new T.BufferAttribute(legs,1));
+   far.stride=new T.InstancedBufferAttribute(new Float32Array(n),1).setUsage(T.DynamicDrawUsage);
+   far.geometry.setAttribute('strideAngle',far.stride);
+   far.material.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute float legSide; attribute float strideAngle;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     float a = legSide * strideAngle;
+     vec2 p = position.yz - vec2(.44, 0.);
+     transformed.yz = mat2(cos(a), sin(a), -sin(a), cos(a)) * p + vec2(.44, 0.);
+    `)
+   };
    for(const u of group)Object.assign(u,{body,weapon,boots,far})
   }
  }
@@ -371,6 +397,8 @@ export function fieldView(canvas,host,stats,land,complete){
   for(const m of batches)m.units.length=0;
   for(const rig of horses)rig?.reset();cam.updateMatrixWorld();clip.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
   for(const u of ranks){
+   const dx=u.px-cam.position.x,dz=u.pz-cam.position.z;
+   if(dx*dx+dz*dz>(limit+3)**2)continue;
    const h=land.h(u.px,u.pz);sphere.center.set(u.px,h+.8,u.pz);
    if(!clip.intersectsSphere(sphere))continue;
    const distance2=cam.position.distanceToSquared(sphere.center);
@@ -387,12 +415,15 @@ export function fieldView(canvas,host,stats,land,complete){
    dummy.scale.setScalar(u.mounted?.92:u.hero?1.14:1);
    dummy.rotation.set(1.51*dead+.13*thrust,u.yaw-(u.mounted?PI/2:0),u.stun>0?.46:0,'YXZ');dummy.updateMatrix();
    if(u.mounted){horses[u.side].draw(u,dummy.matrix,far);continue}
-   put(far?u.far:u.body,u,dummy.matrix);
+   if(far){
+    u.far.stride.setX(u.far.units.length,swing*.7);
+    put(u.far,u,dummy.matrix);continue
+   }
+   put(u.body,u,dummy.matrix);
    for(const j of [-1,1]){
     part.position.set(j*.092,.44,0);part.rotation.set(j*swing*.7,0,0);part.updateMatrix();
     put(u.boots,u,matrix.multiplyMatrices(dummy.matrix,part.matrix))
    }
-   if(far)continue;
    part.position.set(.194,.67,.17);part.rotation.set(u.type==='bow'?.11:.26+(u.rest>.85?.56:0)+thrust*.67,0,0);part.updateMatrix();
    put(u.weapon,u,matrix.multiplyMatrices(dummy.matrix,part.matrix))
   }
@@ -406,6 +437,8 @@ export function fieldView(canvas,host,stats,land,complete){
    if(!flag.man?.hp)flag.man=flag.block.find(u=>u.hp);
    const {man,pole,pos}=flag;pole.visible=!!man;if(!man)continue;
    pole.position.set(man.px-.22,land.h(man.px,man.pz)+.36,man.pz);
+   sphere.center.copy(pole.position);sphere.center.y+=2;
+   if(!clip.intersectsSphere(sphere)){pole.visible=false;continue}
    pole.rotation.z=man.stun>0?.65:.055*sin(sim.time*3+man.i);
    for(let j=0;j<pos.count;j++)pos.setZ(j,.17*pos.getX(j)*sin(sim.time*6-5*pos.getX(j)+pos.getY(j)+man.i));
    pos.needsUpdate=true
@@ -413,12 +446,17 @@ export function fieldView(canvas,host,stats,land,complete){
   for(const a of sim.shots){
    const t=a.age/a.duration,x=a.sx+(a.x-a.sx)*t,z=a.sz+(a.z-a.sz)*t;
    const y=land.h(a.sx,a.sz)+1,dy=land.h(a.x,a.z)+.8-y;
-   dummy.position.set(x,y+t*dy+9*t*(1-t),z);dummy.scale.setScalar(1);
+   sphere.center.set(x,y+t*dy+9*t*(1-t),z);
+   if(!clip.intersectsSphere(sphere))continue;
+   dummy.position.copy(sphere.center);dummy.scale.setScalar(1);
    dummy.rotation.set(-Math.atan2(dy+9-18*t,Math.hypot(a.x-a.sx,a.z-a.sz)),Math.atan2(a.x-a.sx,a.z-a.sz),0,'YXZ');dummy.updateMatrix();put(arrows,a,dummy.matrix)
   }
   for(const rig of horses)rig?.finish();
   for(const m of batches){
    m.count=m.units.length;m.visible=!!m.count;
+   if(m.visible&&m.stride){
+    m.stride.clearUpdateRanges();m.stride.addUpdateRange(0,m.count);m.stride.needsUpdate=true
+   }
    if(m.visible){m.instanceMatrix.clearUpdateRanges();m.instanceMatrix.addUpdateRange(0,m.count*16);m.instanceMatrix.needsUpdate=true}
   }
   renderer.render(scene,cam)
@@ -446,7 +484,7 @@ export function fieldView(canvas,host,stats,land,complete){
   }
   orbit.update();render();
   for(const v of selection)if(!v.hp)selection.delete(v);
-  phase.textContent=paused?'Paused':!sim.started?(aid?'Give an order':'Give an order or H to hold'):sim.time<sim.until?sim.event:aid?'Protect the column':Math.ceil(240-sim.time)+'s';
+  phase.textContent=paused?'Paused':!sim.started?(aid?'Give an order':'Give an order or H to hold'):sim.time<sim.until?sim.event:aid?'Protect the column':Math.floor(sim.time/60)+':'+String(Math.floor(sim.time)%60).padStart(2,'0');
   const unit=single();
   const leading=cavalry.leader&&unit===cavalry.leader;
   leadButton.classList.toggle('chosen',!!leading);

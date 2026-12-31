@@ -20,7 +20,7 @@ export function commandState(stats){
   state.elapsed+=dt;
   if(state.gate>=1||state.breached){
    state.street.step(dt);
-   if(state.elapsed>360)finish(false,'Relief reached the city');
+
    return
   }
   const ram=wings[1];
@@ -66,7 +66,7 @@ export function commandState(stats){
   state.gate=ram.progress;
   state.pressure=1-pressure;
   if(state.loss>=.62)finish(false,'The assault broke under fire');
-  else if(state.elapsed>=110)finish(false,'The defenders held until relief arrived')
+
  };
  return state
 }
