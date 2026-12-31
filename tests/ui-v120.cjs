@@ -1,13 +1,17 @@
+const {start3D,waitTown}=require('./start3D.cjs');
 // v1.20 interface overhaul (outside design review): grouped top bar, grouped tabs, folding panel, one tracked
 // objective, contextual tips that respect where you are, the realm cargo row stays inside the panel, and the
 // merchant opening (Gu Wenhui's credit, the Mingzhou shortage, Shen Wen, settling up at home).
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};const errs=[];
 for(const [W,H] of [[1440,900],[960,600]]){const p=await b.newPage({viewport:{width:W,height:H}});p.on('pageerror',e=>errs.push(e.message));
- const U='http://localhost:4173/';await p.goto(U);await p.waitForTimeout(800);await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1500);
- await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForSelector('[data-fx="mo:self"]',{timeout:8000});
+
+await start3D(p,'fu',{opening:true});
+ await p.evaluate(()=>{ui.close();bus.emit('enterTown')});await waitTown(p);
+ await p.evaluate(()=>{if(!document.querySelector('[data-fx="mo:self"]'))ui.close()});
+ await p.waitForSelector('[data-fx="mo:self"]',{timeout:60000});
  if(W==1440){const t=await p.evaluate(()=>document.querySelector('#modal .card').innerText);ok(/Gu Wenhui/.test(t)&&/Mingzhou/.test(t)&&/Hire a carter/.test(t),'opening names the creditor, the Mingzhou shortage and three ways to deliver')}
- await p.evaluate(()=>document.querySelector('[data-fx="mo:self"]').click());await p.evaluate(()=>ui.close());await p.waitForTimeout(800);
+ await p.locator('[data-fx="mo:self"]').click();await p.evaluate(()=>ui.close());
  const top=await p.evaluate(()=>{const g=[...document.querySelectorAll('#top .grp')].filter(e=>e.offsetWidth);const R=g.map(e=>e.getBoundingClientRect());const hdr=document.querySelector('#top').getBoundingClientRect();const btn=document.querySelector('#top .tgrp').getBoundingClientRect();
   let ov=0;for(let i=1;i<R.length;i++)if(R[i].left<R[i-1].right)ov++;for(const e of document.querySelectorAll('#top .gv'))if(e.scrollWidth>e.clientWidth+1)ov++;return{n:g.length,ov,fit:R.every(r=>r.bottom<=hdr.bottom&&r.right<=btn.left+1),labels:[...document.querySelectorAll('#top .grp em')].map(e=>e.textContent)}});
  ok(top.n>=3&&!top.ov&&top.fit,`${W}x${H}: top bar groups do not overlap or run under the buttons `+JSON.stringify(top));

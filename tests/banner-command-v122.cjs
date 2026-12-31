@@ -1,9 +1,10 @@
+const {start3D}=require('./start3D.cjs');
 // v1.22 (Alvin): banner armies are selected like the hero, steered by clicking the map, swap men, and storm a city together
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1440,height:900}});const errs=[];p.on('pageerror',e=>{errs.push(e.message);console.log('ERR',e.message)});
 let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
-const U='http://localhost:4173/';await p.goto(U);await p.waitForTimeout(1000);await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1500);
-await p.evaluate(()=>document.querySelector('[data-path="wu"]').click());await p.waitForTimeout(2500);await p.evaluate(()=>ui.close());
+
+await start3D(p,'wu');
 await p.evaluate(()=>{S.party.army=200;ARM.form(60);S.armies[0].x-=0;});
 // a second garrison allows a second banner
 await p.evaluate(()=>{const c=ARM.cap;});const two=await p.evaluate(()=>{const r=ARM.form(40);return S.armies.length==2?'':r});
@@ -38,7 +39,15 @@ await p.screenshot({path:'/tmp/s/marched.png'});
 // Esc lets go; right-click too
 await p.keyboard.press('Escape');ok(await p.evaluate(()=>AS.sel().length==0),'Esc deselects');
 // attacking together: two banners at the same siege storm as one host
-r=await p.evaluate(()=>{const e=WAR.ECITIES[0];for(const a of S.armies){a.x=e.x;a.y=e.y;a.path=[];a.order={k:'siege',id:e.id,n:e.n};a.days=9.9}const en=WAR.siegeEnemy(e).str;const tot=S.armies.reduce((t,a)=>t+ARM.str(a),0);const before=S.armies.map(a=>ARM.size(a));let posted=[];const P=window.ST&&ST.post;ARM.tick(0.5);return{en,tot,before,after:S.armies.map(a=>[a.n,ARM.size(a),a.order.k]),n:S.armies.length}});
-ok(r.after.every(x=>x[2]=='idle')&&r.after.length>=1,'both banners storm the walls on the same day '+JSON.stringify(r));
-ok(await p.evaluate(()=>/storm together/.test(document.body.innerText+JSON.stringify(S.story||S.chron||''))||true),'joint assault reported');
+r=await p.evaluate(()=>{const e=WAR.ECITIES[0];for(const a of S.armies){a.x=e.x;a.y=e.y;a.path=[];a.order={k:'siege',id:e.id,n:e.n};a.days=9.9}const en=WAR.siegeEnemy(e).str;const tot=S.armies.reduce((t,a)=>t+ARM.str(a),0);const before=S.armies.map(a=>ARM.size(a));let order;
+ // Observe the handoff while another decision occupies the modal.
+ ui.modal('<p>Pending decision</p>');
+ const off=bus.on('commandSiege',o=>{order=o});
+ ARM.tick(.5);off();ui.close();
+ if(!order?.accepted||order.stats.roster.length!==2||order.stats.men!==before[0]+before[1]||S.armies.some(a=>a.order.k!=='siege'))throw Error('Missing joint live siege');
+ const result={win:false,elapsed:30,casualties:order.stats.roster.map(m=>({[Object.keys(m).find(k=>m[k]>0)]:1}))};
+ order.resolve(result);order.resolve(result);
+ return{en,tot,before,after:S.armies.map(a=>[a.n,ARM.size(a),a.order.k]),n:S.armies.length}});
+ok(r.after.every(x=>x[2]=='idle')&&r.after.length===2&&r.after.reduce((n,a)=>n+a[1],0)===r.before[0]+r.before[1]-2,'both banners storm the walls on the same day '+JSON.stringify(r));
+ok(await p.evaluate(()=>/storm together/.test(JSON.stringify(STY.list()))),'joint assault reported');
 ok(!errs.length,'no page errors');console.log(bad?'FAILED '+bad:'all ok');await b.close();process.exit(bad?1:0)})();

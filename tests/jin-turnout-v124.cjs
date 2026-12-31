@@ -1,10 +1,11 @@
+const {start3D}=require('./start3D.cjs');
 // v1.24 (Alvin): when the Jin attack, the martial school, escort agency, yamen and garrison send ALL their men out,
 // and school drill sergeants posted to the army count as men who can march under a banner.
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1440,height:900}});const errs=[];p.on('pageerror',e=>{errs.push(e.message);console.log('ERR',e.message)});
 let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
-const U='http://localhost:4173/';await p.goto(U);await p.waitForTimeout(1000);await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1500);
-await p.evaluate(()=>document.querySelector('[data-path="wu"]').click());await p.waitForTimeout(2500);await p.evaluate(()=>ui.close());
+
+await start3D(p,'wu');
 await p.evaluate(()=>{S.coin=9999;let wg=null;for(let y=4;y<50&&!wg;y++)for(let x=4;x<66&&!wg;x++){const c=dbg.at(x,y+4);if(!c||!c.road||dbg.why('wuguan',x,y))continue;const r=dbg.place('wuguan',x,y);if(!r||typeof r=='object'){wg=Object.values(S.town.bl).find(b=>b.k=='wuguan');delete wg.site;wg.prog=0}}
  S.wuguan={style:'fist',disc:5,lvl:1,champ:{n:'Old Wolf Gu',sk:2},wins:0,losses:0,spons:1,post:{escort:1,army:4,merc:1},pol:'ready',tr:0};MA.grads();
  S.party.yamen=30;S.party.biaoju=12;S.party.army=0;S.party.merc=0});

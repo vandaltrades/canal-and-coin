@@ -11,23 +11,31 @@ export function battleRoutes(w,valid,index){
   if(time<updateAt)return;
   updateAt=time+1.25;
   cost.fill(0);load.fill(0);buckets.fill(-1);
+  let remaining=0;
   for(const u of team)if(u.hp){
    const k=index(u.px,u.pz);
+   if(!load[k])remaining++;
    load[k]=Math.min(6,load[k]+(u.mounted?3:2))
   }
-  let left=0;
+  // Search through every occupied approach, plus room to move before
+  // the next refresh. Empty-team queries still build a complete field.
+  const bounded=remaining>0&&size>65536;
+  let left=0,limit=Infinity;
   for(const u of opponents)if(u.hp){
    const k=index(u.px,u.pz);
    if(cost[k])continue;
+   if(load[k])remaining--;
    source[k]=u.i;cost[k]=1;pending[k]=buckets[1];buckets[1]=k;left++
   }
-  for(let distance=1;left;distance++){
+  for(let distance=1;left&&distance<=limit;distance++){
+   if(bounded&&!remaining&&limit===Infinity)limit=distance+32;
    const b=distance&7;
    while(buckets[b]!==-1){
     const k=buckets[b];buckets[b]=pending[k];left--;
     for(let j=0;j<4;j++){
      const n=k+offsets[j];
      if(!valid[n]||cost[n])continue;
+     if(load[n])remaining--;
      const c=distance+1+load[n];
      source[n]=source[k];cost[n]=c;
      pending[n]=buckets[c&7];buckets[c&7]=n;left++

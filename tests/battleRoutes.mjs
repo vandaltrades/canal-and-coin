@@ -79,3 +79,24 @@ for(const u of ids)assert.equal(mass.ranks[u.i],u);
 assert.deepEqual(mass.alive,mass.sides.map(units=>units.filter(u=>u.hp).length));
 assert.equal(mass.result.enemyLeft,mass.alive[1]);
 console.log('Bridge diversion, dry land, post-240 rout, withdrawal and untimed siege passed');
+// Large maps stop expanding after the last occupied approach and a
+// movement margin. Every soldier must still have a downhill route.
+{
+ const width=301,valid=new Uint8Array(width*width),idx=(x,z)=>x+width*z;
+ for(let z=1;z<300;z++)for(let x=1;x<300;x++)valid[idx(x,z)]=x!==150||z===160;
+ const flow=battleRoutes(width,valid,idx),out=[];
+ const group=[110,110,140,151].map((px,i)=>({px,pz:150,i,hp:1}));
+ flow.update(0,group,[{i:9,px:151,pz:150,hp:1}]);
+ for(const u of group){
+  assert.equal(flow.target(u),9);
+  for(let i=0;i<100&&(u.px!==151||u.pz!==150);i++){
+   assert.ok(flow.guide(u,out));u.px+=out[0];u.pz+=out[1];
+   assert.ok(valid[idx(u.px,u.pz)])
+  }
+  assert.deepEqual([u.px,u.pz],[151,150])
+ }
+ assert.equal(flow.target({px:2,pz:2}),-1);
+ group[0].px=2;group[0].pz=2;
+ flow.update(2,group,[{i:10,px:151,pz:150,hp:1}]);
+ assert.equal(flow.target(group[0]),10)
+}

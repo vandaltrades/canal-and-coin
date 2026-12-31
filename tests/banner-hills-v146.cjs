@@ -1,9 +1,10 @@
+const {start3D}=require('./start3D.cjs');
 // v1.46 (Alvin): banner armies attack bandits in the hills; the combined army panel splits, merges and shares out men
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1440,height:900}});const errs=[];p.on('pageerror',e=>{errs.push(e.message);console.log('ERR',e.message)});
 let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
-const U='http://localhost:4173/';await p.goto(U);await p.waitForTimeout(1000);await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1500);
-await p.evaluate(()=>document.querySelector('[data-path="wu"]').click());await p.waitForTimeout(2500);await p.evaluate(()=>ui.close());
+
+await start3D(p,'wu');
 await p.evaluate(()=>{S.party.army=400;ARM.form(200)});
 ok(await p.evaluate(()=>S.armies.length==1&&ARM.size(S.armies[0])==200),'a banner of 200 is raised');
 // split, then the panel
@@ -37,7 +38,17 @@ r=await p.evaluate(()=>{const a=S.armies[0];const L=LAIRS.find(l=>l.id=='band1')
 ok(r.k=='lair'&&r.len>0,'clicking a bandit lair orders an attack '+JSON.stringify(r));
 ok(/Attack Bandit fort/.test(r.intent),'hover label says Attack');
 await p.evaluate(()=>{S.party.army+=0;});
-r=await p.evaluate(()=>{const c0=S.coin;for(let i=0;i<200&&!(S.lairs||{}).band1;i++)ARM.tick(1);return{cl:!!(S.lairs||{}).band1,coin:S.coin-c0,men:ARM.size(S.armies[0]),maps:TR.maps().length}});
+r=await p.evaluate(()=>{
+ const c0=S.coin;let order;
+ ui.modal('<p>Pending decision</p>');
+ const off=bus.on('commandField',o=>{order=o});
+ for(let i=0;i<200&&!order;i++)ARM.tick(1);
+ off();ui.close();
+ if(!order?.accepted||order.stats.k!=='bandit'||S.lairs?.band1||S.coin!==c0)throw Error('Expected a pending field command');
+ const result={win:true,casualties:order.stats.roster.map(()=>({}))};
+ order.resolve(result);const paid=S.coin;order.resolve(result);
+ if(S.coin!==paid)throw Error('Duplicate spoils');
+ return{cl:!!(S.lairs||{}).band1,coin:S.coin-c0,men:ARM.size(S.armies[0]),maps:TR.maps().length}});
 ok(r.cl&&r.coin>=400,'the banner storms and clears the bandit fort, spoils paid '+JSON.stringify(r));
 // two banners at one lair attack together
 r=await p.evaluate(()=>{const a=S.armies[0];ARM.split(a.id,100);const[x,y]=[a.x,a.y];const L=LAIRS.find(l=>l.id=='tiger2');for(const b of S.armies)ARM.order(b.id,'go','tiger2');S.armies[1].path.push(...Array(0));let story='';const P0=0;for(let i=0;i<200&&!(S.lairs||{}).tiger2;i++)ARM.tick(1);const s=STY.list()[0];return{cl:!!S.lairs.tiger2,txt:s?(s.html||'').slice(0,300):''}});
@@ -49,7 +60,7 @@ await p.screenshot({path:'/tmp/s/orders.png'});await p.evaluate(()=>ui.close());
 r=await p.evaluate(()=>{const h=RL.places().find(p=>p.k=='hamlet');S.rpl=S.rpl||{};S.rpl[h.id]={pat:1,threat:S.m||1};const a=S.armies[0];ARM.moveTo(a.id,h.x,h.y);for(let i=0;i<300&&a.path.length;i++)ARM.tick(1);ARM.tick(1);return{th:S.rpl[h.id].threat,at:[a.x,a.y],h:[h.x,h.y]}});
 ok(!r.th,'a banner camping at a threatened hamlet drives the bandits off '+JSON.stringify(r));
 // losing: a tiny banner against Liangshan
-r=await p.evaluate(()=>{const a=S.armies[0];ARM.split(a.id,ARM.size(a)-4);const L=LAIRS.find(l=>l.id=='liangshan');a.x=L.x;a.y=L.y+1;a.path=[];a.order={k:'lair',id:'liangshan',n:L.n};a.days=0;const res=ARM.raid(a);return{res,cl:!!S.lairs.liangshan}});
-ok(r.res=='lost'&&!r.cl,'a beaten attack leaves the lair standing');
+r=await p.evaluate(()=>{const a=S.armies[0];ARM.split(a.id,ARM.size(a)-4);const L=LAIRS.find(l=>l.id=='liangshan');a.x=L.x;a.y=L.y+1;a.path=[];a.order={k:'lair',id:'liangshan',n:L.n};a.days=0;let order;ui.modal('<p>Busy</p>');const off=bus.on('commandField',o=>{order=o});ARM.raid(a);off();ui.close();if(!order?.accepted)throw Error('No command');order.resolve({win:false,casualties:[{}]});return{res:a.order.k,cl:!!S.lairs.liangshan}});
+ok(r.res=='idle'&&!r.cl,'a beaten attack leaves the lair standing');
 ok(!errs.length,'no page errors '+errs.join('|'));
 console.log(bad?`${bad} FAILED`:'ALL OK');await b.close();process.exit(bad?1:0)})();

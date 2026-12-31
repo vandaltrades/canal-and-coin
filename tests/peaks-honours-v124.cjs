@@ -1,9 +1,10 @@
+const {start3D}=require('./start3D.cjs');
 // v1.24 (Alvin): armies and the hero climb mountains, just slower; companies that win battles are promoted and get stronger
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1440,height:900}});const errs=[];p.on('pageerror',e=>{errs.push(e.message);console.log('ERR',e.message)});
 let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
-const U='http://localhost:4173/';await p.goto(U);await p.waitForTimeout(1000);await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1500);
-await p.evaluate(()=>document.querySelector('[data-path="fu"]').click());await p.waitForTimeout(2500);await p.evaluate(()=>{if(S.open&&!S.open.how)S.open.how='self';ui.close()});
+
+await start3D(p,'fu');
 // peaks: find a sheer-peak tile next to open land
 let r=await p.evaluate(()=>{let pk=null;for(let y=5;y<100&&!pk;y++)for(let x=5;x<130&&!pk;x++){const c=RM.rat(x,y);if(c&&c.t=='M'&&!c.realm){const n=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>[x+dx,y+dy]).find(([a,b])=>{const o=RM.rat(a,b);return o&&o.t!='M'&&RM.passable(a,b)});if(n)pk={x,y,n}}}
  if(!pk)return null;return{pk,pass:RM.passable(pk.x,pk.y),cost:RM.dayCost(pk.x,pk.y),plain:RM.dayCost(pk.n[0],pk.n[1]),path:!!RM.realmPath(pk.n,[pk.x,pk.y]),why:RM.blockedWhy(pk.x,pk.y)}});

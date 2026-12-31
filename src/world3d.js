@@ -461,6 +461,19 @@ function road(scene,sc){
    a.g.userData.patrol={target:{x:px+.5,z:pz+.5,refugees:true},label:(p.back?'Returning home':'Refugees to '+TOWNS.find(t=>t.id===p.to)?.n)+' · '+p.n}
   }
   for(const [,s] of sc.tmSpr||[])put(s,s.x/32,s.y/32-.25,11);
+  // Supply columns have their own route and hand-carried goods.
+  for(const [,s] of sc.supSpr||[]){
+   put(s.guard,s.guard.x/32,s.guard.y/32-.375,13,.52);
+   for(const {w} of s.ppl){
+    put(w,w.x/32,w.y/32-.375,5,.47);
+    const a=people.get(w);
+    if(a?.actor){
+     carry(a,[s.g],true);
+     for(const arm of a.actor.arms)arm.rotation.z=1.12
+    }
+   }
+   if(s.cart)put(s.cart,s.cart.x/32,s.cart.y/32-.375,'cart',.48)
+  }
   for(const [id,s] of sc.cvSpr||[]){
    const c=!s.m.visible&&S.convoys?.find(c=>c.id===id);
    if(!c){put(s,s.h.x/32,s.h.y/32-.25,'cart',.51);continue}

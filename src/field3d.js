@@ -116,7 +116,7 @@ export function fieldView(canvas,host,stats,land,complete){
  const dummy=new T.Object3D(),part=new T.Object3D(),matrix=new T.Matrix4(),clip=new T.Frustum(),sphere=new T.Sphere(new T.Vector3(),2);
  const batches=[];
  function make(geo,n,material){
-  const m=new T.InstancedMesh(geo,material,n);m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;
+  const m=new T.InstancedMesh(geo,material,n);m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;
   m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.units=[];scene.add(m);batches.push(m);return m
  }
  function batch(n){
@@ -244,7 +244,8 @@ export function fieldView(canvas,host,stats,land,complete){
   orbit.target.set(x,y+.6,z);cam.position.set(x,y+(u?range:44),z+(u?wing?range*.78:10:53));orbit.update()
  }
  view(null);
- function resize(){const w=host.clientWidth,h=host.clientHeight;cam.aspect=w/h;cam.updateProjectionMatrix();renderer.setSize(w,h,false)}
+ let dirty=true;
+ function resize(){dirty=true;const w=host.clientWidth,h=host.clientHeight;cam.aspect=w/h;cam.updateProjectionMatrix();renderer.setSize(w,h,false)}
  resize();window.addEventListener('resize',resize);
  const $=q=>host.querySelector(q);
  const controls=$('.war-tools'),mark=$('.war-unit'),phase=$('.war-phase');
@@ -399,7 +400,7 @@ export function fieldView(canvas,host,stats,land,complete){
   for(const u of ranks){
    const dx=u.px-cam.position.x,dz=u.pz-cam.position.z;
    if(dx*dx+dz*dz>(limit+3)**2)continue;
-   const h=land.h(u.px,u.pz);sphere.center.set(u.px,h+.8,u.pz);
+   const h=u.restHeight??land.h(u.px,u.pz);sphere.center.set(u.px,h+.8,u.pz);
    if(!clip.intersectsSphere(sphere))continue;
    const distance2=cam.position.distanceToSquared(sphere.center);
    if(distance2>(scene.fog.far+3)**2)continue;
@@ -417,7 +418,7 @@ export function fieldView(canvas,host,stats,land,complete){
    else{
     dummy.scale.setScalar(u.mounted?.92:u.hero?1.14:1);
     dummy.rotation.set(1.51*dead+.13*thrust,u.yaw-(u.mounted?PI/2:0),u.stun>0?.46:0,'YXZ');dummy.updateMatrix();
-    if(settled)u.restMatrix=dummy.matrix.clone()
+    if(settled){u.restMatrix=dummy.matrix.clone();u.restHeight=h}
    }
    if(u.mounted){horses[u.side].draw(u,dummy.matrix,far);continue}
    if(far){
@@ -473,7 +474,8 @@ export function fieldView(canvas,host,stats,land,complete){
   orbit.dispose();earth.children[0].material.map.dispose();scene.traverse(m=>{if(m.isInstancedMesh)m.dispose()});Q.dispose(scene);renderer.dispose();
   panel.remove();drag.remove();controls.onclick=canvas.onpointerup=canvas.onpointerdown=canvas.onpointermove=canvas.onpointercancel=canvas.oncontextmenu=null
  }
- let previousAlive=-1;
+ let previousAlive=-1,lastSelection,lastLeader,lastTime=-1;
+ orbit.addEventListener("change",()=>{dirty=true});
  function tick(now){
   if(!canvas.isConnected||host.closest('#modal')?.style.display==='none'){close();return}
   let dt=paused?0:min(.24,(now-previous)*.001)*speed;previous=now;
@@ -488,7 +490,12 @@ export function fieldView(canvas,host,stats,land,complete){
     land.h(follow.px,follow.pz)+.7,follow.pz+(offset?(cavalry.tailZ-follow.pz)*offset:0)).sub(orbit.target);
    cam.position.add(point);orbit.target.add(point)
   }
-  orbit.update();render();
+  orbit.update();
+  // Keep input and the HUD live without rebuilding thousands of unchanged
+  // instance matrices while waiting for orders or paused.
+  if(dirty||lastTime!==sim.time||selection!==lastSelection||lastLeader!==cavalry.leader||aid){
+   render();dirty=false;lastTime=sim.time;lastSelection=selection;lastLeader=cavalry.leader
+  }
   if(previousAlive!==sim.alive[0]){
    for(const v of selection)if(!v.hp)selection.delete(v);
    previousAlive=sim.alive[0]

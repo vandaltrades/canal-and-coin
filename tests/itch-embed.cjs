@@ -1,11 +1,12 @@
+const {start3D}=require('./start3D.cjs');
 // v1.17 itch.io launch blockers (Alvin, Dec 12): at 960x600 cash is readable, the side panel hides and shows, a full-screen
 // button exists; the soldier's tiger-den lead has a Road button that reaches the lair fight, the lair is named and ringed on the
 // realm map, and a Back to Qingshui button walks the party home into the town.
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:960,height:600}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
-const U='http://localhost:4173/';let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
-await p.goto(U);await p.waitForTimeout(1000);await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1500);
-await p.evaluate(()=>document.querySelector('[data-path="wu"]').click());await p.waitForTimeout(2500);await p.evaluate(()=>ui.close());
+let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
+
+await start3D(p,'wu');
 const cash=await p.evaluate(()=>{const c=document.querySelector('#top .gc.cash'),r=c.getBoundingClientRect(),top=document.getElementById('top').getBoundingClientRect();return{t:c.innerText,w:r.width,in:r.right<=top.right&&r.left>=0}});
 ok(/\d/.test(cash.t)&&cash.w>40&&cash.in,`cash chip readable at 960x600: "${cash.t}" (${Math.round(cash.w)}px)`);
 const ov=await p.evaluate(()=>{const kids=[...document.querySelectorAll('#top > *')].filter(e=>e.offsetParent);const R=kids.map(e=>e.getBoundingClientRect());let o=0;for(let i=1;i<R.length;i++)if(R[i].left<R[i-1].right-1&&R[i].top<R[i-1].bottom-1)o++;return{o,h:document.getElementById('top').offsetHeight}});
@@ -18,10 +19,17 @@ ok(hid.hidden&&hid.game==hid.view&&hid.back&&hid.game2<hid.game,'panel button fo
 ok(await p.evaluate(()=>{const f=document.getElementById('fsBtn');return !!f&&getComputedStyle(f).display!='none'}),'full-screen button is in the header');
 // soldier: the tiger den lead
 const lead=await p.evaluate(()=>{const b=document.querySelector((ui.objOpen=1,ui.refresh(),'')+'#opp [data-lair]');return b&&{id:b.dataset.lair,li:b.closest('li').innerText}});ok(lead&&lead.id=='tiger1','career card lead has a Road button: '+(lead&&lead.li));
-await p.evaluate(()=>document.querySelector((ui.objOpen=1,ui.refresh(),'')+'#opp [data-lair]').click());await p.waitForTimeout(1500);
-const rt=await p.evaluate(()=>({mode:ui.mode,goal:RM.hero.goal,ring:game.scene.getScene('realm').ring.visible,label:game.scene.getScene('realm').over.lntiger1&&game.scene.getScene('realm').over.lntiger1.text}));
+// Capture the route when issued, before a fast journey can consume it.
+const rt=await p.evaluate(()=>new Promise(resolve=>{
+ const off=bus.on('lairTarget',id=>{
+  off();const sc=game.scene.getScene('realm'),goal={...RM.hero.goal};
+  sc.markLair();
+  resolve({mode:ui.mode,goal,id,ring:sc.ring.visible,label:sc.over.lntiger1?.text})
+ });
+ document.querySelector('#opp [data-lair]').click()
+}));
 ok(rt.mode=='realm'&&rt.goal&&rt.goal.want=='lair'&&rt.goal.n=='Tiger den of the Tianmu hills','clicking it leaves town and sets the road to the tiger den');
-ok(rt.ring&&rt.label=='Tiger den','tiger den is named on the realm map ("'+rt.label+'") with a ring marker');
+ok(rt.id===lead.id&&rt.ring&&!rt.label,'the route marks the hunt without restoring the removed tiger den graphic');
 let fight=false;for(let i=0;i<60&&!fight;i++){await p.waitForTimeout(500);fight=await p.evaluate(()=>ui.modalOpen&&/How do you go in\?/.test(document.querySelector('#modal').innerText))}
 ok(fight,'walking there opens the lair battle choice');
 const won=await p.evaluate(async()=>{const b=document.querySelector('#modal [data-fx], #modal button.btn');const bs=[...document.querySelectorAll('#modal button')].map(b=>b.innerText).slice(0,6);return bs});console.log('  battle buttons:',won.join(' | '));

@@ -54,7 +54,7 @@ function nameTex(sc,n,col){const ok=!document.fonts||document.fonts.check('bold 
  x.font=f;x.textAlign='center';x.textBaseline='top';x.lineJoin='round';x.lineWidth=3*R;x.strokeStyle='#2b1b14';x.strokeText(n,w/2,2*R);x.fillStyle=col;x.fillText(n,w/2,2*R);c.refresh();return k}
 export default class RealmScene extends Phaser.Scene{
  constructor(){super('realm')}
- create(){this.flightSpr=new Map();this.watchFlight=null;this.dead=0;this.armSpr=null;this.cvSpr=null;this.tfSpr=null;this.sqTxt=null;this.events.once('shutdown',()=>{this.dead=1});this.ground=realmStart(this.textures);realmStep(3,{x:S.hero.rx??64,y:S.hero.ry??51,r:24});realmFlush(1);this.wf=0;this.season=-1;this.over={};this.bandSpr=new Map();// v1.17: a pulsing ring marks the lair you are headed for, or the soldier's lead lair
+ create(){this.flightSpr=new Map();this.watchFlight=null;this.dead=0;this.armSpr=null;this.cvSpr=null;this.supSpr=null;this.tfSpr=null;this.sqTxt=null;this.events.once('shutdown',()=>{this.dead=1});this.ground=realmStart(this.textures);realmStep(3,{x:S.hero.rx??64,y:S.hero.ry??51,r:24});realmFlush(1);this.wf=0;this.season=-1;this.over={};this.bandSpr=new Map();// v1.17: a pulsing ring marks the lair you are headed for, or the soldier's lead lair
  this.ring=this.add.circle(0,0,26).setStrokeStyle(3,0xffd040).setFillStyle(0xffd040,.12).setDepth(9e5-1).setVisible(false);this.tweens.add({targets:this.ring,scale:{from:.8,to:1.25},alpha:{from:1,to:.45},duration:900,yoyo:true,repeat:-1});this.time.addEvent({delay:400,loop:true,callback:()=>this.markLair()});
   this.waterL=waterLayer(this);
   for(const t of realmTiles(this.textures))this.add.image(t.x,t.y,t.k).setOrigin(0).setDepth(0);this.cameras.main.setBounds(0,0,RW*T,RH*T);this.cameras.main.setZoom(ui.zoom);this.cameras.main.roundPixels=true;
@@ -301,7 +301,7 @@ export default class RealmScene extends Phaser.Scene{
   const limit=performance.now()+2;
   while(this.pendingArt.length&&performance.now()<limit)this.pendingArt.shift()();
   const dt=Math.min(.1,delta/1000);this.realmAtmos(time,dt);{const cm=this.cameras.main,v=cm.worldView,near={x:(v.x+v.width/2)/32,y:(v.y+v.height/2)/32,r:Math.hypot(v.width,v.height)/64+5};realmStep(3,near);if(realmDirty()&&time-(this._fl||0)>(realmNearDone(near)?24:16)){this._fl=time;realmFlush(1)}/* v1.28: one 512px tile upload per call, spread over frames */}
-  if(!ui.speed&&!ui.modalOpen){this.drawArmies(time);this.drawHosts(time);this.drawTeams(time,false);return}
+  if(!ui.speed&&!ui.modalOpen){SV.draw(this,time,false);this.drawArmies(time);this.drawHosts(time);this.drawTeams(time,false);return}
   const k=this.keys;if(!hero.path.length&&!ui.modalOpen){const mx=(k.D.isDown||k.RIGHT.isDown)-(k.A.isDown||k.LEFT.isDown),my=(k.S.isDown||k.DOWN.isDown)-(k.W.isDown||k.UP.isDown);if(mx||my){this.watchFlight=null;const nx=S.hero.rx+(mx||0),ny=S.hero.ry+(mx?0:my);if(passable(nx,ny)||(rat(nx,ny)&&rat(nx,ny).lair)){hero.path=[[nx,ny]];hero.k=0;hero.nudge=1;if(hero.goal)hero.held=1;this.cameras.main.startFollow(this.heroC,true,.12,.12)}}}
   {const L=(S.leads||[]).filter(l=>l.kind!='market').concat(TR.maps().map(id=>TR.RUINS.find(r=>r.id==id)).filter(r=>r&&r.x!=null)),k=L.map(l=>l.id).join(',');if(k!==this.leadKey){this.leadKey=k;(this.leadSpr||[]).forEach(s=>s.destroy());this.leadSpr=L.map(l=>this.add.image(l.x*T+16,(l.y+1)*T-2,'q_lead0').setOrigin(.5,1).setDepth((l.y+1)*T+5))}
    const f=Math.floor(time/500)%2;for(const s of this.leadSpr)s.setTexture('q_lead'+f)}

@@ -1,10 +1,11 @@
+const {start3D}=require('./start3D.cjs');
 // v1.45: the Governor's personal grade (9..1) is separate from his five appointments; dress follows the grade
 // (Yuanfeng 1078: green 9-7, scarlet 6-5, purple 4-1); old saves get a grade from their appointment; townsfolk,
 // the Governor and the Soldier walk with the supplied figures, feet stepping in turn.
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1400,height:900}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
-const U='http://localhost:4173/';let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
-const start=async pa=>{await p.goto(U);await p.waitForTimeout(1000);await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1500);await p.evaluate(pa=>document.querySelector(`[data-path="${pa}"]`).click(),pa);await p.waitForTimeout(3500);await p.evaluate(()=>{if(S.open&&!S.open.how)S.open.how='self';ui.close()});await p.waitForTimeout(500)};
+let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
+const start=pa=>start3D(p,pa);
 await start('wen');
 let r=await p.evaluate(()=>({g:GRADE.grade(),d:GRADE.dress(),fig:GRADE.figure(),key:document.querySelector('#hud')&&1}));
 ok(r.g==9&&r.d=='green'&&r.fig==0,'new Governor: grade 9, green robe ('+JSON.stringify(r)+')');
@@ -31,8 +32,11 @@ r=await p.evaluate(()=>{const T=game.textures,px=k=>{const c=T.get(k).getSourceI
  const keys=['hero_wen0','hero_wen4','hero_wen8','hero_wu0','folk0','folk3','hero_fu','porter0'];const o={};for(const k of keys)o[k]=[px('c_'+k+'_downi'),diff('c_'+k+'_down1','c_'+k+'_down3'),diff('c_'+k+'_downi','c_'+k+'_up1')];
  return o});
 for(const k in r)ok(r[k][0]>250&&r[k][1]>3,k+': drawn ('+r[k][0]+' px) and its feet step in turn ('+r[k][1]+' px differ)');
-r=await p.evaluate(()=>{const keys=game.textures.getTextureKeys().filter(k=>/^c_v\d+_downi$/.test(k));return{n:keys.length}});
-ok(r.n>0,'residents have walking textures ('+r.n+')');
+await p.waitForFunction(()=>{
+ const sc=game.scene.getScene('town'),names=new Set(sc.life.folk.map(f=>f.person?.name).filter(Boolean));
+ return sc.townView.models().some(m=>names.has(m.name?.split(' · ')[0])&&m.legs?.length===2&&Math.abs(m.legs[0])>.001&&m.legs[0]===-m.legs[1])
+},null,{timeout:60000});
+ok(true,'a visible 3D resident steps with opposing legs');
 await start('wu');
 ok(errs.length==0,'no page errors '+errs.slice(0,3).join(' | '));
 await b.close();console.log(bad?bad+' FAILED':'all passed');process.exit(bad?1:0)})();

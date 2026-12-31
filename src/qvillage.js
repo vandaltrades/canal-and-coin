@@ -24,7 +24,7 @@ import {streets} from './streets.js';
 import {S,bus} from './state.js';
 import {ui,armyModal} from './ui.js';
 import {B,GN} from './data.js';
-import {W,H,at,blds,isW,builders,porters,gatherers,outOf,place,why,door} from './town.js';
+import {wallPlan,W,H,at,blds,isW,builders,porters,gatherers,outOf,place,why,door} from './town.js';
 
 import {furnish} from './interiors3d.js';
 import {BIG} from './art.js';
@@ -364,14 +364,53 @@ export function createVillage(){
    ui.tab='realm';ui.refresh();window.autoPanel(false)
   }}
  }
+ // Qingshui grows its own defences. Use the same cells as the guards
+ // and leave the road through each gate open.
+ function homeWall(group,plan){
+  const t=plan.t,h=[0,1.05,1.35,1.72][t],stone=t===3;
+  for(const part of [...plan.items,...plan.sides.map(g=>({...g,k:'side'}))]){
+   const {x,y,k}=part,vertical=k==='v'||k==='side',gate=k==='gate'||k==='side';
+   const obj=new T.Group();group.add(obj);obj.position.set(x+.5,0,y+.5);
+   begin(x*169+y);
+   if(gate){
+    for(const side of [-1,1]){
+     box(.65*side,0,0,.25,1.59,.66,wood);
+     box(.65*side,0,0,.32,.32,.76,rock);
+     // Match the gate terraces to the standing posts from wallguards.js.
+     if(!vertical&&stone){
+      box(1.13*side,0,0,.77,h,.93,0x817f76);
+      box(1.13*side,0,0,.83,.24,1,rock);
+      box(1.13*side,h-.11,0,.87,.11,1.03,0x645c52);
+      for(const z of [-.45,.45])box(1.13*side,h,z,.65,.17,.105,rock)
+     }
+    }
+    box(0,1.55,0,1.74,.21,.74,wood);
+    for(let i=0;i<4;i++)box(0,1.76+i*.085,0,2-i*.13,.09,1.12-i*.25,0x394951)
+   }else if(t===1){
+    for(let j=-2;j<=2;j++)box(j*.2,0,0,.177,h+.04*Math.cos(j+x),.28,wood);
+    for(const z of [-.16,.16])box(0,.65,z,1,.105,.06,0x5d3828)
+   }else{
+    const tower=k==='tower',d=tower?1:stone?.86:.65,top=h+(tower?.34:0);
+    box(0,0,0,1.006,top,d,stone?0x817f76:0xab865e);
+    box(0,0,0,1.01,.27,d+.07,rock);
+    box(0,top-.1,0,1.01,.1,d+.07,0x645c52);
+    for(const z of [-1,1])for(const a of [-.34,.34])box(a,top,z*(d/2-.06),.26,.24,.135,stone?rock:0xb79971)
+   }
+   const mesh=finish(obj);if(vertical)mesh.rotation.y=Math.PI/2;
+   obj.userData.lot={w:gate?(stone&&!vertical?3.1:2):1,h:gate?2:1,height:gate?2.1:h+.5};
+   obj.userData.hit={label:gate?'Town gate':'Town wall',action:()=>{ui.tab='realm';ui.refresh();window.autoPanel(false)}}
+  }
+ }
  function avenues(){
   const p=profile,venues=p?sc.localVenues||[]:sc.venues||[];
-  const stamp=jobs(S).map(j=>j.key+stage(j)).join('|')+(p?p.key+'|'+blds().map(b=>b.id+'-'+!!b.site).join(','):'');
+  const plan=p?.home?wallPlan():null;
+  const stamp=(plan?.key||"")+jobs(S).map(j=>j.key+stage(j)).join('|')+(p?p.key+'|'+blds().map(b=>b.id+'-'+!!b.site).join(','):'');
   if(district&&district.key===sc.venues&&district.stamp===stamp)return;
   if(district)remove(district.group);
   const group=new T.Group();scene.add(group);
   district={group,stamp,key:sc.venues,traffic:[],vendors:[],freight:[]};
   const models=new Map();dirty=true;
+  if(plan?.t)homeWall(group,plan);
   if(p||streets[S.visiting]){
    const walls=p?sc.localWalls||[]:S.town.ramparts||[];
    const burnt=new Set(jobs(S).filter(j=>j.kind==='house').map(j=>j.name));
@@ -625,6 +664,17 @@ export function createVillage(){
   }
   show(sc,hero,S.path==='wu'?13:S.path==='wen'?6:12,'Your character',()=>{ui.tab='hero';ui.refresh();window.autoPanel(false)});
   halo.position.set(hero.x/32,.091,(hero.y-7)/32);
+  if(profile?.home)for(const guard of sc.wallGuards||[]){
+   const {img,k,p}=guard,onTop=k!=='gate';
+   // Undo the height offset baked into the old screen-space patrol.
+   const pos=onTop?{x:k==='post'?img.x-p.face*(50-1.13*32):img.x,y:k==='v'?img.y:p.d-8}:img;
+   show(guard,pos,13,onTop?'Wall sentry':'Gate guard',()=>{
+    const post=blds().find(b=>b.k==='garrison'&&!b.site);
+    if(post)ui.show({type:'building',id:post.id})
+   });
+   const a=actors.get(guard);
+   if(a&&onTop)a.g.position.y=1.72
+  }
   const folk=sc.life?.folk||[];
   for(const f of folk)if(!f.gone&&f.person){
    const p=f.person,id=role(p);
@@ -928,7 +978,19 @@ export function createVillage(){
   renderer,
   start(sceneRef,zoom){
    lastW=0;district&&remove(district.group);district=null;dirty=true;
-   sc=sceneRef;profile=locality();selected=null;if(town!==S.town){tilt=null;clear();town=S.town;az=streets[S.visiting]?.058:.19}
+   sc=sceneRef;
+   // Read-only scene queries for browser diagnostics and input projections.
+   sc.townView={
+    screen(x,z,y=0){
+     const v=new T.Vector3(x,y,z).project(cam),r=canvas.getBoundingClientRect();
+     return {x:r.left+(1+v.x)*r.width/2,y:r.top+(1-v.y)*r.height/2}
+    },
+    models(){return [...actors.values()].filter(a=>a.g.visible).map(a=>({
+     name:a.g.userData.hit?.label,x:a.g.position.x,z:a.g.position.z,y:a.g.position.y,
+     legs:a.legs?.map(l=>l.rotation.z),screen:this.screen(a.g.position.x,a.g.position.z,a.g.position.y+.45)
+    }))}
+   };
+   profile=locality();selected=null;if(town!==S.town){tilt=null;clear();town=S.town;az=streets[S.visiting]?.058:.19}
    if(streets[S.visiting]&&!sc.venues)syncCapital(sc);
    active=true;focus=true;drag=null;target=zoom;level=.52;lastCheck=-1;
    visit.hidden=!streets[S.visiting];canvas.style.display='block';guide.style.display='flex';canvas.getAnimations().forEach(a=>a.cancel());
@@ -936,6 +998,7 @@ export function createVillage(){
    sc.cameras.main.visible=false;render(performance.now(),16);lastCheck=-1
   },
   hide(realm){
+   if(sc)delete sc.townView;
    active=false;drag=null;hint.style.display=guide.style.display='none';
    if(sc?.cameras?.main){sc.viewYaw=0;sc.cameras.main.visible=true}
    if(realm){

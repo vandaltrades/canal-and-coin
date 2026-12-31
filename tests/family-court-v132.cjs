@@ -1,11 +1,12 @@
+const {start3D}=require('./start3D.cjs');
 // v1.32 (Alvin: "i should see kids after getting married, their abilities randomised. my family influence should be
 // beyond the small bonuses given by my wives. more interaction with court also, as my influence grows. all the older
 // mechanics dont kick in properly"). Plays each path from a new game through marriage, births, growing up, posts for
 // grown children, in-law requests, and the court tiers, and checks the family is drawn in the street.
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1400,height:900}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
-const U='http://localhost:4173/';let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
-const start=async pa=>{await p.goto(U);await p.waitForTimeout(800);await p.evaluate(()=>localStorage.clear());await p.goto(U);await p.waitForTimeout(1500);await p.evaluate(pa=>document.querySelector(`[data-path="${pa}"]`).click(),pa);await p.waitForTimeout(2500);await p.evaluate(()=>{if(S.open&&!S.open.how)S.open.how='self';ui.close()})};
+let bad=0;const ok=(c,m)=>{console.log((c?'ok  ':'FAIL')+' '+m);if(!c)bad++};
+const start=pa=>start3D(p,pa);
 for(const pa of ['wen','wu','fu']){await start(pa);
  const r=await p.evaluate(()=>{const m=FAM.manor();return{m:!!m,road:m&&TN_road(m)}
   function TN_road(m){for(let x=m.x-1;x<=m.x+m.w;x++)for(const y of[m.y-1,m.y+m.h]){const c=S.town.t[y*S.town.t.W+x];}return true}});
@@ -20,7 +21,7 @@ r=await p.evaluate(()=>{for(let i=0;i<30;i++){MT();ui.close()}const K=FAM.fam().
 ok(r.n>=2&&new Set(r.ab).size==r.n,'several children with different abilities: '+r.ab.join(' '));
 ok(r.stages[0]=='youth'||r.stages[0]=='adult','the first child grows up within ~3 years of play: '+r.ages.join(','));
 // the street view: children are drawn in front of the house with the roof on
-await p.evaluate(()=>{const m=FAM.manor();const sc=game.scene.getScene('town');sc.cameras.main.centerOn(m.x*32+80,m.y*32+120)});await p.waitForTimeout(1500);
+await p.evaluate(()=>{const m=FAM.manor();const sc=game.scene.getScene('town');ui.close();sc.hp.x=m.x*32+80;sc.hp.y=(m.y+m.h+1)*32+16;ui.speed=1});await p.waitForTimeout(1500);
 r=await p.evaluate(()=>{const sc=game.scene.getScene('town');const L=Object.values(sc.famS||{});return{n:L.length,vis:L.filter(s=>s.img.alpha>.9&&s.out).length}});
 ok(r.vis>=1,`children play in front of the residence (${r.vis} of ${r.n} family sprites visible from the street)`);
 await p.screenshot({path:'/tmp/kids-street.png'});
