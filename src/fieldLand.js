@@ -72,17 +72,47 @@ export function survey(x,y,total,gate){
   }
   return [seed%w-radius,Math.floor(seed/w)-radius]
  }
- const paths=new Map();
+ // Keep a byte of direction per tile per destination, not a distance
+ // array per rider. Reuse the flood scratch buffer across all routes.
+ const paths=new Map(),targets=new Map();
+ const limit=Math.max(4,Math.min(128,Math.floor(32000000/size)));
+ const spacing=total>2000?16:6;
  function detour(a,b,p,q){
   // Share routes across nearby formation slots when crossing a bank.
-  const [i,j]=Math.hypot(a-p,b-q)>8?snap(Math.round(p/6)*6,Math.round(q/6)*6):snap(p,q),key=idx(i,j);
-  if(!paths.has(key)){
-   if(paths.size>=16)paths.delete(paths.keys().next().value);
-   const d=new Int32Array(size);flood(key,d);paths.set(key,d)
+  const far=(a-p)**2+(b-q)**2>(spacing===6?64:196);
+  const x=far?Math.round(p/spacing)*spacing:Math.round(p),z=far?Math.round(q/spacing)*spacing:Math.round(q);
+  const id=idx(clamp(x),clamp(z));
+  let key=targets.get(id);
+  if(key===undefined){key=idx(...snap(x,z));targets.set(id,key)}
+  const from=idx(a,b);
+  if(key===from)return [a,b];
+  // Expand only as far as the requesting soldier. Keep the unvisited
+  // frontier of this search for the next soldier heading to the same tile.
+  let path=paths.get(key);
+  if(!path){
+   let dir;
+   if(paths.size>=limit){
+    const oldest=paths.keys().next().value;
+    dir=paths.get(oldest).dir;paths.delete(oldest);dir.fill(0)
+   }else dir=new Uint8Array(size);
+   dir[key]=5;
+   path={dir,front:Int32Array.of(key)};paths.set(key,path)
   }
-  const d=paths.get(key),from=idx(a,b);
-  let next=from;
-  for(const off of steps)if(d[from+off]&&d[from+off]<d[next])next=from+off;
+  const {dir}=path;
+  if(!dir[from]&&path.front.length){
+   queue.set(path.front);
+   let head=0,end=path.front.length;
+   while(head<end&&!dir[from]){
+    const k=queue[head++];
+    for(let j=0;j<4;j++){
+     const n=k+steps[j];
+     if(!valid[n]||dir[n])continue;
+     dir[n]=(j^1)+1;queue[end++]=n
+    }
+   }
+   path.front=queue.slice(head,end)
+  }
+  const next=from+(steps[dir[from]-1]||0);
   return [next%w-radius,Math.floor(next/w)-radius]
  }
  return {x,y,radius,w,kind,height,wall:(a,b)=>wall[idx(a,b)],h,open,snap,detour,tile:(a,b)=>kind[idx(a,b)]}

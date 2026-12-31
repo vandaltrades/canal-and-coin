@@ -14,7 +14,7 @@ export function fieldBattle(stats,land){
  function add(side,kind,hero=false){
   const type=role(kind),mounted=type==='horse',hp=hero?Math.max(2,Math.min(10,stats.you/8)):mounted?1.55:type==='foot'?1.1:.85;
   const u={i:ranks.length,side,kind,type,mounted,hero,hp,max:hp,fall:Infinity,yaw:side?0:Math.PI,
-   vx:0,vz:0,stride:0,stun:0,shock:0,cool:(ranks.length*.618)%1,walk:false,strike:false,mode:'hold',rest:2};
+   vx:0,vz:0,stride:0,stun:0,shock:0,cool:(ranks.length*.618)%1,walk:false,strike:false,mode:'hold',rest:2,seek:null,refresh:0,detour:null,hit:-Infinity,incoming:0,ax:0,az:0,px:0,pz:0,slot:null,facing:0,target:null,body:null,weapon:null,boots:null,far:null,contingent:0,steerTime:0};
   ranks.push(u);sides[side].push(u)
  }
  if(stats.hero)add(0,stats.roster.some(g=>g.cav||g.lcav)?'cav':'hero',true);
@@ -93,7 +93,69 @@ export function fieldBattle(stats,land){
  }
  const key=(x,z)=>Math.floor(x/4)+65536*Math.floor(z/4);
  const zones=new Map();
+ // Rear ranks advance every step, but share a strategic target per
+ // eight-metre square. Contact, commands and missiles stay individual.
+ const large=ranks.length>2000&&!aid,goals=[new Map(),new Map()];
+ const extent=land.radius||Math.ceil(Math.sqrt(ranks.length)*3+100);
+ const stride=2*Math.ceil(extent/2)+36,offset=(stride>>1)*(stride+1);
+ const heads=new Int32Array(large?stride*stride:0),next=new Int32Array(large?ranks.length:0);
+ const cell=(x,z)=>offset+Math.floor(x*.5)+Math.floor(z*.5)*stride;
+ const archery=[new Map(),new Map()];
+ const sector=(x,z)=>Math.floor(x/16)+Math.floor(z/16)*65536;
+ const bounds=[[0,0,0,0],[0,0,0,0]];
+ let turn=0;
+ function objective(u){
+  const k=key(u.px*.5,u.pz*.5),cache=goals[u.side];
+  let target=cache.get(k);
+  if(target?.hp)return target;
+  let best=Infinity;
+  // Query occupied sectors. A whole sector can be skipped if even
+  // its closest edge is farther away than the current target.
+  for(const list of archery[1-u.side].values()){
+   if(!list.length)continue;
+   const dx=Math.max(0,Math.abs(u.px-list.x)-9),dz=Math.max(0,Math.abs(u.pz-list.z)-9);
+   if(dx*dx+dz*dz>=best)continue;
+   for(const v of list)if(v.hp){
+    const d=(u.px-v.px)**2+(u.pz-v.pz)**2;
+    if(d<best){best=d;target=v}
+   }
+  }
+  cache.set(k,target);return target
+ }
+ function indexRanks(){
+  heads.fill(0);turn++;
+  for(const map of archery)for(const list of map.values())list.length=0;
+  if(turn%18===1){goals[0].clear();goals[1].clear()}
+  for(const b of bounds){b[0]=b[2]=Infinity;b[1]=b[3]=-Infinity}
+  for(const u of ranks)if(u.hp){
+   const map=archery[u.side],id=sector(u.px,u.pz);
+   let list=map.get(id);if(!list){list=[];list.x=Math.floor(u.px/16)*16+8;list.z=Math.floor(u.pz/16)*16+8;map.set(id,list)}
+   list.push(u);
+   const k=cell(u.px,u.pz);next[u.i]=heads[k];heads[k]=u.i+1;
+   const b=bounds[u.side];
+   if(u.px<b[0])b[0]=u.px;if(u.px>b[1])b[1]=u.px;
+   if(u.pz<b[2])b[2]=u.pz;if(u.pz>b[3])b[3]=u.pz
+  }
+ }
  function near(u,r,visit){
+  if(large){
+   if(r>4){
+    const enemies=archery[1-u.side],id=sector(u.px,u.pz);
+    for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){
+     const list=enemies.get(id+i+j*65536);
+     if(list)for(const v of list)if(v.hp&&(Math.abs(v.px-u.px)>1.4||Math.abs(v.pz-u.pz)>1.4)&&Math.abs(v.px-u.px)<=r&&Math.abs(v.pz-u.pz)<=r)visit(v)
+    }
+    r=1.4
+   }
+   const k=cell(u.px,u.pz),n=Math.ceil(r*.5);
+   for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){
+    for(let a=heads[k+i+j*stride];a;a=next[a-1]){
+     const v=ranks[a-1];
+     if(v!==u&&v.hp&&Math.abs(v.px-u.px)<=r&&Math.abs(v.pz-u.pz)<=r)visit(v)
+    }
+   }
+   return
+  }
   const k=key(u.px,u.pz),span=Math.ceil(r/4);
   for(let j=-span;j<=span;j++)for(let i=-span;i<=span;i++){
    const list=zones.get(k+i+j*65536);
@@ -127,8 +189,8 @@ export function fieldBattle(stats,land){
   cavalry.update();
   s.time+=dt;zones.clear();
   aid?.tick(dt);
-  const living=ranks.filter(u=>u.hp>0);
-  for(const u of aid?living.concat(aid.units.filter(u=>u.hp)):living){
+  const living=large?ranks:ranks.filter(u=>u.hp>0);
+  if(large)indexRanks();else for(const u of aid?living.concat(aid.units.filter(u=>u.hp)):living){
    const k=key(u.px,u.pz);if(!zones.has(k))zones.set(k,[]);zones.get(k).push(u)
   }
   for(let i=s.shots.length-1;i>=0;i--){
@@ -144,9 +206,16 @@ export function fieldBattle(stats,land){
    const driven=u===manual&&(dx||dz),bow=u.type==='bow',range=bow?25:u.mounted?1.94:1.34;
    u.cool-=dt;u.shock-=dt;u.stun-=dt;u.strike=u.cool>.57;
    let foe=null,d=Infinity,ax=0,az=0,sepX=0,sepZ=0;
-   const speed=Math.hypot(u.vx,u.vz);
+   const speed=Math.sqrt(u.vx*u.vx+u.vz*u.vz);
    const locked=u.target?.hp>0?u.target:null;
-   near(u,bow?range:4,v=>{
+   const b=bounds[1-u.side],margin=bow?27:7;
+   const rear=large&&!driven&&!lead&&!locked&&!escort&&u.stun<=0&&
+    (u.px<b[0]-margin||u.px>b[1]+margin||u.pz<b[2]-margin||u.pz>b[3]+margin);
+   if(rear&&u.mode==='hold'&&speed===0&&(!u.side||s.time<=(u.mounted?1.4:6))){u.rest+=dt;continue}
+   if(rear&&u.mode==='pursue'&&u.seek?.hp&&(turn+u.i)%5!==0){
+    u.steerTime+=dt;travel(u,dt,speed,u.ax,u.az);continue
+   }
+   near(u,rear?1.4:bow?range:large?2:4,v=>{
     const x=v.px-u.px,z=v.pz-u.pz,r=Math.sqrt(x*x+z*z);
     if(v.side!==u.side&&r<d&&(!bow||v===locked||!(v.incoming>=3))&&(!locked||locked===v||r<1.5)){foe=v;d=r}
     const gap=v.mounted||u.mounted?1.32:.84;
@@ -159,9 +228,12 @@ export function fieldBattle(stats,land){
    if(u.mode==='pursue'&&(!foe||d>range)&&(!locked||locked.hp<=0)){
     if(!u.seek?.hp||s.time>u.refresh){
      u.refresh=s.time+.7+(u.i%7)*.04;
+     if(large)u.seek=objective(u);
+     else{
      let best=Infinity;
      for(const v of aid&&u.side?sides[0].concat(aid.units):sides[1-u.side])if(v.hp>0){
       const r=(u.px-v.px)**2+(u.pz-v.pz)**2;if(r<best){best=r;u.seek=v}
+     }
      }
     }
     if(u.seek?.hp){foe=u.seek;d=dist(u,foe)}
@@ -190,7 +262,7 @@ export function fieldBattle(stats,land){
     }
     if(!hit){
      let pace=lead?9.3:u.mounted?10.7:3.35;
-     let mag=Math.hypot(ax,az);
+     let mag=Math.sqrt(ax*ax+az*az);
      if(escort&&!u.detour){
       // Match the rank's velocity, then correct lateral drift without
       // galloping past an already stationary slot.
@@ -211,9 +283,13 @@ export function fieldBattle(stats,land){
      if(u.detour&&s.time>=u.detour)u.detour=null;
      const max=pace*clamp(1-slope*.83,.38,1.1)*(land.tile(u.px,u.pz)===2?.54:1);
      const vx=ax*max-u.vx,vz=az*max-u.vz,accel=escort?8.8:u.mounted?(mag?5.2:10):21;
-     const t=Math.min(1,dt*accel/(Math.hypot(vx,vz)||1));u.vx+=vx*t;u.vz+=vz*t
+     const t=Math.min(1,(dt+(rear?u.steerTime:0))*accel/(Math.sqrt(vx*vx+vz*vz)||1));u.vx+=vx*t;u.vz+=vz*t
     }
    }
+   u.steerTime=0;u.ax=sepX;u.az=sepZ;
+   travel(u,dt,speed,sepX,sepZ)
+  }
+  function travel(u,dt,speed,sepX,sepZ){
    const x=u.px+dt*(u.vx+sepX*3),z=u.pz+dt*(u.vz+sepZ*3);
    if(land.open(x,u.pz))u.px=x;else u.vx=0;
    if(land.open(u.px,z))u.pz=z;else u.vz=0;

@@ -33,32 +33,67 @@ function landscape(scene,land){
  }
  const tex=new T.DataTexture(bytes,256,256);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(r/5,r/5);
  tex.generateMipmaps=true;tex.minFilter=T.LinearMipMapLinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
- const earth=new T.Mesh(ground,new T.MeshLambertMaterial({vertexColors:true,map:tex}));earth.receiveShadow=true;scene.add(earth);
+ // Share the full-resolution vertex buffers. Separate tile indices let
+ // Three reject terrain outside the view for both drawing and mouse picks.
+ const earth=new T.Group(),soil=new T.MeshLambertMaterial({vertexColors:true,map:tex});
+ scene.add(earth);
+ const tile=r>100?48:w;
+ for(let j=0;j<w-1;j+=tile)for(let i=0;i<w-1;i+=tile){
+  const geo=new T.BufferGeometry(),width=min(tile,w-i-1),depth=min(tile,w-j-1);
+  for(const [name,attr] of Object.entries(ground.attributes))geo.setAttribute(name,attr);
+  const index=new Uint32Array(width*depth*6),bounds=new T.Box3(),v=new T.Vector3();
+  for(let k=0;k<=depth;k++){
+   const start=((j+k)*(w-1)+i)*6;
+   if(k<depth)index.set(ground.index.array.subarray(start,start+width*6),k*width*6);
+   for(let n=0;n<=width;n++)bounds.expandByPoint(v.fromBufferAttribute(pos,(j+k)*w+i+n))
+  }
+  geo.setIndex(new T.BufferAttribute(index,1));
+  geo.boundingBox=bounds;geo.boundingSphere=bounds.getBoundingSphere(new T.Sphere());
+  const patch=new T.Mesh(geo,soil);patch.receiveShadow=true;earth.add(patch)
+ }
  const water=new T.Mesh(new T.PlaneGeometry(2*r,2*r),new T.MeshPhongMaterial({color:0x4d8184,shininess:35,transparent:true,opacity:.51}));
  water.rotation.x=-PI/2;water.position.y=-.22;scene.add(water);
+ // Cluster the static vegetation so the camera can reject whole
+ // patches instead of submitting the entire province on every frame.
+ const patches=new Map();
+ function patch(x,z){
+  const key=Math.floor(x/48)+65536*Math.floor(z/48);
+  if(!patches.has(key))patches.set(key,{grass:[],trees:[]});
+  return patches.get(key)
+ }
+ for(const tree of trees)patch(tree[0],tree[2]).trees.push(tree);
  Q.begin(173);
  for(let i=0;i<r*r*3;i++){
   const x=(rand()-.5)*2*r,z=(rand()-.5)*2*r,k=land.tile(x,z);
   if(k===1||k===3)continue;
   const y=land.h(x,z)-.023;
-  Q.quad([x-.04,y,z],[x+.04,y,z],[x+.06,y+.08+rand()*.23,z+.03],[x+.04,y+.11,z+.03],rand()<.5?0x868636:0xd1b463)
+  patch(x,z).grass.push([x,y,z,rand(),rand()])
+ }
+ for(const region of patches.values()){
+  if(!region.grass.length)continue;
+  for(const [x,y,z,size,tint] of region.grass){
+  Q.quad([x-.04,y,z],[x+.04,y,z],[x+.06,y+.08+size*.23,z+.03],[x+.04,y+.11,z+.03],tint<.5?0x868636:0xd1b463)
  }
  const grass=Q.finish(scene,false);grass.material.onBeforeCompile=()=>{};
+ }
  if(trees.length){
   Q.conifer(0,0,0,1,false,true);const pine=Q.finish(new T.Group());
   pine.material.onBeforeCompile=()=>{};
+  for(const {trees} of patches.values()){
+  if(!trees.length)continue;
   const m=new T.InstancedMesh(pine.geometry,pine.material,trees.length),o=new T.Object3D();
   trees.forEach(([x,y,z],i)=>{o.position.set(x,y-.08,z);o.scale.setScalar(.75+rand()*1.86);o.rotation.y=rand()*6;o.updateMatrix();m.setMatrixAt(i,o.matrix)});
   m.castShadow=true;scene.add(m)
+  }
  }
  return earth
 }
 
 export function fieldView(canvas,host,stats,land,complete){
  const sim=fieldBattle(stats,land),{ranks,sides}=sim;
- const scene=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.14,480);
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.14,max(480,land.radius*4));
  const renderer=new T.WebGLRenderer({canvas,antialias:true});
- renderer.setPixelRatio(min(1.35,devicePixelRatio));
+ renderer.setPixelRatio(min(ranks.length>5000?1:1.35,devicePixelRatio));
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  const sky=0xecd9b5;
  scene.background=new T.Color(sky);scene.fog=new T.Fog(sky,64,145);
@@ -271,7 +306,7 @@ export function fieldView(canvas,host,stats,land,complete){
  window.addEventListener('keydown',key,true);window.addEventListener('keyup',key,true);window.addEventListener('blur',blur);
  function world(x,y){
   ray.setFromCamera({x:x/host.clientWidth*2-1,y:1-y/host.clientHeight*2},cam);
-  const p=ray.intersectObject(earth)[0]?.point;
+  const p=ray.intersectObject(earth,true)[0]?.point;
   return p?[p.x,p.z]:null
  }
  function projected(u){
@@ -314,6 +349,9 @@ export function fieldView(canvas,host,stats,land,complete){
   }
  };
  function render(){
+  const range=cam.position.distanceTo(orbit.target),limit=max(145,range*1.85);
+  scene.fog.near=max(64,range*1.05);scene.fog.far=limit;
+  if(cam.far!==limit+8){cam.far=limit+8;cam.updateProjectionMatrix()}
   if(aid){
    $('.count').textContent=(aid.cart?'Supplies ':'Refugees ')+aid.left()+'/'+aid.count+' · '+(waypoint?'Click terrain':aid.order);
    for(const u of aid.units){
@@ -332,12 +370,17 @@ export function fieldView(canvas,host,stats,land,complete){
   for(const u of ranks){
    const h=land.h(u.px,u.pz);sphere.center.set(u.px,h+.8,u.pz);
    if(!clip.intersectsSphere(sphere))continue;
-   const far=cam.position.distanceToSquared(sphere.center)>2800;
+   const distance2=cam.position.distanceToSquared(sphere.center);
+   if(distance2>(scene.fog.far+3)**2)continue;
+   const far=distance2>(ranks.length>2000?(u.mounted?484:1296):2800);
    const dead=min(1,max(0,sim.time-u.fall)*3),swing=u.walk&&u.hp?sin(u.stride):0;
    const thrust=u.strike&&u.hp?max(0,sin(u.cool*4))**3:0;
    dummy.position.set(u.px,h+.055+dead*.1,u.pz);
-   dummy.rotation.set(0,0,0);dummy.scale.setScalar(u.mounted?1.75:1);dummy.updateMatrix();
-   if(u.hp&&(u.stun>0||u===cavalry.leader||selection.has(u)&&selection.size<sides[0].length))put(u.stun>0?broken:selectedRing,u,dummy.matrix);
+
+   if(u.hp&&(u.stun>0||u===cavalry.leader||selection.has(u)&&selection.size<sides[0].length)){
+    dummy.rotation.set(0,0,0);dummy.scale.setScalar(u.mounted?1.75:1);dummy.updateMatrix();
+    put(u.stun>0?broken:selectedRing,u,dummy.matrix)
+   }
    dummy.scale.setScalar(u.mounted?.92:u.hero?1.14:1);
    dummy.rotation.set(1.51*dead+.13*thrust,u.yaw-(u.mounted?PI/2:0),u.stun>0?.46:0,'YXZ');dummy.updateMatrix();
    if(u.mounted){horses[u.side].draw(u,dummy.matrix,far);continue}
@@ -381,14 +424,16 @@ export function fieldView(canvas,host,stats,land,complete){
  function close(){
   if(disposed)return;disposed=true;done=true;cancelAnimationFrame(frame);
   window.removeEventListener('resize',resize);window.removeEventListener('keydown',key,true);window.removeEventListener('keyup',key,true);window.removeEventListener('blur',blur);
-  orbit.dispose();earth.material.map.dispose();scene.traverse(m=>{if(m.isInstancedMesh)m.dispose()});Q.dispose(scene);renderer.dispose();
+  orbit.dispose();earth.children[0].material.map.dispose();scene.traverse(m=>{if(m.isInstancedMesh)m.dispose()});Q.dispose(scene);renderer.dispose();
   panel.remove();drag.remove();controls.onclick=canvas.onpointerup=canvas.onpointerdown=canvas.onpointermove=canvas.onpointercancel=canvas.oncontextmenu=null
  }
  function tick(now){
   if(!canvas.isConnected||host.closest('#modal')?.style.display==='none'){close();return}
   let dt=paused?0:min(.24,(now-previous)*.001)*speed;previous=now;
   const u=single(),x=Number(keys.has('KeyD'))-Number(keys.has('KeyA')),z=Number(keys.has('KeyW'))-Number(keys.has('KeyS')),e=cam.matrixWorld.elements;
-  while(dt>0){const d=min(.035,dt);sim.step(d,u,x*e[0]+z*e[2],x*e[2]-z*e[0]);dt-=d}
+  // Bound catch-up work after a slow frame so input and rendering stay live.
+  if(ranks.length>2000)dt=min(dt,.07);
+  while(dt>1e-7){const d=min(.035,dt);sim.step(d,u,x*e[0]+z*e[2],x*e[2]-z*e[0]);dt-=d}
   if(follow&&!follow.hp)view(null);
   if(follow?.hp){
    const offset=follow===cavalry.leader ? .42 : 0;

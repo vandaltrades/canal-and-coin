@@ -56,11 +56,12 @@ export function where(h){const t=nowM();if(broken(h.id)||t<h.grow[0])return null
  for(const L of h.legs){if(t<L.dep)break;const p=road(from,L.to);if(t<L.arr){pos=lerpPath(p,(t-L.dep)/(L.arr-L.dep));doing='march';goal=L;arrive=L.arr;break}
   pos=[...L.to,0,1];from=L.to;doing=L.home?'home':L.sg?'siege':'camp';sg=L.sg||null;goal=L}
  if(doing=='home'&&t>goal.arr+1)return null;
- const g=Math.max(0,Math.min(1,(t-h.grow[0])/Math.max(1,h.grow[1]-h.grow[0])));const str=Math.round((h.base*(.35+.65*g)+Math.max(0,S.y-1125)*20)*(1-(st(h.id).loss||0)));
- return{x:pos[0],y:pos[1],dx:pos[2]||0,dy:pos[3]||1,doing,goal,sg,arrive,str,men:str*25}}
+ const g=Math.max(0,Math.min(1,(t-h.grow[0])/Math.max(1,h.grow[1]-h.grow[0])));const base=h.base*(.35+.65*g)+Math.max(0,S.y-1125)*20;
+ const men=Math.round(base*25*(1-(st(h.id).loss||0))),str=Math.round(men/25);
+ return{x:pos[0],y:pos[1],dx:pos[2]||0,dy:pos[3]||1,doing,goal,sg,arrive,str,men}}
 // a Jin march on Qingshui (from game.js invasion): a host coming down from the north road to your gate
 export function raidHost(){const m=S.jinMarch;if(!m||!m.T)return null;const home=TOWNS.find(t=>t.home);const p=road([70,30],[home.gate[0],home.gate[1]-1]);const f=Math.max(0,Math.min(1,1-m.t/m.T));const q=lerpPath(p,f);
- return{id:'raid',n:'Jin army marching on Qingshui',cmd:'a Jin general',x:q[0],y:q[1],dx:q[2]||0,dy:q[3]||1,doing:f>=1?'siege':'march',str:m.str,men:m.str*25,sg:'home'}}
+ return{id:'raid',n:'Jin army marching on Qingshui',cmd:'a Jin general',x:q[0],y:q[1],dx:q[2]||0,dy:q[3]||1,doing:f>=1?'siege':'march',str:m.str,men:m.survivors??m.str*25,sg:'home'}}
 export function live(){const L=[];for(const h of ALL()){const w=where(h);if(w)L.push({...h,...w})}const r=raidHost();if(r)L.push({...r,side:'jin'});return L}
 
 const TN=id=>id=='home'?'Qingshui':(TOWNS.find(t=>t.id==id)||{}).n||id;
@@ -73,8 +74,12 @@ export function monthly(){for(const h of HOSTS()){if(broken(h.id))continue;for(c
 function battle(h,bans,decision){const you=bans.reduce((t,a)=>t+ARM.str(a),0),r=you/Math.max(1,h.str),p=r*r/(1+r*r),win=decision?decision.win:Math.random()<p;
  const lossF=win?Math.max(.05,.35-.2*r):Math.min(.75,.3+.15/r);let lost=0;for(const a of bans){if(decision){const dead=decision.casualties[bans.indexOf(a)];applyLosses(a,dead);lost+=Object.values(dead).reduce((s,v)=>s+v,0);continue}const n=Math.round(ARM.size(a)*lossF);ARM.loseMen(a.id,n);lost+=n}
  const names=bans.map(a=>a.n).join(' and ')||'your following';const odds=`${Math.round(p*100)}% odds, your ${you} against ${h.str}`;
- if(h.id=='raid'){if(win){delete S.jinMarch;S.jinBeaten=(S.jinBeaten||0)+1;S.jin=30}else S.jinMarch.str=Math.round(S.jinMarch.str*.85)}
- else if(win){st(h.id).broken=1;S.jh[h.id].when=nowM()}else st(h.id).loss=Math.min(.6,(st(h.id).loss||0)+.12*r);
+ if(h.id=='raid'){if(win){delete S.jinMarch;S.jinBeaten=(S.jinBeaten||0)+1;S.jin=30}else if(decision){S.jinMarch.survivors=decision.enemyLeft;S.jinMarch.str=Math.max(1,Math.round(decision.enemyLeft/25))}else{delete S.jinMarch.survivors;S.jinMarch.str=Math.round(S.jinMarch.str*.85)}}
+ else if(win){st(h.id).broken=1;S.jh[h.id].when=nowM()}else{
+  // A fought engagement already counted deaths. Only abstract clashes use odds.
+  const old=st(h.id).loss||0;
+  st(h.id).loss=decision?1-(1-old)*decision.enemyLeft/Math.max(1,h.men):Math.max(old,Math.min(.6,old+.12*r))
+ }
  if(win){for(const a of bans)if(ARM.list().includes(a))VET.bannerWin(a,3);S.wins=(S.wins||0)+1;S.merit=(S.merit||0)+8;S.qfame=(S.qfame||0)+15;S.rep.court=Math.min(100,(S.rep.court||50)+10)}
  const txt=win?`<h2>The ${h.n} is broken</h2><p>${names} met the Jin in the field at ${odds}. ${lost} of your men fell, but ${h.cmd}'s army scatters north in ruin.${h.id=='east'?' Without Wolibu\'s horsemen, Kaifeng will not be ringed.':h.id=='raid'?' Qingshui is safe.':''} The court hears your name.</p>`
   :`<h2>Thrown back by the ${h.n}</h2><p>${names} attacked at ${odds} and were beaten. ${lost} men fell. The Jin lost men too and march on.</p>`;
@@ -100,7 +105,7 @@ export function tick(days){const H=live();if(!H.length)return;
     }
     entry.crossed=post.id;entry.cool=nowM()+.2;
     const win=battle(h,banners,r);save();
-    return win?h.n+' was stopped at '+post.name+'.':h.n+' broke through '+post.name+'.'
+    return (win?h.n+' was stopped at ':h.n+' broke through ')+post.name+'. '+(h.men-r.enemyLeft).toLocaleString()+' Jin fell. '+banners.reduce((n,a)=>n+ARM.size(a),0).toLocaleString()+' defenders survived.'
    }});
   return
  }
@@ -113,7 +118,7 @@ export function listHTML(esc){const H=live();if(!H.length)return'';return'<h3>Ji
 
 // a Song army meets a Jin host. Your banners within three leagues march to the sound of the drums and fight beside it.
 function clash(g,h){const bans=ARM.list().filter(a=>!['garrison','patrol'].includes(a.order.k)&&Math.hypot(a.x-g.x,a.y-g.y)<=3);const mine=bans.reduce((t,a)=>t+ARM.str(a),0);const you=g.str+mine,r=you/Math.max(1,h.str),p=r*r/(1+r*r),win=Math.random()<p;
- const bleed=Math.min(.35,.18*r);if(h.id!='raid'){const s=st(h.id);s.loss=Math.min(.6,(s.loss||0)+(win?0:bleed))}
+ const bleed=Math.min(.35,.18*r);if(h.id!='raid'){const s=st(h.id);s.loss=Math.max(s.loss||0,Math.min(.6,(s.loss||0)+(win?0:bleed)))}
  let lost=0;const lf=win?Math.max(.05,.3-.2*r):Math.min(.6,.25+.12/r);for(const a of bans){const n=Math.round(ARM.size(a)*lf);ARM.loseMen(a.id,n);lost+=n}
  if(win){if(h.id=='raid')delete S.jinMarch;else{st(h.id).broken=1;st(h.id).when=nowM()}for(const a of bans)if(ARM.list().includes(a))VET.bannerWin(a,3);if(bans.length){S.merit=(S.merit||0)+10;S.rep.court=Math.min(100,(S.rep.court||50)+12)}}
  else{st(g.id).loss=Math.min(.9,(st(g.id).loss||0)+.45);if(st(g.id).loss>=.8){st(g.id).broken=1;st(g.id).when=nowM()}if(bans.length)for(const a of bans)if(ARM.list().includes(a))VET.bannerWin(a,1)}
