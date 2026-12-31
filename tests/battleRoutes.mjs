@@ -67,4 +67,15 @@ for(const u of mass.ranks)if(u.hp){
 assert.ok(Math.max(...cells.values())<=2);
 assert.equal(mass.ranks.length,2200);
 assert.ok(!mass.result);
+// Run the indexed combat path through a real rout. Dead ranks must stay
+// addressable for campaign accounting even after the active set shrinks.
+const ids=mass.ranks.slice();
+for(let k=0;k<5000&&!mass.result;k++)mass.step(.05);
+assert.match(mass.result?.reason||'',/routed/);
+const loser=mass.result.win?1:0;
+assert.ok(mass.alive[loser]<=Math.floor(mass.start[loser]*.14));
+assert.equal(mass.ranks.length,ids.length);
+for(const u of ids)assert.equal(mass.ranks[u.i],u);
+assert.deepEqual(mass.alive,mass.sides.map(units=>units.filter(u=>u.hp).length));
+assert.equal(mass.result.enemyLeft,mass.alive[1]);
 console.log('Bridge diversion, dry land, post-240 rout, withdrawal and untimed siege passed');

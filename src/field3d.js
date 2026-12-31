@@ -403,7 +403,8 @@ export function fieldView(canvas,host,stats,land,complete){
    if(!clip.intersectsSphere(sphere))continue;
    const distance2=cam.position.distanceToSquared(sphere.center);
    if(distance2>(scene.fog.far+3)**2)continue;
-   const far=distance2>(ranks.length>2000?(u.mounted?484:1296):2800);
+   const settled=!u.hp&&sim.time-u.fall>=.34;
+   const far=settled&&distance2>324||distance2>(ranks.length>2000?(u.mounted?484:1296):2800);
    const dead=min(1,max(0,sim.time-u.fall)*3),swing=u.walk&&u.hp?sin(u.stride):0;
    const thrust=u.strike&&u.hp?max(0,sin(u.cool*4))**3:0;
    dummy.position.set(u.px,h+.055+dead*.1,u.pz);
@@ -412,8 +413,12 @@ export function fieldView(canvas,host,stats,land,complete){
     dummy.rotation.set(0,0,0);dummy.scale.setScalar(u.mounted?1.75:1);dummy.updateMatrix();
     put(u.stun>0?broken:selectedRing,u,dummy.matrix)
    }
-   dummy.scale.setScalar(u.mounted?.92:u.hero?1.14:1);
-   dummy.rotation.set(1.51*dead+.13*thrust,u.yaw-(u.mounted?PI/2:0),u.stun>0?.46:0,'YXZ');dummy.updateMatrix();
+   if(settled&&u.restMatrix)dummy.matrix.copy(u.restMatrix);
+   else{
+    dummy.scale.setScalar(u.mounted?.92:u.hero?1.14:1);
+    dummy.rotation.set(1.51*dead+.13*thrust,u.yaw-(u.mounted?PI/2:0),u.stun>0?.46:0,'YXZ');dummy.updateMatrix();
+    if(settled)u.restMatrix=dummy.matrix.clone()
+   }
    if(u.mounted){horses[u.side].draw(u,dummy.matrix,far);continue}
    if(far){
     u.far.stride.setX(u.far.units.length,swing*.7);
@@ -468,6 +473,7 @@ export function fieldView(canvas,host,stats,land,complete){
   orbit.dispose();earth.children[0].material.map.dispose();scene.traverse(m=>{if(m.isInstancedMesh)m.dispose()});Q.dispose(scene);renderer.dispose();
   panel.remove();drag.remove();controls.onclick=canvas.onpointerup=canvas.onpointerdown=canvas.onpointermove=canvas.onpointercancel=canvas.oncontextmenu=null
  }
+ let previousAlive=-1;
  function tick(now){
   if(!canvas.isConnected||host.closest('#modal')?.style.display==='none'){close();return}
   let dt=paused?0:min(.24,(now-previous)*.001)*speed;previous=now;
@@ -483,7 +489,10 @@ export function fieldView(canvas,host,stats,land,complete){
    cam.position.add(point);orbit.target.add(point)
   }
   orbit.update();render();
-  for(const v of selection)if(!v.hp)selection.delete(v);
+  if(previousAlive!==sim.alive[0]){
+   for(const v of selection)if(!v.hp)selection.delete(v);
+   previousAlive=sim.alive[0]
+  }
   phase.textContent=paused?'Paused':!sim.started?(aid?'Give an order':'Give an order or H to hold'):sim.time<sim.until?sim.event:aid?'Protect the column':Math.floor(sim.time/60)+':'+String(Math.floor(sim.time)%60).padStart(2,'0');
   const unit=single();
   const leading=cavalry.leader&&unit===cavalry.leader;

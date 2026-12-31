@@ -123,7 +123,9 @@ export function fieldBattle(stats,land){
  // Reserve physical room during the step, so a whole file cannot
  // simultaneously enter the same narrow patch of bank. No roster limit.
  const width=land.w||2*extent+1,mid=Math.floor(width/2)*(width+1);
- const space=large&&land.w?new Uint32Array(width*width):null;
+ // Compact only the working set. Keep stable IDs and complete rosters for rendering and losses.
+ const active=large?ranks.slice():null;
+ const space=large&&land.w?new Uint16Array(width*width):null;
  const tile=(x,z)=>mid+Math.round(x)+width*Math.round(z);
  const nRanks=large?ranks.length:0;
  const px=new Float64Array(nRanks),pz=new Float64Array(nRanks);
@@ -163,7 +165,9 @@ export function fieldBattle(stats,land){
   for(const map of archery)for(const list of map.values())list.length=0;
   if(turn%18===1){goals[0].clear();goals[1].clear()}
   threat[0].fill(0);threat[1].fill(0);
-  for(const u of ranks)if(u.hp){
+  let len=0;
+  for(const u of active)if(u.hp){
+   active[len++]=u;
    const map=archery[u.side],id=sector(u.px,u.pz);
    let list=map.get(id);if(!list){list=[];list.x=Math.floor(u.px/16)*16+8;list.z=Math.floor(u.pz/16)*16+8;map.set(id,list)}
    list.push(u);
@@ -176,6 +180,7 @@ export function fieldBattle(stats,land){
      mask[k+j*pitch+i]|=Math.abs(i)<2&&Math.abs(j)<2?3:2
    }
   }
+  active.length=len
  }
  function near(u,r,visit){
   if(large){
@@ -252,7 +257,7 @@ export function fieldBattle(stats,land){
   cavalry.update();
   s.time+=dt;zones.clear();
   aid?.tick(dt);
-  const living=large?ranks:ranks.filter(u=>u.hp>0);
+  const living=large?active:ranks.filter(u=>u.hp>0);
   if(approach)approach.update(s.time,sides[1],sides[0]);
   if(large)indexRanks();else for(const u of aid?living.concat(aid.units.filter(u=>u.hp)):living){
    const k=key(u.px,u.pz);if(!zones.has(k))zones.set(k,[]);zones.get(k).push(u)
