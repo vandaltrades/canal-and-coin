@@ -65,17 +65,71 @@ export function survey(x,y,total,gate){
   const i=Math.floor(a),j=Math.floor(b),k=idx(i,j),u=a-i,v=b-j;
   return (height[k]*(1-u)+height[k+1]*u)*(1-v)+(height[k+w]*(1-u)+height[k+w+1]*u)*v
  }
- function snap(a,b,used){
-  const i=Math.round(clamp(a)),j=Math.round(clamp(b));
-  for(let r=0;r<2*radius;r++)for(let k=-r;k<=r;k++)for(const [p,q] of [[i+k,j+r],[i+k,j-r],[i+r,j+k],[i-r,j+k]]){
-   if(open(p,q)&&!used?.has(idx(p,q))){used?.add(idx(p,q));return [p,q]}
+ // Per-deployment free tiles. A short drag can put thousands of intended
+ // slots on water or just beyond an edge. Skip full words instead of
+ // revisiting every occupied tile for every formation member.
+ const freeRows=new WeakMap(),words=Math.ceil(w/32);
+ function reserve(i,j,used,sideTest){
+  let bits=freeRows.get(used);
+  if(!bits){
+   bits=new Uint32Array(words*w);
+   for(let z=1;z<w-1;z++)for(let x=1;x<w-1;x++){
+    if(valid[z*w+x]&&!used.has(z*w+x)&&open(x-radius,z-radius))
+     bits[z*words+(x>>>5)]|=1<<(x&31)
+   }
+   freeRows.set(used,bits)
   }
+  const X=i+radius,Z=j+radius;
+  for(let r=0;r<w;r=r?2*r:1){
+   let best=-1,dist=Infinity;
+   const lo=Math.max(0,X-r),hi=Math.min(w-1,X+r);
+   for(let z=Math.max(0,Z-r);z<=Math.min(w-1,Z+r);z++){
+    const dz=(z-Z)**2;if(dz>=dist)continue;
+    for(let col=lo>>>5;col<=hi>>>5;col++){
+     const start=col*32;
+     let mask=bits[z*words+col];
+     if(start<lo)mask&=-1<<(lo-start);
+     if(start+31>hi)mask&=0xffffffff>>>(start+31-hi);
+     while(mask){
+      const x=start+31-Math.clz32(mask&-mask);
+      const d=dz+(x-X)**2;
+      if(d<dist&&(!sideTest||sideTest(x-radius,z-radius))){best=z*w+x;dist=d}
+      mask&=mask-1
+     }
+    }
+   }
+   if(best!==-1){
+    const x=best%w,z=(best/w)|0;
+    bits[z*words+(x>>>5)]&=~(1<<(x&31));used.add(best);
+    return [x-radius,z-radius]
+   }
+   if(r*2>=w&&r<w-1)r=(w-1)/2
+  }
+  if(sideTest)return reserve(i,j,used);
+  throw Error('Insufficient reachable terrain for this formation')
+ }
+ function snap(a,b,used,sideTest){
+  const i=Math.round(clamp(a)),j=Math.round(clamp(b));
+  if(used&&total>2000)return reserve(i,j,used,sideTest);
+  for(let r=0;r<2*radius;r++)for(let k=-r;k<=r;k++)for(const [p,q] of [[i+k,j+r],[i+k,j-r],[i+r,j+k],[i-r,j+k]]){
+   if(open(p,q)&&(!sideTest||sideTest(p,q))&&!used?.has(idx(p,q))){used?.add(idx(p,q));return [p,q]}
+  }
+  if(sideTest)return snap(a,b,used);
   return [seed%w-radius,Math.floor(seed/w)-radius]
  }
  // Keep a byte of direction per tile per destination, not a distance
  // array per rider. Reuse the flood scratch buffer across all routes.
  const paths=new Map(),targets=new Map();
- const limit=Math.max(4,Math.min(128,Math.floor(32000000/size)));
+ // Allocate direction data in small pages. Most destinations only
+ // explore a few metres. A full-field array per goal evicts useful
+ // long routes as soon as a formation reaches a riverbank.
+ let bytes=0;
+ const pageWidth=Math.ceil(w/32);
+ const pageOf=new Int32Array(size),slotOf=new Uint16Array(size);
+ for(let z=0,k=0;z<w;z++)for(let x=0;x<w;x++,k++){
+  pageOf[k]=(z>>>5)*pageWidth+(x>>>5);
+  slotOf[k]=(z&31)*32+(x&31)
+ }
  const spacing=total>2000?16:6;
  function detour(a,b,p,q){
   // Share routes across nearby formation slots when crossing a bank.
@@ -90,29 +144,41 @@ export function survey(x,y,total,gate){
   // frontier of this search for the next soldier heading to the same tile.
   let path=paths.get(key);
   if(!path){
-   let dir;
-   if(paths.size>=limit){
+   while(paths.size&&(bytes>48000000||paths.size>=2048)){
     const oldest=paths.keys().next().value;
-    dir=paths.get(oldest).dir;paths.delete(oldest);dir.fill(0)
-   }else dir=new Uint8Array(size);
-   dir[key]=5;
-   path={dir,front:Int32Array.of(key)};paths.set(key,path)
-  }
+    bytes-=paths.get(oldest).bytes;paths.delete(oldest)
+   }
+   const dir=[],page=new Uint8Array(1024);
+   dir[pageOf[key]]=page;page[slotOf[key]]=5;
+   path={dir,front:Int32Array.of(key),bytes:1028};bytes+=path.bytes
+  }else paths.delete(key);
+  paths.set(key,path);
   const {dir}=path;
-  if(!dir[from]&&path.front.length){
+  let back=dir[pageOf[from]]?.[slotOf[from]];
+  if(!back&&path.front.length){
    queue.set(path.front);
    let head=0,end=path.front.length;
-   while(head<end&&!dir[from]){
+   while(head<end&&!back){
     const k=queue[head++];
     for(let j=0;j<4;j++){
      const n=k+steps[j];
-     if(!valid[n]||dir[n])continue;
-     dir[n]=(j^1)+1;queue[end++]=n
+     if(!valid[n])continue;
+     let page=dir[pageOf[n]];
+     if(!page){
+      page=dir[pageOf[n]]=new Uint8Array(1024);
+      bytes+=1024;path.bytes+=1024
+     }
+     if(page[slotOf[n]])continue;
+     const direction=(j^1)+1;
+     page[slotOf[n]]=direction;queue[end++]=n;
+     if(n===from)back=direction
     }
    }
+   const delta=(end-head-path.front.length)*4;
+   bytes+=delta;path.bytes+=delta;
    path.front=queue.slice(head,end)
   }
-  const next=from+(steps[dir[from]-1]||0);
+  const next=from+(steps[back-1]||0);
   return [next%w-radius,Math.floor(next/w)-radius]
  }
  return {x,y,radius,w,kind,height,wall:(a,b)=>wall[idx(a,b)],h,open,snap,detour,tile:(a,b)=>kind[idx(a,b)]}

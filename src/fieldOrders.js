@@ -14,7 +14,7 @@ export function fieldBattle(stats,land){
  function add(side,kind,hero=false){
   const type=role(kind),mounted=type==='horse',hp=hero?Math.max(2,Math.min(10,stats.you/8)):mounted?1.55:type==='foot'?1.1:.85;
   const u={i:ranks.length,side,kind,type,mounted,hero,hp,max:hp,fall:Infinity,yaw:side?0:Math.PI,
-   vx:0,vz:0,stride:0,stun:0,shock:0,cool:(ranks.length*.618)%1,walk:false,strike:false,mode:'hold',rest:2,seek:null,refresh:0,detour:null,hit:-Infinity,incoming:0,ax:0,az:0,px:0,pz:0,slot:null,facing:0,target:null,body:null,weapon:null,boots:null,far:null,contingent:0,steerTime:0};
+   vx:0,vz:0,stride:0,stun:0,shock:0,cool:(ranks.length*.618)%1,walk:false,strike:false,mode:'hold',rest:2,seek:null,refresh:0,detour:null,hit:-Infinity,incoming:0,ax:0,az:0,px:0,pz:0,slot:null,facing:0,target:null,body:null,weapon:null,boots:null,far:null,contingent:0,steerTime:0,scan:0,mark:null};
   ranks.push(u);sides[side].push(u)
  }
  if(stats.hero)add(0,stats.roster.some(g=>g.cav||g.lcav)?'cav':'hero',true);
@@ -25,25 +25,33 @@ export function fieldBattle(stats,land){
  for(const [side,group] of sides.entries()){
   const foot=group.filter(u=>u.type==='foot'),bows=group.filter(u=>u.type==='bow'),horses=group.filter(u=>u.mounted);
   const width=Math.max(5,Math.ceil(Math.sqrt(foot.length)*2)),sign=side?-1:1;
+  const gate=stats.gate;
+  const guard=!side&&gate?.defending;
+  // Defending archers must be within bowshot of the gate. Put the first
+  // files behind four spear ranks, with the rest of the army in reserve.
+  const screen=guard?Math.min(4,Math.ceil(foot.length/width)):0;
+  const shooters=guard?Math.min(5,Math.ceil(bows.length/width)):0;
+  const onApproach=gate?(x,z)=>sign*((gate.a[0]-gate.b[0])*x+(gate.a[1]-gate.b[1])*z)>=3:null;
   for(const row of [foot,bows,horses])row.forEach((u,i)=>{
    const bow=u.type==='bow',horse=u.mounted,wing=i%2?-1:1;
    const cols=horse?Math.max(2,Math.ceil(Math.sqrt(row.length/3))):Math.min(width,row.length);
    const j=horse?Math.floor(i/2):i,r=Math.floor(j/cols);
    const x=horse?wing*(width*.52+2+(j%cols)*1.6):j%cols-(cols-1)/2;
-   const z=sign*(12+(bow?Math.ceil(foot.length/width)+3:horse?1:0)+r*(horse?2.3:1.1));
+   const line=horse?r*2.3+6:bow?(screen+r+(r>=shooters?Math.ceil(foot.length/width)-screen:0))*1.1:(r+(r>=screen?shooters:0))*1.1;
+   const z=guard?4+line:sign*(12+(bow?Math.ceil(foot.length/width)+3:horse?1:0)+r*(horse?2.3:1.1));
    if(stats.aid){
     const {dx,dz}=stats.aid,offset=side?-z+1:3+z-12;
     [u.px,u.pz]=land.snap(dx*(x+(side?7:0))-dz*offset,dz*(x+(side?7:0))+dx*offset,used);
     u.yaw=Math.atan2(side?dz:-dz,side?-dx:dx)
    }else if(stats.gate){
     const {a,b}=stats.gate,dx=b[0]-a[0],dz=b[1]-a[1];
-    [u.px,u.pz]=land.snap(-dz*x-dx*z,dx*x-dz*z,used);
+    [u.px,u.pz]=land.snap(-dz*x-dx*z,dx*x-dz*z,used,onApproach);
     u.yaw=Math.atan2(dx*sign,dz*sign)
    }else [u.px,u.pz]=land.snap(x,z,used);
    u.slot=[u.px,u.pz];u.facing=u.yaw
   })
  }
- const start=sides.map(s=>s.length),s= {ranks,sides,start,alive:start.slice(),shots:[],time:0,started:false,breaks:0,stops:0,volleys:0,event:'',until:0};
+ const start=sides.map(s=>s.length),s= {ranks,sides,start,gate:stats.gate,alive:start.slice(),shots:[],time:0,started:false,breaks:0,stops:0,volleys:0,event:'',until:0};
  const aid=s.column=stats.aid?column(stats.aid,land,used):null;
  const cavalry=s.cavalry=cavalryCommand(s,land);
  function detach(units){
@@ -67,13 +75,22 @@ export function fieldBattle(stats,land){
   for(const type of ['foot','bow','horse']){
    const group=living.filter(u=>u.type===type),gap=type==='horse'?1.7:1;
    if(!group.length)continue;
-   const width=Math.min(group.length,Math.max(1,Math.round(len>1?len/gap:Math.sqrt(group.length)*2)));
+   const minimum=large?Math.ceil(Math.sqrt(group.length)):1;
+   const width=Math.min(group.length,Math.max(minimum,Math.round(len>1?len/gap:Math.sqrt(group.length)*2)));
    group.forEach((u,i)=>{
     const a=(i%width-(width-1)/2)*gap,b=depth+Math.floor(i/width)*(u.mounted?2.2:1.05);
     u.slot=land.snap(x+tx*a-tz*b,z+tz*a+tx*b,slots);u.facing=Math.atan2(tz,-tx);
     u.mode='move';u.target=null;u.detour=null
    });
-   depth+=Math.ceil(group.length/width)*gap+1.6
+   depth+=Math.ceil(group.length/width)*(type==='horse'?2.2:1.05)+1.6
+  }
+  s.started=true
+ };
+ s.hold=units=>{
+  detach(units);
+  for(const u of units)if(!u.side&&u.hp){
+   u.mode='hold';u.slot=[u.px,u.pz];u.facing=u.yaw;
+   u.target=u.seek=u.detour=null;u.steerTime=0
   }
   s.started=true
  };
@@ -81,7 +98,7 @@ export function fieldBattle(stats,land){
  function hurt(u,damage){
   if(u.hp<=0)return;
   u.hp-=damage;u.hit=s.time;
-  if(u.hp<=0){u.hp=0;u.fall=s.time;if(!u.protected)s.alive[u.side]--}
+  if(u.hp<=0){u.hp=0;u.fall=s.time;if(!u.protected){s.alive[u.side]--;if(large)alive[u.i]=0}}
  }
  function lineOfSight(a,b){
   const d=dist(a,b),y=land.h(a.px,a.pz)+1,end=land.h(b.px,b.pz)+.8;
@@ -100,25 +117,38 @@ export function fieldBattle(stats,land){
  const stride=2*Math.ceil(extent/2)+36,offset=(stride>>1)*(stride+1);
  const heads=new Int32Array(large?stride*stride:0),next=new Int32Array(large?ranks.length:0);
  const cell=(x,z)=>offset+Math.floor(x*.5)+Math.floor(z*.5)*stride;
+ // Compact collision data keeps the inner neighbour scan out of the
+ // renderer's per-soldier object graphs. Indices remain stable on death.
+ const nRanks=large?ranks.length:0;
+ const px=new Float64Array(nRanks),pz=new Float64Array(nRanks);
+ const mounted=new Uint8Array(nRanks),alive=new Uint8Array(nRanks).fill(1);
+ if(large)for(const u of ranks)mounted[u.i]=+u.mounted;
  const archery=[new Map(),new Map()];
  const sector=(x,z)=>Math.floor(x/16)+Math.floor(z/16)*65536;
- const bounds=[[0,0,0,0],[0,0,0,0]];
+ // For each occupied 16 m cell mark potential contacts within one
+ // (melee) or two (archery) cells. Mixed flanks cannot activate the
+ // entire rear merely by widening an army's bounding rectangle.
+ const pitch=Math.ceil(extent/16)*2+10,centre=(pitch>>1)*(pitch+1);
+ const threat=[new Uint8Array(pitch*pitch),new Uint8Array(pitch*pitch)];
+ const zoneId=(x,z)=>centre+Math.floor(x/16)+Math.floor(z/16)*pitch;
  let turn=0;
  function objective(u){
   const k=key(u.px*.5,u.pz*.5),cache=goals[u.side];
   let target=cache.get(k);
   if(target?.hp)return target;
-  let best=Infinity;
+  let best=Infinity,nearest;
   // Query occupied sectors. A whole sector can be skipped if even
   // its closest edge is farther away than the current target.
   for(const list of archery[1-u.side].values()){
    if(!list.length)continue;
    const dx=Math.max(0,Math.abs(u.px-list.x)-9),dz=Math.max(0,Math.abs(u.pz-list.z)-9);
-   if(dx*dx+dz*dz>=best)continue;
-   for(const v of list)if(v.hp){
-    const d=(u.px-v.px)**2+(u.pz-v.pz)**2;
-    if(d<best){best=d;target=v}
-   }
+   const d=dx*dx+dz*dz;
+   if(d<best&&list.some(v=>v.hp)){best=d;nearest=list}
+  }
+  best=Infinity;
+  if(nearest)for(const v of nearest)if(v.hp){
+   const d=(u.px-v.px)**2+(u.pz-v.pz)**2;
+   if(d<best){best=d;target=v}
   }
   cache.set(k,target);return target
  }
@@ -126,15 +156,18 @@ export function fieldBattle(stats,land){
   heads.fill(0);turn++;
   for(const map of archery)for(const list of map.values())list.length=0;
   if(turn%18===1){goals[0].clear();goals[1].clear()}
-  for(const b of bounds){b[0]=b[2]=Infinity;b[1]=b[3]=-Infinity}
+  threat[0].fill(0);threat[1].fill(0);
   for(const u of ranks)if(u.hp){
    const map=archery[u.side],id=sector(u.px,u.pz);
    let list=map.get(id);if(!list){list=[];list.x=Math.floor(u.px/16)*16+8;list.z=Math.floor(u.pz/16)*16+8;map.set(id,list)}
    list.push(u);
+   px[u.i]=u.px;pz[u.i]=u.pz;
    const k=cell(u.px,u.pz);next[u.i]=heads[k];heads[k]=u.i+1;
-   const b=bounds[u.side];
-   if(u.px<b[0])b[0]=u.px;if(u.px>b[1])b[1]=u.px;
-   if(u.pz<b[2])b[2]=u.pz;if(u.pz>b[3])b[3]=u.pz
+   if(list.length===1){
+    const mask=threat[1-u.side],k=zoneId(u.px,u.pz);
+    for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)
+     mask[k+j*pitch+i]|=Math.abs(i)<2&&Math.abs(j)<2?3:2
+   }
   }
  }
  function near(u,r,visit){
@@ -143,15 +176,15 @@ export function fieldBattle(stats,land){
     const enemies=archery[1-u.side],id=sector(u.px,u.pz);
     for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){
      const list=enemies.get(id+i+j*65536);
-     if(list)for(const v of list)if(v.hp&&(Math.abs(v.px-u.px)>1.4||Math.abs(v.pz-u.pz)>1.4)&&Math.abs(v.px-u.px)<=r&&Math.abs(v.pz-u.pz)<=r)visit(v)
+     if(list&&Math.abs(list.x-u.px)<r+9&&Math.abs(list.z-u.pz)<r+9)for(const v of list)if(v.hp&&(Math.abs(v.px-u.px)>1.4||Math.abs(v.pz-u.pz)>1.4)&&Math.abs(v.px-u.px)<=r&&Math.abs(v.pz-u.pz)<=r)visit(v)
     }
     r=1.4
    }
    const k=cell(u.px,u.pz),n=Math.ceil(r*.5);
    for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){
     for(let a=heads[k+i+j*stride];a;a=next[a-1]){
-     const v=ranks[a-1];
-     if(v!==u&&v.hp&&Math.abs(v.px-u.px)<=r&&Math.abs(v.pz-u.pz)<=r)visit(v)
+     const id=a-1;
+     if(id!==u.i&&Math.abs(px[id]-u.px)<=r&&Math.abs(pz[id]-u.pz)<=r&&ranks[id].hp)visit(ranks[id])
     }
    }
    return
@@ -161,6 +194,29 @@ export function fieldBattle(stats,land){
    const list=zones.get(k+i+j*65536);
    if(list)for(const v of list)if(u!==v&&v.hp>0&&Math.abs(v.px-u.px)<=r&&Math.abs(v.pz-u.pz)<=r)visit(v)
   }
+ }
+ // Keep this hot loop separate from callbacks for arrows and scatter.
+ function contact(u,locked,speed,best){
+  const x0=u.px,z0=u.pz,k=cell(x0,z0),self=u.i,split=start[0];
+  const horse=u.mounted,charge=horse&&speed>6,ours=!u.side,bow=u.type==='bow';
+  let sx=0,sz=0,pick=-1;
+  for(let row=k-stride;row<=k+stride;row+=stride)for(let col=row-1;col<=row+1;col++){
+   for(let a=heads[col];a;a=next[a-1]){
+    const id=a-1;
+    if(id===self||!alive[id])continue;
+    const x=px[id]-x0,z=pz[id]-z0,r2=x*x+z*z;
+    if(r2>4)continue;
+    const enemy=(id<split)!==ours;
+    if(enemy&&r2<best&&(!locked||locked.i===id||r2<2.25)&&
+       (!bow||locked?.i===id||ranks[id].incoming<3)){pick=id;best=r2}
+    const gap=horse||mounted[id]?1.32:.84;
+    if(r2<gap*gap&&r2>1e-6&&!(enemy&&charge)){
+     const t=gap/Math.sqrt(r2)-1;sx-=x*t;sz-=z*t
+    }
+   }
+  }
+  u.ax=sx;u.az=sz;
+  return pick
  }
  function impact(u,v,speed){
   const x=u.vx/speed,z=u.vz/speed;
@@ -197,7 +253,7 @@ export function fieldBattle(stats,land){
    const a=s.shots[i];a.age+=dt;
    if(a.age>=a.duration){
     near({px:a.x,pz:a.z},1.15,v=>{if(v.side!==a.side&&!a.hit&&Math.hypot(v.px-a.x,v.pz-a.z)<.94){hurt(v,a.damage);a.hit=true}});
-    a.target.incoming--;s.shots.splice(i,1)
+    a.target.incoming--;s.shots[i]=s.shots[s.shots.length-1];s.shots.pop()
    }
   }
   for(const u of living){
@@ -208,14 +264,24 @@ export function fieldBattle(stats,land){
    let foe=null,d=Infinity,ax=0,az=0,sepX=0,sepZ=0;
    const speed=Math.sqrt(u.vx*u.vx+u.vz*u.vz);
    const locked=u.target?.hp>0?u.target:null;
-   const b=bounds[1-u.side],margin=bow?27:7;
-   const rear=large&&!driven&&!lead&&!locked&&!escort&&u.stun<=0&&
-    (u.px<b[0]-margin||u.px>b[1]+margin||u.pz<b[2]-margin||u.pz>b[3]+margin);
+   const danger=large?threat[u.side][zoneId(u.px,u.pz)]:3;
+   const rear=large&&!driven&&!lead&&!locked&&!escort&&u.stun<=0&&!(danger&(bow?2:1));
+   if(large&&bow&&u.cool>0&&u.mode==='hold'&&!u.side&&speed===0&&!driven&&!(danger&1)){u.rest+=dt;continue}
    if(rear&&u.mode==='hold'&&speed===0&&(!u.side||s.time<=(u.mounted?1.4:6))){u.rest+=dt;continue}
    if(rear&&u.mode==='pursue'&&u.seek?.hp&&(turn+u.i)%5!==0){
     u.steerTime+=dt;travel(u,dt,speed,u.ax,u.az);continue
    }
-   near(u,rear?1.4:bow?range:large?2:4,v=>{
+   // During reload a stationary archer needs local collisions only.
+   const aim=bow&&(!large||!rear&&u.cool<=0&&s.time>=u.scan);
+   if(large&&bow){
+    if(aim)u.scan=s.time+.16+(u.i%7)*.013;
+    else if(!locked&&u.mark?.hp&&dist(u,u.mark)<=range){foe=u.mark;d=dist(u,foe)}
+   }
+   if(large&&!aim){
+    const pick=contact(u,locked,speed,d*d);
+    sepX=u.ax;sepZ=u.az;
+    if(pick>=0){foe=ranks[pick];d=dist(u,foe)}
+   }else near(u,bow?range:4,v=>{
     const x=v.px-u.px,z=v.pz-u.pz,r=Math.sqrt(x*x+z*z);
     if(v.side!==u.side&&r<d&&(!bow||v===locked||!(v.incoming>=3))&&(!locked||locked===v||r<1.5)){foe=v;d=r}
     const gap=v.mounted||u.mounted?1.32:.84;
@@ -223,6 +289,7 @@ export function fieldBattle(stats,land){
      const t=(gap-r)/r;sepX-=x*t;sepZ-=z*t
     }
    });
+   if(large&&aim)u.mark=foe;
    if(locked&&!foe){foe=locked;d=dist(u,foe)}
    if(u.side&&s.time>(aid ? .8 : u.mounted?1.4:6)&&u.mode==='hold'&&(!foe||d>range))u.mode='pursue';
    if(u.mode==='pursue'&&(!foe||d>range)&&(!locked||locked.hp<=0)){
@@ -250,7 +317,7 @@ export function fieldBattle(stats,land){
      ax=u.slot[0]-u.px;az=u.slot[1]-u.pz;
      if(Math.hypot(ax,az)<.48){u.mode='hold';ax=az=0;u.yaw=u.facing}
     }else if(foe&&u.mode==='pursue'&&(d>range||bow&&!lineOfSight(u,foe))){ax=foe.px-u.px;az=foe.pz-u.pz}
-    if(!hit&&foe&&foe.hp>0&&d<=range&&(!bow||lineOfSight(u,foe))&&u.cool<=0){
+    if(!hit&&foe&&foe.hp>0&&d<=range&&u.cool<=0&&(!bow||lineOfSight(u,foe))){
      if(!driven&&!escort&&!lead&&u.mode!=='move'&&(u.mode!=='hold'||bow||u.mounted))u.yaw=Math.atan2(foe.px-u.px,foe.pz-u.pz);
      const damage=(u.side?1/power*(stats.lossMul||1):power)*(u.hero?1.1:u.mounted?.53:.35);
      if(bow&&d>2){
@@ -293,6 +360,7 @@ export function fieldBattle(stats,land){
    const x=u.px+dt*(u.vx+sepX*3),z=u.pz+dt*(u.vz+sepZ*3);
    if(land.open(x,u.pz))u.px=x;else u.vx=0;
    if(land.open(u.px,z))u.pz=z;else u.vz=0;
+   if(large){px[u.i]=u.px;pz[u.i]=u.pz}
    u.walk=speed>.24;u.stride+=dt*speed*4.3;u.rest=u.walk?0:u.rest+dt;
    if(u.walk&&u.stun<=0)u.yaw=Math.atan2(u.vx,u.vz)
   }

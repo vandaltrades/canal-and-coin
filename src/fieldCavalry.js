@@ -52,11 +52,15 @@ export function cavalryCommand(battle,land){
    for(const u of riders)u.deployment??=[u.px,u.pz];
    const occupied=new Set();
    for(const u of battle.sides[1])land.snap(u.px,u.pz,occupied);
-   lead.yaw=Math.PI;
-   [lead.px,lead.pz]=land.snap(0,6,occupied);
+   const gate=battle.gate;
+   const fx=gate?gate.b[0]-gate.a[0]:0,fz=gate?gate.b[1]-gate.a[1]:-1;
+   const friendly=gate?(x,z)=>x*fx+z*fz<=-3:null;
+   lead.yaw=Math.atan2(fx,fz);
+   [lead.px,lead.pz]=land.snap(-6*fx,-6*fz,occupied,friendly);
    arrange();
    rows.forEach((row,j)=>row.forEach((u,i)=>{
-    [u.px,u.pz]=land.snap(lead.px+Math.round((i-(row.length-1)/2)*1.92),lead.pz+Math.round((j+1)*2.35),occupied);
+    const side=Math.round((i-(row.length-1)/2)*1.92),back=Math.round((j+1)*2.35);
+    [u.px,u.pz]=land.snap(lead.px-fz*side-fx*back,lead.pz+fx*side-fz*back,occupied,friendly);
     u.yaw=lead.yaw
    }));
    // Open a central passage when deploying a large wedge. Repeated
@@ -65,7 +69,8 @@ export function cavalryCommand(battle,land){
    for(const u of battle.sides[0])if(!u.mounted){
     u.deployment??=[u.px,u.pz];
     const [x,z]=u.deployment;
-    [u.px,u.pz]=land.snap(x+(x<0?-gap:gap),z,occupied);
+    const shift=-fz*x+fx*z<0?-gap:gap;
+    [u.px,u.pz]=land.snap(x-fz*shift,z+fx*shift,occupied,friendly);
     u.slot=[u.px,u.pz]
    }
   }else arrange();

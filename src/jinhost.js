@@ -95,7 +95,9 @@ export function tick(days){const H=live();if(!H.length)return;
   const gate={...post,level,defending:true};
   let resolved=false;
   bus.emit('commandField',{name:'Defend '+post.name+' · '+h.n,stats:{field:true,frontier:true,gate,k:'jin',x:post.x,y:post.y,
-   str:h.str,foe:h.men,lossMul:1/bonus,you:banners.reduce((n,a)=>n+ARM.str(a),0),roster:banners.map(a=>({...a.men}))},
+   // Strategic strength is one point per 25 men. Field combat compares
+   // per-soldier strength, using the Jin rating from enemyRanks.
+   str:h.men*3,foe:h.men,lossMul:1/bonus,you:banners.reduce((n,a)=>n+ARM.str(a),0),roster:banners.map(a=>({...a.men}))},
    resolve:r=>{
     if(resolved)return;
     resolved=true;

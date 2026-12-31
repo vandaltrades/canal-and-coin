@@ -214,7 +214,7 @@ export function fieldView(canvas,host,stats,land,complete){
    cam.position.set(-stats.aid.dx*39,y+36,-stats.aid.dz*39);orbit.update();return
   }
   const wing=u&&u===sim.cavalry.leader;
-  const range=wing?Math.max(19,sim.cavalry.depth*2.14):7;
+  const range=wing?Math.min(46,Math.max(19,sim.cavalry.depth*2.14)):7;
   orbit.target.set(x,y+.6,z);cam.position.set(x,y+(u?range:44),z+(u?wing?range*.78:10:53));orbit.update()
  }
  view(null);
@@ -232,6 +232,7 @@ export function fieldView(canvas,host,stats,land,complete){
  panel.innerHTML='<small style="color:#e8bd70">FIELD COMMAND · '+land.x+', '+land.y+(stats.gate?.defending?' · Hold the pass':'')+'</small><div class="unit"></div><hr style="border:0;border-top:1px solid #80613c">Click a soldier or drag a box.<br>Right-drag to draw ranks.<br>Right-click to move or attack.<br>WASD steers one soldier.<br>L leads the cavalry.<br>G regroups survivors.<br>Middle drag rotates the view.<br>Space pauses the battle.';
  host.append(panel);
  const aid=sim.column;
+ if(!aid)controls.insertAdjacentHTML('beforeend','<button data-f="13" title="Keep the selected troops in place and engage approaching enemies">Hold · H</button>');
  let waypoint=false;
  if(aid){
   const [x,z]=aid.exit;
@@ -273,6 +274,7 @@ export function fieldView(canvas,host,stats,land,complete){
  function action(i){
   if(i<4)choose(types[i]);
   if(i===4)view(null);
+  if(i===13&&selection.size){keys.clear();sim.hold(selection)}
   if(i===5){paused=!paused;controls.children[i].textContent=paused?'Resume':'Pause'}
   if(i===6){speed=3-speed;controls.children[i].textContent=speed+'×'}
   if(i===7){
@@ -288,12 +290,13 @@ export function fieldView(canvas,host,stats,land,complete){
  controls.onclick=e=>{if(e.target.dataset.f!=null)action(+e.target.dataset.f)};
  function key(e){
   if(done||e.ctrlKey||e.altKey||e.metaKey)return;
-  if(!['KeyL','KeyG','KeyQ','KeyR','KeyC','KeyW','KeyA','KeyS','KeyD','Space','Escape'].includes(e.code))return;
+  if(!['KeyH','KeyL','KeyG','KeyQ','KeyR','KeyC','KeyW','KeyA','KeyS','KeyD','Space','Escape'].includes(e.code))return;
   e.preventDefault();e.stopImmediatePropagation();
   if(e.type==='keyup'){keys.delete(e.code);return}
   if(e.repeat)return;
   const i=['','KeyQ','KeyR','KeyC'].indexOf(e.code);
-  if(e.code==='KeyL'||e.code==='KeyG')lead(e.code==='KeyG');
+  if(e.code==='KeyH'&&!aid)action(13);
+  else if(e.code==='KeyL'||e.code==='KeyG')lead(e.code==='KeyG');
   else if(i>0)choose(types[i],true);
   else if(e.code==='Space')action(5);
   else if(e.code==='Escape')view(null);
@@ -309,9 +312,9 @@ export function fieldView(canvas,host,stats,land,complete){
   const p=ray.intersectObject(earth,true)[0]?.point;
   return p?[p.x,p.z]:null
  }
- function projected(u){
+ function projected(u,w,h){
   point.set(u.px,land.h(u.px,u.pz)+(u.mounted?1:.7),u.pz).project(cam);
-  return [(point.x+1)*host.clientWidth/2,(1-point.y)*host.clientHeight/2,point.z]
+  return [(point.x+1)*w/2,(1-point.y)*h/2,point.z]
  }
  canvas.oncontextmenu=e=>e.preventDefault();
  canvas.onpointerdown=e=>{
@@ -334,9 +337,9 @@ export function fieldView(canvas,host,stats,land,complete){
    return
   }
   let best=Infinity,pick=null;
-  const group=[];
-  for(const u of ranks)if(u.hp){
-   const [a,b,z]=projected(u);if(z>1||z< -1)continue;
+  const group=[],w=host.clientWidth,h=host.clientHeight;
+  if(!box||!right)for(const u of box?sides[0]:ranks)if(u.hp){
+   const [a,b,z]=projected(u,w,h);if(z>1||z< -1)continue;
    if(box&&!u.side&&a>=min(x,X)&&a<=max(x,X)&&b>=min(y,Y)&&b<=max(y,Y))group.push(u);
    const d=Math.hypot(x-a,y-b);if(d<best&&d<max(10,480/cam.position.distanceTo(sphere.center.set(u.px,land.h(u.px,u.pz),u.pz)))){pick=u;best=d}
   }
@@ -377,7 +380,7 @@ export function fieldView(canvas,host,stats,land,complete){
    const thrust=u.strike&&u.hp?max(0,sin(u.cool*4))**3:0;
    dummy.position.set(u.px,h+.055+dead*.1,u.pz);
 
-   if(u.hp&&(u.stun>0||u===cavalry.leader||selection.has(u)&&selection.size<sides[0].length)){
+   if(u.hp&&(u.stun>0||u===cavalry.leader||selection.size<sim.alive[0]&&selection.has(u))){
     dummy.rotation.set(0,0,0);dummy.scale.setScalar(u.mounted?1.75:1);dummy.updateMatrix();
     put(u.stun>0?broken:selectedRing,u,dummy.matrix)
    }
@@ -432,18 +435,18 @@ export function fieldView(canvas,host,stats,land,complete){
   let dt=paused?0:min(.24,(now-previous)*.001)*speed;previous=now;
   const u=single(),x=Number(keys.has('KeyD'))-Number(keys.has('KeyA')),z=Number(keys.has('KeyW'))-Number(keys.has('KeyS')),e=cam.matrixWorld.elements;
   // Bound catch-up work after a slow frame so input and rendering stay live.
-  if(ranks.length>2000)dt=min(dt,.07);
-  while(dt>1e-7){const d=min(.035,dt);sim.step(d,u,x*e[0]+z*e[2],x*e[2]-z*e[0]);dt-=d}
+  if(ranks.length>2000)dt=min(dt,ranks.length>=20000?.1:.07);
+  while(dt>1e-7){const d=min(ranks.length>=20000?.05:.035,dt);sim.step(d,u,x*e[0]+z*e[2],x*e[2]-z*e[0]);dt-=d}
   if(follow&&!follow.hp)view(null);
   if(follow?.hp){
-   const offset=follow===cavalry.leader ? .42 : 0;
+   const offset=follow===cavalry.leader ? min(.42,11/max(1,cavalry.depth)) : 0;
    point.set(follow.px+(offset?(cavalry.tailX-follow.px)*offset:0),
     land.h(follow.px,follow.pz)+.7,follow.pz+(offset?(cavalry.tailZ-follow.pz)*offset:0)).sub(orbit.target);
    cam.position.add(point);orbit.target.add(point)
   }
   orbit.update();render();
   for(const v of selection)if(!v.hp)selection.delete(v);
-  phase.textContent=paused?'Paused':!sim.started?'Give an order':sim.time<sim.until?sim.event:aid?'Protect the column':Math.ceil(240-sim.time)+'s';
+  phase.textContent=paused?'Paused':!sim.started?(aid?'Give an order':'Give an order or H to hold'):sim.time<sim.until?sim.event:aid?'Protect the column':Math.ceil(240-sim.time)+'s';
   const unit=single();
   const leading=cavalry.leader&&unit===cavalry.leader;
   leadButton.classList.toggle('chosen',!!leading);
