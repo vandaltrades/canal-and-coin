@@ -336,7 +336,6 @@ function road(scene,sc){
  const sea=finish(scene,false);waterways(scene,sea,RW,RH,(x,z)=>{
   const c=rat(x,z);return c&&!c.town&&!c.ecity&&'RCLS'.includes(c.t)&&c
  },-.14)();
- const ring=new T.Mesh(new T.RingGeometry(.33,.393,32),new T.MeshBasicMaterial({color:0xffda49,side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;scene.add(ring);
  const markers=new T.Group();scene.add(markers);
  let pathKey='';
  return (t,x,z,r,az)=>{
@@ -384,11 +383,11 @@ function road(scene,sc){
     for(let i=0;i<2;i++){a.actor.legs[i].rotation.z=(i?1:-1)*f*.46;a.actor.arms[i].rotation.z=(i?-1:1)*f*.35}
    }
   }
-  const [u,v]=heroPos();put(sc,u+.5,v+.5,heroRole(),.9);ring.position.set(u+.5,.052,v+.5);
+  const [u,v]=heroPos();put(sc,u+.5,v+.5,heroRole(),.9);
   // A traveller on a city tile must stay visible above its roofs.
   const c=rat(Math.round(u),Math.round(v));
   const lift=c?.town||c?.ecity?2.21:0;
-  people.get(sc).g.position.y+=lift;ring.position.y+=lift+relief(u+.5,v+.5);
+  people.get(sc).g.position.y+=lift;
   activity(t,x,z,r);
   for(const [,s] of sc.tmSpr||[])put(s,s.x/32,s.y/32-.25,11);
   for(const [id,s] of sc.cvSpr||[]){
