@@ -145,7 +145,9 @@ function arena(cv,duel,field){
     rig.phase=(rig.phase??u.ph??0)+(walk?travelPhase(rig,distance,!!mount):0)
    }
    if(beast){
-    stride(beast,now*.001,rig.phase,walk?1:0);
+    // ease in and out of the stride, so the legs do not jump when it stops to strike
+    rig.pace=(rig.pace||0)+((walk?1:0)-(rig.pace||0))*(1-Math.exp(-Math.min(.1,Math.max(0,(now-(rig.at??now))*.001))*12));rig.at=now;
+    stride(beast,now*.001,rig.phase,rig.pace);
     beast.head.rotation.z+=attack*.26
    }
    if(!a)continue;

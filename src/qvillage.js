@@ -593,14 +593,23 @@ export function createVillage(){
   if((kind==='boat'||kind==='freight'&&key.water)&&Math.hypot(x-cx,z-cz)<cam.right+cam.top+2)
    scene.userData.wake(x,z,x-a.x,z-a.z);
   const dist=Math.hypot(z-a.z,x-a.x);
+  const seconds=sc.time.now*.001,step=clamp(seconds-(a.t??seconds),0,.1);a.t=seconds;
+  // Animals turn at a living pace and ease in and out of their stride.
+  const roams=a.beast||kind==='hen';
   if(dist>0){
-   a.g.rotation.y=Math.atan2(a.z-z,x-a.x);
+   const heading=Math.atan2(a.z-z,x-a.x);
+   if(!roams||a.heading===undefined)a.g.rotation.y=heading;
+   a.heading=heading;
    if(!a.axle&&(a.rig||a.beast))a.phase+=travelPhase(a.rig||a.beast,dist/scale)
   }
-  const seconds=sc.time.now*.001;
+  if(roams){
+   const ease=1-Math.exp(-step*9),turn=(a.heading??0)-a.g.rotation.y;
+   a.g.rotation.y+=clamp(Math.atan2(Math.sin(turn),Math.cos(turn))*ease,-7*step,7*step);
+   a.pace=(a.pace||0)+((dist>0?1:0)-(a.pace||0))*ease
+  }
   if(a.axle)drawCart(a,dist,scale,seconds);
   else if(a.rig)gait(a.rig,a.phase,dist>0?1:0,seconds);
-  if(a.beast)stride(a.beast,seconds+a.x*.027,a.phase,dist>0?1:0);
+  if(a.beast)stride(a.beast,seconds+a.x*.027,a.phase,a.pace);
   if(kind==='cart')a.g.rotation.y=pos.yaw;
   if(kind==='freight'){
    const t=sc.time.now*.001;
@@ -615,7 +624,9 @@ export function createVillage(){
     a.g.rotation.z=.017*Math.sin(t*1.93)
    }
   }
-  a.g.scale.setScalar(scale);a.g.position.set(x,kind==='freight'&&key.water?-.165+.019*Math.sin(sc.time.now*.0025):kind==='boat'?-.16:.009,z);a.x=x;a.z=z
+  a.g.scale.setScalar(scale);a.g.position.set(x,kind==='freight'&&key.water?-.165+.019*Math.sin(sc.time.now*.0025):kind==='boat'?-.16:.009,z);a.x=x;a.z=z;
+  // A lunge moves the body only, so springing back does not turn the animal round.
+  if(pos.ox||pos.oy){a.g.position.x+=pos.ox/32;a.g.position.z+=pos.oy/32}
  }
  function cast(time){
   const hero=sc.hp;
@@ -724,11 +735,12 @@ export function createVillage(){
    else show(m,m.img,m.k==='horseboy'?5:11,'Visiting caravan',stores)
   }
   for(const h of sc.wild?.help||[])if(h.hp>0)show(h,h.img,13,'Hunting party',()=>{if(hall)ui.show({type:'building',id:hall.id})});
+  // Sprites sit on whole pixels, which a slow animal crosses only every few frames. Draw from the true position.
   for(const b of S.beasts||[]){
-   const img=sc.wild?.spr?.get(b.id)?.img;if(!img||b.hp<=0)continue;
+   const s=sc.wild?.spr?.get(b.id),img=s?.img;if(!img||b.hp<=0)continue;
    const hunt=()=>sc.interactWorld({x:b.x,y:b.y-4},0,true);
    if(b.k==='bandit')show(b,img,8,'Bandit',hunt);
-   else vehicle(b,img,b.k,b.k,hunt,1.5)
+   else vehicle(b,{x:b.x,y:b.y,ox:s.ox,oy:s.oy,visible:img.visible},b.k,b.k,hunt,1.5)
   }
   for(const b of sc.life?.boats||[])vehicle(b,b.img,'boat','Canal boat',stores,.76);
   for(const c of [...(sc.train?.mem||[]),...(sc.supS?.values()||[])]){
@@ -745,7 +757,7 @@ export function createVillage(){
    }
   }
   for(const f of sc.life?.extra||[])if(['hen','dog','beast'].includes(f.k)){
-   const label=f.sp||f.k;vehicle(f,f.img,label,label,()=>ui.toast(label),f.k==='hen'?.66:f.sp==='ox'?1.16:1)
+   const label=f.sp||f.k;vehicle(f,f.dead?f.img:{x:f.x,y:f.y,visible:f.img.visible},label,label,()=>ui.toast(label),f.k==='hen'?.66:f.sp==='ox'?1.16:1)
   }
   const watch=sc.life?.watch;
   if(watch)show(watch,watch.img,13,'Night watch',()=>{if(hall)ui.show({type:'building',id:hall.id})});
@@ -973,7 +985,7 @@ export function createVillage(){
     a.onfinish=()=>{if(!active)canvas.style.display='none'}
    }else canvas.style.display='none'
   },
-  zoom(z){target=z},render
+  zoom(z){target=z},render,actor:key=>actors.get(key)
  }
 }
 
