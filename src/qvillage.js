@@ -340,8 +340,6 @@ export function createVillage(){
  const plane=new T.Plane(new T.Vector3(0,1,0),0);
  const cursor=new T.Mesh(new T.BoxGeometry(1,.065,1),new T.MeshBasicMaterial({color:0xffbe46,transparent:true,opacity:.46,depthWrite:false,depthTest:false}));cursor.renderOrder=20;
  cursor.visible=false;cursor.userData.noMirror=true;scene.add(cursor);
- const halo=new T.Mesh(new T.RingGeometry(.34,.394,36),new T.MeshBasicMaterial({color:0xffdd50,side:T.DoubleSide}));
- halo.rotation.x=-Math.PI/2;scene.add(halo);
  const shadeGeo=new T.CircleGeometry(.45,24),shadeMat=new T.ShaderMaterial({
   transparent:true,depthWrite:false,
   vertexShader:'varying vec2 p;void main(){p=uv-.5;vec4 at=vec4(position,1.);\n#ifdef USE_INSTANCING\nat=instanceMatrix*at;\n#endif\ngl_Position=projectionMatrix*modelViewMatrix*at;}',
@@ -665,7 +663,6 @@ export function createVillage(){
    a.g.position.set(x,.065,z)
   }
   show(sc,hero,S.path==='wu'?13:S.path==='wen'?6:12,'Your character',()=>{ui.tab='hero';ui.refresh();window.autoPanel(false)});
-  halo.position.set(hero.x/32,.091,(hero.y-7)/32);
   const folk=sc.life?.folk||[];
   for(const f of folk)if(!f.gone&&f.person){
    const p=f.person,id=role(p);
