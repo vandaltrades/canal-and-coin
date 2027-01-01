@@ -110,8 +110,10 @@ export default class Life{
    else if(e.k=='beast'){if(e.dead)continue;const hp=this.sc.hp;const fx=hp?e.x-hp.x:99,fy=hp?e.y-hp.y:99,hd=Math.hypot(fx,fy),wild=e.sp=='deer'||e.sp=='boar';
     if(wild&&hd<70){e.dx=fx/hd*(e.sp=='deer'?80:50);e.dy=fy/hd*50;e.t=.6;e.hx=e.x+e.dx*.6;e.hy=e.y+e.dy*.6}
     else if(e.t<=0){e.t=1.5+Math.random()*3;if(Math.random()<.45){e.dx=(Math.random()-.5)*24;e.dy=(Math.random()-.5)*12}else e.dx=e.dy=0}
+    const px=e.x,py=e.y,wet=(x,y)=>{const c=at(Math.floor(x/T),Math.floor((y-4)/T));return c&&(isW(c)||c.t=='S')};
     e.x=Math.max(e.hx-e.rng,Math.min(e.hx+e.rng,e.x+e.dx*dt));e.y=Math.max(e.hy-e.rng/2,Math.min(e.hy+e.rng/2,e.y+e.dy*dt));const mv=e.dx||e.dy;
-    const c=at(Math.floor(e.x/T),Math.floor((e.y-4)/T));if(c&&(isW(c)||c.t=='S')){e.x-=e.dx*dt*2;e.y-=e.dy*dt*2;e.dx=-e.dx;e.dy=-e.dy}
+    // v2.04: at the water a frightened deer runs along the bank; it used to bounce in and out of it every frame
+    if(wet(e.x,e.y)&&!wet(px,py)){if(!wet(e.x,py))e.y=py;else if(!wet(px,e.y))e.x=px;else{e.x=px;e.y=py}if(!(wild&&hd<70)){e.dx=-e.dx;e.dy=-e.dy}}
     e.img.setTexture('l_'+e.sp+(mv?Math.floor(time/(wild?120:220))%2:0)).setFlipX(e.dx<0).setPosition(Math.round(e.x),Math.round(e.y)).setDepth(e.y)}
    else if(e.k=='fish'){if(e.t<=0){if(e.ph==0){e.ph=1;e.t=.35;e.img.setTexture('l_fish0').setVisible(true)}else if(e.ph==1){e.ph=2;e.t=.5;e.img.setTexture('l_fish1')}else{e.ph=0;e.t=3+Math.random()*9;e.img.setVisible(false);const[x,y]=rnd(e.cells);e.x=x*T+16;e.y=y*T+20}}
     e.img.setPosition(e.x,e.y-(e.ph==1?4:0)).setDepth(e.y)}

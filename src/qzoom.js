@@ -21,7 +21,7 @@ export function installQingshui(){
   console.error('3D unavailable',e);ui.toast('Continuing in 2D')
  }
  const ready=Promise.all([import('./qvillage.js'),import('./world3d.js')]).then(([a,b])=>{
-  village=a.createVillage();watch(village.renderer.domElement);world=b.world;ui.has3d=true;prepareCombat()
+  village=a.createVillage();window.VILLAGE3D=village;watch(village.renderer.domElement);world=b.world;ui.has3d=true;prepareCombat()
  }).catch(fallback);
  bus.on('scene',next=>{
   if(mode==='realm'&&next==='town'&&['kaifeng','yanjing','dongjing'].includes(S.visiting))zoom=1;

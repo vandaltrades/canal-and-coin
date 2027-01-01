@@ -81,8 +81,10 @@ export class Wild{
   // villagers and gatherers nearby are prey
   const folk=(sc.life?sc.life.folk:[]).filter(f=>f.img&&f.img.visible&&!f.flee);const GA=sc.gatherSprites?sc.gatherSprites():[];
   for(const b of L){if(b.hp<=0)continue;const K=KINDS[b.k];b.cd-=dt;b.t-=dt;let tx=null,ty=null,tgt=null;
-   const home=[b.hx*T+16,b.hy*T+24],leash=Math.hypot(b.x-home[0],b.y-home[1])>7*T;
-   const dh=Math.hypot(hero.x-b.x,hero.y-b.y);
+   const home=[b.hx*T+16,b.hy*T+24],away=Math.hypot(b.x-home[0],b.y-home[1]);
+   // v2.04: once it has strayed too far it goes most of the way home before it hunts again. It used to turn back and
+   // forth every frame at the edge of its range. It still turns on a hero who is right on top of it.
+   b.far=away>(b.far?4:7)*T;const dh=Math.hypot(hero.x-b.x,hero.y-b.y),leash=b.far&&dh>30;
    if(!leash&&dh<K.aggro&&this.heroHP>0){tgt={k:'hero'};tx=hero.x;ty=hero.y}
    if(!tgt&&!leash){let bd=K.aggro*.7;for(const h of this.help){if(h.hp<=0)continue;const d=Math.hypot(h.x-b.x,h.y-b.y);if(d<bd){bd=d;tgt={k:'help',h};tx=h.x;ty=h.y}}}
    if(!tgt&&!leash&&!(b.rest>time)&&early()<.5){// in the first year beasts keep to the wilds and leave villagers be
@@ -91,7 +93,7 @@ export class Wild{
    if(tgt){const d=Math.hypot(tx-b.x,ty-b.y);b.st='hunt';
     if(d<22){if(b.cd<=0){b.cd=K.cd*(.85+Math.random()*.3);b.lunge=time+220;FX.swing(this.sc,b,tgt,b.k=='bandit'?'bandit':'beast');this.strike(b,tgt,time)}}
     else this.move(b,tx,ty,K.spd*1.15,dt)}
-   else if(leash||b.st=='home'){b.st=Math.hypot(b.x-home[0],b.y-home[1])<10?'idle':'home';this.move(b,home[0],home[1],K.spd*.8,dt)}
+   else if(leash||b.st=='home'){b.st=away<10?'idle':'home';this.move(b,home[0],home[1],K.spd*.8,dt)}
    else{if(b.t<=0||!b.wx){b.t=2+Math.random()*4;for(let k=0;k<6;k++){const wx=b.hx+Math.round((Math.random()-.5)*8),wy=b.hy+Math.round((Math.random()-.5)*6);if(walkable(at(wx,wy))){b.wx=wx*T+16;b.wy=wy*T+24;break}}}
     if(b.wx&&Math.hypot(b.wx-b.x,b.wy-b.y)>4)this.move(b,b.wx,b.wy,K.spd*.35,dt)}}
   this.helpers(dt,time,fighting,L);this.heroFight(dt,time,L);this.draw(time,L)}
@@ -143,7 +145,7 @@ export class Wild{
    seen.add(b.id);if(!s){const key=b.k=='bandit'?'c_bandit_down0':'bz_'+b.k+'5';s={img:sc.add.image(b.x,b.y,key).setOrigin(.5,1),bg:sc.add.image(0,0,'bz_barbg').setOrigin(0,.5),bar:sc.add.image(0,0,'bz_bar').setOrigin(0,.5)};this.spr.set(b.id,s)}
    if(b.k=='bandit'){const fr=FX.frame(b,'bandit',time)||face('bandit',b.dir||1,0,b.mv,time+b.id*70);s.img.setTexture(fr.k).setFlipX(fr.flip)}
    else{const f=b.lunge>time?4:b.mv?Math.floor(time/(b.st=='hunt'?95:160))%4:5;s.img.setTexture('bz_'+b.k+(b.axial?b.axial+(f<4?f%2:0):f)).setFlipX(!b.axial&&b.dir<0)}
-   {const[bx,by,ba]=FX.offset(b,time);s.img.setPosition(Math.round(b.x+bx),Math.round(b.y+by)).setAngle(b.k=='bandit'?ba:ba*.3).setDepth(b.y)}if(b.flash>time)s.img.setTint(0xff9a8a);else s.img.clearTint();
+   {const[bx,by,ba]=FX.offset(b,time);s.ox=bx;s.oy=by;s.img.setPosition(Math.round(b.x+bx),Math.round(b.y+by)).setAngle(b.k=='bandit'?ba:ba*.3).setDepth(b.y)}if(b.flash>time)s.img.setTint(0xff9a8a);else s.img.clearTint();
    const K=KINDS[b.k],hurt=b.hp<K.hp;s.bg.setVisible(hurt).setPosition(Math.round(b.x-13),Math.round(b.y-(K.person?52:34))).setDepth(9e5);s.bar.setVisible(hurt).setPosition(Math.round(b.x-12),Math.round(b.y-(K.person?52:34))).setDepth(9e5+1).setScale(Math.max(0,b.hp/K.hp),1);b.mv=0}
   for(const[id,s]of this.spr)if(!seen.has(id)&&!s.dead){s.img.destroy();s.bg.destroy();s.bar.destroy();this.spr.delete(id)}}
  clear(){for(const[,s]of this.spr){if(!s.dead){s.img.destroy();s.bg.destroy();s.bar.destroy()}}this.spr.clear();for(const h of this.help)if(h.hp>0)h.img.destroy();this.help=[]}

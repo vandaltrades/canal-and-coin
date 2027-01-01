@@ -34,3 +34,9 @@ The graphics target is a desktop RTX 5060 Ti. The canvas is capped at 2560 physi
 - `src/crowd3d.js`: people of the same kind are drawn as instances. The original meshes stay in the scene on layer 1 for the pointer only.
 - Opaque objects draw nearest first, with the ground and water last. Shadows use four samples. Both graphics modes lower the 3D resolution when frames take over 21 ms.
 - `tests/palace-v201.cjs` checks that Kaifeng stays under 330 draws and 1.3 million triangles a frame.
+
+## v2.04: animals move smoothly
+
+- Phaser sprites sit on whole pixels. At 60 frames a second a strolling animal covers about a third of a pixel a frame, so a model that follows its sprite freezes and jumps. Draw moving things from the simulation position (`b.x`, `f.x`), not from `img.x`.
+- `vehicle()` in `qvillage.js` turns animals at a limited rate and eases their stride. `pos.ox/oy` is a lunge or recoil: it moves the body without changing heading or steps.
+- `tests/animal-motion-v204.cjs` steps the game by hand and measures this.
