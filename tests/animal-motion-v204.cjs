@@ -17,6 +17,7 @@ await p.evaluate(()=>{S.open.how='x';ui.close();ui.queue=[];S.wx.k='clear';S.day
 const R=await p.evaluate(()=>{const out={};const L=S.beasts.filter(b=>b.k!=='bandit'&&b.hp>0);sc.wild.heroHP=1e9;
  const hero=(x,y)=>{for(const q of L)q.hp=1e6;sc.hp.x=x;sc.hp.y=y;sc.hpath=[]};
  for(const k of ['boar','tiger','wolf','bear']){const b=L.find(b=>b.k===k);if(!b)continue;
+  b.hx=Math.max(6,Math.min(65,b.hx));b.hy=Math.max(6,Math.min(47,b.hy));// dens can lie on the border, where the hero would leave town
   const X=b.hx*32+16,Y=b.hy*32+24,D=b.hx>36?-1:1;// D: towards the middle of the map, so the hero never walks off it
   const calm=()=>{hero(X+D*220,Y)};
   for(let y=-3;y<=3;y++)for(let x=-4;x<=9;x++){const c=S.town.t[(b.hy+y)*72+b.hx+D*x];if(c&&c.bi<0){c.t='G';c.deco=null}}// open ground
