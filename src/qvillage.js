@@ -285,22 +285,35 @@ function actorTemplate(id){
  a.head.name='head';a.body.name='body';a.arms.forEach((v,i)=>v.name='arm'+i);a.legs.forEach((v,i)=>v.name='leg'+i);
  return g
 }
-// Where a stall, tree or crowd stands in front of the hero, draw the covered part of the figure as a striped gold
-// outline. The hero is drawn after everything solid, and the stripes just before the hero.
-const heroPaint=new Map(),stripes=new T.ShaderMaterial({
- transparent:true,depthWrite:false,depthFunc:T.GreaterDepth,
- vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:'void main(){if(mod(gl_FragCoord.x+gl_FragCoord.y,5.)<2.)discard;gl_FragColor=vec4(1.,.84,.32,1.);}'
-});
+// Where an eave, stall, tree or crowd stands in front of the hero, the covered part of the figure shows through
+// faintly in its own colours. After the hero is drawn, a second copy goes in at the very front of the depth range:
+// first depth alone, so the parts of the body cover each other properly, then the paint at part strength. Over the
+// part already in plain sight that lays a colour on the same colour, so nothing changes there.
+const heroPaint=new Map(),SEEN=.72;
+function inFront(m,from){
+ m.onBeforeCompile=(shader,renderer)=>{
+  from?.onBeforeCompile(shader,renderer);
+  const end=shader.vertexShader.lastIndexOf('}');
+  shader.vertexShader=shader.vertexShader.slice(0,end)+' gl_Position.z=gl_Position.z*.005-gl_Position.w*.99;\n}'
+ };
+ m.customProgramCacheKey=()=>'in-front'+(from?from.onBeforeCompile.toString():'');
+ return m
+}
+const mask=inFront(new T.MeshBasicMaterial({transparent:true,colorWrite:false}));
 function throughWalls(g,id){
  const parts=[];g.traverse(o=>{if(o.isMesh&&o.geometry.attributes.finishId)parts.push(o)});
  for(const o of parts){
-  const key=id+':'+o.material.uuid;
+  const from=o.material,key=id+':'+from.uuid;
   if(!heroPaint.has(key)){
-   const m=o.material.clone();m.onBeforeCompile=o.material.onBeforeCompile;m.transparent=true;heroPaint.set(key,m)
+   const m=from.clone();m.onBeforeCompile=from.onBeforeCompile;m.transparent=true;
+   const faint=inFront(from.clone(),from);faint.transparent=true;faint.opacity=SEEN;faint.depthWrite=false;
+   heroPaint.set(key,[m,faint])
   }
-  o.material=heroPaint.get(key);o.renderOrder=11;
-  const veil=new T.Mesh(o.geometry,stripes);veil.renderOrder=10;veil.raycast=()=>{};o.add(veil)
+  const [solid,faint]=heroPaint.get(key);
+  o.material=solid;o.renderOrder=10;
+  for(const [paint,order] of [[mask,11],[faint,12]]){
+   const copy=new T.Mesh(o.geometry,paint);copy.renderOrder=order;copy.receiveShadow=o.receiveShadow;copy.raycast=()=>{};o.add(copy)
+  }
  }
 }
 function describe(b){return B[b.k].n+(b.site?' · '+Math.round(b.site.prog*100)+'%':'')}
