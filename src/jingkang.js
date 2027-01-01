@@ -3,7 +3,7 @@
 // How ready you are when each blow lands decides whether you flee, hold or rise.
 import {S,bus,log} from './state.js';
 import {TOWNS} from './data.js';
-import {defense,jinPower,strength,fight,ranks,invasion} from './game.js';
+import {defense,jinPower,strength,fight,planStats,ranks,invasion} from './game.js';
 import {wallTier,pop} from './town.js';
 
 const at=(y,m)=>y*12+m;const now=()=>S.y*12+S.m;
@@ -11,7 +11,19 @@ export const JINGKANG=at(1127,0);
 export const monthsLeft=()=>Math.max(0,JINGKANG-now());
 export function readiness(){const d=defense(),j=jinPower();return Math.max(0,Math.min(100,Math.round(Math.min(40,d/j*40)+wallTier()*8+Math.min(15,S.inf/12)+Math.min(15,S.coin/2500)+S.towns.length*4+(S.rival&&S.rival.allied?5:0))))}
 const tw=id=>TOWNS.find(t=>t.id==id);
-export function applyFallen(){for(const id of S.fallen||[]){const t=tw(id);if(t){t.jin=1;if(id=='kaifeng'&&!t.act.includes('recapture'))t.act.push('recapture')}}if(S.linan){const t=tw('linan');t.n="Lin'an"}}
+// The town catalogue outlives individual saves. Rebuild both sides of
+// the occupation state before displaying a new game or another slot.
+export function applyFallen(){
+ const fallen=new Set(S.fallen||[]);
+ for(const t of TOWNS){
+  t.jin=fallen.has(t.id)?1:0;
+  if(t.id==='kaifeng'){
+   t.act=t.act.filter(a=>a!=='recapture');
+   if(t.jin)t.act.push('recapture')
+  }
+  if(t.id==='linan')t.n=S.linan?"Lin'an":'Hangzhou'
+ }
+}
 export const fall=ids=>{S.fallen=[...new Set([...(S.fallen||[]),...ids])];applyFallen();bus.emit('realmChanged')};
 // v1.31: a city your banners retake is Song again
 export function unfall(id){S.fallen=(S.fallen||[]).filter(x=>x!=id);const t=tw(id);if(t){t.jin=0;t.act=(t.act||[]).filter(a=>a!='recapture')}if(id=='kaifeng'){S.restored=1;S.jin=Math.min(S.jin,30)}bus.emit('realmChanged')}
@@ -47,11 +59,40 @@ function choiceModal(e){const r=readiness();
   <button class="btn red" data-fx="jk_rise" ${canRise?'':'disabled'}>Rise: march north to break the siege${canRise?'':` (needs strength ${S.path=='wu'?650:900})`}</button>
   <button class="btn" data-fx="jk_hold">Hold the south: take in refugees and fortify Qingshui</button>
   <button class="btn" data-fx="jk_flee" ${canFlee?'':'disabled'}>Flee to the islands with your fortune (needs 3,000)</button></div>`)}
+// The January event describes the walls already lost. The relief column
+// must retake the gate and palace from the actual surviving siege hosts.
+export function counterattack(rise){
+ const need=S.path==='wu'?(rise?650:700):(rise?900:1000);
+ if(S.restored||(!rise&&!tw('kaifeng')?.jin))return 'Kaifeng is already free.';
+ if(strength()<need)return 'You need a strength of '+need+' to storm Kaifeng.';
+ const hosts=JH.live().filter(h=>h.side==='jin'&&h.doing==='siege'&&h.sg==='kaifeng'&&h.men>0);
+ const foe=hosts.reduce((sum,h)=>sum+h.men,0)||S.kaifengGuard||JH.garrison('kaifeng');
+ const str=hosts.length?Math.max(1,hosts.reduce((s,h)=>s+h.str,0)):foe;
+ const en={k:'jin',capture:'kaifeng',str,loot:rise?3000:foe};
+ const st=planStats(en),troops={...S.troops};
+ const party=Object.fromEntries(['army','yamen','biaoju','merc','priv'].map(k=>[k,S.party[k]||0]));
+ const roster=[party,troops],men=1+roster.reduce((s,r)=>s+Object.values(r).reduce((a,n)=>a+n,0),0);
+ const stats={city:'kaifeng',hero:true,men,roster,foe,cavalry:troops.cav,arch:troops.archer+troops.xbow,you:st.you,str:st.es,lossMul:st.lossMul};
+ let settled=false;
+ return {stats,resolve(result){
+  if(settled)return;
+  settled=true;
+  const f=result.elapsed?fight(en,'fast',result):{win:false,text:result.reason};
+  if(rise)S.jkChoice='rise';
+  if(hosts.length)JH.settleKaifeng(hosts,result.enemyLeft??foe,f.win);
+  else S.kaifengGuard=Math.max(1,result.enemyLeft??foe);
+  if(f.win){
+   unfall('kaifeng');delete S.kaifengGuard;S.jin=rise?20:0;
+   if(rise){S.qfame=(S.qfame||0)+40;S.rep.court=100;S.inf+=100}
+  }else if(rise)fall(['kaifeng']);
+  const report=f.text+(f.win?' Kaifeng is Song again.':' The Jin hold Kaifeng.');
+  ranks();log(report);big('After the siege of Kaifeng',report);return report
+ }}
+}
 export function choose(k){const r=readiness();let t='';
  if(k=='give'){if(S.coin<2000)return bus.emit('toast','Not enough cash');S.coin-=2000;S.rep.court=Math.min(100,S.rep.court+15);S.inf+=20;t='Your silver goes north in the ransom carts. Your name is read out at court among the loyal.'}
  else if(k=='keep'){S.rep.court=Math.max(0,S.rep.court-5);t='You keep your silver. The collectors note your name.'}
- else if(k=='rise'){const f=fight({k:'jin',str:Math.round(jinPower()*1.2),loot:3000});if(f.win){S.restored=1;S.jin=20;S.qfame=(S.qfame||0)+40;S.rep.court=100;S.inf+=100;t=`${f.text} Your army falls on the besiegers from the south and the Jin, far from home, break and ride north. Kaifeng is saved. History will tell it differently from now on.`}
-  else{fall(['kaifeng']);S.party.army=0;t=`${f.text} Your army is scattered on the plain. Kaifeng falls, and the emperors are taken north.`}}
+ else if(k=='rise')return counterattack(true);
  else if(k=='hold'){fall(['kaifeng']);S.refugees=(S.refugees||0)+60+Math.round(r);S.happy=Math.max(0,S.happy-(r>=50?0:10));S.qfame=(S.qfame||0)+(r>=50?15:5);t=r>=50?'Qingshui opens its gates to the north. Scholars, craftsmen and soldiers flood in, and your walls and stores hold. The south will need towns like yours.':'Refugees pour in faster than your stores can feed them. It will be a hard year, but Qingshui stands.'}
  else if(k=='flee'){fall(['kaifeng']);const keep=Math.round(S.coin*.8);S.coin=keep;S.rep.people=Math.max(0,S.rep.people-20);S.happy=Math.max(0,S.happy-15);t='You load your silver onto a junk and wait out the storm on the islands off Mingzhou. When you come back, people remember who ran.'}
  S.jkChoice=k;ranks();big(k=='give'||k=='keep'?'The ransom':'After Jingkang',t)}

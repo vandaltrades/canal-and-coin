@@ -141,6 +141,9 @@ export function roomFor(b,g){
  const d=B[b.k],free=d.cap-used(b);
  return d.perGood?Math.max(0,Math.min(free,d.perGood-(b.st[g]||0)-(b.inc[g]||0))):free
 }
+// addGood can fill only part of a delivery. A cart must keep its
+// entire load on failure, so check available shelf space first.
+export const freeStorage=g=>stores().reduce((sum,b)=>sum+Math.max(0,roomFor(b,g)),0);
 export function storeCap(){return stores().reduce((a,b)=>a+B[b.k].cap,0)}
 export function addGood(g,n){if(n<0)return takeGood(g,-n,true);for(const b of stores()){const room=roomFor(b,g);const k=Math.min(room,n);if(k>0){b.st[g]=(b.st[g]||0)+k;n-=k}if(n<=0)return true}return n<=0}
 export function takeGood(g,n,partial,why){if(!partial&&total(g)<n)return false;if(FOOD.includes(g)&&homeNow())foodOut(why||S._fc||'Other uses',Math.min(n,total(g)));for(const b of stores()){const k=Math.min(b.st[g]||0,n);b.st[g]=(b.st[g]||0)-k;n-=k;if(n<=0)break}return true}
@@ -149,7 +152,15 @@ const adjT=(b,f)=>{for(let j=b.y-1;j<=b.y+b.h;j++)for(let i=b.x-1;i<=b.x+b.w;i++
 // every road tile touching a building, front first. v1.07 (Alvin: "porters fail although the roads connect"): door()
 // used to return only the first road tile found, which could belong to a stub that joins nothing while another road
 // along a different side did connect; and enterable halls ignored any road not along their front row.
-export function doors(b){if(!b||b.k=='road')return[];const out=[],seen=new Set(),add=(x,y)=>{const c=at(x,y),k=x+','+y;if(c&&c.road&&!seen.has(k)){seen.add(k);out.push([x,y])}};const dx=b.x+Math.floor(b.w/2);
+// Door geometry is stable within one economy step. Never retain a town
+// or a doorway across edits, scene changes or save loads.
+let stepDoors=null;
+export function doors(b){
+ if(!stepDoors)return scanDoors(b);
+ if(!stepDoors.has(b))stepDoors.set(b,scanDoors(b));
+ return stepDoors.get(b)
+}
+function scanDoors(b){if(!b||b.k=='road')return[];const out=[],seen=new Set(),add=(x,y)=>{const c=at(x,y),k=x+','+y;if(c&&c.road&&!seen.has(k)){seen.add(k);out.push([x,y])}};const dx=b.x+Math.floor(b.w/2);
  for(const x of[dx,dx-1,dx+1,dx-2,dx+2])if(x>=b.x&&x<b.x+b.w)add(x,b.y+b.h);for(let i=b.x;i<b.x+b.w;i++)add(i,b.y+b.h);
  for(let i=b.x;i<b.x+b.w;i++)add(i,b.y-1);for(let j=b.y;j<b.y+b.h;j++){add(b.x-1,j);add(b.x+b.w,j)}return out}
 export function door(b){const d=doors(b);return d.length?d[0]:null}
@@ -185,7 +196,7 @@ export function why(k,x,y){if(S.visiting&&!AWAY.ok())return'You can only build i
  // before any cash is taken. Fields and houses painted in a block may lean on a neighbour of the same kind.
  if(!['road','bridge','canal','mpath','bull'].includes(k)&&!adjT(fake,c=>c.road)&&!adjT(fake,c=>c.bi>=0&&bld(c.bi)&&bld(c.bi).k==k))return'Needs a road along one side, or porters cannot reach it. Lay a road first (Build, then Paths)';
  const price=cost(k);if(S.coin<price)return'Not enough cash ('+price+')';return''}
-export function place(k,x,y){const e=why(k,x,y);if(e)return e;const c=at(x,y);
+export function place(k,x,y){const e=why(k,x,y);if(e)return e;if(['road','bridge','mpath','bull'].includes(k))roadsChanged();const c=at(x,y);
  if(k=='bull'){S.coin-=cost(k);if(c.bi>=0)remove(bld(c.bi));else if(c.road){c.road=0;bus.emit('ground',{x,y})}else if(c.t=='F'){c.t='G';addGood('logs',2);bus.emit('ground',{x,y})}else if(c.t=='C'){c.t='G';bus.emit('ground',{x,y})}return''}
  if(k=='canal'){c.t='C';S.coin-=cost(k);bus.emit('ground',{x,y});return''}
  if(k=='mpath'){S.coin-=cost(k);takeGood('stone',1);c.road=1;c.mpath=1;bus.emit('ground',{x,y});return''}
@@ -196,7 +207,7 @@ export function place(k,x,y){const e=why(k,x,y);if(e)return e;const c=at(x,y);
 // ---------- roads and paths ----------
 // road networks: each road tile gets the id of the connected network it belongs to (recomputed at most twice a
 // second), so a source on another network is never chosen over one that can actually reach the building
-let compT=0,comp=null;function comps(){const now=Date.now();if(comp&&now-compT<500&&comp.length==W*H)return comp;compT=now;comp=new Int32Array(W*H).fill(-1);let id=0;
+let compT=0,comp=null,compTown=null;function comps(){const now=Date.now();if(comp&&compTown===S.town.t&&now-compT<500&&comp.length==W*H)return comp;compTown=S.town.t;compT=now;comp=new Int32Array(W*H).fill(-1);let id=0;
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(!c||!c.road||comp[y*W+x]>=0)continue;const q=[y*W+x];comp[q[0]]=id;for(let h=0;h<q.length;h++){const k=q[h],kx=k%W,ky=(k/W)|0;for(const[dx,dy]of RDIRS){const nx=kx+dx,ny=ky+dy,o=at(nx,ny);if(!o||!o.road)continue;const nk=ny*W+nx;if(comp[nk]<0){comp[nk]=id;q.push(nk)}}}id++}return comp}
 // v1.12 (Alvin's save): older versions placed road only under the pointer, so a quick drag left one-tile gaps in a
 // straight road. Once per save, an empty grass tile with road on both opposite sides becomes road.
@@ -231,7 +242,7 @@ function cancel(p){const j=p.job;if(!j)return;const s=bld(j.src),d=bld(j.dst);if
 const avail=(b,g)=>B[b.k].kind=='store'?(b.st[g]||0)-(b.res[g]||0):(outOf(b)==g?b.out-(b.res[g]||0):0);
 const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 // every source of g, nearest first (v0.96: the nearest one may sit on a road that does not reach, so porters try the next)
-function sourcesFor(g,dst,excludeStores){const L=[];for(const b of blds()){if(!done(b)||b===dst||!door(b)||!linked(b,dst))continue;if(excludeStores&&B[b.k].kind=='store')continue;if(avail(b,g)<=0)continue;L.push([dist(b,dst),b])}return L.sort((a,b)=>a[0]-b[0]).slice(0,6).map(e=>e[1])}
+function sourcesFor(g,dst,excludeStores){const L=[];for(const b of blds()){if(!done(b)||b===dst)continue;if(excludeStores&&B[b.k].kind=='store')continue;if(avail(b,g)<=0||!door(b)||!linked(b,dst))continue;L.push([dist(b,dst),b])}return L.sort((a,b)=>a[0]-b[0]).slice(0,6).map(e=>e[1])}
 // the first good a site is still short of, with none on the way (for the marker over the site)
 export function shortOf(b){const j=b.site||b.upg;if(!j)return null;for(const g in j.need)if(j.need[g]-(j.have[g]||0)-(b.inc[g]||0)>0)return g;return null}
 // v0.97 (Alvin): unload straight from the hero's carts into a site or a workshop
@@ -396,7 +407,12 @@ function builderUpdate(w,dt,d){let spd=2.2*dt;
 let syncT=0,assignT=0;
 let stT=0;
 let fullT=3;
-export function update(dt){if(!S.town)return;if((stT-=dt)<=0){stT=2;staffNow()}const staff0=S.staff??1;const gate=syncBuilders();for(const w of builders)builderUpdate(w,dt,gate);
+export function update(dt){
+ if(!S.town)return;
+ stepDoors=new Map();
+ try{updateEconomy(dt)}finally{stepDoors=null}
+}
+function updateEconomy(dt){if((stT-=dt)<=0){stT=2;staffNow()}const staff0=S.staff??1;const gate=syncBuilders();for(const w of builders)builderUpdate(w,dt,gate);
  for(const b of blds()){const D=B[b.k];
   if(b.site){const s=b.site;if(s.prog>=1&&b.k=='pagoda'&&LM.stageDone(b)){continue}if(s.prog>=1){delete b.site;b.prog=0;b.prio=0;// Alvin: a finished priority site drops its star
 log('Finished building: '+D.n+'.');bus.emit('finished',b)}continue}
@@ -411,7 +427,10 @@ log('Finished building: '+D.n+'.');bus.emit('finished',b)}continue}
   S.storeFull=waiting.length&&!roomy?waiting.length:0;if(S.storeFull&&(Date.now()-(S.fullWarn||0))>90000){S.fullWarn=Date.now();bus.emit('toast',`Your stores are full (${stores().reduce((a,s)=>a+used(s),0)}/${storeCap()}), so porters leave new goods at ${waiting.length} workshop${waiting.length>1?'s':''}. Build a storage yard or warehouse, or sell some stock.`)}}
  syncT-=dt;if(syncT<=0){syncT=1;syncPorters()}
  assignT-=dt;const doAssign=assignT<=0;if(doAssign)assignT=.3;
- for(const p of porters){if(p.load>0){p.load-=dt;continue}if(p.job||p.path.length)movePorter(p,dt);else if(doAssign){if(!assign(p)){p.wait-=.3;if(p.wait<=0){p.wait=2+Math.random()*3;const d=homeDoor();if(d&&Math.random()<.5){const r=roadPath([Math.round(p.x),Math.round(p.y)],d);if(r)p.path=r.slice(0,8)}}}}}}
+ // start() can rebase an unreachable porter. A failed search therefore
+ // applies to all idle porters until another delivery changes inventory.
+ let idle=false;
+ for(const p of porters){if(p.load>0){p.load-=dt;continue}if(p.job||p.path.length){movePorter(p,dt);if(!p.path.length)idle=false}else if(doAssign){if(idle||!assign(p)){idle=true;p.wait-=.3;if(p.wait<=0){p.wait=2+Math.random()*3;const d=homeDoor();if(d&&Math.random()<.5){const r=roadPath([Math.round(p.x),Math.round(p.y)],d);if(r)p.path=r.slice(0,8)}}}}}}
 
 // ---------- the food ledger (Alvin v0.93: no famine out of nowhere) ----------
 // every food that is made or leaves town is counted this month in S.fl, last month in S.flLast

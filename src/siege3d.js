@@ -774,7 +774,7 @@ function tick(now){
  host.querySelector('#btl-foe').textContent='Guards  '+(live?live.defenders:stats.foe);
  r.render(scene,cam);
  if((live?live.result:time>=21)&&!ended){ended=true;detach();panel.remove();if(live&&casualties)live.result.casualties=casualties();
-  if(live){live.result.damage=damageReport(site,live.gate);live.result.census=census(stats.site)}
+  if(live){live.result.enemyLeft=live.defenders;live.result.damage=damageReport(site,live.gate);live.result.census=census(stats.site)}
   complete(live?.result)}
  if(!ended)frameId=requestAnimationFrame(tick)
 }

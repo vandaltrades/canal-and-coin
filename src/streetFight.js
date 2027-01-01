@@ -78,7 +78,7 @@ export function streets(site){
   route.push(objective.p);
   return true
  }
- return {breach,index,point,field,near,reach,objective,route,court,origin,step}
+ return {width:W,breach,index,point,field,near,reach,objective,route,court,origin,step}
 }
 
 // The battle owns its soldiers. Only survivors of the wall assault can
@@ -96,7 +96,27 @@ export function streetBattle(site,ranks,live,stats){
  }
  // Reserve a separate reachable tile for each guard along the approach.
  const occupied=new Set();
+ // Expand from the four approach posts once for large garrisons. Repeating
+ // a ring search for every guard was quadratic during the Jin invasion.
+ const reserve=[];
+ if(guards.length>512){
+  const seen=new Uint8Array(reach.length);
+  for(const f of [.14,.38,.65,.97]){
+   const [x,z]=route[Math.floor(f*(route.length-1))],p=near(x,z);
+   if(!seen[p]&&point(p)[1]<-2){seen[p]=1;reserve.push(p)}
+  }
+  for(let j=0;j<reserve.length;j++){
+   const p=reserve[j];
+   for(const n of [p-1,p+1,p-nav.width,p+nav.width]){
+    if(reach[n]>=0&&!seen[n]&&n<(Math.floor(nav.origin/nav.width)-2)*nav.width){
+     seen[n]=1;reserve.push(n)
+    }
+   }
+  }
+ }
+ let cursor=0;
  function post(x,z){
+  if(reserve.length)return point(reserve[cursor++%reserve.length]);
   const start=near(x,z);
   if(!occupied.has(start)){occupied.add(start);return point(start)}
   for(let r=1;r<160;r++)for(let i=-r;i<=r;i++)for(const [dx,dz] of [[i,-r],[i,r],[r,i],[-r,i]]){
@@ -173,10 +193,26 @@ export function streetBattle(site,ranks,live,stats){
   const buckets=new Map(),zones=[new Map(),new Map()];
   const zone=u=>Math.floor(u.px/6)+1024*Math.floor(u.pz/6);
   const key=u=>Math.floor(u.px*.92)+1024*Math.floor(u.pz*.92);
+  // A stationary reserve outside bow range needs no contact search.
+  // Recompute the wake area each step, including manually steered riders.
+  const wake=new Set();
+  if(reserve.length)for(const u of active)if(!u.side){
+   const id=Math.floor(u.px/14)+1024*Math.floor(u.pz/14);
+   if(wake.has(id))continue;
+   wake.add(id)
+  }
+  function distant(u){
+   if(!u.side||!reserve.length||u.stagger>0||u.delay>0)return false;
+   const id=Math.floor(u.px/14)+1024*Math.floor(u.pz/14);
+   for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)if(wake.has(id+i+1024*j))return false;
+   return true
+  }
   battle.remaining=0;
   for(const u of active){
    u.walk=false;u.strike=false;
    if(u.side)battle.remaining++;
+   u.resting=distant(u);
+   if(u.resting){u.cool=Math.max(0,u.cool-dt);continue}
    if(u.delay>0){
     const f=Math.min(1,dt/u.delay);u.py*=1-f;
     u.px+=(u.landing[0]-u.px)*f;u.pz+=(u.landing[1]-u.pz)*f;
@@ -192,7 +228,7 @@ export function streetBattle(site,ranks,live,stats){
   battle.lead=prior&&prior.fall===Infinity&&objective.d[near(prior.px,prior.pz)]<=best+7?prior:lead;
   if(!lead&&active.every(u=>u.side))return live.finish(false,'The assault was repulsed');
   for(const u of active){
-   if(u.delay>0||u.hp<=0)continue;
+   if(u.resting||u.delay>0||u.hp<=0)continue;
    if(u.stagger>0){
     u.stagger-=dt;move(u,...u.knock,dt*Math.max(0,u.stagger)*6);continue
    }

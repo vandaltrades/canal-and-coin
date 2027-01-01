@@ -10,7 +10,7 @@ import {ECITIES} from './ecities.js';
 import * as MK from './market.js';
 import {vn} from './ground.js';
 import {rnd} from './art.js';
-import {addGood,takeGood,totals} from './town.js';
+import {addGood,takeGood,totals,freeStorage} from './town.js';
 import {strength,fight,cargoCap,cargoUsed,tnow,partyCap,armyOpen,ranks} from './game.js';
 
 export const RT=[];
@@ -153,7 +153,7 @@ import * as VE from './venture.js';
 import * as TS from './townstock.js';
 export function trade(tw,g,buy,n=5){if(!PA.has(tw.id))return'You need a trade contract with this town first.';if(!PA.allows(tw.id,g))return'Your contract here does not cover '+GN[g].toLowerCase()+'.';if(buy){const have=TS.stock(tw,g);if(have<=0)return`${tw.n} has no ${GN[g].toLowerCase()} to sell.`;if(n>have)return`${tw.n} only has ${qty(have,g)} in stock.`;const pr=priceAt(tw,g)*n;if(S.coin<pr)return'Not enough cash';if(cargoUsed()+n>cargoCap())return'Your carts are full. Build more at a cartwright (planks and a horse).';S.coin-=pr;AU.SFX.coin();S.cargo[g]=(S.cargo[g]||0)+n;TS.take(tw,g,n);MK.impact(tw.id,g,n);VE.onBuy(g,n,pr)}
  else{if((S.cargo[g]||0)<n)return'You are not carrying that much';const rm=TS.room(tw,g);if(rm<=0)return`${tw.n} has all the ${GN[g].toLowerCase()} it can use.`;if(n>rm)return`${tw.n} will only take ${rm} more ${GN[g].toLowerCase()}.`;const pr=Math.round(priceAt(tw,g)*.9*n*(1+lv('acumen')*.03));const ord=VE.reserved(tw,g);if(pr>TS.purse(tw)&&n>ord)return`The merchants of ${tw.n} only have ${TS.purse(tw)} cash to spend this month.`;TS.give(tw,g,n,Math.min(pr,TS.purse(tw)));S.coin+=pr;AU.SFX.coin();VE.onSell(tw,g,n,pr,S.cargo[g]);S.cargo[g]-=n;S.traded+=pr;MK.impact(tw.id,g,-n);ranks()}return''}
-export function load(g,toCart,n=5){if(toCart){if(cargoUsed()+n>cargoCap())return'You cannot carry any more. Build carts at a cartwright (planks and a horse).';if(!takeGood(g,n,false,'Loaded on carts'))return'Not enough in your stores';S.cargo[g]=(S.cargo[g]||0)+n}else{if((S.cargo[g]||0)<n)return'Not carrying that much';if(!addGood(g,n))return'Your stores are full';S.cargo[g]-=n}return''}
+export function load(g,toCart,n=5){if(toCart){if(cargoUsed()+n>cargoCap())return'You cannot carry any more. Build carts at a cartwright (planks and a horse).';if(!takeGood(g,n,false,'Loaded on carts'))return'Not enough in your stores';S.cargo[g]=(S.cargo[g]||0)+n}else{if((S.cargo[g]||0)<n)return'Not carrying that much';if(freeStorage(g)<n)return'Your stores are full';addGood(g,n);S.cargo[g]-=n}return''}
 export const MODE={cash:{v:'Buy',u:'cash',f:1,p:'fu'},inf:{v:'Persuade',u:'influence',f:1/40,p:'wen'},tr:{v:'Seize',u:'strength',f:1/14,p:'wu'}};
 export const priceOf=(base,m)=>Math.ceil(base*MODE[m].f*(S.path==MODE[m].p?.6:1));
 export const have=m=>m=='cash'?S.coin:m=='inf'?S.inf:strength();
@@ -168,7 +168,7 @@ export function deed(tw,a){const now=tnow(),cd=k=>S.cd[k]&&S.cd[k]>now;const wen
  if(a=='lecture'){const k='lec_'+tw.id;if(cd(k))return'You lectured here recently. The scholars will gather again '+whenAt(S.cd[k])+'.';S.inf+=3*wen;S.rep.court+=1;S.cd[k]=now+4;return'Scholars crowd in to hear you. Influence +'+3*wen+'.'}
  if(a=='escort'){if(S.coin<120)return'You need 120 cash.';S.coin-=120;S.party.biaoju+=10;S.party.bjT=3;return'Ten biaoju escorts join you for three months.'}
  if(a=='merc'){if(S.coin<250)return'You need 250 cash.';S.coin-=250;S.party.merc+=10;return'Ten hardened mercenaries join you. They cost 12 a month.'}
- if(a=='recapture'){const need=S.path=='wu'?700:1000;if(strength()<need)return'You need a strength of '+need+' to retake Kaifeng.';S.restored=1;S.jin=0;bus.emit('modal',`<h2>Restorer of the Central Plain</h2><p>Your army stormed the walls of Kaifeng and the old capital is Song once more. Songs about you are sung from the Huai to the sea.</p><button class="btn red" data-close>Keep playing</button>`);return''}
+ if(a=='recapture'){if(tw.id==='kaifeng'&&tw.jin)bus.emit('retakeCapital');return''}
  return''}
-export function throne(m){const pr=Math.ceil(THRONE[m][0]*(S.path==MODE[m].p?.6:1));if(S.rank<3||S.towns.length<3)return'You need the fourth rank of your path and three towns.';if(have(m)<pr)return'Not enough '+MODE[m].u;if(m=='cash')S.coin-=pr;else if(m=='inf')S.inf-=pr;
- S.emperor=1;log('You ascend the Dragon Throne.');bus.emit('modal',`<h2>Emperor of the Song</h2><p>${{cash:'Gold opened every gate of the palace. The guard and ministers knelt before a merchant.',inf:'The ministers petitioned you three times to accept the Mandate. On the third you accepted, as is proper.',tr:'Your army marched on Lin\'an and the palace gates opened before dawn.'}[m]} From one river town you rose to rule the south.</p><button class="btn red" data-close>Keep playing</button>`);return''}
+export function throne(m){if(S.emperor)return'You already hold the throne.';const pr=Math.ceil(THRONE[m][0]*(S.path==MODE[m].p?.6:1));if(S.rank<3||S.towns.length<3)return'You need the fourth rank of your path and three towns.';if(have(m)<pr)return'Not enough '+MODE[m].u;if(m=='cash')S.coin-=pr;else if(m=='inf')S.inf-=pr;
+ S.emperor=1;log('You ascend the Dragon Throne.');save();bus.emit('modal',`<h2>Emperor of the Song</h2><p>${{cash:'Gold opened every gate of the palace. The guard and ministers knelt before a merchant.',inf:'The ministers petitioned you three times to accept the Mandate. On the third you accepted, as is proper.',tr:'Your army marched on Lin\'an and the palace gates opened before dawn.'}[m]} From one river town you rose to rule the south.</p><button class="btn red" data-close>Keep playing</button>`);return''}

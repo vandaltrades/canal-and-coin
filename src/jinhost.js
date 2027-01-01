@@ -131,7 +131,20 @@ function clash(g,h){const bans=ARM.list().filter(a=>!['garrison','patrol'].inclu
 
 // v1.31 (Alvin): a Song city the Jin have taken can be retaken by your banners. Then it is yours to give back to the
 // court or keep under your own influence.
-export const garrison=id=>Math.round(140+Math.max(0,S.y-1125)*30+(TOWNS.find(t=>t.id==id)||{}).def*1.5);
+// Apportion surviving defenders without rounding a soldier away.
+export function settleKaifeng(hosts,left,won){
+ const total=hosts.reduce((n,h)=>n+h.men,0);
+ let seen=0,assigned=0;
+ for(const h of hosts){
+  seen+=h.men;
+  const survivors=Math.round(left*seen/total)-assigned;
+  assigned+=survivors;
+  const s=st(h.id);
+  s.loss=1-(1-s.loss)*survivors/h.men;
+  if(won||!survivors){s.broken=1;s.when=nowM()}
+ }
+}
+export const garrison=id=>Math.round(140+Math.max(0,S.y-1125)*30+(TOWNS.find(t=>t.id==id)?.def||0)*1.5);
 var unfallFn=null;export function setUnfall(f){unfallFn=f}
 export function retake(a,tid){const tw=TOWNS.find(t=>t.id==tid);if(!tw||!tw.jin)return false;let you=ARM.list().filter(b=>b.order.k=='retake'&&b.order.id==tid&&!b.path.length);if(!you.includes(a))you.push(a);const str=you.reduce((t,b)=>t+ARM.str(b),0),en=garrison(tid),r=str/en,p=r*r/(1+r*r),win=Math.random()<p;
  const lf=win?Math.max(.05,.35-.2*r):Math.min(.7,.3+.15/r);let lost=0;for(const b of you){const n=Math.round(ARM.size(b)*lf);ARM.loseMen(b.id,n);lost+=n;b.order={k:'idle'};b.days=0}
