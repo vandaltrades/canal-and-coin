@@ -366,16 +366,24 @@ export function lighting(scene,sun,sky,kind){
   }
  }
  return (time,cam,scale=1)=>{
-  const map=kind==='realm',phase=map?.3:(S.dayT??72)/DAY_S,n=map?0:nightF(),wx=now(),rain=+(wx==='rain'),snow=+(wx==='snow');
+  const village=kind==='town',map=kind==='realm',phase=map?.3:(S.dayT??72)/DAY_S,n=map?0:nightF(),wx=now(),rain=+(wx==='rain'),snow=+(wx==='snow');
   const dusk=Math.max(0,1-Math.min(Math.abs(phase-.081),Math.abs(phase-.551))/.131);
   const cloud=rain*.78+snow*.56;
-  env.air.value.set(n,rain,snow,map?0:mist());env.skyTime.value=time*.001;
+  env.air.value.set(n,rain,snow,map?0:mist()*(village?.52:1));env.skyTime.value=time*.001;
   env.indoors.value=+interior;env.units.value=scale;
   sun.color.copy(noon).lerp(sunset,dusk).lerp(storm,cloud).lerp(moon,n);
   sky.color.copy(pale).lerp(warm,dusk*.43).lerp(storm,cloud*.59).lerp(cool,n);
   sky.groundColor.setHex(interior?0xbe8160:0x999978).lerp(moon,n*.45);
   sun.intensity=(2.36-.36*dusk)*(1-cloud*.75)*(1-n)+n*.85;
   sky.intensity=1.57+cloud*.36-n*(interior?.69:.91)+(battle?.23:0);
+  if(village){
+   // Diffuse skylight reaches the shadowed side of walls and the ground beneath eaves.
+   // Keep lanterns warm against a cooler night without losing the street surface.
+   sky.groundColor.lerp(pale,.24);
+   sky.color.lerp(pale,.15+.13*n);
+   sky.intensity+=.53+.29*cloud+.48*n;
+   sun.intensity+=.12+.46*cloud*(1-n)+.18*n;
+  }
   glow(time,Math.min(1,n+.27*dusk+cloud*.26+(interior?.3:0)),scale*(scene.userData.pixelHeight||900)/(2*cam.top));
  }
 }

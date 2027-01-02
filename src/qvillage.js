@@ -1022,7 +1022,7 @@ export function createVillage(){
    activeRoom?.userData.roomTick?.(time,az,ui.modalOpen?0:Math.min(2,ui.speed));
    renderer.shadowMap.needsUpdate=true
   }
-  precipitation(time,sc.inside?'clear':weather(),cx,cz,cam.right+5);scene.userData.beginWater();cast(time);sightline();illuminate(time,cam);if(!lowGfx&&!sc.inside)scene.userData.reflect?.(renderer,cam,time);present(renderer,scene,cam)
+  precipitation(time,sc.inside?'clear':weather(),cx,cz,cam.right+5);scene.userData.beginWater();cast(time);sightline();illuminate(time,cam);if(!lowGfx&&!sc.inside)scene.userData.reflect?.(renderer,cam,time);present(renderer,scene,cam,true)
  }
  return {
   renderer,

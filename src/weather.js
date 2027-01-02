@@ -14,8 +14,15 @@ SP.umb=mk(22,12,({r,p})=>{for(let i=0;i<6;i++)r(5-i+(i>3?i-3:0),5-i,12+2*i-(i>3?
 
 const W=()=>S.wx||(S.wx={k:'clear',day:-1});
 // a new day may bring new weather
-export function tick(){const w=W(),day=Math.floor((S.dayAbs||0)/DAY_S);if(w.day==day)return w.k;w.day=day;const s=seasonOf(S.m),r=Math.random();
- const k=s==0?(r<.3?'rain':r<.75?'petals':'clear'):s==1?(r<.38?'rain':'clear'):s==2?(r<.14?'rain':'clear'):(r<.45?'snow':'clear');
+export function tick(){
+ const w=W(),day=Math.floor((S.dayAbs||0)/DAY_S);
+ if(w.day===day)return w.k;
+ const afterRain=w.k==='rain'&&w.day===day-1;
+ w.day=day;
+ const s=seasonOf(S.m),r=Math.random();
+ // Keep the original blossom and snow frequencies. A missed shower becomes fair weather.
+ const shower=!afterRain&&r<[.10,.15,.05,0][s];
+ const k=shower?'rain':s===0&&r>=.30&&r<.75?'petals':s===3&&r<.45?'snow':'clear';
  if(k!=w.k){w.k=k;bus.emit('weather',k)}return k}
 export const now=()=>W().k;
 export const raining=()=>W().k=='rain';
