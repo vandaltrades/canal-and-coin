@@ -37,7 +37,7 @@ import * as LD from '../leads.js';
 import {Squad} from '../bannerview.js';
 import * as AS from '../armysel.js';
 import * as JH from '../jinhost.js';
-import {nightF} from '../trade.js';
+
 import * as WX from '../weather.js';
 import * as ARM from '../armies.js';
 
@@ -225,7 +225,7 @@ export default class RealmScene extends Phaser.Scene{
  armyAt(wx,wy){if(!this.armSpr)return null;for(const[id,q]of this.armSpr)if(q.hit(wx,wy))return(S.armies||[]).find(a=>a.id==id)||null;return null}
  findArmy(id,quiet){const q=this.armSpr&&this.armSpr.get(id);const a=(S.armies||[]).find(a=>a.id==id);if(!a)return;const cm=this.cameras.main;cm.stopFollow();cm.pan(q?q.box.x+q.box.w/2:a.x*T+16,q?q.box.y+q.box.h/2:a.y*T,500,'Sine.easeInOut');if(!quiet)ui.toast(`The ${a.n}: click the flag for orders.`)}
  markLair(){if(this.dead||!this.ring)return;const g=hero.goal;let L=g&&g.want=='lair'?LAIRS.find(l=>l.x==g.x&&l.y==g.y):null;if(!L&&S.path=='wu')L=LD.nearLair();if(L&&S.lairs[L.id])L=null;this.ring.setVisible(!!L);if(L)this.ring.setPosition(L.x*T+16,L.y*T+16-8)}
- realmAtmos(time,dt){const z=this.cameras.main.zoom||1,w=this.scale.width/z,h=this.scale.height/z,n=nightF(),kind=WX.now();this.realmNight.setSize(w,h).setAlpha(Math.min(.48,n*.42));const k=kind=='rain'?'sp_wx_rain':kind=='snow'?'sp_wx_snow':kind=='petals'?'sp_wx_petal':null;
+ realmAtmos(time,dt){const z=this.cameras.main.zoom||1,w=this.scale.width/z,h=this.scale.height/z,kind=WX.now();this.realmNight.setSize(w,h).setAlpha(0);const k=kind=='rain'?'sp_wx_rain':kind=='snow'?'sp_wx_snow':kind=='petals'?'sp_wx_petal':null;
   for(const m of this.realmMotifs||[])m.im.y=m.y+Math.sin(time/480+m.phase)*1.4;
   for(const p of this.realmWeather){const im=p.im;if(!k){im.setVisible(false);continue}if(im.texture.key!=k)im.setTexture(k);const speed=kind=='rain'?390:kind=='snow'?52:35;const sway=kind=='rain'?0:Math.sin(time/650+p.phase)*18;p.y=(p.y+speed*dt/Math.max(1,h))%1;p.x=(p.x+(kind=='rain'?70:8)*dt/Math.max(1,w))%1;im.setPosition(p.x*w+sway,p.y*h).setAlpha(kind=='rain'?.68:.72).setVisible(true)}
  }

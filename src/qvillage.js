@@ -390,9 +390,28 @@ export function createVillage(){
   VEN.enter(sc,data)
  });
  inspectRoom.hidden=true;
- guide.title='Right-drag or Shift-drag to rotate and tilt. Scroll to zoom.';
+ guide.title='Drag to pan. Right or Shift drag to orbit and tilt. Scroll to zoom.';
+ Object.assign(guide.style,{flexWrap:'wrap',maxWidth:'calc(100% - 55px)',justifyContent:'flex-end'});
+ const orbit=document.createElement('input'),heading=document.createElement('output');
+ orbit.type='range';orbit.min='0';orbit.max='360';orbit.step='1';
+ orbit.setAttribute('aria-label','Village camera angle');
+ orbit.style.cssText='width:clamp(80px,12vw,180px);accent-color:#efb75d;cursor:ew-resize';
+ heading.style.cssText='color:#ffe5b4;min-width:4ch;text-align:right;font:13px monospace';
+ const dial=document.createElement('label');
+ dial.style.cssText='display:flex;align-items:center;gap:5px;padding:4px 8px;background:#382014eb;color:#ffe5b4;border:1px solid #d5a85c;border-radius:5px;font:13px Georgia';
+ dial.append('Orbit',orbit,heading);guide.append(dial);
+ orbit.oninput=()=>{if(!ui.modalOpen)az=+orbit.value*Math.PI/180};
+ orbit.onkeydown=e=>e.stopPropagation();
+ const turnKeys=new Set();
+ window.addEventListener('keydown',e=>{
+  if(!active||ui.modalOpen||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('input,textarea,select,[contenteditable]'))return;
+  if(['BracketLeft','BracketRight'].includes(e.code))turnKeys.add(e.code)
+ });
+ window.addEventListener('keyup',e=>turnKeys.delete(e.code));
+ window.addEventListener('blur',()=>{turnKeys.clear();drag=null});
+ dial.title='Drag through 360° or hold [ and ] to rotate';
  button('Reset view',()=>{focus=true;tilt=null;az=streets[S.visiting]?.058:.19;target=ui.zoom});
- button('Realm',()=>ui.setZoom(0));button('Follow',()=>{focus=true;target=2.6;az=.19});button('↶',()=>az-=.35);button('↷',()=>az+=.35);
+ button('Realm',()=>ui.setZoom(0));button('Follow',()=>{focus=true;target=2.6});button('↶',()=>az-=.35);button('↷',()=>az+=.35);
  function clear(){
   for(const {group} of [...blocks.values(),...buildings.values()])remove(group);
   blocks.clear();buildings.clear();for(const a of actors.values())if(a.vehicle)remove(a.g);else {carry(a,[]);a.g.removeFromParent()}actors.clear()
@@ -628,6 +647,27 @@ export function createVillage(){
   // A lunge moves the body only, so springing back does not turn the animal round.
   if(pos.ox||pos.oy){a.g.position.x+=pos.ox/32;a.g.position.z+=pos.oy/32}
  }
+ // Shared geometry, attached to the moving hand in local coordinates.
+ const tools=new Map();
+ function equipResident(model,kind){
+  if(model.toolKind===kind)return;
+  model.tool?.removeFromParent();model.tool=null;model.toolKind=kind;
+  if(!kind)return;
+  if(!tools.has(kind)){
+   const tool=new T.Group();
+   if(kind==='Sorting'){
+    box(.06,-.34,.21,.29,.18,.34,0xad6031);
+    for(const z of [.1,.32])box(.06,-.344,z,.30,.19,.023,0xf6cb79)
+   }else{
+    tube([.068,-.263,.055],[.068,-.263-.54,.055],.022,0x7d4726);
+    if(kind==='Sweeping'){
+     for(let j=-3;j<=3;j++)tube([.068,-.71,.055],[.068,-.94,.055+j*.043],.026,0xd5a343)
+    }else box(.066,-.83,.055,kind==='hoe'?.24:.15,.085,.16,0x575651)
+   }
+   finish(tool);tools.set(kind,tool)
+  }
+  model.tool=tools.get(kind).clone();model.arms[0].add(model.tool)
+ }
  function cast(time){
   const hero=sc.hp;
   function show(key,pos,id,label,action,scale=1,working=false,gatherGood=null){
@@ -665,8 +705,20 @@ export function createVillage(){
   show(sc,hero,S.path==='wu'?13:S.path==='wen'?6:12,'Your character',()=>{ui.tab='hero';ui.refresh();window.autoPanel(false)});
   const folk=sc.life?.folk||[];
   for(const f of folk)if(!f.gone&&f.person){
-   const p=f.person,id=role(p);
-   show(f,f.img,id===7&&S.visiting==='dongjing'?21:id===7&&S.visiting==='yanjing'?20:id,[p.name,p.job].filter(Boolean).join(' · '),()=>{sc.onArrive=null;sc.talkTo(f)},p.age==='youth'?.73:1)
+   const p=f.person,id=role(p),duty=f.duty,site=duty?.site;
+   const task=site?(duty.here?(duty.chore?duty.chore+' at ':B[site.k].kind==='farm'?'Tending ':'Crafting at '):'Walking to ')+B[site.k].n:'';
+   show(f,f.img,id===7&&S.visiting==='dongjing'?21:id===7&&S.visiting==='yanjing'?20:id,[p.name,p.job,task].filter(Boolean).join(' · '),()=>{sc.onArrive=null;sc.talkTo(f)},p.age==='youth'?.73:1,duty?.here&&!f.talking);
+   const model=actors.get(f);
+   if(model) equipResident(model,duty?.here&&!f.talking?(duty.chore||(B[site.k].kind==='farm'?'hoe':'mallet')):null);
+   if(model&&duty?.here&&!f.talking){
+    const a=model.g.position;
+    model.g.rotation.y=Math.atan2(a.z-site.y-site.h/2,site.x+site.w/2-a.x);
+    const farm=B[site.k].kind==='farm',beat=Math.sin((12-f.wait)*(farm?4:7));
+    model.body.rotation.z=-(farm?.27:.11)*(1+beat);
+    const sorting=duty.chore==='Sorting';
+    model.arms[0].rotation.z=sorting?1+.31*beat:.63+.41*beat;
+    model.arms[1].rotation.z=sorting?1+.31*beat:.78+(farm?.39:-.34)*beat
+   }else if(model)model.body.rotation.z=0
   }
   const job=(w,title,site)=>()=>{
    if(w.person){ui.talk(w.person,()=>{});return}
@@ -827,8 +879,8 @@ export function createVillage(){
  canvas.oncontextmenu=e=>e.preventDefault();
  canvas.onpointerdown=e=>{
   if(!active||ui.modalOpen)return;
-  canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,cx,cz,az,tilt:elevation(),button:e.button};
-  if(ui.tool&&e.button===0){const {x,y}=pick(e);drag.tile=[x,y];paint(x,y)}
+  canvas.setPointerCapture(e.pointerId);drag={orbit:e.shiftKey||e.button===2,x:e.clientX,y:e.clientY,cx,cz,az,tilt:elevation(),button:e.button};
+  if(ui.tool&&e.button===0&&!drag.orbit){const {x,y}=pick(e);drag.tile=[x,y];paint(x,y)}
  };
  canvas.onpointermove=e=>{
   if(!active||ui.modalOpen)return;
@@ -844,13 +896,14 @@ export function createVillage(){
    }
    hover(e);return
   }
-  if(drag.button===2||e.shiftKey){az=drag.az-dx*.008;tilt=clamp(drag.tilt+dy*.005,.27,1.485);return}
+  if(drag.orbit||e.shiftKey){az=drag.az-dx*.008;tilt=clamp(drag.tilt+dy*.005,.27,1.485);return}
   focus=false;
   const u=dx*cam.right*2/lastW,v=dy*cam.top*2/lastH/Math.sin(elevation());
   cx=clamp(drag.cx-u*Math.cos(az)-v*Math.sin(az),0,W);cz=clamp(drag.cz+u*Math.sin(az)-v*Math.cos(az),0,H)
  };
  canvas.onpointercancel=()=>drag=null;
  canvas.onpointerleave=()=>{hint.style.display='none';cursor.visible=false;preview(null)};
+ canvas.onpointercancel=()=>{drag=null};
  canvas.onpointerup=e=>{
   const d=drag;drag=null;if(!d||d.moved||ui.modalOpen||!active)return;
   if(ui.tool){if(e.button===2)ui.setTool(null);cursor.visible=false;return}
@@ -929,6 +982,11 @@ export function createVillage(){
    lastW=w;lastH=h;lowGfx=GFX.fast();sun.castShadow=!lowGfx;dirty=true;
    renderer.setPixelRatio(GFX.ratio(w));renderer.setSize(w,h)
   }
+  if(ui.modalOpen)turnKeys.clear();
+  az+=(Number(turnKeys.has('BracketRight'))-Number(turnKeys.has('BracketLeft')))*Math.min(dt,100)*.002;
+  const angle=Math.round((az*180/Math.PI%360+360)%360);
+  if(+orbit.value!==angle&&!(angle===0&&+orbit.value===360))orbit.value=angle;
+  if(heading.value!==angle+'°')heading.value=angle+'°';
   sc.viewYaw=az;
   if(selected&&S.town.bl[selected.id]!==selected)selected=null;
   inspectRoom.hidden=!!ui.tool||!(sc.inside||selected);
@@ -978,7 +1036,7 @@ export function createVillage(){
    sc.cameras.main.visible=false;render(performance.now(),16);lastCheck=-1
   },
   hide(realm){
-   active=false;drag=null;sign.style.display=hint.style.display=guide.style.display='none';
+   active=false;turnKeys.clear();drag=null;sign.style.display=hint.style.display=guide.style.display='none';
    if(sc?.cameras?.main){sc.viewYaw=0;sc.cameras.main.visible=true}
    if(realm){
     const a=canvas.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.53)'}],{duration:380,easing:'ease-in-out'});

@@ -7,7 +7,38 @@ import {T} from './art.js';
 import {face} from './chars.js';
 import {W,H,at,isW,blds,done,door,roadPath,pop,bld} from './town.js';
 import {residents,visitor,traveller,ensureTex,lookOf} from './villagers.js';
-import {TOWNS} from './data.js';
+import {TOWNS,B,SEAS} from './data.js';
+import {assist,release} from './town.js';
+const trade={farmer:['paddy','greens','soy','wheat'],smith:['smithy','armourer'],weaver:['silk','worm'],carpenter:['saw','cartwright'],potter:['kiln','tilekiln'],'tea picker':['tea','teawk'],cook:['mill','brew'],scribe:['printer','papermill']};
+const upkeep=b=>['yard','warehouse'].includes(b.k)?'Sorting':b.k==='house'?'Sweeping':'';
+function ready(b){
+ if(!b||bld(b.id)!==b||b.site||b.upg||b.out>=4||S.visiting||S.night)return false;
+ if(upkeep(b))return true;
+ const d=B[b.k];
+ if(!(b.prio?S.staffP??1:S.staff??1))return false;
+ return d.kind==='make'?b.working:d.kind==='farm'&&(!d.seas||SEAS[d.seas][S.m]>0)
+}
+function offDuty(f){
+ if(!f.duty)return;
+ release(f.duty.site,f);f.duty=null;f.goal=null;f.wait=.6;f.path=[];f.jx=f.jy=null
+}
+function clockIn(f){
+ f.duty.here=true;f.wait=12;f.vx=f.vy=0;assist(f.duty.site,f)
+}
+function shift(life,f){
+ if(S.visiting||S.night||f.person.home==null||f.person.age==='youth'||life.t<(f.breakUntil||0))return false;
+ f.breakUntil=life.t+3;
+ const booked=new Set(life.folk.map(o=>o.duty?.site));
+ const match=b=>trade[f.person.job]?.includes(b.k)?10:0;
+ const score=b=>(upkeep(b)?(b.k==='house'?0:4):20)+match(b)+(b.prio?4:0)-Math.hypot(b.x-f.tile[0],b.y-f.tile[1])*.08;
+ for(const b of blds().filter(b=>!booked.has(b)&&ready(b)).sort((a,b)=>score(b)-score(a))){
+  const d=door(b),r=d&&roadPath(f.tile,d);if(!r?.length)continue;
+  f.path=r.slice(1);f.goal={b,d};f.duty={site:b,here:false,chore:upkeep(b)};
+  if(!f.path.length)clockIn(f);
+  return true
+ }
+ return false
+}
 import * as PA from './pacts.js';
 import * as WX from './weather.js';
 import {DAY_S} from './trade.js';
@@ -69,6 +100,7 @@ export default class Life{
  pick(f){const rd=this.roads();const h=f.person.home&&bld(f.person.home);let goal;
   if(f.person.traveller){const want=2+(f.person.seed%2);let g2=null;if(f.visits<want&&this.venues.length){const b=rnd(this.venues);g2={d:door(b),b,venue:1}}else if(this.gates.length)g2={d:rnd(this.gates),leave:1};
    if(g2){const p=roadPath(f.tile,g2.d);if(p&&p.length>1){f.path=p.slice(1);f.goal=g2;return}if(g2.leave||!p){f.goal={leave:1};f.path=[];this.leave(f);return}}f.wait=1;return}
+  if(shift(this,f))return;
   if(S.night&&Math.random()<.55){const nm=blds().find(b=>b.k=='nightmkt'&&done(b));const d=nm&&door(nm);if(d){const p=roadPath(f.tile||[Math.round(f.x/T-.5),Math.round(f.y/T-.7)],d);if(p&&p.length){f.path=p;f.goal={b:nm};return}}}
   // v1.03 daily rhythm (Alvin): streets fill in the morning, rush at noon, empty after dusk except the night market
   const ph=dayP(),homeP=ph<.06?.75:ph<.2?.3:ph<.42?.12:ph<.55?.3:ph<.68?.6:.9;if(h&&Math.random()<homeP){const d=door(h);if(d)goal={d,home:1}}if(!goal){if(this.poi.length&&Math.random()<.7)goal=rnd(this.poi);else goal={d:rnd(rd)}}
@@ -81,9 +113,14 @@ export default class Life{
  update(dt,time){const sc=this.sc;this.t+=dt;this.rhythm(dt,time);
   // ---- townsfolk ----
   this.castT=(this.castT||0)-dt;if(this.castT<=0){this.castT=2;const cast=this.cast(),ids=new Set(cast.map(p=>p.id));
-   for(let i=this.folk.length-1;i>=0;i--){const f=this.folk[i];if(!ids.has(f.person.id)){f.img.destroy();if(f.bub)f.bub.destroy();this.folk.splice(i,1)}}
+   for(let i=this.folk.length-1;i>=0;i--){const f=this.folk[i];if(!ids.has(f.person.id)){offDuty(f);f.img.destroy();if(f.bub)f.bub.destroy();this.folk.splice(i,1)}}
    const have=new Set(this.folk.map(f=>f.person.id));for(const p of cast)if(!have.has(p.id)){const f=this.spawn(p);if(f)this.folk.push(f)}}
   for(const f of this.folk){if(f.bub){f.bt-=dt;f.bub.setPosition(Math.round(f.x),Math.round(f.y-35));if(f.bt<=0){f.bub.destroy();f.bub=null}}
+   if(f.duty){
+    const next=f.path[0],d=door(f.duty.site);
+    if(f.flee||!ready(f.duty.site)||!d||d[0]!==f.goal?.d?.[0]||d[1]!==f.goal?.d?.[1]||(next&&!at(...next)?.road))offDuty(f);
+    else if(f.duty.here&&!f.talking&&f.wait<=dt){offDuty(f);f.breakUntil=this.t+6}
+   }
    if(f.talking){f.img.setTexture(face(f.key,f.lx||0,f.ly||1,false,0).k).setFlipX(face(f.key,f.lx||0,f.ly||1,false,0).flip);continue}
    if(f.flee){const dx=f.fx-f.x,dy=f.fy-f.y,d=Math.hypot(dx,dy);if(d<4){f.flee=0;f.hid=1;f.inside=1e9;f.img.setVisible(false);if(f.bub){f.bub.destroy();f.bub=null}continue}const v=Math.min(d,98*dt);f.x+=dx/d*v;f.y+=dy/d*v;const fr=face(f.key,dx,dy,true,time*1.6);f.img.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(f.x),Math.round(f.y)).setDepth(f.y);continue}
    if(f.inside>0){f.inside-=dt;if(f.inside<=0){f.img.setVisible(true);f.wait=.5}continue}
@@ -91,6 +128,7 @@ export default class Life{
    if(f.wait>0){f.wait-=dt;if(f.wait<=0&&!f.path.length)this.pick(f)}
    else if(f.path.length){const[tx,ty]=f.path[0];const last=f.path.length==1;if(last&&f.jx==null){f.jx=f.goal&&f.goal.home?0:(Math.random()-.5)*22;f.jy=f.goal&&f.goal.home?-4:(Math.random()-.5)*10}const gx=tx*T+16+(last?f.jx:f.lane*(ty!=f.tile[1]?1:0)),gy=ty*T+22+(last?f.jy:f.lane*.5*(tx!=f.tile[0]?1:0));const dx=gx-f.x,dy=gy-f.y,d=Math.hypot(dx,dy);
     if(d<4){f.tile=[tx,ty];f.path.shift();if(!f.path.length){f.jx=f.jy=null;f.wait=2+Math.random()*5;const g=f.goal||{},b=g.b;
+     if(f.duty){clockIn(f);continue}
      if(g.leave){this.leave(f);continue}
      if(g.venue){f.visits++;f.inside=4+Math.random()*7;f.img.setVisible(false);f.vx=f.vy=0;continue}
      if(g.home){const ph=dayP();f.inside=(ph>.62||ph<.05?40+Math.random()*50:ph>.25&&ph<.42?2+Math.random()*4:5+Math.random()*10)*(WX.raining()?1.8:1);f.img.setVisible(false);f.vx=f.vy=0}
@@ -100,7 +138,7 @@ export default class Life{
    const a=Math.min(1,dt*8);f.vx+=(tvx-f.vx)*a;f.vy+=(tvy-f.vy)*a;f.x+=f.vx*dt;f.y+=f.vy*dt;const sp=Math.hypot(f.vx,f.vy);f.walkT+=dt*1000*Math.max(.5,sp/45);
    const fr=face(f.key,f.vx||f.lx||0,f.vy||f.ly||1,sp>8,f.walkT);if(sp>8){f.lx=f.vx;f.ly=f.vy}f.img.setTexture(fr.k).setFlipX(fr.flip).setPosition(Math.round(f.x),Math.round(f.y)).setDepth(f.y)}
   // neighbours who stop near each other strike up a chat
-  this.scanT-=dt;if(this.scanT<=0){this.scanT=.8;const idle=this.folk.filter(f=>f.wait>0&&!f.bub&&f.img.visible&&!f.talking);for(let i=0;i<idle.length;i++)for(let j=i+1;j<idle.length;j++){const A=idle[i],B=idle[j];if(Math.hypot(A.x-B.x,A.y-B.y)<40&&Math.random()<.5){this.say(A,rnd(BUBBLES));B.wait=Math.max(B.wait,2);setTimeout(()=>{if(B.img.active)this.say(B,rnd(BUBBLES))},900);A.lx=B.x-A.x;A.ly=B.y-A.y;B.lx=A.x-B.x;B.ly=A.y-B.y}}
+  this.scanT-=dt;if(this.scanT<=0){this.scanT=.8;const idle=this.folk.filter(f=>!f.duty&&f.wait>0&&!f.bub&&f.img.visible&&!f.talking);for(let i=0;i<idle.length;i++)for(let j=i+1;j<idle.length;j++){const A=idle[i],B=idle[j];if(Math.hypot(A.x-B.x,A.y-B.y)<40&&Math.random()<.5){this.say(A,rnd(BUBBLES));B.wait=Math.max(B.wait,2);setTimeout(()=>{if(B.img.active)this.say(B,rnd(BUBBLES))},900);A.lx=B.x-A.x;A.ly=B.y-A.y;B.lx=A.x-B.x;B.ly=A.y-B.y}}
    // the odd passer-by calls out at random
    for(const f of this.folk)if(!f.bub&&f.img.visible&&!f.talking&&offerFor(f.person)&&Math.random()<.5)this.say(f,'bang',1.4);
    const w=this.folk.filter(f=>!f.bub&&f.path.length&&f.img.visible);if(w.length&&Math.random()<.25)this.say(rnd(w),rnd(['dots','note','bang']),1.6)}

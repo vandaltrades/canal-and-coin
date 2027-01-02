@@ -366,10 +366,10 @@ export function lighting(scene,sun,sky,kind){
   }
  }
  return (time,cam,scale=1)=>{
-  const phase=(S.dayT??72)/DAY_S,n=nightF(),wx=now(),rain=+(wx==='rain'),snow=+(wx==='snow');
+  const map=kind==='realm',phase=map?.3:(S.dayT??72)/DAY_S,n=map?0:nightF(),wx=now(),rain=+(wx==='rain'),snow=+(wx==='snow');
   const dusk=Math.max(0,1-Math.min(Math.abs(phase-.081),Math.abs(phase-.551))/.131);
   const cloud=rain*.78+snow*.56;
-  env.air.value.set(n,rain,snow,mist());env.skyTime.value=time*.001;
+  env.air.value.set(n,rain,snow,map?0:mist());env.skyTime.value=time*.001;
   env.indoors.value=+interior;env.units.value=scale;
   sun.color.copy(noon).lerp(sunset,dusk).lerp(storm,cloud).lerp(moon,n);
   sky.color.copy(pale).lerp(warm,dusk*.43).lerp(storm,cloud*.59).lerp(cool,n);

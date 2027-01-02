@@ -297,7 +297,7 @@ const bd=(a,b)=>Math.hypot(a.tx-b.x,a.ty-b.y);
 // ---------- builders: hired people who walk to sites and raise them once materials are in ----------
 export const builders=[];
 // a save loaded in place (no page reload): forget the walkers of the previous game
-export function resetRuntime(){porters.length=0;builders.length=0;for(const k in gatherers)delete gatherers[k]}
+export function resetRuntime(){hands=new WeakMap();porters.length=0;builders.length=0;for(const k in gatherers)delete gatherers[k]}
 // town crew: at least a fifth of the citizens are on call as builders (Alvin), never fewer than the starting two
 export const baseCrew=()=>Math.min(60,Math.max(S.crew??2,Math.floor(pop()*.2)));
 // labourers hired off the street at a premium, on top of the crew that the population supplies (Alvin)
@@ -394,15 +394,24 @@ function builderUpdate(w,dt,d){let spd=2.2*dt;
 let syncT=0,assignT=0;
 let stT=0;
 let fullT=3;
+// Runtime only. A resident completes a small amount of ordinary work at a
+// staffed workplace. Consumption and outputs remain in updateEconomy.
+let hands=new WeakMap();
+export function assist(b,f){hands.set(b,f)}
+export function release(b,f){if(hands.get(b)===f)hands.delete(b)}
+function labour(b){
+ const f=hands.get(b);
+ return f&&f.duty?.site===b&&f.duty.here&&!f.talking&&!f.flee&&!S.visiting&&!S.night?1.1:1
+}
 export function update(dt){if(!S.town)return;if((stT-=dt)<=0){stT=2;staffNow()}const staff0=S.staff??1;const gate=syncBuilders();for(const w of builders)builderUpdate(w,dt,gate);
  for(const b of blds()){const D=B[b.k];
   if(b.site){const s=b.site;if(s.prog>=1&&b.k=='pagoda'&&LM.stageDone(b)){continue}if(s.prog>=1){delete b.site;b.prog=0;b.prio=0;// Alvin: a finished priority site drops its star
 log('Finished building: '+D.n+'.');bus.emit('finished',b)}continue}
   if(b.upg&&b.upg.prog>=1){b.l=b.upg.to;delete b.upg;b.prio=0;log(b.k=='manor'?'Your residence has been rebuilt and enlarged.':'A house was rebuilt with a tile roof.');bus.emit('finished',b)}
   if(!D.w||!door(b))continue;
-  if(D.kind=='farm'){const sf=D.seas?SEAS[D.seas][S.m]:1;if(b.mul==null)b.mul=mulOf(b);const og=outOf(b);if(b.out<4)b.prog+=dt*D.rate/PROD_S*(b.prio?S.staffP??1:staff0)*sf*b.mul;if(b.work>0){b.work-=dt;if(b.work<=0){b.work=0;b.out++;if(FOOD.includes(og))foodIn(1);S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}else if(b.prog>=1){b.prog-=1;b.work=HARVEST_S;bus.emit('harvest',{b,g:og,dur:HARVEST_S})}}
+  if(D.kind=='farm'){const sf=D.seas?SEAS[D.seas][S.m]:1;if(b.mul==null)b.mul=mulOf(b);const og=outOf(b);if(b.out<4)b.prog+=labour(b)*dt*D.rate/PROD_S*(b.prio?S.staffP??1:staff0)*sf*b.mul;if(b.work>0){b.work-=dt;if(b.work<=0){b.work=0;b.out++;if(FOOD.includes(og))foodIn(1);S.made[og]=1;S.got=S.got||{};S.got[og]=(S.got[og]||0)+1}}else if(b.prog>=1){b.prog-=1;b.work=HARVEST_S;bus.emit('harvest',{b,g:og,dur:HARVEST_S})}}
   else if(D.kind=='gather')gatherUpdate(b,dt,b.prio?S.staffP??1:staff0);
-  else if(D.kind=='make'){const ok=Object.keys(D.in).every(g=>(b.inv[g]||0)>=D.in[g]);b.working=ok&&b.out<4;if(b.working){b.prog+=dt*D.rate/PROD_S*(b.prio?S.staffP??1:staff0)*(b.master?1+(b.master.sk-3)*.1:1);if(b.prog>=1){b.prog=0;for(const g in D.in)b.inv[g]-=D.in[g];b.out+=D.n_out||1;if(FOOD.includes(D.out))foodIn(D.n_out||1);S.made[D.out]=1;bus.emit('crafted',b)}}}}
+  else if(D.kind=='make'){const ok=Object.keys(D.in).every(g=>(b.inv[g]||0)>=D.in[g]);b.working=ok&&b.out<4;if(b.working){b.prog+=labour(b)*dt*D.rate/PROD_S*(b.prio?S.staffP??1:staff0)*(b.master?1+(b.master.sk-3)*.1:1);if(b.prog>=1){b.prog=0;for(const g in D.in)b.inv[g]-=D.in[g];b.out+=D.n_out||1;if(FOOD.includes(D.out))foodIn(D.n_out||1);S.made[D.out]=1;bus.emit('crafted',b)}}}}
  // v1.21: say so when finished workshops and fields hold goods that no store has room for (porters cannot take them)
  if(!S.visiting&&(fullT-=dt)<=0){fullT=5;const waiting=blds().filter(b=>done(b)&&outOf(b)&&B[b.k].kind!='store'&&b.out>0&&door(b));const roomy=waiting.some(b=>stores().some(s=>door(s)&&roomFor(s,outOf(b))>0));
   S.storeFull=waiting.length&&!roomy?waiting.length:0;if(S.storeFull&&(Date.now()-(S.fullWarn||0))>90000){S.fullWarn=Date.now();bus.emit('toast',`Your stores are full (${stores().reduce((a,s)=>a+used(s),0)}/${storeCap()}), so porters leave new goods at ${waiting.length} workshop${waiting.length>1?'s':''}. Build a storage yard or warehouse, or sell some stock.`)}}
